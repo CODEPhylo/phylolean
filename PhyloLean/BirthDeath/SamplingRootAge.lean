@@ -9,8 +9,9 @@ The birth-death-sampling model of `BirthDeath/Sampling` with the tips sampled at
 conditioned on the age `R` of the root rather than on the time of origin. It is Stadler's model with
 removal: a sampled lineage is removed, so every sample is a tip. PhyloSpec has no component for it.
 PhyloSpec's `FossilizedBirthDeath` samples without removal (sampled ancestors), and its law differs
-even on trees without sampled ancestors (a fossil tip has the factor `ψ p₀(s)` rather than `ψ`); it
-is `saRootPrior` at `r = 0`, on sampled-ancestor trees (`BirthDeath/SampledAncestorsRootAge`). In Stadler's density
+even on trees without sampled ancestors (a fossil tip has the factor `ψ p₀(s)` rather than `ψ`).
+Sampling without removal is `saRootPrior` at `r = 0`, on sampled-ancestor trees
+(`BirthDeath/SampledAncestorsRootAge`). In Stadler's density
 `g T · ∏_j λ g (x j) · ∏_i tip (s i)` the factor of the origin and of the root, `g T · λ g R`,
 depends only on `T` and `R`, so given `R` (and the sampling times) the law of the tree is the
 normalisation of

@@ -14,7 +14,9 @@ sampling times is the normalisation of
 on the sampled-ancestor trees with the root at `R` (`saRootMeasure`, `saRootPrior`). The root is a
 branching vertex: a ranked tree carries `A` below its root (`FitsAncestorsRoot`) when it carries
 `A` and no ancestor's parent is the root (with every taxon younger than `R`, no ancestor can be).
-At `r = 0` this is PhyloSpec's `FossilizedBirthDeath` (`Spec/Bindings`, `fossilizedBirthDeath`).
+At `r = 0` this is the fossilized birth-death prior given the sampling ages, law (C) of
+CODEPhylo/phylospec#207 (`Spec/Bindings`, `fbdGivenAges`); PhyloSpec's `FossilizedBirthDeath` is
+law (B), which does not condition on the ages (CODEPhylo/phylolean#15).
 
 | Object | Meaning |
 |---|---|
