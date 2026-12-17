@@ -21,8 +21,10 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 | the Robinson–Foulds distance is a metric | `rf_self`, `rf_comm`, `rf_eq_zero_iff`, `rf_triangle` | Robinson and Foulds 1981 | rooted (cluster) version |
 | NNI connects all topologies on the same tips | `TreeTopology/NNI` | Robinson 1971; Li, Tromp and Zhang 1996 | Robinson's result is for unrooted trees; the rooted moves here are rotations and swaps |
 | SPR moves and the distances they induce | `TreeTopology/SPR` | Allen and Steel 2001; Bordewich and Semple 2005 | |
-| any two rooted topologies on `n` tips are at SPR distance at most `n - 2` | `spr_diameter` | Allen and Steel 2001; Bordewich and Semple 2005 | proved by removing a tip of a cherry, not through agreement forests; the exact rooted diameter `n - Θ(√n)` is not proved |
-| the NNI distance is finite and bounded in `n` | `nni_diameter` | Li, Tromp and Zhang 1996 | the bound proved here is `(n - 1)(n - 2)`, not the `O(n log n)` of Li, Tromp and Zhang |
+| any two rooted topologies on `n` tips are at SPR distance at most `n - 2` | `spr_diameter` | Allen and Steel 2001 | by removing a tip of a cherry of the target; the better bound below about 430 tips |
+| an agreement forest with `m` parts besides the root part gives at most `m` rooted SPRs | `AF.within_spr_of_isAF` | Bordewich and Semple 2005; Atkins and McDiarmid 2019 | the induction of Atkins and McDiarmid's Lemma 2.2: merge into the root part the part whose lowest common ancestor in the target is highest |
+| the rooted SPR diameter is `n - Θ(√n)`; at most `n - √n/(6√3)` moves | `spr_diameter_sqrt` | Ding, Grünewald and Humphries 2011; Atkins and McDiarmid 2019 | the explicit constant of Atkins and McDiarmid (pieces of each tree, a matching of pairs of tips sharing a piece in both); only the upper bound |
+| two rooted topologies on `n` tips are at NNI distance at most `n ⌈log₂ n⌉ + 3n` | `nni_diameter_log` | Li, Tromp and Zhang 1996 | their `n log₂ n + O(n)` is for unrooted trees; here rooted, by a balanced tree and merge sort of caterpillars; only the upper bound |
 | the number of rankings of a rooted topology is `(n - 1)!` over the product of the hook lengths | `card_rankedTree_topology` | Knuth 1973; Steel 2016 | the hook-length formula for the linear extensions of a rooted tree, applied to its interior vertices |
 | the ranked NNI (RNNI) graph on ranked trees is connected | `RankedTree.rnni_connected` | Gavryushkin, Whidden and Matsen 2018 | connected by interchanges alone, without rank swaps |
 | time-trees with the uniform metric on their matrices; the topology is locally constant | `TimeTreeOn`, `TimeTreeOn.isLocallyConstant_topology` | Gavryushkin and Drummond 2016 | a plain metric, not the geodesic geometry of t-space, in which trees of different topologies are glued along faces where heights meet |
@@ -102,6 +104,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 - Aldous, D. and Popovic, L. (2005). A critical branching process model for biodiversity. *Advances in Applied Probability* 37, 1094–1115.
 - Aldous, D. J. (2001). Stochastic models and descriptive statistics for phylogenetic trees, from Yule to today. *Statistical Science* 16, 23–34.
 - Allen, B. L. and Steel, M. (2001). Subtree transfer operations and their induced metrics on evolutionary trees. *Annals of Combinatorics* 5, 1–15.
+- Atkins, R. and McDiarmid, C. (2019). Extremal distances for subtree transfer operations in binary trees. *Annals of Combinatorics* 23, 1–26.
 - Beerli, P. and Felsenstein, J. (1999). Maximum-likelihood estimation of migration rates and effective population numbers in two populations using a coalescent approach. *Genetics* 152, 763–773.
 - Bordewich, M. and Semple, C. (2005). On the computational complexity of the rooted subtree prune and regraft distance. *Annals of Combinatorics* 8, 409–423.
 - Buneman, P. (1971). The recovery of trees from measures of dissimilarity. In *Mathematics in the Archaeological and Historical Sciences*, Edinburgh University Press, 387–395.
@@ -110,6 +113,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 - Chib, S. and Greenberg, E. (1995). Understanding the Metropolis–Hastings algorithm. *The American Statistician* 49, 327–335.
 - Cotter, S. L., Roberts, G. O., Stuart, A. M. and White, D. (2013). MCMC methods for functions: modifying old algorithms to make them faster. *Statistical Science* 28, 424–446.
 - Diaconis, P. and Stroock, D. (1991). Geometric bounds for eigenvalues of Markov chains. *Annals of Applied Probability* 1, 36–61.
+- Ding, Y., Grünewald, S. and Humphries, P. J. (2011). On agreement forests. *Journal of Combinatorial Theory A* 118, 2059–2065.
 - Drummond, A. J., Nicholls, G. K., Rodrigo, A. G. and Solomon, W. (2002). Estimating mutation parameters, population history and genealogy simultaneously from temporally spaced sequence data. *Genetics* 161, 1307–1320.
 - Edwards, A. W. F. (1970). Estimation of the branch points of a branching diffusion process. *Journal of the Royal Statistical Society B* 32, 155–164.
 - Felsenstein, J. (1973). Maximum likelihood and minimum-steps methods for estimating evolutionary trees from data on discrete characters. *Systematic Zoology* 22, 240–249.

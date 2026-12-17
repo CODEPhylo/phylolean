@@ -1,18 +1,19 @@
 import PhyloLean.TreeTopology.SPR
 
 /-!
-# Diameter bounds for the NNI and SPR graphs
+# Paths of bounded length, and the elementary SPR bound
 
 Two rooted topologies on the same `n ≥ 2` tips are joined by at most `n - 2` subtree prune and
-regrafts, and by at most `(n - 1)(n - 2)` nearest neighbour interchanges.
-
-The proof is by induction on `n`, removing one tip of a cherry of the target. Let `(y, x)` be a
-cherry of the target `T'`, and `U'` the target with the cherry replaced by the tip `y`. In the
-source `T`, prune the tip `x` and graft it beside `y`: one SPR, or at most `2 (n - 2)` NNIs (move
-`x` up to the root, one NNI per vertex passed, and down again beside `y`). Both trees now have the
+regrafts. The proof is by induction on `n`, removing one tip of a cherry of the target. Let
+`(y, x)` be a cherry of the target `T'`, and `U'` the target with the cherry replaced by the tip
+`y`. In the source `T`, prune the tip `x` and graft it beside `y`: one SPR. Both trees now have the
 cherry `(y, x)`; replacing it by `y` gives two topologies on `n - 1` tips, joined by induction,
 and the moves that join them act unchanged on the trees with the cherry in place of `y`
 (`Shape.subst`).
+
+This is the better bound for small `n`; `SPRDiameter.lean` proves the published
+`n - √n / (6√3)`, better from about 430 tips on, and `NNIDiameter.lean` the `O(n log n)` bound for
+NNI. Both use the paths of bounded length defined here.
 
 | Object | Meaning |
 |---|---|
@@ -23,12 +24,8 @@ and the moves that join them act unchanged on the trees with the cherry in place
 | Theorem | Statement |
 |---|---|
 | `Shape.exists_cherry` | a well-formed shape with at least two tips is a shape `U'` with one tip `y` replaced by a cherry `(y, x)` |
-| `Shape.sWithin_rot_pruneToRoot` | a tip `x` moves to the root in as many rotations as the rest has interior vertices |
+| `Shape.sWithin_of_tips_eq` | the induction on `n`, for any moves that commute with `subst` |
 | `spr_diameter` | **two rooted topologies on the same `n` tips are joined by at most `n - 2` SPRs** |
-| `nni_diameter` | **two rooted topologies on the same `n` tips are joined by at most `(n - 1)(n - 2)` NNIs** |
-
-The SPR bound is the classical one; the rooted SPR diameter is `n - Θ(√n)`. The NNI bound is
-quadratic; the rooted NNI diameter is of order `n log n`, which is not proved here.
 -/
 
 open Finset
@@ -407,46 +404,6 @@ theorem SWithin.symm_rot {k : ℕ} {a b : Shape ι} (h : SWithin RotStep k a b) 
   | swap h _ ih => exact ih.trans (.swap h.symm (.refl 0 _))
   | step h _ ih => exact ih.trans (sWithin_rot_symm h)
 
-/-- **A pruned tip moves to the root** in at most as many rotations as the rest has interior
-vertices. -/
-theorem sWithin_rot_pruneToRoot {x : ι} {s r : Shape ι} (h : Prune (leaf x) s r) :
-    SWithin RotStep (leafCount r - 1) s (node r (leaf x)) := by
-  induction h with
-  | here_left R => exact .swap (.swap _ _) (.refl _ _)
-  | here_right R => exact .refl _ _
-  | left rr h ih =>
-    rename_i l l'
-    have h1 := ih.node_left rr
-    have h2 : SWithin RotStep 1 (node (node l' (leaf x)) rr) (node (node l' rr) (leaf x)) :=
-      .swap (.left _ (.swap _ _)) (.step (.rotate _ _ _) (.swap (.swap _ _) (.refl 0 _)))
-    refine (h1.trans h2).mono ?_
-    have := leafCount_pos l'
-    have := leafCount_pos rr
-    simp only [leafCount]
-    omega
-  | right ll h ih =>
-    rename_i rr rr'
-    have h1 := ih.node_right ll
-    have h2 := sWithin_rot_symm (RotStep.rotate ll rr' (leaf x))
-    refine (h1.trans h2).mono ?_
-    have := leafCount_pos rr'
-    have := leafCount_pos ll
-    simp only [leafCount]
-    omega
-
-/-- Moving a tip `x` beside the tip `y` costs at most `2 (n - 2)` rotations. -/
-theorem sWithin_rot_move {s r : Shape ι} {x y : ι} (hs : WellFormed s) (hp : Prune (leaf x) s r)
-    (hy : y ∈ tips r) :
-    SWithin RotStep (2 * ((tips s).card - 2)) s (subst y (node (leaf y) (leaf x)) r) := by
-  have hwr := (wellFormed_of_prune hp hs).2.1
-  have hp' : Prune (leaf x) (subst y (node (leaf y) (leaf x)) r) r :=
-    prune_of_graft (graft_cherry x y hwr hy)
-  have h := (sWithin_rot_pruneToRoot hp).trans (sWithin_rot_pruneToRoot hp').symm_rot
-  refine h.mono ?_
-  rw [card_tips hs, leafCount_of_prune hp]
-  simp only [leafCount]
-  omega
-
 end Shape
 
 /-! ### The diameter bounds -/
@@ -467,26 +424,5 @@ theorem spr_diameter {T T' : TreeTopology ι} (h : T.tips = T'.tips) :
       (.refl _ _))
     (fun n hn => by omega) _ hs hs' h rfl
   exact key.toTopology (fun hs h => ⟨Shape.wellFormed_of_spr h hs, _, hs, _, _, rfl, rfl, h⟩) hs hs'
-
-/-- **Two rooted topologies on the same `n` tips are joined by at most `(n - 1)(n - 2)` nearest
-neighbour interchanges.** -/
-theorem nni_diameter {T T' : TreeTopology ι} (h : T.tips = T'.tips) :
-    Within NNI ((T.tips.card - 1) * (T.tips.card - 2)) T T' := by
-  obtain ⟨s, hs, rfl⟩ := exists_shape T
-  obtain ⟨s', hs', rfl⟩ := exists_shape T'
-  rw [tips_ofShape, tips_ofShape] at h
-  rw [tips_ofShape]
-  have key := Shape.sWithin_of_tips_eq (M := Shape.RotStep) (fun y t _ _ h => Shape.rot_subst y t h)
-    (fun n => 2 * (n - 2)) (fun n => (n - 1) * (n - 2))
-    (fun hs hp hy => Shape.sWithin_rot_move hs hp hy)
-    (fun n hn => by
-      obtain ⟨m, rfl⟩ : ∃ m, n = m + 3 := ⟨n - 3, by omega⟩
-      show (m + 3 - 1 - 1) * (m + 3 - 1 - 2) + 2 * (m + 3 - 2) ≤ (m + 3 - 1) * (m + 3 - 2)
-      rw [show m + 3 - 1 - 1 = m + 1 by omega, show m + 3 - 1 - 2 = m by omega,
-        show m + 3 - 1 = m + 2 by omega, show m + 3 - 2 = m + 1 by omega]
-      exact le_of_eq (by ring))
-    _ hs hs' h rfl
-  exact key.toTopology (fun hs h => ⟨(Shape.wellFormed_iff_of_rot h).1 hs, _, hs, _, _, rfl, rfl, h⟩)
-    hs hs'
 
 end PhyloLean
