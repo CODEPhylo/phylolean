@@ -24,13 +24,11 @@ the probability of no marked sample; the marked samples are a sampling process w
 and nothing otherwise.
 
 This file proves the analytic half: the closed form solves the `r`-general equation with the right
-initial value (`hasDerivAt_sampleCountPgf`, `sampleCountPgf_zero`). For `r = 1` the forward
-process gives `E[z^N]` = this closed form (`bdsPgf_eq_bdsP0` in `BirthDeath/Forward/SampleCount`).
-For `r = 0` the same argument needs a forward process without removal (sampled ancestors), which
-is not yet formalised: its first step at a sampling event is "a sampled ancestor, then the process
-continues from the same height", so its law is a fixed point in which a sampling event returns an
-outcome with one more sample and the continuing lineage's outcome, and the first-step equation of
-`E[z^N]` is the integral form of the equation above.
+initial value (`hasDerivAt_sampleCountPgf`, `sampleCountPgf_zero`). The forward process with
+removal probability `r` (`BirthDeath/Forward/ProcessSA`, sampled ancestors for `r < 1`) gives
+`E[z^N]` = this closed form for every `r ∈ [0, 1]` (`bdsrPgf_eq_sampleCountPgf` in
+`BirthDeath/Forward/SampleCountSA`); for `r = 1` also `bdsPgf_eq_bdsP0` in
+`BirthDeath/Forward/SampleCount`.
 
 | Object | Meaning |
 |---|---|
