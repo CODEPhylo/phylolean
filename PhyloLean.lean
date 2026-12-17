@@ -12,6 +12,8 @@ import PhyloLean.BirthDeath.IidHeights
 import PhyloLean.BirthDeath.ParamKernel
 import PhyloLean.BirthDeath.Prior
 import PhyloLean.BirthDeath.RootAge
+import PhyloLean.BirthDeath.SampledAncestors
+import PhyloLean.BirthDeath.SampledAncestorsRootAge
 import PhyloLean.BirthDeath.Sampling
 import PhyloLean.BirthDeath.SamplingFunctions
 import PhyloLean.BirthDeath.SamplingKernel
@@ -38,6 +40,7 @@ import PhyloLean.Coalescent.ParamKernel
 import PhyloLean.Coalescent.PopulationCompletion
 import PhyloLean.Coalescent.PopulationDensity
 import PhyloLean.Coalescent.PopulationFunction
+import PhyloLean.Coalescent.PopulationRecursion
 import PhyloLean.Coalescent.PopulationTimeChange
 import PhyloLean.Coalescent.Prior
 import PhyloLean.Coalescent.RankHeights

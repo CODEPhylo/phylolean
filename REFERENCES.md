@@ -98,6 +98,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 | conditioned on the number of tips and the origin, node heights are iid with the node depth density, the ranked tree uniform | `bdPrior`, `bdDepth`, `bdPrior_ranked` | Thompson 1975; Yang and Rannala 1997; Gernhard 2008; Lambert and Stadler 2013 | Thompson for Yule; the form of the density follows Lambert and Stadler |
 | incomplete sampling at the present, probability `ρ` | `bdPrior` | Yang and Rannala 1997; Stadler 2009 | |
 | the birth–death–sampling model: `p₀`, `g` and the density of the tree with sampling through time | `bdsLaw_tree`, `bdsMeasure`, `hasDerivAt_bdsP0`, `hasDerivAt_bdsG` | Stadler 2010 | derived here from the forward process |
+| sampling with removal probability `r`, sampled ancestors: factor `ψ (1 - r)` per ancestor, `ψ (r + (1 - r) p₀) / p₁` per fossil tip; the zero-length-edge representation of sampled-ancestor trees | `saDens`, `SATree`, `saPrior`, `saRootPrior`, `fossilizedBirthDeath` | Stadler 2010; Gavryushkina, Welch, Stadler and Drummond 2014 | the density is stated from the literature, not derived from the forward process |
 
 ## Bibliography
 
@@ -121,6 +122,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 - Felsenstein, J. (1981). Evolutionary trees from DNA sequences: a maximum likelihood approach. *Journal of Molecular Evolution* 17, 368–376.
 - Gavryushkin, A. and Drummond, A. J. (2016). The space of ultrametric phylogenetic trees. *Journal of Theoretical Biology* 403, 197–208.
 - Gavryushkin, A., Whidden, C. and Matsen, F. A. (2018). The combinatorics of discrete time-trees: theory and open problems. *Journal of Mathematical Biology* 76, 1101–1121.
+- Gavryushkina, A., Welch, D., Stadler, T. and Drummond, A. J. (2014). Bayesian inference of sampled ancestor trees for epidemiology and fossil calibration. *PLoS Computational Biology* 10(12), e1003919.
 - Geman, S. and Geman, D. (1984). Stochastic relaxation, Gibbs distributions, and the Bayesian restoration of images. *IEEE Transactions on Pattern Analysis and Machine Intelligence* 6, 721–741.
 - Gernhard, T. (2008). The conditioned reconstructed process. *Journal of Theoretical Biology* 253, 769–778.
 - Griffiths, R. C. and Tavaré, S. (1994). Sampling theory for neutral alleles in a varying environment. *Philosophical Transactions of the Royal Society B* 344, 403–410.
