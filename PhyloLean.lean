@@ -8,10 +8,12 @@ import PhyloLean.BirthDeath.Forward.Orient
 import PhyloLean.BirthDeath.Forward.Planar
 import PhyloLean.BirthDeath.Forward.Process
 import PhyloLean.BirthDeath.Forward.Root
+import PhyloLean.BirthDeath.Forward.SampleCount
 import PhyloLean.BirthDeath.IidHeights
 import PhyloLean.BirthDeath.ParamKernel
 import PhyloLean.BirthDeath.Prior
 import PhyloLean.BirthDeath.RootAge
+import PhyloLean.BirthDeath.SampleCountPgf
 import PhyloLean.BirthDeath.SampledAncestors
 import PhyloLean.BirthDeath.SampledAncestorsRootAge
 import PhyloLean.BirthDeath.Sampling

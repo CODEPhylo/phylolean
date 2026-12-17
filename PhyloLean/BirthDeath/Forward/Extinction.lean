@@ -24,6 +24,7 @@ so **`p = bdsP0`**: the closed form is the probability of the forward process.
 | `bdsExt_eq` | the integral equation of the first step |
 | `bdsP0_eq_integral` | the closed form satisfies it |
 | `eq_zero_of_abs_le_integral` | a bounded `d` with `|d h| ≤ K ∫₀ʰ |d|` is zero |
+| `eq_bdsP0_of_eq_integral` | a measurable solution with values in `[0, 1]` of the equation is `bdsP0` |
 | `bdsExt_eq_bdsP0` | **the probability of no sampled descendant is `bdsP0`** |
 -/
 
@@ -320,22 +321,27 @@ theorem measurable_kernel_mul {r h : ℝ} {f : ℝ → ℝ} (hf : Measurable f) 
     Measurable fun y => r * exp (-(r * (h - y))) * f y :=
   (measurable_const.mul (by fun_prop : Measurable fun y => exp (-(r * (h - y))))).mul hf
 
-/-- **The probability that a lineage at height `h` has no sampled descendant is Stadler's
-`p₀ h`.** -/
-theorem bdsExt_eq_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) {H : ℝ} (hH : 0 ≤ H) :
-    bdsExt hp H = bdsP0 lam mu psi rho H := by
+include hp in
+/-- **Uniqueness for the first-step equation of `p₀`**: a measurable `p` with values in `[0, 1]`
+that satisfies `p h = (1 - ρ) e^{-r h} + ∫₀ʰ r e^{-r (h - y)} (λ/r p(y)² + μ/r) dy` for `h ≥ 0` is
+Stadler's `p₀`. -/
+theorem eq_bdsP0_of_eq_integral (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
+    (hc2 : -1 < bdsC2 lam mu psi rho) {p : ℝ → ℝ} (hpm : Measurable p) (hp0 : ∀ y, 0 ≤ p y)
+    (hp1 : ∀ y, p y ≤ 1)
+    (hpeq : ∀ h, 0 ≤ h → p h = (1 - rho) * exp (-(bdsRate lam mu psi * h)) +
+      ∫ y in (0 : ℝ)..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
+        extRhs lam mu psi (p y))
+    {H : ℝ} (hH : 0 ≤ H) : p H = bdsP0 lam mu psi rho H := by
   set r := bdsRate lam mu psi with hr_def
   have hr := hp.rate_pos
   set P := bdsP0 lam mu psi rho
-  set p := bdsExt hp
   obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn
     ((continuousOn_bdsP0 hp hl hc1 hc2).mono (fun y (hy : y ∈ Icc 0 H) => hy.1))
   have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM 0 ⟨le_rfl, hH⟩)
   set d := fun y => p y - P y
-  have hdm : Measurable d := (measurable_bdsExt hp).sub measurable_bdsP0
+  have hdm : Measurable d := hpm.sub measurable_bdsP0
   have hdC : ∀ y ∈ Icc 0 H, |d y| ≤ 1 + M := fun y hy => by
-    have h1 := bdsExt_nonneg hp y; have h2 := bdsExt_le_one hp y
+    have h1 := hp0 y; have h2 := hp1 y
     have h3 := hM y hy; rw [Real.norm_eq_abs] at h3
     calc |d y| ≤ |p y| + |P y| := abs_sub _ _
       _ ≤ 1 + M := by rw [abs_of_nonneg h1]; linarith
@@ -347,14 +353,14 @@ theorem bdsExt_eq_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
     have hi1 : IntervalIntegrable (fun y => r * exp (-(r * (h - y))) * extRhs lam mu psi (p y))
         volume 0 h := by
       refine intervalIntegrable_of_bound (C := r * extRhs lam mu psi 1)
-        (measurable_kernel_mul (measurable_extRhs_comp (measurable_bdsExt hp))) hh.1 fun y hy => ?_
+        (measurable_kernel_mul (measurable_extRhs_comp hpm)) hh.1 fun y hy => ?_
       have he : exp (-(r * (h - y))) ≤ 1 := exp_le_one_iff.2 (by nlinarith [hy.2])
       have h0 := extRhs_nonneg hp (p := p y)
       have hle : extRhs lam mu psi (p y) ≤ extRhs lam mu psi 1 := by
         unfold extRhs
         gcongr <;> first
-          | exact bdsExt_le_one hp y
-          | exact bdsExt_nonneg hp y
+          | exact hp1 y
+          | exact hp0 y
       rw [abs_of_nonneg (by positivity)]
       calc r * exp (-(r * (h - y))) * extRhs lam mu psi (p y) ≤ r * 1 * extRhs lam mu psi 1 := by
             gcongr
@@ -367,8 +373,8 @@ theorem bdsExt_eq_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
       exact (continuousOn_const.mul (by fun_prop)).mul
         ((continuousOn_const.mul (hPc.pow 2)).add continuousOn_const)
     have hdh : d h = ∫ y in (0 : ℝ)..h, lam * exp (-(r * (h - y))) * (p y + P y) * d y := by
-      show bdsExt hp h - bdsP0 lam mu psi rho h = _
-      rw [bdsExt_eq hp hh.1, bdsP0_eq_integral hp hl hc1 hc2 hh.1, ← hr_def, add_sub_add_left_eq_sub,
+      show p h - bdsP0 lam mu psi rho h = _
+      rw [hpeq h hh.1, bdsP0_eq_integral hp hl hc1 hc2 hh.1, ← hr_def, add_sub_add_left_eq_sub,
         ← intervalIntegral.integral_sub hi1 hi2]
       refine intervalIntegral.integral_congr fun y _ => ?_
       simp only [extRhs, ← hr_def, d]
@@ -383,7 +389,7 @@ theorem bdsExt_eq_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
         have h3 := hM y (hsub y hy); rw [Real.norm_eq_abs] at h3
         calc |p y + P y| ≤ |p y| + |P y| := abs_add_le _ _
           _ ≤ 1 + M := by
-            rw [abs_of_nonneg (bdsExt_nonneg hp y)]; linarith [bdsExt_le_one hp y]
+            rw [abs_of_nonneg (hp0 y)]; linarith [hp1 y]
       rw [abs_mul, abs_mul, abs_mul, abs_of_pos hl, abs_of_pos (exp_pos _)]
       calc lam * exp (-(r * (h - y))) * |p y + P y| * |d y| ≤ lam * 1 * (1 + M) * |d y| := by
             gcongr
@@ -394,7 +400,7 @@ theorem bdsExt_eq_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
     refine intervalIntegral.integral_mono_on hh.1 ?_ ?_ hpt
     · refine (intervalIntegrable_of_bound (C := lam * (1 + M) * (1 + M))
         (((measurable_const.mul (by fun_prop : Measurable fun y => exp (-(r * (h - y))))).mul
-          ((measurable_bdsExt hp).add measurable_bdsP0)).mul hdm) hh.1 fun y hy => ?_).abs
+          (hpm.add measurable_bdsP0)).mul hdm) hh.1 fun y hy => ?_).abs
       exact (hpt y hy).trans (mul_le_mul_of_nonneg_left (hdC y (hsub y hy))
         (by have := hl.le; positivity))
     · exact (intervalIntegrable_of_bound hdm.abs hh.1 fun y hy => by
@@ -402,5 +408,13 @@ theorem bdsExt_eq_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
   have := eq_zero_of_abs_le_integral (fun h hh => intervalIntegrable_of_bound hdm hh.1
     fun y hy => hdC y ⟨hy.1, hy.2.trans hh.2⟩) (by have := hl.le; positivity) hdC key H ⟨hH, le_rfl⟩
   exact sub_eq_zero.1 this
+
+/-- **The probability that a lineage at height `h` has no sampled descendant is Stadler's
+`p₀ h`.** -/
+theorem bdsExt_eq_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
+    (hc2 : -1 < bdsC2 lam mu psi rho) {H : ℝ} (hH : 0 ≤ H) :
+    bdsExt hp H = bdsP0 lam mu psi rho H :=
+  eq_bdsP0_of_eq_integral hp hl hc1 hc2 (measurable_bdsExt hp) (bdsExt_nonneg hp) (bdsExt_le_one hp)
+    (fun _ hh => bdsExt_eq hp hh) hH
 
 end PhyloLean
