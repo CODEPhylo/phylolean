@@ -1,0 +1,160 @@
+# References
+
+Where the classical results proved in this library were first stated or proved. Each row names
+the Lean statement and the original source; a later source is added where it gives the form proved
+here (for instance with dated tips, or on general state spaces). Results with no row here are not
+classical, or are the formal scaffolding (measurability, reference measures, kernels in the
+parameters) that the literature leaves implicit.
+
+The proofs here are not transcriptions of the originals. Where the statement differs from the
+source (a more general time change, sampling times, a measure-theoretic setting), the note says so.
+
+## Combinatorics of trees
+
+| Result | Lean | Source | Note |
+|---|---|---|---|
+| `(2n - 3)!!` rooted binary topologies on `n` labelled tips | `TreeTopology.card_topologiesOn` | Schröder 1870; Cavalli-Sforza and Edwards 1967; Felsenstein 1978 | proved by grafting a new tip beside one of the `2n - 1` clusters, the usual induction |
+| `n!(n - 1)!/2^(n - 1)` ranked trees (labelled histories) on `n` tips | `TimeTree/Ranked` | Edwards 1970; Harding 1971 | |
+| each ranked tree has `2^(n - 1)` orientations; `n!(n - 1)!` oriented ranked trees | `TimeTree/OrientedCount` | Harding 1971 | |
+| a rooted tree is its set of clusters, a laminar family (hierarchy) with `2n - 1` members | `TreeTopology/Basic`, `Coalescent/Laminar` | Buneman 1971; Semple and Steel 2003 | |
+| a time-tree is determined by its matrix of coalescence heights, an ultrametric | `TimeTree/Basic`, `PointProcess.cppGen` | Johnson 1967; Semple and Steel 2003 | ultrametrics and hierarchies |
+| the Robinson–Foulds distance is a metric | `rf_self`, `rf_comm`, `rf_eq_zero_iff`, `rf_triangle` | Robinson and Foulds 1981 | rooted (cluster) version |
+| NNI connects all topologies on the same tips | `TreeTopology/NNI` | Robinson 1971; Li, Tromp and Zhang 1996 | Robinson's result is for unrooted trees; the rooted moves here are rotations and swaps |
+| SPR moves and the distances they induce | `TreeTopology/SPR` | Allen and Steel 2001; Bordewich and Semple 2005 | |
+
+## Markov chains and Monte Carlo
+
+| Result | Lean | Source | Note |
+|---|---|---|---|
+| the Metropolis–Hastings kernel is reversible with respect to its target | `isReversible_mhKernel` | Metropolis et al. 1953; Hastings 1970; Tierney 1998 | Tierney gives the general state space form proved here |
+| a proposal in detailed balance with the target (Gibbs, heat bath) is always accepted | `mhMove_eq_of_detailedBalance` | Geman and Geman 1984; Chib and Greenberg 1995 | |
+| mixtures and cycles of kernels that leave `π` invariant leave it invariant; mixtures of reversible kernels are reversible | `isReversible_mixKernel`, `invariant_mixKernel`, `invariant_comp` | Tierney 1994 | |
+| a proposal reversible with respect to the prior, accepted with the likelihood ratio, is reversible with respect to the posterior | `isReversible_lrKernel`, `isReversible_lrKernel_posterior` | Tierney 1998; Cotter et al. 2013 | |
+| reversibility makes the transition operator self-adjoint in `L²(π)` | `integral_mul_kernelOp_comm` | Kelly 1979 | standard |
+| Dirichlet form identity; a Poincaré inequality gives `L²` contraction and a mixing time from a warm start | `dirichletForm_eq`, `l2_contraction`, `tv_law`, `mixing_time_law` | Diaconis and Stroock 1991; Lovász and Simonovits 1993; Levin, Peres and Wilmer 2017 | textbook form; the warm start bound in terms of the density `M` |
+| memorylessness of exponential clocks; the first of several independent clocks | `Probability/Clocks`, `Probability/FirstRing` | Norris 1997 | standard |
+
+## Substitution models and the likelihood
+
+| Result | Lean | Source | Note |
+|---|---|---|---|
+| a rate matrix generates a stochastic semigroup `exp(tQ)`, and every such semigroup arises so | `transition_mem_rowStochastic`, `isRateMatrix_iff` | Norris 1997 | finite state spaces |
+| detailed balance gives a stationary distribution; stationarity and reversibility read off `P t` | `stationary_of_detailedBalance`, `Substitution/Stationary` | Kelly 1979 | |
+| Jukes–Cantor model and its transition probabilities | `jukesCantor`, `transition_jukesCantor` | Jukes and Cantor 1969 | on any number of states |
+| Kimura's two-parameter model | `k80` | Kimura 1980 | |
+| equal-input model (F81) and its transition probabilities | `f81`, `transition_f81` | Felsenstein 1981 | |
+| HKY model | `hky` | Hasegawa, Kishino and Yano 1985 | |
+| Tamura–Nei model | `tn93` | Tamura and Nei 1993 | |
+| general time-reversible model | `gtr` | Lanave et al. 1984; Tavaré 1986 | |
+| the likelihood is the sum over labellings of the interior vertices, computed by pruning; it is the law of the tip states under the substitution process on the tree | `partialLik_eq_sum`, `likelihood_eq_sum`, `chainPMF_map_leafState` | Felsenstein 1973; Felsenstein 1981 | |
+| the pulley principle: under reversibility the likelihood does not depend on the position of the root | `pulley`, `blLik_eq_of_reroot`, `likelihood_eq_of_reroot` | Felsenstein 1981 | |
+| a molecular clock makes the root identifiable | `clockCherry_lik_strictAnti` | Felsenstein 1981; Huelsenbeck, Bollback and Levine 2002 | the statement here (F81, two dated tips) is a particular case |
+| gamma-distributed rates across sites, discretised into `K` equal-probability classes with their means as rates | `Substitution/DiscreteGamma` | Yang 1994 | |
+| a proportion of invariant sites combined with gamma rates | `IsRateMixture.withInvariant` | Gu, Fu and Li 1995 | |
+
+## The coalescent
+
+| Result | Lean | Source | Note |
+|---|---|---|---|
+| the coalescent: each pair of lineages merges at rate `1/N` | `Coalescent/Prior`, `treePrior` | Kingman 1982a; Kingman 1982b | |
+| sampling consistency: removing a lineage leaves the coalescent of the rest | `Coalescent/SamplingConsistency` | Kingman 1982a | |
+| every history has probability `∏ 1/C(n - j, 2)`; the coalescent is uniform on ranked trees | `Coalescent/HistoryLaw`, `Coalescent/RankedLaw` | Kingman 1982a; Tavaré 1984 | |
+| the density of the coalescent, `∏ (1/θ) exp(-C(k, 2) Δt / θ)` | `Coalescent/Density`, `Coalescent/DensityTree`, `stepDens_eq_lineages` | Kingman 1982a; Tavaré 1984 | |
+| the coalescent with dated tips and its density | `treePrior`, `treePrior_eq_withDensity` | Rodrigo and Felsenstein 1999; Drummond et al. 2002 | |
+| a varying population size as a time change `Λ = ∫ 1/N`, and the density `Λ'(σ) exp(-…)` | `Coalescent/VaryingDensity`, `treePrior_eq_withDensity_var` | Kingman 1982b; Slatkin and Hudson 1991; Griffiths and Tavaré 1994 | |
+| the conditional coalescent rearrangement: prune a subtree and reattach it to the rest of the genealogy by the coalescent | `reattach` (`Coalescent/Genealogy`) | Beerli and Felsenstein 1999 | accepting its proposals by the likelihood ratio alone relies on the move being reversible with respect to the coalescent; that heat-bath invariance and reversibility (`CoalescentSPR`) are used there without a general statement, and are stated and proved here for dated tips and any population size history. Its precursor, Kuhner, Yamato and Felsenstein 1995, redraws by a conditional coalescent only a local neighbourhood (a node, its parent and their three children, kept within the parent's ancestor), not a pruned subtree reattached anywhere |
+
+## Coalescent point processes
+
+| Result | Lean | Source | Note |
+|---|---|---|---|
+| the coalescent point process: tips meet at the largest of the depths between them | `PointProcess.cppGen` | Popovic 2004; Aldous and Popovic 2005; Lambert 2010 | |
+| with iid depths the ranked tree of the ordered process is uniform, and the node depths are iid with the depth density | `cppLaw_ranked`, `cppLaw_ranked_rankHeights` | Aldous and Popovic 2005; Lambert and Stadler 2013 | |
+| relabelled uniformly, its ranked tree has the coalescent's law, uniform on ranked trees | `cppLabelled_ranked` | Aldous 2001; Lambert and Stadler 2013 | |
+
+## Multispecies coalescent
+
+| Result | Lean | Source | Note |
+|---|---|---|---|
+| the coalescent within a branch, stopped at its top | `MultiSpecies/Stopped`, `lintegral_coalUntil_eq` | Tavaré 1984; Takahata 1989 | |
+| the multispecies coalescent, with branch-specific population sizes and several loci | `msc`, `mscLoci` | Pamilo and Nei 1988; Rannala and Yang 2003 | |
+| three species, one gene each: the gene tree matches the species tree with probability `1 - (2/3) e^{-t}` | `msc_threeSpecies` | Hudson 1983; Pamilo and Nei 1988 | here for any population sizes outside the internal branch |
+
+## Birth–death processes
+
+| Result | Lean | Source | Note |
+|---|---|---|---|
+| the Yule process | `yulePrior` | Yule 1925 | |
+| the reconstructed process of a birth–death process | `BirthDeath/Forward` | Nee, May and Harvey 1994 | |
+| the linear birth–death process does not explode | `bdsTrunc_deficit` | Harris 1963 | |
+| the probability of no sampled descendant, `p₀` | `bdsExt_eq_bdsP0` | Kendall 1948; Stadler 2010 | Kendall for the birth–death process, Stadler with sampling through time |
+| conditioned on the number of tips and the origin, node heights are iid with the node depth density, the ranked tree uniform | `bdPrior`, `bdDepth`, `bdPrior_ranked` | Thompson 1975; Yang and Rannala 1997; Gernhard 2008; Lambert and Stadler 2013 | Thompson for Yule; the form of the density follows Lambert and Stadler |
+| incomplete sampling at the present, probability `ρ` | `bdPrior` | Yang and Rannala 1997; Stadler 2009 | |
+| the birth–death–sampling model: `p₀`, `g` and the density of the tree with sampling through time | `bdsLaw_tree`, `bdsMeasure`, `hasDerivAt_bdsP0`, `hasDerivAt_bdsG` | Stadler 2010 | derived here from the forward process |
+
+## Bibliography
+
+- Aldous, D. J. (2001). Stochastic models and descriptive statistics for phylogenetic trees, from Yule to today. *Statistical Science* 16, 23–34.
+- Aldous, D. and Popovic, L. (2005). A critical branching process model for biodiversity. *Advances in Applied Probability* 37, 1094–1115.
+- Allen, B. L. and Steel, M. (2001). Subtree transfer operations and their induced metrics on evolutionary trees. *Annals of Combinatorics* 5, 1–15.
+- Beerli, P. and Felsenstein, J. (1999). Maximum-likelihood estimation of migration rates and effective population numbers in two populations using a coalescent approach. *Genetics* 152, 763–773.
+- Bordewich, M. and Semple, C. (2005). On the computational complexity of the rooted subtree prune and regraft distance. *Annals of Combinatorics* 8, 409–423.
+- Buneman, P. (1971). The recovery of trees from measures of dissimilarity. In *Mathematics in the Archaeological and Historical Sciences*, Edinburgh University Press, 387–395.
+- Cavalli-Sforza, L. L. and Edwards, A. W. F. (1967). Phylogenetic analysis: models and estimation procedures. *American Journal of Human Genetics* 19, 233–257.
+- Cavalli-Sforza, L. L. and Edwards, A. W. F. (1967). Phylogenetic analysis: models and estimation procedures. *Evolution* 21, 550–570.
+- Chib, S. and Greenberg, E. (1995). Understanding the Metropolis–Hastings algorithm. *The American Statistician* 49, 327–335.
+- Cotter, S. L., Roberts, G. O., Stuart, A. M. and White, D. (2013). MCMC methods for functions: modifying old algorithms to make them faster. *Statistical Science* 28, 424–446.
+- Diaconis, P. and Stroock, D. (1991). Geometric bounds for eigenvalues of Markov chains. *Annals of Applied Probability* 1, 36–61.
+- Drummond, A. J., Nicholls, G. K., Rodrigo, A. G. and Solomon, W. (2002). Estimating mutation parameters, population history and genealogy simultaneously from temporally spaced sequence data. *Genetics* 161, 1307–1320.
+- Edwards, A. W. F. (1970). Estimation of the branch points of a branching diffusion process. *Journal of the Royal Statistical Society B* 32, 155–164.
+- Felsenstein, J. (1973). Maximum likelihood and minimum-steps methods for estimating evolutionary trees from data on discrete characters. *Systematic Zoology* 22, 240–249.
+- Felsenstein, J. (1978). The number of evolutionary trees. *Systematic Zoology* 27, 27–33.
+- Felsenstein, J. (1981). Evolutionary trees from DNA sequences: a maximum likelihood approach. *Journal of Molecular Evolution* 17, 368–376.
+- Geman, S. and Geman, D. (1984). Stochastic relaxation, Gibbs distributions, and the Bayesian restoration of images. *IEEE Transactions on Pattern Analysis and Machine Intelligence* 6, 721–741.
+- Gernhard, T. (2008). The conditioned reconstructed process. *Journal of Theoretical Biology* 253, 769–778.
+- Griffiths, R. C. and Tavaré, S. (1994). Sampling theory for neutral alleles in a varying environment. *Philosophical Transactions of the Royal Society B* 344, 403–410.
+- Gu, X., Fu, Y.-X. and Li, W.-H. (1995). Maximum likelihood estimation of the heterogeneity of substitution rate among nucleotide sites. *Molecular Biology and Evolution* 12, 546–557.
+- Harding, E. F. (1971). The probabilities of rooted tree-shapes generated by random bifurcation. *Advances in Applied Probability* 3, 44–77.
+- Harris, T. E. (1963). *The Theory of Branching Processes*. Springer.
+- Hasegawa, M., Kishino, H. and Yano, T. (1985). Dating of the human–ape splitting by a molecular clock of mitochondrial DNA. *Journal of Molecular Evolution* 22, 160–174.
+- Hastings, W. K. (1970). Monte Carlo sampling methods using Markov chains and their applications. *Biometrika* 57, 97–109.
+- Hudson, R. R. (1983). Testing the constant-rate neutral allele model with protein sequence data. *Evolution* 37, 203–217.
+- Huelsenbeck, J. P., Bollback, J. P. and Levine, A. M. (2002). Inferring the root of a phylogenetic tree. *Systematic Biology* 51, 32–43.
+- Johnson, S. C. (1967). Hierarchical clustering schemes. *Psychometrika* 32, 241–254.
+- Jukes, T. H. and Cantor, C. R. (1969). Evolution of protein molecules. In Munro, H. N. (ed.), *Mammalian Protein Metabolism*, Academic Press, 21–132.
+- Kelly, F. P. (1979). *Reversibility and Stochastic Networks*. Wiley.
+- Kendall, D. G. (1948). On the generalized "birth-and-death" process. *Annals of Mathematical Statistics* 19, 1–15.
+- Kimura, M. (1980). A simple method for estimating evolutionary rates of base substitutions through comparative studies of nucleotide sequences. *Journal of Molecular Evolution* 16, 111–120.
+- Kingman, J. F. C. (1982a). The coalescent. *Stochastic Processes and their Applications* 13, 235–248.
+- Kingman, J. F. C. (1982b). On the genealogy of large populations. *Journal of Applied Probability* 19A, 27–43.
+- Kuhner, M. K., Yamato, J. and Felsenstein, J. (1995). Estimating effective population size and mutation rate from sequence data using Metropolis–Hastings sampling. *Genetics* 140, 1421–1430.
+- Lambert, A. (2010). The contour of splitting trees is a Lévy process. *Annals of Probability* 38, 348–395.
+- Lambert, A. and Stadler, T. (2013). Birth–death models and coalescent point processes: the shape and probability of reconstructed phylogenies. *Theoretical Population Biology* 90, 113–128.
+- Lanave, C., Preparata, G., Saccone, C. and Serio, G. (1984). A new method for calculating evolutionary substitution rates. *Journal of Molecular Evolution* 20, 86–93.
+- Levin, D. A., Peres, Y. and Wilmer, E. L. (2017). *Markov Chains and Mixing Times*, 2nd edition. American Mathematical Society.
+- Li, M., Tromp, J. and Zhang, L. (1996). On the nearest neighbour interchange distance between evolutionary trees. *Journal of Theoretical Biology* 182, 463–467.
+- Lovász, L. and Simonovits, M. (1993). Random walks in a convex body and an improved volume algorithm. *Random Structures and Algorithms* 4, 359–412.
+- Metropolis, N., Rosenbluth, A. W., Rosenbluth, M. N., Teller, A. H. and Teller, E. (1953). Equation of state calculations by fast computing machines. *Journal of Chemical Physics* 21, 1087–1092.
+- Nee, S., May, R. M. and Harvey, P. H. (1994). The reconstructed evolutionary process. *Philosophical Transactions of the Royal Society B* 344, 305–311.
+- Norris, J. R. (1997). *Markov Chains*. Cambridge University Press.
+- Pamilo, P. and Nei, M. (1988). Relationships between gene trees and species trees. *Molecular Biology and Evolution* 5, 568–583.
+- Popovic, L. (2004). Asymptotic genealogy of a critical branching process. *Annals of Applied Probability* 14, 2120–2148.
+- Rannala, B. and Yang, Z. (2003). Bayes estimation of species divergence times and ancestral population sizes using DNA sequences from multiple loci. *Genetics* 164, 1645–1656.
+- Robinson, D. F. (1971). Comparison of labeled trees with valency three. *Journal of Combinatorial Theory B* 11, 105–119.
+- Robinson, D. F. and Foulds, L. R. (1981). Comparison of phylogenetic trees. *Mathematical Biosciences* 53, 131–147.
+- Rodrigo, A. G. and Felsenstein, J. (1999). Coalescent approaches to HIV population genetics. In Crandall, K. A. (ed.), *The Evolution of HIV*, Johns Hopkins University Press, 233–272.
+- Schröder, E. (1870). Vier combinatorische Probleme. *Zeitschrift für Mathematik und Physik* 15, 361–376.
+- Semple, C. and Steel, M. (2003). *Phylogenetics*. Oxford University Press.
+- Slatkin, M. and Hudson, R. R. (1991). Pairwise comparisons of mitochondrial DNA sequences in stable and exponentially growing populations. *Genetics* 129, 555–562.
+- Stadler, T. (2009). On incomplete sampling under birth–death models and connections to the sampling-based coalescent. *Journal of Theoretical Biology* 261, 58–66.
+- Stadler, T. (2010). Sampling-through-time in birth–death trees. *Journal of Theoretical Biology* 267, 396–404.
+- Takahata, N. (1989). Gene genealogy in three related populations: consistency probability between gene and population trees. *Genetics* 122, 957–966.
+- Tamura, K. and Nei, M. (1993). Estimation of the number of nucleotide substitutions in the control region of mitochondrial DNA in humans and chimpanzees. *Molecular Biology and Evolution* 10, 512–526.
+- Tavaré, S. (1984). Line-of-descent and genealogical processes, and their applications in population genetics models. *Theoretical Population Biology* 26, 119–164.
+- Tavaré, S. (1986). Some probabilistic and statistical problems in the analysis of DNA sequences. *Lectures on Mathematics in the Life Sciences* 17, 57–86.
+- Thompson, E. A. (1975). *Human Evolutionary Trees*. Cambridge University Press.
+- Tierney, L. (1994). Markov chains for exploring posterior distributions. *Annals of Statistics* 22, 1701–1728.
+- Tierney, L. (1998). A note on Metropolis–Hastings kernels for general state spaces. *Annals of Applied Probability* 8, 1–9.
+- Yang, Z. (1994). Maximum likelihood phylogenetic estimation from DNA sequences with variable rates over sites: approximate methods. *Journal of Molecular Evolution* 39, 306–314.
+- Yang, Z. and Rannala, B. (1997). Bayesian phylogenetic inference using DNA sequences: a Markov chain Monte Carlo method. *Molecular Biology and Evolution* 14, 717–724.
+- Yule, G. U. (1925). A mathematical theory of evolution, based on the conclusions of Dr. J. C. Willis, F.R.S. *Philosophical Transactions of the Royal Society B* 213, 21–87.

@@ -1,0 +1,123 @@
+import PhyloLean.Exec.Tree
+
+/-!
+# Reference log-densities, as programs
+
+Tree-prior log-densities and Felsenstein's log-likelihood on `HTree α ι`, written with the core
+library only and generic in the numbers `α`, so that they run over `Float` and are proved over `ℝ`
+(`Exec/DensityCorrect.lean`) to be the logarithms of the densities that the PhyloSpec bindings use.
+They are reference values for engine tests (`lake exe phylospec-ref`).
+
+The tree priors read the node heights in increasing order (`sortedHeights`), as the library's
+densities read the heights in order of rank.
+
+| Program | Log of |
+|---|---|
+| `logYule b t` | `yuleTaxaDens b`, PhyloSpec's `Yule(birthRate, taxa)`: `n!/R · e^{-b x_top} · ∏ b e^{-b x_j}` |
+| `logCoalescent θ t` | `treeDens θ 0 0`, PhyloSpec's `Coalescent(populationSize, taxa)` with the tips at the present |
+| `logBDRoot b d ρ t` | the density of the heights below the root in `bdRootPrior b d ρ R`, `R` the root height: PhyloSpec's `BirthDeath(…, rootAge = R)` |
+| `logLik P π y t` | Felsenstein's likelihood at one site with transition probabilities `P` |
+| `f81P μ π` | the transition probabilities of the equal-input (F81) rate matrix `μ (Π - I)` |
+-/
+
+namespace PhyloLean
+
+/-- What the programs need of the numbers beyond the arithmetic of the core library. -/
+class ExpLog (α : Type) where
+  /-- The exponential. -/
+  exp : α → α
+  /-- The natural logarithm. -/
+  log : α → α
+  /-- A natural number as a number. -/
+  ofNat : Nat → α
+  /-- `≤`, as a test. -/
+  ble : α → α → Bool
+  /-- `=`, as a test. -/
+  beq : α → α → Bool
+
+instance : ExpLog Float where
+  exp := Float.exp
+  log := Float.log
+  ofNat := Nat.toFloat
+  ble a b := a ≤ b
+  beq a b := a == b
+
+namespace HTree
+
+open ExpLog
+
+variable {α ι : Type} [Add α] [Sub α] [Mul α] [Div α] [Neg α] [OfNat α 0] [OfNat α 1] [ExpLog α]
+
+/-- The heights of the interior nodes, root first. -/
+def nodeHeights : HTree α ι → List α
+  | leaf _ _ => []
+  | node h l r => h :: (nodeHeights l ++ nodeHeights r)
+
+/-- The heights of the interior nodes in increasing order. -/
+def sortedHeights (t : HTree α ι) : List α := (nodeHeights t).mergeSort ble
+
+/-- A sum over a list. -/
+def sumL (xs : List α) : α := xs.foldr (· + ·) 0
+
+/-- `log k!`. -/
+def logFact (k : Nat) : α := sumL ((List.range k).map fun i => log (ofNat (i + 1)))
+
+/-- **`log` of PhyloSpec's `Yule(birthRate, taxa)`**: `(n - 1) log 2 - log (n - 1)! - b x_top +
+∑_j (log b - b x_j)`, the constant `n!/R = 2^{n-1}/(n-1)!`. -/
+def logYule (b : α) (t : HTree α ι) : α :=
+  let x := sortedHeights t
+  ofNat (leafCount t - 1) * log (ofNat 2) - logFact (leafCount t - 1) - b * x.getLastD 0
+    + sumL (x.map fun h => log b - b * h)
+
+/-- The log-density of the coalescence heights `x` from `x.length + 1` lineages present from `τ`. -/
+def contLog (θ : α) : α → List α → α
+  | _, [] => 0
+  | τ, x :: xs => (-log θ + -(ofNat ((xs.length + 2) * (xs.length + 1) / 2) * (x - τ)) / θ) + contLog θ x xs
+
+/-- **`log` of PhyloSpec's `Coalescent(populationSize = θ, taxa)`** with the tips at the present:
+`∑_j (-log θ - C(k_j, 2) (x_j - x_{j-1}) / θ)`, `k_j` the lineages below the `j`-th coalescence. -/
+def logCoalescent (θ : α) (t : HTree α ι) : α := contLog θ 0 (sortedHeights t)
+
+/-- `1 + ρ b ∫₀ᵗ e^{(b - d) s} ds`. -/
+def bdFx (b d ρ t : α) : α :=
+  if beq b d then 1 + ρ * b * t else 1 + ρ * b * ((exp ((b - d) * t) - 1) / (b - d))
+
+/-- **`log` of the density of the heights below the root under PhyloSpec's `BirthDeath(birthRate,
+deathRate, samplingProbability, rootAge)`**, the root age the root height `R`:
+`log ((n - 2)!/R_n) + ∑_{j below the root} log (F'(y_j) / F(y_j)² / (1 - 1/F(R)))`, `R_n` the number of
+ranked trees. -/
+def logBDRoot (b d ρ : α) (t : HTree α ι) : α :=
+  let n := leafCount t
+  let R := height t
+  let y := (sortedHeights t).dropLast
+  logFact (n - 2) + ofNat (n - 1) * log (ofNat 2) - logFact n - logFact (n - 1)
+    + sumL (y.map fun h => log (ρ * b * exp ((b - d) * h)) - (log (bdFx b d ρ h) + log (bdFx b d ρ h))
+        - log (1 - 1 / bdFx b d ρ R))
+
+/-- A sum over `Fin k`. -/
+def sumFin (k : Nat) (f : Fin k → α) : α := sumL ((List.finRange k).map f)
+
+/-- **Felsenstein's pruning**: the partial likelihood of the tips below `t` given the state at the
+root of `t`, `P u a b` the probability of `b` after time `u` from `a`, `y i` the tip likelihoods. -/
+def partialLik {k : Nat} (P : α → Fin k → Fin k → α) (y : ι → Fin k → α) :
+    HTree α ι → Fin k → α
+  | leaf i _ => y i
+  | node h l r =>
+    let vl := Array.ofFn (partialLik P y l)
+    let vr := Array.ofFn (partialLik P y r)
+    fun a => sumFin k (fun b => P (h - height l) a b * vl[b.1]'(by simp [vl])) *
+      sumFin k (fun b => P (h - height r) a b * vr[b.1]'(by simp [vr]))
+
+/-- Felsenstein's likelihood at one site, `π` the frequencies at the root. -/
+def lik {k : Nat} (P : α → Fin k → Fin k → α) (π : Fin k → α) (y : ι → Fin k → α)
+    (t : HTree α ι) : α :=
+  sumFin k fun a => π a * partialLik P y t a
+
+/-- The transition probabilities of the equal-input rate matrix `μ (Π - I)`:
+`e^{-μu} [a = b] + (1 - e^{-μu}) π b`. -/
+def f81P {k : Nat} (μ : α) (π : Fin k → α) (u : α) (a b : Fin k) : α :=
+  exp (-(μ * u)) * (if a = b then 1 else 0) + (1 - exp (-(μ * u))) * π b
+
+end HTree
+
+end PhyloLean

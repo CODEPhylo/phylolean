@@ -1,0 +1,47 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+
+      # elan, the Mathlib cache, and `lake build` of the library
+      - uses: leanprover/lean-action@v1
+        with:
+          test: false
+
+      - name: No sorry, no axioms beyond propext, Classical.choice, Quot.sound
+        run: lake env lean scripts/CheckAxioms.lean
+
+      - name: Build the executables
+        run: lake build heatbath phylospec-ref phylospec-map
+
+      - name: Heat-bath self-test
+        run: lake exe heatbath --self-test 2000 1
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Reference densities agree with an independent recomputation
+        run: |
+          pip install --quiet numpy scipy
+          lake exe phylospec-ref > ref.json
+          python3 scripts/check-phylospec-ref.py ref.json
+
+      # PhyloSpec's library changes on its own schedule: report drift without failing the build
+      - name: PhyloSpec mapping against PhyloSpec main
+        continue-on-error: true
+        run: |
+          git clone --depth 1 https://github.com/CODEPhylo/phylospec.git /tmp/phylospec
+          lake exe phylospec-map
+          python3 scripts/check-phylospec-map.py phylolean-map.json \
+            /tmp/phylospec/core/java/src/main/resources/phylospec-core-component-library.json

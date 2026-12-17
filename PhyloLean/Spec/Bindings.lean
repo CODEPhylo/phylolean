@@ -1,0 +1,348 @@
+import PhyloLean.Spec.Distribution
+import PhyloLean.Spec.Attr
+import PhyloLean.Coalescent.ParamKernel
+import PhyloLean.BirthDeath.ParamKernel
+import PhyloLean.BirthDeath.YuleTaxa
+import PhyloLean.BirthDeath.SamplingRootAge
+import PhyloLean.Substitution.ParamLik
+
+/-!
+# The PhyloSpec distributions that phylolean already has
+
+Each binding is a `PSDistribution` whose arguments have PhyloSpec's names and types (or stricter
+ones where the JSON type allows values at which there is no probability law), and whose law is the
+phylolean prior or likelihood it names.
+
+| PhyloSpec | Binding | Law |
+|---|---|---|
+| `Coalescent(populationSize: PositiveReal, taxa)` | `coalescent s` | `treePrior (constRate θ) s 0` (`coalescent_law`) |
+| `PhyloCTMC(tree, qMatrix)` | `phyloCTMC` | the alignment `x` has probability `seqLik Q π x t` (`phyloCTMC_law_singleton`) |
+| `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, origin-conditioned | `birthDeathOrigin` | `bdPrior b d ρ T` (`birthDeathOrigin_law`) |
+| `BirthDeath(diversificationRate, turnover, ...)` | `birthDeathDivTurnover` | `birthDeathOrigin` at `b = r / (1 - ε)`, `d = ε b` (`birthDeathDivTurnover_eq`) |
+| `BirthDeath(birthRate, deathRate, samplingProbability, taxa, rootAge)` | `birthDeathRootAge` | `bdRootPrior b d ρ R` (`birthDeathRootAge_apply`) |
+| `BirthDeath(diversificationRate, turnover, samplingProbability, rootAge, taxa)` | `birthDeathRootAgeDivTurnover` | `birthDeathRootAge` at `ofDivTurnover` |
+| `Yule(birthRate, rootAge, taxa)` | `yuleRootAge` | `yuleRootPrior b R` (`yuleRootAge_apply`) |
+| `FossilizedBirthDeath(speciationRate, extinctionRate, serialSamplingRate, samplingProbability, rootAge, taxa)` | `fossilizedBirthDeathRootAge a` | `bdsRootPrior λ μ ψ ρ a R` (`fossilizedBirthDeathRootAge_apply`), sampled ancestors aside |
+| `Yule(birthRate, taxa)` | `yule hn` | `yuleTaxaPrior b` (`yule_law`), density `n! / R · e^{-b R} · ∏_j b e^{-b x_j}` |
+
+**Origin and root age.** `birthDeathOrigin` is conditioned on the time of origin `T`, the start of
+the process above the root, as `bdPrior` is. PhyloSpec's `rootAge` is the age of the root node:
+`birthDeathRootAge` and `yuleRootAge`, with the root at `R` almost surely (`ae_bdRootPrior`). With
+the root height fixed these laws have no density on a reference measure that does not depend on
+`R`, so they are Markov kernels rather than `PSDistribution`s. `Yule(birthRate, taxa)`, conditioned
+on the number of taxa only, has a density and is a `PSDistribution` (`yule`), for two or more taxa.
+`FossilizedBirthDeath(…, rootAge, taxa)` (`fossilizedBirthDeathRootAge`) is a kernel whose argument
+type carries the constraint that the root age is above every taxon (CODEPhylo/phylospec#203).
+
+**Stricter argument types.** `samplingProbability` is in `(0, 1]` rather than `[0, 1]` (no tips
+are sampled at `0`), and `turnover` in `(0, 1)` rather than `(0, ∞)` (at `ε ≥ 1` the birth rate
+`r / (1 - ε)` is not positive). The tree argument of `PhyloCTMC` has all the taxa as tips, as
+PhyloSpec's `Tree<numTaxa = n>` does. Its Q-matrix carries its stationary frequencies, which are the
+root frequencies.
+
+**Not yet bound.** The Q-matrix generators (`jc69`, `k80`, `f81`, `hky`, `gtr`, `mk`) wait for
+PhyloSpec's normalisation convention (CODEPhylo/phylospec#190); `StrictClock` and the site and
+branch rates of `PhyloCTMC` are not formalised yet.
+-/
+
+open MeasureTheory ProbabilityTheory Matrix
+open scoped ENNReal
+
+set_option linter.unusedSectionVars false
+
+namespace PhyloLean.Spec
+
+/-! ### The coalescent -/
+
+section Coalescent
+
+variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
+
+/-- **PhyloSpec's `Coalescent(populationSize: PositiveReal, taxa)`**: the coalescent with constant
+population size and the sampling ages `s` of the taxa, on `refMeasure s` with the density
+`treeDens θ s 0`. The ages are nonnegative in PhyloSpec, so starting the process at `0` constrains
+nothing. -/
+@[phylospec "phylospec.distributions.tree.Coalescent" "populationSize" "taxa"]
+noncomputable def coalescent (s : ι → NonNegativeReal) : PSDistribution PositiveReal (TimeTree ι) where
+  ref := refMeasure fun i => (s i : ℝ)
+  dens θ := treeDens θ.1 (fun i => (s i : ℝ)) 0
+  measurable_dens := measurable_treeDens_param measurable_subtype_coe _ 0
+  dens_ne_top θ t := treeDens_ne_top θ.1 _ 0 t
+  isProb θ := by
+    rw [← treePrior_eq_withDensity θ.2 (isConstRate_constRate θ.1 θ.2)]
+    infer_instance
+
+/-- **The law of `Coalescent(populationSize = θ)` is the coalescent with constant size `θ`.** -/
+theorem coalescent_law (s : ι → NonNegativeReal) (θ : PositiveReal) :
+    (coalescent s).law θ = treePrior (constRate θ.1 θ.2) (fun i => (s i : ℝ)) 0 :=
+  (treePrior_eq_withDensity θ.2 (isConstRate_constRate θ.1 θ.2) _ 0).symm
+
+end Coalescent
+
+/-! ### Birth-death, conditioned on the origin -/
+
+section BirthDeath
+
+variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
+
+/-- Sampling probabilities at which tips are sampled: `(0, 1]`. -/
+abbrev PosProbability : Type := {p : ℝ // 0 < p ∧ p ≤ 1}
+
+/-- The arguments of `birthDeathOrigin`: birth rate, death rate, sampling probability, origin. -/
+abbrev BDArgs : Type := PositiveReal × PositiveReal × PosProbability × PositiveReal
+
+theorem measurable_bdArgsDens :
+    Measurable (Function.uncurry (bdDens (ι := ι) (fun a : BDArgs => a.1.1) (fun a => a.2.1.1)
+      (fun a => a.2.2.1.1) (fun a => a.2.2.2.1))) :=
+  measurable_bdDens (measurable_subtype_coe.comp measurable_fst)
+    (measurable_subtype_coe.comp (measurable_fst.comp measurable_snd))
+    (measurable_subtype_coe.comp (measurable_fst.comp (measurable_snd.comp measurable_snd)))
+    (measurable_subtype_coe.comp (measurable_snd.comp (measurable_snd.comp measurable_snd)))
+
+theorem withDensity_bdArgsDens (a : BDArgs) :
+    (refMeasure fun _ : ι => (0 : ℝ)).withDensity (bdDens (ι := ι) (fun a : BDArgs => a.1.1)
+      (fun a => a.2.1.1) (fun a => a.2.2.1.1) (fun a => a.2.2.2.1) a)
+      = bdPrior a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1 :=
+  (densKernel_apply measurable_bdArgsDens a).symm.trans
+    (bdKernel_apply (ι := ι) (b := fun a : BDArgs => a.1.1) (d := fun a => a.2.1.1)
+      (ρ := fun a => a.2.2.1.1) (T := fun a => a.2.2.2.1)
+      (measurable_subtype_coe.comp measurable_fst)
+      (measurable_subtype_coe.comp (measurable_fst.comp measurable_snd))
+      (measurable_subtype_coe.comp (measurable_fst.comp (measurable_snd.comp measurable_snd)))
+      (measurable_subtype_coe.comp (measurable_snd.comp (measurable_snd.comp measurable_snd))) a)
+
+/-- The birth-death prior with birth rate `b`, death rate `d`, sampling probability `ρ` and time of
+origin `T`, all the tips at the present, conditioned on the number of tips: `bdPrior`. Not the
+`rootAge` overload of PhyloSpec, which is `birthDeathRootAge`. -/
+noncomputable def birthDeathOrigin : PSDistribution BDArgs (TimeTree ι) where
+  ref := refMeasure fun _ : ι => (0 : ℝ)
+  dens := bdDens (fun a : BDArgs => a.1.1) (fun a => a.2.1.1) (fun a => a.2.2.1.1)
+    (fun a => a.2.2.2.1)
+  measurable_dens := measurable_bdArgsDens
+  dens_ne_top := bdDens_ne_top
+  isProb a := by
+    rw [withDensity_bdArgsDens]
+    exact isProbabilityMeasure_bdPrior (mul_pos a.2.2.1.2.1 a.1.2) a.2.2.2.2
+
+/-- The law of `birthDeathOrigin` is the birth-death prior. -/
+theorem birthDeathOrigin_law (a : BDArgs) :
+    (birthDeathOrigin (ι := ι)).law a = bdPrior a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1 :=
+  withDensity_bdArgsDens a
+
+/-- Turnovers at which the birth rate `r / (1 - ε)` is positive: `(0, 1)`. -/
+abbrev Turnover : Type := {ε : ℝ // 0 < ε ∧ ε < 1}
+
+/-- The birth and death rates of a diversification rate `r = b - d` and a turnover `ε = d / b`. -/
+noncomputable def ofDivTurnover (a : PositiveReal × Turnover × PosProbability × PositiveReal) :
+    BDArgs :=
+  (⟨a.1.1 / (1 - a.2.1.1), div_pos a.1.2 (by linarith [a.2.1.2.2])⟩,
+    ⟨a.2.1.1 * (a.1.1 / (1 - a.2.1.1)), mul_pos a.2.1.2.1 (div_pos a.1.2 (by linarith [a.2.1.2.2]))⟩,
+    a.2.2)
+
+theorem measurable_ofDivTurnover : Measurable ofDivTurnover := by
+  have hr : Measurable fun a : PositiveReal × Turnover × PosProbability × PositiveReal =>
+      a.1.1 / (1 - a.2.1.1) :=
+    (measurable_subtype_coe.comp measurable_fst).div
+      (measurable_const.sub (measurable_subtype_coe.comp (measurable_fst.comp measurable_snd)))
+  refine (hr.subtype_mk).prodMk ((((measurable_subtype_coe.comp
+    (measurable_fst.comp measurable_snd)).mul hr).subtype_mk).prodMk
+    (measurable_snd.comp measurable_snd))
+
+/-- The rates of `ofDivTurnover` have the diversification rate and turnover asked for. -/
+theorem ofDivTurnover_spec (a : PositiveReal × Turnover × PosProbability × PositiveReal) :
+    (ofDivTurnover a).1.1 - (ofDivTurnover a).2.1.1 = a.1.1 ∧
+      (ofDivTurnover a).2.1.1 / (ofDivTurnover a).1.1 = a.2.1.1 := by
+  have h1 : 1 - a.2.1.1 ≠ 0 := by linarith [a.2.1.2.2]
+  have ha : a.1.1 ≠ 0 := a.1.2.ne'
+  simp only [ofDivTurnover]
+  refine ⟨?_, ?_⟩
+  · field_simp
+  · field_simp
+
+/-- **PhyloSpec's `BirthDeath(diversificationRate, turnover, ...)`**, origin-conditioned: the
+reparameterisation of `birthDeathOrigin`. -/
+noncomputable def birthDeathDivTurnover :
+    PSDistribution (PositiveReal × Turnover × PosProbability × PositiveReal) (TimeTree ι) :=
+  (birthDeathOrigin (ι := ι)).comap ofDivTurnover measurable_ofDivTurnover
+
+/-- **The two overloads agree**: `BirthDeath(r, ε)` is `BirthDeath(b, d)` at `b = r / (1 - ε)` and
+`d = ε b`. -/
+theorem birthDeathDivTurnover_eq (a : PositiveReal × Turnover × PosProbability × PositiveReal) :
+    (birthDeathDivTurnover (ι := ι)).law a = (birthDeathOrigin (ι := ι)).law (ofDivTurnover a) :=
+  rfl
+
+/-! ### Birth-death and Yule, conditioned on the root age -/
+
+/-- **PhyloSpec's `BirthDeath(birthRate, deathRate, samplingProbability, taxa, rootAge)`**: the
+birth-death prior conditioned on the age `R` of the root, as a Markov kernel in `(b, d, ρ, R)`. -/
+@[phylospec "phylospec.distributions.tree.BirthDeath"
+  "birthRate,deathRate,samplingProbability,rootAge" "taxa"]
+noncomputable def birthDeathRootAge : Kernel BDArgs (TimeTree ι) :=
+  bdRootKernel (measurable_subtype_coe.comp measurable_fst)
+    (measurable_subtype_coe.comp (measurable_fst.comp measurable_snd))
+    (measurable_subtype_coe.comp (measurable_fst.comp (measurable_snd.comp measurable_snd)))
+    (measurable_subtype_coe.comp (measurable_snd.comp (measurable_snd.comp measurable_snd)))
+
+theorem birthDeathRootAge_apply (a : BDArgs) :
+    birthDeathRootAge (ι := ι) a = bdRootPrior a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1 := rfl
+
+instance : IsMarkovKernel (birthDeathRootAge (ι := ι)) :=
+  isMarkovKernel_bdRootKernel _ _ _ _ (fun a => mul_pos a.2.2.1.2.1 a.1.2) fun a => a.2.2.2.2
+
+/-- PhyloSpec's `BirthDeath(diversificationRate, turnover, samplingProbability, rootAge, taxa)`. -/
+@[phylospec "phylospec.distributions.tree.BirthDeath"
+  "diversificationRate,turnover,samplingProbability,rootAge" "taxa"]
+noncomputable def birthDeathRootAgeDivTurnover :
+    Kernel (PositiveReal × Turnover × PosProbability × PositiveReal) (TimeTree ι) :=
+  (birthDeathRootAge (ι := ι)).comap ofDivTurnover measurable_ofDivTurnover
+
+theorem birthDeathRootAgeDivTurnover_apply
+    (a : PositiveReal × Turnover × PosProbability × PositiveReal) :
+    birthDeathRootAgeDivTurnover (ι := ι) a = birthDeathRootAge (ofDivTurnover a) := rfl
+
+instance : IsMarkovKernel (birthDeathRootAgeDivTurnover (ι := ι)) := by
+  unfold birthDeathRootAgeDivTurnover; infer_instance
+
+/-- **PhyloSpec's `Yule(birthRate, rootAge, taxa)`**: the Yule prior conditioned on the age `R` of
+the root, as a Markov kernel in `(b, R)`. -/
+@[phylospec "phylospec.distributions.tree.Yule" "birthRate,rootAge" "taxa"]
+noncomputable def yuleRootAge : Kernel (PositiveReal × PositiveReal) (TimeTree ι) :=
+  bdRootKernel (b := fun a : PositiveReal × PositiveReal => a.1.1) (d := fun _ => 0)
+    (ρ := fun _ => 1) (R := fun a => a.2.1) (measurable_subtype_coe.comp measurable_fst)
+    measurable_const measurable_const (measurable_subtype_coe.comp measurable_snd)
+
+theorem yuleRootAge_apply (a : PositiveReal × PositiveReal) :
+    yuleRootAge (ι := ι) a = yuleRootPrior a.1.1 a.2.1 := rfl
+
+instance : IsMarkovKernel (yuleRootAge (ι := ι)) :=
+  isMarkovKernel_bdRootKernel _ _ _ _ (fun a => by simpa using a.1.2) fun a => a.2.2
+
+theorem measurable_yuleDens :
+    Measurable (Function.uncurry fun b : PositiveReal => yuleTaxaDens (ι := ι) b.1) := by
+  have hp : Measurable fun z : PositiveReal × TimeTree ι => ((z.1 : ℝ), z.2) :=
+    (measurable_subtype_coe.comp measurable_fst).prodMk measurable_snd
+  have h := (measurable_yuleTaxaDens (ι := ι)).comp hp
+  exact h
+
+/-- **PhyloSpec's `Yule(birthRate, taxa)`**, conditioned on the number of taxa only, with two or more
+taxa: the density `yuleTaxaDens b` on `refMeasure 0`. -/
+@[phylospec "phylospec.distributions.tree.Yule" "birthRate" "taxa"]
+noncomputable def yule (hn : 2 ≤ Fintype.card ι) : PSDistribution PositiveReal (TimeTree ι) where
+  ref := refMeasure fun _ : ι => (0 : ℝ)
+  dens b := yuleTaxaDens b.1
+  measurable_dens := measurable_yuleDens
+  dens_ne_top b t := yuleTaxaDens_ne_top b.1 t
+  isProb b := by
+    rw [← yuleTaxaPrior_eq_withDensity hn b.2]
+    exact isProbabilityMeasure_yuleTaxaPrior b.2
+
+/-- The law of `Yule(birthRate = b, taxa)` is the Yule prior conditioned on the number of taxa. -/
+theorem yule_law (hn : 2 ≤ Fintype.card ι) (b : PositiveReal) :
+    (yule (ι := ι) hn).law b = yuleTaxaPrior b.1 :=
+  (yuleTaxaPrior_eq_withDensity hn b.2).symm
+
+/-! ### Fossilized birth-death, conditioned on the root age -/
+
+/-- The arguments of `FossilizedBirthDeath` with a root age, for taxa of ages `a`: speciation,
+extinction and serial sampling rates, the sampling probability at the present, and a root age above
+every taxon (CODEPhylo/phylospec#203). -/
+abbrev FBDArgs (a : ι → NonNegativeReal) : Type :=
+  {p : PositiveReal × PositiveReal × PositiveReal × PosProbability × PositiveReal //
+    ∀ i, (a i : ℝ) < p.2.2.2.2.1}
+
+theorem measurable_fbd_coord {a : ι → NonNegativeReal} :
+    Measurable (fun p : FBDArgs a => (p.1.1 : ℝ)) ∧ Measurable (fun p : FBDArgs a => (p.1.2.1 : ℝ)) ∧
+    Measurable (fun p : FBDArgs a => (p.1.2.2.1 : ℝ)) ∧
+    Measurable (fun p : FBDArgs a => (p.1.2.2.2.1.1 : ℝ)) ∧
+    Measurable (fun p : FBDArgs a => (p.1.2.2.2.2 : ℝ)) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> fun_prop
+
+/-- **PhyloSpec's `FossilizedBirthDeath(speciationRate, extinctionRate, serialSamplingRate,
+samplingProbability, rootAge, taxa)`** for taxa of ages `a`, sampled ancestors aside: the
+birth-death-sampling prior conditioned on the root age and the ages of the taxa, as a kernel in
+the rates, the sampling probability and the root age. -/
+@[phylospec "phylospec.distributions.tree.FossilizedBirthDeath"
+  "speciationRate,extinctionRate,serialSamplingRate,samplingProbability,rootAge" "taxa"]
+noncomputable def fossilizedBirthDeathRootAge (a : ι → NonNegativeReal) :
+    Kernel (FBDArgs a) (TimeTree ι) :=
+  bdsRootKernel measurable_fbd_coord.1 measurable_fbd_coord.2.1 measurable_fbd_coord.2.2.1
+    measurable_fbd_coord.2.2.2.1 measurable_fbd_coord.2.2.2.2 fun i => (a i : ℝ)
+
+theorem fossilizedBirthDeathRootAge_apply (a : ι → NonNegativeReal) (p : FBDArgs a) :
+    fossilizedBirthDeathRootAge a p = bdsRootPrior p.1.1.1 p.1.2.1.1 p.1.2.2.1.1 p.1.2.2.2.1.1
+      (fun i => (a i : ℝ)) p.1.2.2.2.2.1 := rfl
+
+/-- With two or more taxa it is a Markov kernel. -/
+theorem isMarkovKernel_fossilizedBirthDeathRootAge (hn : 2 ≤ Fintype.card ι)
+    (a : ι → NonNegativeReal) : IsMarkovKernel (fossilizedBirthDeathRootAge a) := by
+  refine isMarkovKernel_bdsRootKernel hn _ _ _ _ _ (fun i => (a i).2) (fun p => p.1.1.2)
+    (fun p => bdsC1_pos p.1.1.2 p.1.2.2.1.2) (fun p => bdsC2_gt p.1.1.2 p.1.2.2.1.2 p.1.2.2.2.1.2.1.le)
+    (fun p i => p.2 i) fun p i => ?_
+  have hc1 := bdsC1_pos p.1.1.2 (mu := p.1.2.1.1) p.1.2.2.1.2
+  have hc2 := bdsC2_gt p.1.1.2 (mu := p.1.2.1.1) p.1.2.2.1.2 p.1.2.2.2.1.2.1.le
+  exact bdsTip_pos hc1 hc2 (a i).2 (fun _ => p.1.2.2.2.1.2.1) fun _ => p.1.2.2.1.2
+
+end BirthDeath
+
+/-! ### The phylogenetic CTMC -/
+
+section CTMC
+
+variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
+  {S : Type*} [Fintype S] [DecidableEq S] [MeasurableSpace S] [MeasurableSingletonClass S]
+
+/-- PhyloSpec's `QMatrix`: a rate matrix with its stationary frequencies, which are the root
+frequencies of `PhyloCTMC`. -/
+abbrev QMatrix (S : Type*) [Fintype S] [DecidableEq S] : Type _ :=
+  {p : (S → S → ℝ) × (S → ℝ) // IsRateMatrix ((p.1 : Matrix S S ℝ)) ∧ (∀ a, 0 ≤ p.2 a) ∧
+    ∑ a, p.2 a = 1 ∧ p.2 ᵥ* (p.1 : Matrix S S ℝ) = 0}
+
+/-- PhyloSpec's `Tree<numTaxa = n>`: a time-tree with all the taxa as tips. -/
+abbrev FullTree (ι : Type*) [Fintype ι] [DecidableEq ι] : Type _ :=
+  {t : TimeTree ι // t.tips = Finset.univ}
+
+/-- The density of `PhyloCTMC`: Felsenstein's likelihood of the alignment. -/
+noncomputable def ctmcDens (m : ℕ) (a : FullTree ι × QMatrix S) (x : Fin m → ι → S) : ℝ≥0∞ :=
+  seqLik ((a.2.1.1 : Matrix S S ℝ)) a.2.1.2 x a.1.1
+
+theorem measurable_ctmcDens (m : ℕ) :
+    Measurable (Function.uncurry (ctmcDens (ι := ι) (S := S) m)) := by
+  refine measurable_from_prod_countable_left fun x => ?_
+  have hp : Measurable fun a : FullTree ι × QMatrix S => (a.2 : (S → S → ℝ) × (S → ℝ)) :=
+    measurable_subtype_coe.comp measurable_snd
+  have hQ : ∀ i j, Measurable fun a : FullTree ι × QMatrix S => (a.2.1.1 : Matrix S S ℝ) i j :=
+    fun i j => (measurable_pi_apply j).comp ((measurable_pi_apply i).comp (measurable_fst.comp hp))
+  have hπ : ∀ b, Measurable fun a : FullTree ι × QMatrix S => a.2.1.2 b :=
+    fun b => (measurable_pi_apply b).comp (measurable_snd.comp hp)
+  have h1 : Measurable fun a : FullTree ι × QMatrix S => (a.1 : TimeTree ι) :=
+    measurable_subtype_coe.comp measurable_fst
+  have h3 := (measurable_seqLik_param hQ hπ x).comp (Measurable.prodMk measurable_id h1)
+  simp only [Function.comp_def] at h3
+  unfold ctmcDens
+  exact h3
+
+/-- **PhyloSpec's `PhyloCTMC(tree, qMatrix)`** on alignments of `m` sites: the counting measure
+with the density `seqLik Q π x t`, Felsenstein's likelihood of the alignment. -/
+@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix" "numSites"]
+noncomputable def phyloCTMC (m : ℕ) :
+    PSDistribution (FullTree ι × QMatrix S) (Fin m → ι → S) where
+  ref := Measure.count
+  dens := ctmcDens m
+  measurable_dens := measurable_ctmcDens m
+  dens_ne_top _ _ := ENNReal.ofReal_ne_top
+  isProb a := by
+    refine ⟨?_⟩
+    rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ, lintegral_count,
+      tsum_fintype]
+    exact sum_seqLik a.2.2.1 a.2.2.2.1 a.2.2.2.2.1 a.1.2
+
+/-- **Under `PhyloCTMC(tree = t, qMatrix = Q)` the alignment `x` has probability
+`seqLik Q π x t`.** -/
+theorem phyloCTMC_law_singleton (m : ℕ) (a : FullTree ι × QMatrix S) (x : Fin m → ι → S) :
+    (phyloCTMC m).law a {x} = seqLik ((a.2.1.1 : Matrix S S ℝ)) a.2.1.2 x a.1.1 := by
+  rw [PSDistribution.law, withDensity_apply _ (measurableSet_singleton x), lintegral_singleton]
+  simp only [phyloCTMC, Measure.count_singleton, mul_one, ctmcDens]
+
+end CTMC
+
+end PhyloLean.Spec
