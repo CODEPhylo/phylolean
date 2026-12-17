@@ -3,11 +3,14 @@ import PhyloLean.BirthDeath.SamplingPositive
 import PhyloLean.BirthDeath.SamplingKernel
 
 /-!
-# The birth-death-sampling (fossilized birth-death) prior conditioned on the root age
+# The birth-death-sampling prior with removal, conditioned on the root age
 
 The birth-death-sampling model of `BirthDeath/Sampling` with the tips sampled at the heights `s`,
-conditioned on the age `R` of the root rather than on the time of origin: PhyloSpec's
-`FossilizedBirthDeath(…, rootAge, taxa)`, sampled ancestors aside. In Stadler's density
+conditioned on the age `R` of the root rather than on the time of origin. It is Stadler's model with
+removal: a sampled lineage is removed, so every sample is a tip. PhyloSpec has no component for it.
+PhyloSpec's `FossilizedBirthDeath` samples without removal (sampled ancestors), and its law differs
+even on trees without sampled ancestors (a fossil tip has the factor `ψ p₀(s)` rather than `ψ`); it
+is not formalised yet (CODEPhylo/phylolean#10). In Stadler's density
 `g T · ∏_j λ g (x j) · ∏_i tip (s i)` the factor of the origin and of the root, `g T · λ g R`,
 depends only on `T` and `R`, so given `R` (and the sampling times) the law of the tree is the
 normalisation of

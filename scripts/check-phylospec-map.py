@@ -5,28 +5,154 @@ Usage: python3 scripts/check-phylospec-map.py phylolean-map.json phylospec-core-
 phylolean-map.json is written by `lake exe phylospec-map`. For each tagged Lean definition the
 check finds the PhyloSpec overload it gives a meaning to: the same component, every Lean argument
 name an argument of the overload, every required argument of the overload present, and each Lean
-argument type at least as strict as the PhyloSpec type. Then every distribution overload of the
-library must be mapped or covered by the `unformalised` list. Exit status 1 on any failure.
+argument type of the same kind as the PhyloSpec type (a number, a vector of numbers, a tree, ...).
+An argument whose value is a nested generator (`argumentTypes` holds `{component, arguments,
+argumentTypes}` in its place) is matched the same way against the generator's overloads, and the
+generator's type must be within the argument's type. Then every distribution overload of the
+library, and every generator of the type of a nested argument, must be mapped or covered by the
+`unformalised` list.
+
+**Domains.** For each mapped definition the check then compares two domains over the leaf
+arguments (nested generators' arguments included):
+  PhyloSpec: each argument in its PhyloSpec type, and the `constraints` of the overload and of its
+             nested generators;
+  Lean:      each argument in its Lean type, the vector lengths that the Lean types fix (`Fin k`,
+             `Fin (k + 1)`), and the definition's constraint (`constraintData`).
+Each domain is a conjunction of atoms. A point in the PhyloSpec domain that violates a Lean atom is
+a PhyloSpec model with no formal meaning: FAIL (NARROWER). A point in the Lean domain that violates
+a PhyloSpec atom is a domain PhyloSpec restricts more than the mathematics needs: a finding (WIDER),
+not a failure. The first counterexample point is reported for each atom.
+
+THIS IS BOUNDARY TESTING OF CONSTRAINT CONTAINMENT, NOT A PROOF. The points are the products of
+test values per argument: 0, ±1e-6, ±1, 1±1e-6, 2, ±1e6, every constant of either side's constraints
+and that constant ±1e-6, so that equalities and near-equalities between arguments and with the
+constants are exercised; vectors of lengths 0 to 3 that are increasing, constant, decreasing, or
+hold a zero or a negative entry. A containment that fails only between test points is missed.
+
+Further findings, not failures: UNCHECKED (a constraint outside the grammar either side
+understands, e.g. one over the data), ABSENT (a PhyloSpec constraint naming an argument the mapped
+overload omits, or a data argument). Exit status 1 on any failure.
 """
+import itertools
 import json
 import re
 import sys
 
-# The PhyloSpec types each Lean argument type is contained in, before closing under `extends`.
+# The PhyloSpec types each opaque (non-numeric) Lean argument type is contained in.
 LEAN_IN = {
-    "PositiveReal": {"PositiveReal"},
-    "NonNegativeReal": {"NonNegativeReal"},
-    "Probability": {"Probability"},
-    "PosProbability": {"Probability", "PositiveReal"},   # (0, 1]
-    "Turnover": {"Probability", "PositiveReal"},          # (0, 1)
     "FullTree": {"Tree"},
     "TimeTree": {"Tree"},
     "QMatrix": {"QMatrix"},
 }
 
+# The numeric Lean types, as sets of reals.
+LEAN_DOM = {
+    "ℝ": lambda x: True,
+    "PositiveReal": lambda x: x > 0,
+    "NonNegativeReal": lambda x: x >= 0,
+    "Probability": lambda x: 0 <= x <= 1,
+    "PosProbability": lambda x: 0 < x <= 1,
+    "Turnover": lambda x: 0 <= x < 1,
+}
+
+# The numeric PhyloSpec types, as sets of reals; a type that extends one of these (Rate, Age, ...)
+# is taken to be that set.
+PS_DOM = {
+    "Real": lambda x: True,
+    "NonNegativeReal": lambda x: x >= 0,
+    "PositiveReal": lambda x: x > 0,
+    "Probability": lambda x: 0 <= x <= 1,
+    "Integer": lambda x: float(x).is_integer(),
+    "NonNegativeInteger": lambda x: float(x).is_integer() and x >= 0,
+    "PositiveInteger": lambda x: float(x).is_integer() and x > 0,
+}
+
+EPS = 1e-6
+# simple values first, so that the first counterexample found is a readable one
+CORE = [1.0, 0.0, -1.0, 2.0, 1e6, -1e6, EPS, -EPS, 1 - EPS, 1 + EPS]
+VECTORS = list(dict.fromkeys(tuple(v[:n]) for n in range(4) for v in
+                             ([1, 2, 3], [1, 1, 1], [3, 2, 1], [0, 1, 2], [-1, 1, 2], [1, 2, 0])))
+PS_OPS = {"equals": lambda x, y: x == y, "notEquals": lambda x, y: x != y,
+          "lessThan": lambda x, y: x < y, "lessThanOrEqual": lambda x, y: x <= y,
+          "greaterThan": lambda x, y: x > y, "greaterThanOrEqual": lambda x, y: x >= y}
+LEAN_OPS = {"le": lambda x, y: x <= y, "lt": lambda x, y: x < y, "eq": lambda x, y: x == y,
+            "ne": lambda x, y: x != y}
+OP_SYM = {"le": "≤", "lt": "<", "eq": "=", "ne": "≠", "equals": "=", "notEquals": "≠",
+          "lessThan": "<", "lessThanOrEqual": "≤", "greaterThan": ">", "greaterThanOrEqual": "≥"}
+
 
 def base(t):
     return re.split(r"[<\s]", t.strip(), maxsplit=1)[0]
+
+
+def fin_elem(lean_type):
+    """`Fin n → T` (a vector of length n): T, else None."""
+    m = re.match(r"^Fin\s+(\([^()]*\)|\S+)\s*→\s*(.+)$", lean_type.strip())
+    return m.group(2) if m else None
+
+
+def fin_len(lean_type):
+    """The length of `Fin n → T` as (variable or None, offset): `Fin (k + 1)` is ("k", 1)."""
+    m = re.match(r"^Fin\s+(\([^()]*\)|\S+)", lean_type.strip())
+    n = m.group(1).strip("()").replace(" ", "")
+    if n.isdigit():
+        return None, int(n)
+    v = re.match(r"^([A-Za-z_][\w']*)(?:\+(\d+))?$", n)
+    return (v.group(1), int(v.group(2) or 0)) if v else (n, 0)
+
+
+def show(x):
+    if isinstance(x, tuple):
+        return "[" + ", ".join(show(y) for y in x) + "]"
+    if isinstance(x, float) and x.is_integer():
+        return str(int(x))
+    return repr(x) if not isinstance(x, float) else f"{x:g}" if abs(x) >= 1e-3 or x == 0 else f"{x:.0e}"
+
+
+def lean_terms(c, out):
+    """The constants and argument paths of a Lean constraint."""
+    if isinstance(c, dict):
+        if "const" in c:
+            out.add(("const", c["const"]))
+        for v in c.values():
+            lean_terms(v, out)
+    elif isinstance(c, list):
+        for v in c:
+            lean_terms(v, out)
+    return out
+
+
+def lean_eval(c, pt):
+    op = c["op"]
+    if op == "and":
+        return all(lean_eval(x, pt) for x in c["args"])
+    if op == "or":
+        return any(lean_eval(x, pt) for x in c["args"])
+    if op == "not":
+        return not lean_eval(c["args"][0], pt)
+    if op == "strictMono":
+        v = pt[c["arg"]]
+        return all(a < b for a, b in zip(v, v[1:]))
+    term = lambda t: t["const"] if "const" in t else pt[t["arg"]]
+    return LEAN_OPS[op](term(c["lhs"]), term(c["rhs"]))
+
+
+def lean_show(c):
+    op = c["op"]
+    if op in ("and", "or"):
+        return "(" + f" {'∧' if op == 'and' else '∨'} ".join(lean_show(x) for x in c["args"]) + ")"
+    if op == "not":
+        return "¬" + lean_show(c["args"][0])
+    if op == "strictMono":
+        return f"StrictMono {c['arg']}"
+    term = lambda t: show(t["const"]) if "const" in t else t["arg"]
+    return f"{term(c['lhs'])} {OP_SYM[op]} {term(c['rhs'])}"
+
+
+def vector_elem(ps_type):
+    """`Vector<T>`: T, else None."""
+    m = re.match(r"^Vector<(.+)>$", ps_type.strip())
+    return m.group(1) if m else None
 
 
 def main(map_path, lib_path):
@@ -41,44 +167,205 @@ def main(map_path, lib_path):
             out.add(t)
         return out
 
-    def lean_ok(lean_type, ps_type):
-        name = base(lean_type.replace("PhyloLean.Spec.", ""))
-        if name not in LEAN_IN:
-            return False
-        return any(base(ps_type) in supertypes(t) for t in LEAN_IN[name])
+    def ps_dom(ps_type):
+        for t in [base(ps_type)] + sorted(supertypes(base(ps_type)) - {base(ps_type)}):
+            if t in PS_DOM:
+                return t
+        return None
 
-    dists = [g for g in lib["generators"] if g["namespace"].startswith("phylospec.distributions")]
+    def compatible(lean_type, ps_type):
+        """The Lean and PhyloSpec types are of the same kind, so their domains can be compared."""
+        lean_type = lean_type.replace("PhyloLean.Spec.", "")
+        le, pe = fin_elem(lean_type), vector_elem(ps_type)
+        if le is not None or pe is not None:
+            return le is not None and pe is not None and compatible(le, pe)
+        name = base(lean_type)
+        if name in LEAN_DOM:
+            return ps_dom(ps_type) is not None
+        return name in LEAN_IN and any(base(ps_type) in supertypes(t) for t in LEAN_IN[name])
+
     full = lambda g: g["namespace"] + "." + g["name"]
+    dists = [g for g in lib["generators"] if g["namespace"].startswith("phylospec.distributions")]
+    gens = lib["generators"]
     failures = []
-    mapped = {}
+    findings = []
+    mapped = {}       # index in gens -> [(entry, omitted, notes)]
+    nested_types = set()
+
+    def match(cands, names, types, data, where, prefix=""):
+        """The first overload among `cands` that the arguments match, as (index, (omitted, dom)),
+        `dom` the leaves `(path, Lean type, PhyloSpec type)`, the PhyloSpec constraints with
+        `prefix`ed argument paths, and the paths of omitted arguments; or (None, problems). Nested
+        generators are matched recursively, and recorded in `mapped`."""
+        problems = []
+        if len(types) != len(names):
+            return None, [f"{len(names)} argument names but {len(types)} argument types"]
+        for i, g in cands:
+            args = {a["name"]: a for a in g["arguments"]}
+            extra = [n for n in names + data if n not in args]
+            missing = [a for a, v in args.items() if v["required"] and a not in names + data]
+            loose, inner, leaves = [], [], []
+            for n, t in zip(names, types):
+                if n not in args:
+                    continue
+                pt = args[n]["type"]
+                if isinstance(t, dict):
+                    sub = [(j, h) for j, h in enumerate(gens) if full(h) == t["component"]]
+                    if not sub:
+                        loose.append(f"{n}: no generator {t['component']}")
+                        continue
+                    if not any(base(pt) in supertypes(base(h["generatedType"])) for _, h in sub):
+                        loose.append(f"{n}: {t['component']} does not generate {pt}")
+                        continue
+                    j, r = match(sub, t["arguments"], t["argumentTypes"], [], where, f"{prefix}{n}.")
+                    if j is None:
+                        loose.append(f"{n}: {t['component'].split('.')[-1]} matches no overload: "
+                                     + "; ".join(r))
+                        continue
+                    inner.append((j, t, r, pt))
+                    continue
+                if not compatible(t, pt):
+                    loose.append(f"{n}: {t} is not of the kind of {pt}")
+                leaves.append((prefix + n, t.replace("PhyloLean.Spec.", ""), pt))
+            if not extra and not missing and not loose:
+                omitted = [a for a in args if a not in names + data]
+                dom = {"leaves": leaves,
+                       "constraints": [(prefix, c) for c in g.get("constraints") or []],
+                       "absent": [prefix + a for a in omitted],
+                       "data": [prefix + a for a in data]}
+                for j, t, (om, d), pt in inner:
+                    nested_types.add(base(pt))
+                    mapped.setdefault(j, []).append(({**t, "lean": where, "status": None}, om, []))
+                    for k in dom:
+                        dom[k] = dom[k] + d[k]
+                return i, (omitted, dom)
+            problems.append(f"overload ({', '.join(args)}): extra {extra}, missing {missing}, {loose}")
+        return None, problems
+
+    def compare(e, dom):
+        """Boundary-test the containment of the PhyloSpec and Lean domains of entry `e`: the
+        notes for its row, and the failures and findings."""
+        who = e["lean"]
+        fails, finds = [], []
+        leaves = dom["leaves"]
+        paths = {p for p, _, _ in leaves}
+        consts = set()
+        lean_atoms, ps_atoms = [], []      # (description, predicate on a point)
+
+        # PhyloSpec: types and constraints
+        for p, lt, pt in leaves:
+            pe = vector_elem(pt)
+            if pe is not None and ps_dom(pe):
+                f = PS_DOM[ps_dom(pe)]
+                ps_atoms.append((f"{p} ∈ {pt}", lambda x, p=p, f=f: all(f(y) for y in x[p])))
+            elif pe is None and ps_dom(pt):
+                f = PS_DOM[ps_dom(pt)]
+                ps_atoms.append((f"{p} ∈ {pt}", lambda x, p=p, f=f: f(x[p])))
+        for prefix, c in dom["constraints"]:
+            a, o = prefix + c["argument"], prefix + c["otherArgument"] if "otherArgument" in c else None
+            desc = (f"{a}.{c['property']} {OP_SYM.get(c['operator'], c['operator'])} "
+                    + (f"{o}.{c.get('otherProperty')}" if o else show(c.get("constant"))))
+            refs = [r for r in (a, o) if r is not None and r not in paths]
+            if refs:
+                kinds = [f"{r} (data)" if r in dom["data"] else f"{r} (absent)" for r in refs]
+                finds.append(f"ABSENT {who}: PhyloSpec constraint {desc} refers to an argument "
+                             f"the mapped overload does not have as a random argument: "
+                             f"{', '.join(kinds)}; not checked")
+                continue
+            props = {"value", "num"}
+            if c["operator"] not in PS_OPS or c["property"] not in props or (
+                    o and c.get("otherProperty") not in props):
+                finds.append(f"UNCHECKED {who}: PhyloSpec constraint {desc} is outside the grammar")
+                continue
+            if not o:
+                consts.add(c["constant"])
+
+            def val(x, arg, prop):
+                return len(x[arg]) if prop == "num" else x[arg]
+            ps_atoms.append((f"{desc} (PhyloSpec constraint)",
+                             lambda x, a=a, o=o, c=c: PS_OPS[c["operator"]](
+                                 val(x, a, c["property"]),
+                                 val(x, o, c["otherProperty"]) if o else c["constant"])))
+
+        # Lean: types, vector lengths, constraint
+        lens = []
+        for p, lt, pt in leaves:
+            le = fin_elem(lt)
+            if le is not None and base(le) in LEAN_DOM:
+                f = LEAN_DOM[base(le)]
+                lean_atoms.append((f"{p} : {lt}", lambda x, p=p, f=f: all(f(y) for y in x[p])))
+                lens.append((p, fin_len(lt)))
+            elif le is None and base(lt) in LEAN_DOM:
+                f = LEAN_DOM[base(lt)]
+                lean_atoms.append((f"{p} : {lt}", lambda x, p=p, f=f: f(x[p])))
+        if lens:
+            def lengths_ok(x):
+                var = {}
+                for p, (v, off) in lens:
+                    n = len(x[p]) - off
+                    if n < 0 or (v is None and n != 0) or (v is not None and var.setdefault(v, n) != n):
+                        return False
+                return True
+            desc = ", ".join(f"len {p} = {v + ' + ' if v else ''}{off}".replace(" + 0", "")
+                             for p, (v, off) in lens)
+            lean_atoms.append((f"{desc} for some natural numbers (from the Lean types)", lengths_ok))
+        cd = e.get("constraintData")
+        if cd is not None and "unparsed" in cd:
+            finds.append(f"UNCHECKED {who}: the Lean constraint {cd['unparsed']} is outside the grammar")
+        elif cd is not None:
+            consts |= {v for k, v in lean_terms(cd, set()) if k == "const"}
+            for c in (cd["args"] if cd["op"] == "and" else [cd]):
+                lean_atoms.append((f"{lean_show(c)} (Lean constraint)", lambda x, c=c: lean_eval(c, x)))
+
+        # test points
+        values = list(dict.fromkeys(CORE + [float(v) + d for v in sorted(consts)
+                                             for d in (0, -EPS, EPS)]))
+        axes = []
+        for p, lt, pt in leaves:
+            if fin_elem(lt) is not None:
+                axes.append((p, VECTORS))
+            elif base(lt) in LEAN_DOM:
+                axes.append((p, values))
+        names = [p for p, _ in axes]
+        narrower, wider = {}, {}
+        for vals in itertools.product(*[v for _, v in axes]):
+            x = dict(zip(names, vals))
+            in_ps = all(f(x) for _, f in ps_atoms)
+            in_lean = all(f(x) for _, f in lean_atoms)
+            if in_ps and not in_lean:
+                for d, f in lean_atoms:
+                    if d not in narrower and not f(x):
+                        narrower[d] = x
+            if in_lean and not in_ps:
+                for d, f in ps_atoms:
+                    if d not in wider and not f(x):
+                        wider[d] = x
+        pt_show = lambda x: "{" + ", ".join(f"{k} = {show(v)}" for k, v in x.items()) + "}"
+        for d, x in narrower.items():
+            fails.append(f"NARROWER {who}: the Lean domain requires {d}, excluding the "
+                         f"PhyloSpec-valid point {pt_show(x)}")
+        for d, x in wider.items():
+            finds.append(f"WIDER {who}: PhyloSpec requires {d}; the Lean domain also contains "
+                         f"{pt_show(x)}")
+        notes = []
+        if narrower:
+            notes.append(f"{len(narrower)} NARROWER")
+        if wider:
+            notes.append(f"{len(wider)} WIDER")
+        return notes, fails, finds
 
     for e in m["entries"]:
-        names = e["arguments"] + e["data"]
-        if len(e["argumentTypes"]) != len(e["arguments"]):
-            failures.append(f"{e['lean']}: {len(e['arguments'])} argument names but "
-                            f"{len(e['argumentTypes'])} argument types")
+        cands = [(i, g) for i, g in enumerate(gens) if full(g) == e["component"]
+                 and g["namespace"].startswith("phylospec.distributions")]
+        i, r = match(cands, e["arguments"], e["argumentTypes"], e["data"], e["lean"])
+        if i is None:
+            failures.append(f"{e['lean']} matches no overload of {e['component']}: " + "; ".join(r))
             continue
-        found = None
-        problems = []
-        for i, g in enumerate(dists):
-            if full(g) != e["component"]:
-                continue
-            args = {a["name"]: a for a in g["arguments"]}
-            extra = [n for n in names if n not in args]
-            missing = [a for a, v in args.items() if v["required"] and a not in names]
-            loose = [f"{n}: {t} is not within {args[n]['type']}"
-                     for n, t in zip(e["arguments"], e["argumentTypes"])
-                     if n in args and not lean_ok(t, args[n]["type"])]
-            if not extra and not missing and not loose:
-                found = i
-                break
-            problems.append(f"overload ({', '.join(args)}): extra {extra}, missing {missing}, {loose}")
-        if found is None:
-            failures.append(f"{e['lean']} matches no overload of {e['component']}: " + "; ".join(problems))
-            continue
-        g = dists[found]
-        omitted = [a["name"] for a in g["arguments"] if a["name"] not in names]
-        mapped.setdefault(found, []).append((e, omitted))
+        omitted, dom = r
+        notes, fs, ns = compare(e, dom)
+        failures += fs
+        findings += ns
+        mapped.setdefault(i, []).append((e, omitted, notes))
 
     def covering(g):
         """The unformalised entries for the overload's component, the closest arguments first."""
@@ -88,25 +375,46 @@ def main(map_path, lib_path):
         overlap = lambda u: len(names & {a.split(":")[0].strip() for a in u["arguments"]})
         return sorted(us, key=overlap, reverse=True)
 
-    print(f"{'PhyloSpec overload':70} status")
-    for i, g in enumerate(dists):
+    def row(g, i):
         sig = f"{g['name']}({', '.join(a['name'] for a in g['arguments'])})"
         if i in mapped:
-            for e, omitted in mapped[i]:
-                note = f"; fixes optional {', '.join(omitted)} at their defaults" if omitted else ""
+            for e, omitted, notes in mapped[i]:
+                inner = [f"{a}={t['component'].split('.')[-1]}" for a, t
+                         in zip(e["arguments"], e["argumentTypes"]) if isinstance(t, dict)]
+                note = "".join(f"; {x}" for x in inner)
+                if omitted:
+                    note += f"; fixes optional {', '.join(omitted)} at their defaults"
+                note += "".join(f"; {n}" for n in notes)
                 con = "; constraint across arguments" if e.get("constraint") else ""
-                print(f"{sig:70} {e['lean'].split('.')[-1]} ({e['status']}{con}{note})")
+                who = e["lean"].split(".")[-1] if e["status"] else f"in {e['lean'].split('.')[-1]}"
+                status = f"{e['status']}{con}" if e["status"] else "nested"
+                print(f"{sig:70} {who} ({status}{note})")
         elif covering(g):
             print(f"{sig:70} unformalised: {covering(g)[0]['reason']}")
         else:
             print(f"{sig:70} MISSING: neither mapped nor listed as unformalised")
             failures.append(f"{full(g)} {sig} is neither mapped nor listed as unformalised")
 
+    print("Domains compared by boundary testing of constraint containment, not by proof.\n")
+    print(f"{'PhyloSpec overload':70} status")
+    for i, g in enumerate(gens):
+        if g["namespace"].startswith("phylospec.distributions"):
+            row(g, i)
+    if nested_types:
+        print(f"\n{'Generators of nested arguments (' + ', '.join(sorted(nested_types)) + ')':70}")
+        for i, g in enumerate(gens):
+            if (not g["namespace"].startswith("phylospec.distributions")
+                    and base(g.get("generatedType", "")) in nested_types):
+                row(g, i)
+
+    for f in findings:
+        print("FINDING:", f, file=sys.stderr)
     for f in failures:
         print("FAIL:", f, file=sys.stderr)
-    n = sum(len(v) for v in mapped.values())
-    print(f"\n{n} definitions map {len(mapped)} of {len(dists)} distribution overloads; "
-          f"{len(failures)} failures")
+    nd = sum(1 for i in mapped if gens[i]["namespace"].startswith("phylospec.distributions"))
+    n = sum(len(v) for i, v in mapped.items() if gens[i]["namespace"].startswith("phylospec.distributions"))
+    print(f"\n{n} definitions map {nd} of {len(dists)} distribution overloads; "
+          f"{len(findings)} findings; {len(failures)} failures")
     return 1 if failures else 0
 
 

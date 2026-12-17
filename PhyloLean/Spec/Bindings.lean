@@ -22,8 +22,8 @@ phylolean prior or likelihood it names.
 | `BirthDeath(birthRate, deathRate, samplingProbability, taxa, rootAge)` | `birthDeathRootAge` | `bdRootPrior b d ρ R` (`birthDeathRootAge_apply`) |
 | `BirthDeath(diversificationRate, turnover, samplingProbability, rootAge, taxa)` | `birthDeathRootAgeDivTurnover` | `birthDeathRootAge` at `ofDivTurnover` |
 | `Yule(birthRate, rootAge, taxa)` | `yuleRootAge` | `yuleRootPrior b R` (`yuleRootAge_apply`) |
-| `FossilizedBirthDeath(speciationRate, extinctionRate, serialSamplingRate, samplingProbability, rootAge, taxa)` | `fossilizedBirthDeathRootAge a` | `bdsRootPrior λ μ ψ ρ a R` (`fossilizedBirthDeathRootAge_apply`), sampled ancestors aside |
 | `Yule(birthRate, taxa)` | `yule hn` | `yuleTaxaPrior b` (`yule_law`), density `n! / R · e^{-b R} · ∏_j b e^{-b x_j}` |
+| none: birth-death-sampling with removal, conditioned on the root age | `bdsRemovalRootAge a` (untagged) | `bdsRootPrior λ μ ψ ρ a R` (`bdsRemovalRootAge_apply`) |
 
 **Origin and root age.** `birthDeathOrigin` is conditioned on the time of origin `T`, the start of
 the process above the root, as `bdPrior` is. PhyloSpec's `rootAge` is the age of the root node:
@@ -31,14 +31,26 @@ the process above the root, as `bdPrior` is. PhyloSpec's `rootAge` is the age of
 the root height fixed these laws have no density on a reference measure that does not depend on
 `R`, so they are Markov kernels rather than `PSDistribution`s. `Yule(birthRate, taxa)`, conditioned
 on the number of taxa only, has a density and is a `PSDistribution` (`yule`), for two or more taxa.
-`FossilizedBirthDeath(…, rootAge, taxa)` (`fossilizedBirthDeathRootAge`) is a kernel whose argument
-type carries the constraint that the root age is above every taxon (CODEPhylo/phylospec#203).
 
-**Stricter argument types.** `samplingProbability` is in `(0, 1]` rather than `[0, 1]` (no tips
-are sampled at `0`), and `turnover` in `(0, 1)` rather than `(0, ∞)` (at `ε ≥ 1` the birth rate
-`r / (1 - ε)` is not positive). The tree argument of `PhyloCTMC` has all the taxa as tips, as
-PhyloSpec's `Tree<numTaxa = n>` does. Its Q-matrix carries its stationary frequencies, which are the
-root frequencies.
+**Birth-death-sampling with removal.** `bdsRemovalRootAge` is Stadler's birth-death-sampling model
+with removal (a sampled lineage is removed, so every sample is a tip), conditioned on the root age:
+a kernel whose argument type carries the constraint that the root age is above every taxon
+(CODEPhylo/phylospec#203). PhyloSpec has no component for it, so it is not tagged. PhyloSpec's
+`FossilizedBirthDeath` samples without removal (sampled ancestors), and its law differs even on
+trees without sampled ancestors (a fossil tip has the factor `ψ p₀(s)` rather than `ψ`); it is not
+formalised yet (CODEPhylo/phylolean#10).
+
+**Argument types.** Where the mathematics allows it, an argument type is wider than PhyloSpec's:
+`deathRate` is in `[0, ∞)` (at `0`, pure birth with sampling; the priors put no condition on the
+death rate), and `turnover` in `[0, 1)` (at `ε = 0` the death rate `ε b` is `0`). Where it does
+not, it is stricter: `turnover` is below `1` (at `ε ≥ 1` the birth rate `r / (1 - ε)` is not
+positive), and `BirthDeath`'s `samplingProbability` is in `(0, 1]` rather than `[0, 1]` (with every
+tip at the present, no tips are sampled at `0`; CODEPhylo/phylospec#206). In `bdsRemovalRootAge`
+the extinction rate is in `[0, ∞)` and the sampling probability `ρ` in `[0, 1]`, with the
+constraint, across the arguments and the data, that at `ρ = 0` every taxon has a positive age: then
+every tip is a fossil, sampled at rate `ψ > 0`, and a tip at the present has probability `0`. The
+tree argument of `PhyloCTMC` has all the taxa as tips, as PhyloSpec's `Tree<numTaxa = n>` does. Its
+Q-matrix carries its stationary frequencies, which are the root frequencies.
 
 **Not yet bound.** The Q-matrix generators (`jc69`, `k80`, `f81`, `hky`, `gtr`, `mk`) wait for
 PhyloSpec's normalisation convention (CODEPhylo/phylospec#190); `StrictClock` and the site and
@@ -88,8 +100,9 @@ variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
 /-- Sampling probabilities at which tips are sampled: `(0, 1]`. -/
 abbrev PosProbability : Type := {p : ℝ // 0 < p ∧ p ≤ 1}
 
-/-- The arguments of `birthDeathOrigin`: birth rate, death rate, sampling probability, origin. -/
-abbrev BDArgs : Type := PositiveReal × PositiveReal × PosProbability × PositiveReal
+/-- The arguments of `birthDeathOrigin`: birth rate, death rate (`0` allowed: pure birth with
+sampling), sampling probability, origin. -/
+abbrev BDArgs : Type := PositiveReal × NonNegativeReal × PosProbability × PositiveReal
 
 theorem measurable_bdArgsDens :
     Measurable (Function.uncurry (bdDens (ι := ι) (fun a : BDArgs => a.1.1) (fun a => a.2.1.1)
@@ -129,14 +142,16 @@ theorem birthDeathOrigin_law (a : BDArgs) :
     (birthDeathOrigin (ι := ι)).law a = bdPrior a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1 :=
   withDensity_bdArgsDens a
 
-/-- Turnovers at which the birth rate `r / (1 - ε)` is positive: `(0, 1)`. -/
-abbrev Turnover : Type := {ε : ℝ // 0 < ε ∧ ε < 1}
+/-- Turnovers at which the birth rate `r / (1 - ε)` is positive and the death rate `ε b`
+nonnegative: `[0, 1)`. -/
+abbrev Turnover : Type := {ε : ℝ // 0 ≤ ε ∧ ε < 1}
 
 /-- The birth and death rates of a diversification rate `r = b - d` and a turnover `ε = d / b`. -/
 noncomputable def ofDivTurnover (a : PositiveReal × Turnover × PosProbability × PositiveReal) :
     BDArgs :=
   (⟨a.1.1 / (1 - a.2.1.1), div_pos a.1.2 (by linarith [a.2.1.2.2])⟩,
-    ⟨a.2.1.1 * (a.1.1 / (1 - a.2.1.1)), mul_pos a.2.1.2.1 (div_pos a.1.2 (by linarith [a.2.1.2.2]))⟩,
+    ⟨a.2.1.1 * (a.1.1 / (1 - a.2.1.1)),
+      mul_nonneg a.2.1.2.1 (div_pos a.1.2 (by linarith [a.2.1.2.2])).le⟩,
     a.2.2)
 
 theorem measurable_ofDivTurnover : Measurable ofDivTurnover := by
@@ -241,46 +256,50 @@ theorem yule_law (hn : 2 ≤ Fintype.card ι) (b : PositiveReal) :
     (yule (ι := ι) hn).law b = yuleTaxaPrior b.1 :=
   (yuleTaxaPrior_eq_withDensity hn b.2).symm
 
-/-! ### Fossilized birth-death, conditioned on the root age -/
+/-! ### Birth-death-sampling with removal, conditioned on the root age -/
 
-/-- The arguments of `FossilizedBirthDeath` with a root age, for taxa of ages `a`: speciation,
-extinction and serial sampling rates, the sampling probability at the present, and a root age above
-every taxon (CODEPhylo/phylospec#203). -/
-abbrev FBDArgs (a : ι → NonNegativeReal) : Type :=
-  {p : PositiveReal × PositiveReal × PositiveReal × PosProbability × PositiveReal //
-    ∀ i, (a i : ℝ) < p.2.2.2.2.1}
+/-- The arguments of `bdsRemovalRootAge`, for taxa of ages `a`: speciation,
+extinction (`0` allowed) and serial sampling rates, the sampling probability `ρ` at the present
+(`0` allowed), and a root age above every taxon (CODEPhylo/phylospec#203); at `ρ = 0` every taxon
+has a positive age, as no tip is sampled at the present. -/
+abbrev BDSRootArgs (a : ι → NonNegativeReal) : Type :=
+  {p : PositiveReal × NonNegativeReal × PositiveReal × Probability × PositiveReal //
+    (∀ i, (a i : ℝ) < p.2.2.2.2.1) ∧ ((p.2.2.2.1 : ℝ) = 0 → ∀ i, 0 < (a i : ℝ))}
 
-theorem measurable_fbd_coord {a : ι → NonNegativeReal} :
-    Measurable (fun p : FBDArgs a => (p.1.1 : ℝ)) ∧ Measurable (fun p : FBDArgs a => (p.1.2.1 : ℝ)) ∧
-    Measurable (fun p : FBDArgs a => (p.1.2.2.1 : ℝ)) ∧
-    Measurable (fun p : FBDArgs a => (p.1.2.2.2.1.1 : ℝ)) ∧
-    Measurable (fun p : FBDArgs a => (p.1.2.2.2.2 : ℝ)) := by
+theorem measurable_bdsRootArgs_coord {a : ι → NonNegativeReal} :
+    Measurable (fun p : BDSRootArgs a => (p.1.1 : ℝ)) ∧ Measurable (fun p : BDSRootArgs a => (p.1.2.1 : ℝ)) ∧
+    Measurable (fun p : BDSRootArgs a => (p.1.2.2.1 : ℝ)) ∧
+    Measurable (fun p : BDSRootArgs a => (p.1.2.2.2.1.1 : ℝ)) ∧
+    Measurable (fun p : BDSRootArgs a => (p.1.2.2.2.2 : ℝ)) := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> fun_prop
 
-/-- **PhyloSpec's `FossilizedBirthDeath(speciationRate, extinctionRate, serialSamplingRate,
-samplingProbability, rootAge, taxa)`** for taxa of ages `a`, sampled ancestors aside: the
-birth-death-sampling prior conditioned on the root age and the ages of the taxa, as a kernel in
-the rates, the sampling probability and the root age. -/
-@[phylospec "phylospec.distributions.tree.FossilizedBirthDeath"
-  "speciationRate,extinctionRate,serialSamplingRate,samplingProbability,rootAge" "taxa"]
-noncomputable def fossilizedBirthDeathRootAge (a : ι → NonNegativeReal) :
-    Kernel (FBDArgs a) (TimeTree ι) :=
-  bdsRootKernel measurable_fbd_coord.1 measurable_fbd_coord.2.1 measurable_fbd_coord.2.2.1
-    measurable_fbd_coord.2.2.2.1 measurable_fbd_coord.2.2.2.2 fun i => (a i : ℝ)
+/-- **Birth-death-sampling with removal, conditioned on the root age**, for taxa of ages `a`:
+Stadler's birth-death-sampling prior, in which a sampled lineage is removed (every sample is a tip),
+conditioned on the root age and the ages of the taxa, as a kernel in the rates, the sampling
+probability and the root age. PhyloSpec has no component for it, so it is not tagged. PhyloSpec's
+`FossilizedBirthDeath` samples without removal (sampled ancestors), and its law differs even on
+trees without sampled ancestors (a fossil tip has the factor `ψ p₀(s)` rather than `ψ`); it is not
+formalised yet (CODEPhylo/phylolean#10). -/
+noncomputable def bdsRemovalRootAge (a : ι → NonNegativeReal) :
+    Kernel (BDSRootArgs a) (TimeTree ι) :=
+  bdsRootKernel measurable_bdsRootArgs_coord.1 measurable_bdsRootArgs_coord.2.1 measurable_bdsRootArgs_coord.2.2.1
+    measurable_bdsRootArgs_coord.2.2.2.1 measurable_bdsRootArgs_coord.2.2.2.2 fun i => (a i : ℝ)
 
-theorem fossilizedBirthDeathRootAge_apply (a : ι → NonNegativeReal) (p : FBDArgs a) :
-    fossilizedBirthDeathRootAge a p = bdsRootPrior p.1.1.1 p.1.2.1.1 p.1.2.2.1.1 p.1.2.2.2.1.1
+theorem bdsRemovalRootAge_apply (a : ι → NonNegativeReal) (p : BDSRootArgs a) :
+    bdsRemovalRootAge a p = bdsRootPrior p.1.1.1 p.1.2.1.1 p.1.2.2.1.1 p.1.2.2.2.1.1
       (fun i => (a i : ℝ)) p.1.2.2.2.2.1 := rfl
 
 /-- With two or more taxa it is a Markov kernel. -/
-theorem isMarkovKernel_fossilizedBirthDeathRootAge (hn : 2 ≤ Fintype.card ι)
-    (a : ι → NonNegativeReal) : IsMarkovKernel (fossilizedBirthDeathRootAge a) := by
+theorem isMarkovKernel_bdsRemovalRootAge (hn : 2 ≤ Fintype.card ι)
+    (a : ι → NonNegativeReal) : IsMarkovKernel (bdsRemovalRootAge a) := by
   refine isMarkovKernel_bdsRootKernel hn _ _ _ _ _ (fun i => (a i).2) (fun p => p.1.1.2)
-    (fun p => bdsC1_pos p.1.1.2 p.1.2.2.1.2) (fun p => bdsC2_gt p.1.1.2 p.1.2.2.1.2 p.1.2.2.2.1.2.1.le)
-    (fun p i => p.2 i) fun p i => ?_
+    (fun p => bdsC1_pos p.1.1.2 p.1.2.2.1.2) (fun p => bdsC2_gt p.1.1.2 p.1.2.2.1.2 p.1.2.2.2.1.2.1)
+    (fun p i => p.2.1 i) fun p i => ?_
   have hc1 := bdsC1_pos p.1.1.2 (mu := p.1.2.1.1) p.1.2.2.1.2
-  have hc2 := bdsC2_gt p.1.1.2 (mu := p.1.2.1.1) p.1.2.2.1.2 p.1.2.2.2.1.2.1.le
-  exact bdsTip_pos hc1 hc2 (a i).2 (fun _ => p.1.2.2.2.1.2.1) fun _ => p.1.2.2.1.2
+  have hc2 := bdsC2_gt p.1.1.2 (mu := p.1.2.1.1) p.1.2.2.1.2 p.1.2.2.2.1.2.1
+  -- a taxon at the present needs `ρ > 0`, which the constraint gives; a fossil needs `ψ > 0`
+  refine bdsTip_pos hc1 hc2 (a i).2 (fun h0 => lt_of_le_of_ne p.1.2.2.2.1.2.1 fun hρ =>
+    (p.2.2 hρ.symm i).ne' h0) fun _ => p.1.2.2.1.2
 
 end BirthDeath
 

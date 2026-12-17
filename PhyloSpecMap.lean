@@ -12,8 +12,9 @@ Loads the environment of the built library and writes, for each definition tagge
 |---|---|
 | `component`, `arguments`, `data` | the PhyloSpec component and the names of its random and data arguments |
 | `lean`, `leanType` | the Lean definition and its type |
-| `argumentTypes` | the Lean type of each random argument, splitting the argument type (a `PSDistribution Args T` or `Kernel Args T`) into its product components |
-| `constraint` | a constraint across the arguments, when `Args` is a subtype of the product |
+| `argumentTypes` | the Lean type of each random argument, splitting the argument type (a `PSDistribution Args T` or `Kernel Args T`) into its product components; for an argument that is the value of a nested generator, `{component, arguments, argumentTypes}` of the generator, taking the next components |
+| `constraint` | a constraint across the arguments (nested ones included), when `Args` is a subtype of the product |
+| `constraintData` | the same constraint as data over the arguments' PhyloSpec paths (grammar below), or `{unparsed}` |
 | `status` | `proved` if the definition and everything it uses have no `sorry`, `stated` otherwise |
 
 and the distribution overloads of PhyloSpec that phylolean does not formalise, with the reason
@@ -30,14 +31,12 @@ def unformalised : List (String × List String × String) := [
     "without rootAge: the origin-conditioned prior exists (birthDeathOrigin) but PhyloSpec has no origin argument"),
   ("phylospec.distributions.tree.BirthDeath", ["diversificationRate", "turnover", "samplingProbability", "taxa"],
     "without rootAge, as above"),
-  ("phylospec.distributions.tree.FossilizedBirthDeath", ["speciationRate", "extinctionRate", "serialSamplingRate", "samplingProbability", "taxa"],
-    "without rootAge; and sampled ancestors throughout"),
+  ("phylospec.distributions.tree.FossilizedBirthDeath", ["speciationRate", "extinctionRate", "serialSamplingRate", "samplingProbability", "rootAge", "taxa"],
+    "sampling without removal needs sampled-ancestor trees (CODEPhylo/phylolean#10); the removal model is bound untagged as bdsRemovalRootAge"),
   ("phylospec.distributions.tree.FossilizedBirthDeath", ["diversificationRate", "turnover", "serialSamplingRate", "samplingProbability", "rootAge", "taxa"],
-    "the diversification-turnover parameterisation is not bound yet"),
-  ("phylospec.distributions.tree.Coalescent", ["populationSize: PopulationFunction", "taxa"],
-    "bound but untagged (Spec/PopulationFunctions.lean: popCoalescent, coalescentCond): the population function is a nested generator, which the exporter cannot match"),
-  ("phylospec.distributions.tree.SkylineCoalescent", ["populationSizes", "changeTimes", "taxa"],
-    "bound but untagged (skylineCoalescent): vector arguments are not yet known to the exporter"),
+    "sampling without removal needs sampled-ancestor trees (CODEPhylo/phylolean#10); the removal model is bound untagged as bdsRemovalRootAge"),
+  ("phylospec.functions.coalescent.compoundPopulationFunction", ["functions", "changeTimes"],
+    "law level only (Spec/PopulationFunctions.lean: coalescentCond f s 0 for any SizeFun f, compound sizes included): a PSDistribution needs one measurable parameter space, and a vector of population functions of arbitrary shapes has none"),
   ("phylospec.distributions.tree.SkylineCoalescent", [], "the groupSizes overload (Bayesian skyline, epochs depending on the tree) is not formalised"),
   ("phylospec.distributions.sequence.PhyloCTMC", ["siteRates", "branchRates", "rate"],
     "site and branch rates are not formalised"),
@@ -56,35 +55,143 @@ partial def splitProd (e : Expr) (n : Nat) : MetaM (Array Expr) := do
   | (``Prod, #[a, b]) => return #[a] ++ (← splitProd b (n - 1))
   | _ => return #[e]
 
-/-- The argument types of a binding and a constraint across them. -/
-def argTypes (ty : Expr) (n : Nat) : MetaM (Array String × Option String) :=
+/-! ### The constraint as data
+
+A subtype's predicate `fun a => …` is read into a small grammar, the leaves of `a` named by their
+PhyloSpec argument paths (`populationSize.growthRate` for a nested generator's argument):
+
+    term := {"arg": path} | {"const": number}
+    prop := {"op": "le" | "lt" | "eq" | "ne", "lhs": term, "rhs": term}
+          | {"op": "and" | "or", "args": [prop, prop]} | {"op": "not", "args": [prop]}
+          | {"op": "strictMono", "arg": path}       -- a vector leaf, strictly increasing
+
+`≥` and `>` are flipped, coercions (`Subtype.val`) are dropped. Anything else makes the whole
+constraint `{"unparsed": the predicate}`. -/
+
+/-- The leaves `[start, start + count)` that a projection chain from `a` denotes. -/
+partial def leafRange (a : Expr) (n : Nat) (e : Expr) : Option (Nat × Nat) :=
+  if e == a then some (0, n) else
+  let sub (x : Expr) (fst : Bool) : Option (Nat × Nat) := do
+    let (s, c) ← leafRange a n x
+    guard (c ≥ 2)
+    if fst then some (s, 1) else some (s + 1, c - 1)
+  match e with
+  | .proj ``Prod 0 x => sub x true
+  | .proj ``Prod 1 x => sub x false
+  | _ => match e.getAppFnArgs with
+    | (``Prod.fst, #[_, _, x]) => sub x true
+    | (``Prod.snd, #[_, _, x]) => sub x false
+    | _ => none
+
+/-- Drop coercions to the underlying value. -/
+partial def stripVal (e : Expr) : Expr :=
+  match e with
+  | .proj ``Subtype 0 x => stripVal x
+  | _ => match e.getAppFnArgs with
+    | (``Subtype.val, #[_, _, x]) => stripVal x
+    | _ => e
+
+/-- A single leaf, by name. -/
+def leafName (a : Expr) (names : Array String) (e : Expr) : Option String := do
+  let (s, c) ← leafRange a names.size (stripVal e)
+  guard (c == 1)
+  names[s]?
+
+partial def cTerm (a : Expr) (names : Array String) (e : Expr) : Option Json :=
+  match leafName a names e with
+  | some n => some (Json.mkObj [("arg", n)])
+  | none => match e.getAppFnArgs with
+    | (``OfNat.ofNat, #[_, .lit (.natVal k), _]) => some (Json.mkObj [("const", k)])
+    | (``Neg.neg, #[_, _, x]) => do
+      let j ← cTerm a names x
+      match j.getObjValAs? Int "const" with
+      | .ok k => some (Json.mkObj [("const", toJson (-k))])
+      | .error _ => none
+    | _ => none
+
+partial def cProp (a : Expr) (names : Array String) (e : Expr) : MetaM (Option Json) := do
+  let rel (op : String) (x y : Expr) : Option Json := do
+    some (Json.mkObj [("op", op), ("lhs", ← cTerm a names x), ("rhs", ← cTerm a names y)])
+  let conn (op : String) (ps : List Expr) : MetaM (Option Json) := do
+    let js ← ps.mapM (cProp a names)
+    return (js.mapM id).map fun js => Json.mkObj [("op", op), ("args", Json.arr js.toArray)]
+  match e.getAppFnArgs with
+  | (``LE.le, #[_, _, x, y]) => return rel "le" x y
+  | (``LT.lt, #[_, _, x, y]) => return rel "lt" x y
+  | (``GE.ge, #[_, _, x, y]) => return rel "le" y x
+  | (``GT.gt, #[_, _, x, y]) => return rel "lt" y x
+  | (``Eq, #[_, x, y]) => return rel "eq" x y
+  | (``Ne, #[_, x, y]) => return rel "ne" x y
+  | (``And, #[p, q]) => conn "and" [p, q]
+  | (``Or, #[p, q]) => conn "or" [p, q]
+  | (``Not, #[p]) => conn "not" [p]
+  | (`StrictMono, #[_, _, _, _, f]) =>  -- Mathlib's, not imported here
+    lambdaTelescope f fun is b => do
+      let #[i] := is | return none
+      let b := stripVal b
+      if b.isApp && b.appArg! == i then
+        return (leafName a names b.appFn!).map fun n => Json.mkObj [("op", "strictMono"), ("arg", n)]
+      else return none
+  | _ => return none
+
+/-- The predicate `p` on the product of the leaves `names`, as data. -/
+def constraintJson (base p : Expr) (names : Array String) : MetaM Json :=
+  withLocalDeclD `a base fun a => do
+    let body ← instantiateMVars (mkApp p a).headBeta
+    match ← cProp a names body with
+    | some j => return j
+    | none => return Json.mkObj [("unparsed", ← ppStr p)]
+
+/-- The argument types of a binding, and a constraint across them, as a string and as data. -/
+def argTypes (ty : Expr) (names : Array String) :
+    MetaM (Array String × Option String × Option Json) :=
   forallTelescope ty fun _ body => do
+    let n := names.size
     let args := match body.getAppFnArgs with
       | (`PhyloLean.Spec.PSDistribution, #[a, _, _, _]) => some a
       | (`ProbabilityTheory.Kernel, #[a, _, _, _]) => some a
       | _ => none
-    let some a := args | return (#[], none)
+    let some a := args | return (#[], none, none)
     let (base, constraint) ← do
       if n ≥ 2 then
         match (← whnfR a).getAppFnArgs with
-        | (``Subtype, #[b, p]) => pure (b, some (← ppStr p))
+        | (``Subtype, #[b, p]) => pure (b, some (← ppStr p, ← constraintJson b p names))
         | _ => pure (a, none)
       else pure (a, none)
-    return (← (← splitProd base n).mapM ppStr, constraint)
+    return (← (← splitProd base n).mapM ppStr, constraint.map (·.1), constraint.map (·.2))
+
+/-- The PhyloSpec paths of the leaves of the arguments, in order. -/
+partial def leafPaths (prefix_ : String) (as : Array PSArg) : Array String :=
+  as.foldl (init := #[]) fun out a => match a with
+    | .leaf n => out.push (prefix_ ++ n)
+    | .gen n _ bs => out ++ leafPaths (prefix_ ++ n ++ ".") bs
+
+/-- The types of the arguments `as`, taken in order from the leaf types `ts`: a string for a
+plain argument, `{component, arguments, argumentTypes}` for a nested generator. -/
+partial def nestTypes (as : Array PSArg) (ts : List String) : Array Json × List String :=
+  as.foldl (init := (#[], ts)) fun (out, ts) a => match a with
+    | .leaf _ => (out.push (toJson (ts.headD "")), ts.drop 1)
+    | .gen _ c bs =>
+      let (inner, ts) := nestTypes bs ts
+      (out.push (Json.mkObj [("component", c), ("arguments", toJson (bs.map (·.name))),
+        ("argumentTypes", Json.arr inner)]), ts)
 
 def entryJson (env : Environment) (e : PSEntry) : IO Json := do
   let ctx : Core.Context := { fileName := "<phylospec-map>", fileMap := default }
-  let ((ty, ats, con, axs), _) ← (do
+  let ((ty, ats, con, cj, axs), _) ← (do
       let some ci := env.find? e.decl | throwError "unknown declaration {e.decl}"
-      let (ty, ats, con) ← MetaM.run' do
-        let (ats, con) ← argTypes ci.type e.args.size
-        return (← ppStr ci.type, ats, con)
-      return (ty, ats, con, ← collectAxioms e.decl)).toIO ctx { env }
+      let (ty, ats, con, cj) ← MetaM.run' do
+        let (ats, con, cj) ← argTypes ci.type (leafPaths "" e.args)
+        return (← ppStr ci.type, ats, con, cj)
+      return (ty, ats, con, cj, ← collectAxioms e.decl)).toIO ctx { env }
+  -- fewer leaf types than leaves: report the plain split, for the checker to flag
+  let ats := if ats.size == e.leaves then Json.arr (nestTypes e.args ats.toList).1 else toJson ats
   return Json.mkObj [
     ("component", e.component),
-    ("arguments", toJson e.args),
-    ("argumentTypes", toJson ats),
+    ("arguments", toJson (e.args.map (·.name))),
+    ("argumentTypes", ats),
     ("constraint", toJson con),
+    ("constraintData", toJson cj),
     ("data", toJson e.data),
     ("lean", e.decl.toString),
     ("leanType", ty),
@@ -96,7 +203,8 @@ unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution
   let env ← importModules #[{ module := `PhyloLean }] {} (loadExts := true)
   let entries := (phylospecExt.getState env).qsort fun a b =>
-    a.component < b.component || (a.component == b.component && a.args.size < b.args.size)
+    a.component < b.component || (a.component == b.component &&
+      (a.leaves < b.leaves || (a.leaves == b.leaves && a.decl.toString < b.decl.toString)))
   let js ← entries.mapM (entryJson env)
   let un := unformalised.map fun (c, a, r) =>
     Json.mkObj [("component", c), ("arguments", toJson a), ("reason", r)]

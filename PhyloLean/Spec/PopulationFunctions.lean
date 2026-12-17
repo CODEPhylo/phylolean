@@ -18,6 +18,7 @@ the tree:
 
 | PhyloSpec | Binding | Arguments |
 |---|---|---|
+| `Coalescent(constantPopulationFunction(populationSize))` | `constantCoalescent s` | `PositiveReal` |
 | `Coalescent(exponentialPopulationFunction(populationSize, growthRate))` | `exponentialCoalescent s` | `PositiveReal × ℝ` |
 | `Coalescent(exponentialPopulationFunction(…, ancestralPopulationSize))` | `exponentialAsymCoalescent s` | `ExpAsymArgs`: `g ≥ 0` or `N_A ≤ N₀` |
 | `Coalescent(logisticPopulationFunction(inflectionAge, carryingCapacity, growthRate))` | `logisticCoalescent s` | `NonNegativeReal × PositiveReal × ℝ` |
@@ -37,10 +38,11 @@ growth rate, `N_A > N₀`, `g < 0`: that size reaches `0` at a finite age
 and skyline sizes, and every `PopFun`) `popNorm = 1` and the two agree; for an exponential or
 expansion size with `g < 0` they differ by `popNorm < 1`, a function of the parameters.
 
-**Not tagged** with `@[phylospec]`: the exporter matches a binding's argument types against
-PhyloSpec's argument types one by one, and here the population function is a nested generator
-whose arguments are not the distribution's. The skyline's vector arguments, and `ℝ`, are not yet
-among the types it knows either.
+**Tagged** with `@[phylospec]`, the population function as a nested generator, as in
+`"populationSize=phylospec.functions.coalescent.exponentialPopulationFunction(populationSize,…)"`:
+`lake exe phylospec-map` exports the bindings and `scripts/check-phylospec-map.py` matches the
+generator's arguments as well as the distribution's. The compound function stays at the law level: a `PSDistribution` needs
+one measurable parameter space, and a vector of population functions of arbitrary shapes has none.
 
 | Theorem | Statement |
 |---|---|
@@ -48,7 +50,7 @@ among the types it knows either.
 | `popCoalescent_law_popFun` | for a population function it is `treePrior G.timeChange s 0` |
 | `exponentialCoalescent_law_of_nonneg` | with `g ≥ 0`, the coalescent with the time change of `N₀ e^{-g u}` |
 | `logisticCoalescent_law`, `skylineCoalescent_law` | the coalescent with the logistic or skyline time change |
-| `coalescentCond_constant` | **the constant population function agrees with `Coalescent(populationSize: PositiveReal)`** |
+| `coalescentCond_constant`, `constantCoalescent_law` | **the constant population function agrees with `Coalescent(populationSize: PositiveReal)`** |
 -/
 
 open MeasureTheory ProbabilityTheory
@@ -107,10 +109,34 @@ theorem coalescentCond_constant (s : ι → NonNegativeReal) (θ : PositiveReal)
   rw [coalescent_law, ← timeChange_constant θ.1 θ.2, ← coalescentCond_eq_treePrior]
   rfl
 
+/-! ### Constant -/
+
+/-- **`Coalescent(constantPopulationFunction(populationSize = θ))`**: the conditioned coalescent
+with the constant size `θ`, whose law is that of `Coalescent(populationSize: PositiveReal)`
+(`constantCoalescent_law`). -/
+@[phylospec "phylospec.distributions.tree.Coalescent"
+  "populationSize=phylospec.functions.coalescent.\
+    constantPopulationFunction(populationSize)" "taxa"]
+noncomputable def constantCoalescent (s : ι → NonNegativeReal) :
+    PSDistribution PositiveReal (TimeTree ι) :=
+  popCoalescent (fun θ : PositiveReal => SizeFun.constant θ.1 θ.2)
+    (by
+      show Measurable fun z : PositiveReal × ℝ => (z.1 : ℝ)
+      exact measurable_subtype_coe.comp measurable_fst)
+    s
+
+/-- **`Coalescent(constantPopulationFunction(θ))` has the law of `Coalescent(θ)`**. -/
+theorem constantCoalescent_law (s : ι → NonNegativeReal) (θ : PositiveReal) :
+    (constantCoalescent s).law θ = (coalescent s).law θ := by
+  rw [constantCoalescent, popCoalescent_law, coalescentCond_constant]
+
 /-! ### Exponential -/
 
 /-- **`Coalescent(exponentialPopulationFunction(populationSize = N₀, growthRate = g))`**, for any
 real `g`. -/
+@[phylospec "phylospec.distributions.tree.Coalescent"
+  "populationSize=phylospec.functions.coalescent.\
+    exponentialPopulationFunction(populationSize,growthRate)" "taxa"]
 noncomputable def exponentialCoalescent (s : ι → NonNegativeReal) :
     PSDistribution (PositiveReal × ℝ) (TimeTree ι) :=
   popCoalescent (fun a : PositiveReal × ℝ => SizeFun.exponential a.1.1 a.2 a.1.2)
@@ -139,6 +165,9 @@ abbrev ExpAsymArgs : Type := {a : PositiveReal × ℝ × PositiveReal // 0 ≤ a
 
 /-- **`Coalescent(exponentialPopulationFunction(populationSize = N₀, growthRate = g,
 ancestralPopulationSize = N_A))`**. -/
+@[phylospec "phylospec.distributions.tree.Coalescent"
+  "populationSize=phylospec.functions.coalescent.\
+    exponentialPopulationFunction(populationSize,growthRate,ancestralPopulationSize)" "taxa"]
 noncomputable def exponentialAsymCoalescent (s : ι → NonNegativeReal) :
     PSDistribution ExpAsymArgs (TimeTree ι) :=
   popCoalescent (fun a : ExpAsymArgs =>
@@ -167,6 +196,9 @@ theorem exponentialAsymCoalescent_law (s : ι → NonNegativeReal) (a : ExpAsymA
 
 /-- **`Coalescent(logisticPopulationFunction(inflectionAge = t₅₀, carryingCapacity = K,
 growthRate = g))`**, for any real `g`. -/
+@[phylospec "phylospec.distributions.tree.Coalescent"
+  "populationSize=phylospec.functions.coalescent.\
+    logisticPopulationFunction(inflectionAge,carryingCapacity,growthRate)" "taxa"]
 noncomputable def logisticCoalescent (s : ι → NonNegativeReal) :
     PSDistribution (NonNegativeReal × PositiveReal × ℝ) (TimeTree ι) :=
   popCoalescent (fun a : NonNegativeReal × PositiveReal × ℝ =>
@@ -194,6 +226,9 @@ theorem logisticCoalescent_law (s : ι → NonNegativeReal) (a : NonNegativeReal
 
 /-- **`Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate = g,
 transitionAge = x))`**, for any real `g`. -/
+@[phylospec "phylospec.distributions.tree.Coalescent"
+  "populationSize=phylospec.functions.coalescent.\
+    expansionPopulationFunction(populationSize,growthRate,transitionAge)" "taxa"]
 noncomputable def expansionCoalescent (s : ι → NonNegativeReal) :
     PSDistribution (PositiveReal × ℝ × NonNegativeReal) (TimeTree ι) :=
   popCoalescent (fun a : PositiveReal × ℝ × NonNegativeReal =>
@@ -230,6 +265,9 @@ abbrev ExpansionAsymArgs : Type :=
 
 /-- **`Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate = g,
 transitionAge = x, ancestralPopulationSize = N_A))`**. -/
+@[phylospec "phylospec.distributions.tree.Coalescent"
+  "populationSize=phylospec.functions.coalescent.\
+    expansionPopulationFunction(populationSize,growthRate,transitionAge,ancestralPopulationSize)" "taxa"]
 noncomputable def expansionAsymCoalescent (s : ι → NonNegativeReal) :
     PSDistribution ExpansionAsymArgs (TimeTree ι) :=
   popCoalescent (fun a : ExpansionAsymArgs =>
@@ -287,6 +325,7 @@ theorem measurable_skylineSize (k : ℕ) :
 
 /-- **PhyloSpec's `SkylineCoalescent(populationSizes = θ, changeTimes = c, taxa)`** with `k + 1`
 epochs: the coalescent with the size `θ_i` on the `i`-th epoch. -/
+@[phylospec "phylospec.distributions.tree.SkylineCoalescent" "populationSizes,changeTimes" "taxa"]
 noncomputable def skylineCoalescent (k : ℕ) (s : ι → NonNegativeReal) :
     PSDistribution (SkylineArgs k) (TimeTree ι) :=
   popCoalescent skylineSize (measurable_skylineSize k) s
