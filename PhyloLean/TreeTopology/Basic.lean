@@ -66,6 +66,11 @@ def leafCount : Shape ι → ℕ
   | leaf _ => 1
   | node l r => leafCount l + leafCount r
 
+/-- A shape has at least one leaf. -/
+theorem leafCount_pos : ∀ s : Shape ι, 0 < leafCount s
+  | leaf _ => Nat.one_pos
+  | node l _ => Nat.add_pos_left (leafCount_pos l) _
+
 /-- The tip sets of all subtrees: the single tips, the interior vertices and the whole tree. -/
 def clusters : Shape ι → Finset (Finset ι)
   | leaf i => {{i}}

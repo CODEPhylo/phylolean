@@ -109,5 +109,10 @@ import PhyloLean.TimeTree.OrientedRanked
 import PhyloLean.TimeTree.Ranked
 import PhyloLean.TreeTopology.Basic
 import PhyloLean.TreeTopology.Count
+import PhyloLean.TreeTopology.Diameter
+import PhyloLean.TreeTopology.HeatBathSPR
 import PhyloLean.TreeTopology.NNI
+import PhyloLean.TreeTopology.RNNI
+import PhyloLean.TreeTopology.RankedCount
 import PhyloLean.TreeTopology.SPR
+import PhyloLean.TreeTopology.TimeTreeMetric

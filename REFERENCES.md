@@ -21,6 +21,11 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 | the Robinson–Foulds distance is a metric | `rf_self`, `rf_comm`, `rf_eq_zero_iff`, `rf_triangle` | Robinson and Foulds 1981 | rooted (cluster) version |
 | NNI connects all topologies on the same tips | `TreeTopology/NNI` | Robinson 1971; Li, Tromp and Zhang 1996 | Robinson's result is for unrooted trees; the rooted moves here are rotations and swaps |
 | SPR moves and the distances they induce | `TreeTopology/SPR` | Allen and Steel 2001; Bordewich and Semple 2005 | |
+| any two rooted topologies on `n` tips are at SPR distance at most `n - 2` | `spr_diameter` | Allen and Steel 2001; Bordewich and Semple 2005 | proved by removing a tip of a cherry, not through agreement forests; the exact rooted diameter `n - Θ(√n)` is not proved |
+| the NNI distance is finite and bounded in `n` | `nni_diameter` | Li, Tromp and Zhang 1996 | the bound proved here is `(n - 1)(n - 2)`, not the `O(n log n)` of Li, Tromp and Zhang |
+| the number of rankings of a rooted topology is `(n - 1)!` over the product of the hook lengths | `card_rankedTree_topology` | Knuth 1973; Steel 2016 | the hook-length formula for the linear extensions of a rooted tree, applied to its interior vertices |
+| the ranked NNI (RNNI) graph on ranked trees is connected | `RankedTree.rnni_connected` | Gavryushkin, Whidden and Matsen 2018 | connected by interchanges alone, without rank swaps |
+| time-trees with the uniform metric on their matrices; the topology is locally constant | `TimeTreeOn`, `TimeTreeOn.isLocallyConstant_topology` | Gavryushkin and Drummond 2016 | a plain metric, not the geodesic geometry of t-space, in which trees of different topologies are glued along faces where heights meet |
 
 ## Markov chains and Monte Carlo
 
@@ -62,7 +67,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 | the density of the coalescent, `∏ (1/θ) exp(-C(k, 2) Δt / θ)` | `Coalescent/Density`, `Coalescent/DensityTree`, `stepDens_eq_lineages` | Kingman 1982a; Tavaré 1984 | |
 | the coalescent with dated tips and its density | `treePrior`, `treePrior_eq_withDensity` | Rodrigo and Felsenstein 1999; Drummond et al. 2002 | |
 | a varying population size as a time change `Λ = ∫ 1/N`, and the density `Λ'(σ) exp(-…)` | `Coalescent/VaryingDensity`, `treePrior_eq_withDensity_var` | Kingman 1982b; Slatkin and Hudson 1991; Griffiths and Tavaré 1994 | |
-| the conditional coalescent rearrangement: prune a subtree and reattach it to the rest of the genealogy by the coalescent | `reattach` (`Coalescent/Genealogy`) | Beerli and Felsenstein 1999 | accepting its proposals by the likelihood ratio alone relies on the move being reversible with respect to the coalescent; that heat-bath invariance and reversibility (`CoalescentSPR`) are used there without a general statement, and are stated and proved here for dated tips and any population size history. Its precursor, Kuhner, Yamato and Felsenstein 1995, redraws by a conditional coalescent only a local neighbourhood (a node, its parent and their three children, kept within the parent's ancestor), not a pruned subtree reattached anywhere |
+| the conditional coalescent rearrangement: prune a subtree and reattach it to the rest of the genealogy by the coalescent | `reattach` (`Coalescent/Genealogy`); its topology is one SPR from the topology before (`HTree.spr_topology_reattach`) | Beerli and Felsenstein 1999 | accepting its proposals by the likelihood ratio alone relies on the move being reversible with respect to the coalescent; that heat-bath invariance and reversibility (`CoalescentSPR`) are used there without a general statement, and are stated and proved here for dated tips and any population size history. Its precursor, Kuhner, Yamato and Felsenstein 1995, redraws by a conditional coalescent only a local neighbourhood (a node, its parent and their three children, kept within the parent's ancestor), not a pruned subtree reattached anywhere |
 
 ## Coalescent point processes
 
@@ -94,8 +99,8 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 
 ## Bibliography
 
-- Aldous, D. J. (2001). Stochastic models and descriptive statistics for phylogenetic trees, from Yule to today. *Statistical Science* 16, 23–34.
 - Aldous, D. and Popovic, L. (2005). A critical branching process model for biodiversity. *Advances in Applied Probability* 37, 1094–1115.
+- Aldous, D. J. (2001). Stochastic models and descriptive statistics for phylogenetic trees, from Yule to today. *Statistical Science* 16, 23–34.
 - Allen, B. L. and Steel, M. (2001). Subtree transfer operations and their induced metrics on evolutionary trees. *Annals of Combinatorics* 5, 1–15.
 - Beerli, P. and Felsenstein, J. (1999). Maximum-likelihood estimation of migration rates and effective population numbers in two populations using a coalescent approach. *Genetics* 152, 763–773.
 - Bordewich, M. and Semple, C. (2005). On the computational complexity of the rooted subtree prune and regraft distance. *Annals of Combinatorics* 8, 409–423.
@@ -110,6 +115,8 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 - Felsenstein, J. (1973). Maximum likelihood and minimum-steps methods for estimating evolutionary trees from data on discrete characters. *Systematic Zoology* 22, 240–249.
 - Felsenstein, J. (1978). The number of evolutionary trees. *Systematic Zoology* 27, 27–33.
 - Felsenstein, J. (1981). Evolutionary trees from DNA sequences: a maximum likelihood approach. *Journal of Molecular Evolution* 17, 368–376.
+- Gavryushkin, A. and Drummond, A. J. (2016). The space of ultrametric phylogenetic trees. *Journal of Theoretical Biology* 403, 197–208.
+- Gavryushkin, A., Whidden, C. and Matsen, F. A. (2018). The combinatorics of discrete time-trees: theory and open problems. *Journal of Mathematical Biology* 76, 1101–1121.
 - Geman, S. and Geman, D. (1984). Stochastic relaxation, Gibbs distributions, and the Bayesian restoration of images. *IEEE Transactions on Pattern Analysis and Machine Intelligence* 6, 721–741.
 - Gernhard, T. (2008). The conditioned reconstructed process. *Journal of Theoretical Biology* 253, 769–778.
 - Griffiths, R. C. and Tavaré, S. (1994). Sampling theory for neutral alleles in a varying environment. *Philosophical Transactions of the Royal Society B* 344, 403–410.
@@ -127,6 +134,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 - Kimura, M. (1980). A simple method for estimating evolutionary rates of base substitutions through comparative studies of nucleotide sequences. *Journal of Molecular Evolution* 16, 111–120.
 - Kingman, J. F. C. (1982a). The coalescent. *Stochastic Processes and their Applications* 13, 235–248.
 - Kingman, J. F. C. (1982b). On the genealogy of large populations. *Journal of Applied Probability* 19A, 27–43.
+- Knuth, D. E. (1973). *The Art of Computer Programming, Volume 3: Sorting and Searching*. Addison-Wesley.
 - Kuhner, M. K., Yamato, J. and Felsenstein, J. (1995). Estimating effective population size and mutation rate from sequence data using Metropolis–Hastings sampling. *Genetics* 140, 1421–1430.
 - Lambert, A. (2010). The contour of splitting trees is a Lévy process. *Annals of Probability* 38, 348–395.
 - Lambert, A. and Stadler, T. (2013). Birth–death models and coalescent point processes: the shape and probability of reconstructed phylogenies. *Theoretical Population Biology* 90, 113–128.
@@ -148,6 +156,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 - Slatkin, M. and Hudson, R. R. (1991). Pairwise comparisons of mitochondrial DNA sequences in stable and exponentially growing populations. *Genetics* 129, 555–562.
 - Stadler, T. (2009). On incomplete sampling under birth–death models and connections to the sampling-based coalescent. *Journal of Theoretical Biology* 261, 58–66.
 - Stadler, T. (2010). Sampling-through-time in birth–death trees. *Journal of Theoretical Biology* 267, 396–404.
+- Steel, M. (2016). *Phylogeny: Discrete and Random Processes in Evolution*. SIAM.
 - Takahata, N. (1989). Gene genealogy in three related populations: consistency probability between gene and population trees. *Genetics* 122, 957–966.
 - Tamura, K. and Nei, M. (1993). Estimation of the number of nucleotide substitutions in the control region of mitochondrial DNA in humans and chimpanzees. *Molecular Biology and Evolution* 10, 512–526.
 - Tavaré, S. (1984). Line-of-descent and genealogical processes, and their applications in population genetics models. *Theoretical Population Biology* 26, 119–164.
