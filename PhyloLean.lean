@@ -35,8 +35,10 @@ import PhyloLean.Coalescent.MarkovIntegral
 import PhyloLean.Coalescent.Measurability
 import PhyloLean.Coalescent.MergeGraft
 import PhyloLean.Coalescent.ParamKernel
+import PhyloLean.Coalescent.PopulationCompletion
 import PhyloLean.Coalescent.PopulationDensity
 import PhyloLean.Coalescent.PopulationFunction
+import PhyloLean.Coalescent.PopulationTimeChange
 import PhyloLean.Coalescent.Prior
 import PhyloLean.Coalescent.RankHeights
 import PhyloLean.Coalescent.RankedLaw
