@@ -5,7 +5,8 @@ the coalescent, and Markov chains on tree space.
 
 Site: <https://codephylo.github.io/phylolean/>, with the
 [PhyloSpec navigator](https://codephylo.github.io/phylolean/navigator.html): every PhyloSpec
-distribution, the Lean definition that formalises it and the domain comparison, rebuilt by CI on
+distribution, the Lean definition that formalises it, its law (a formula tied to the theorem that
+states it, with worked examples) and the domain comparison, rebuilt by CI on
 every push to `main` (`site/`, `scripts/render-site.py`).
 
 Lean 4.36.0, Mathlib v4.36.0. No `sorry`, no axioms beyond `propext`, `Classical.choice` and
@@ -144,7 +145,7 @@ lake build
 | `Exec` | `Density`, `Newick` | reference log-densities as programs, generic in the number type (core Lean only): `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)` with the taxa at the present, the heights below the root under `BirthDeath(…, rootAge)`, and Felsenstein's pruning with given transition probabilities (`f81P` for the equal-input model); a Newick reader |
 | `Exec` | `DensityCorrect` | **over the real numbers the programs are the logarithms of the library's densities** on a well-formed tree on all the taxa with distinct positive node heights: the node heights in increasing order are the heights in order of rank (`sortedHeights_eq_ofFn`), so `yuleTaxaDens`, `treeDens θ 0 0` and the root-age density `rootDens` are `exp` of the programs (`yuleTaxaDens_eq`, `treeDens_eq`, `rootDens_bdDepth_eq`), and pruning is the library's likelihood (`likelihood_eq`, `likelihood_f81_eq`); stated for the bindings' densities (`yule_dens_eq`, `coalescent_dens_eq`) |
 | `Spec` | `Distribution` | **PhyloSpec distributions**: PhyloSpec's numeric types, and `PSDistribution`, a reference measure with a finite density measurable jointly in the arguments and the value and a probability law at every argument, as a Markov kernel; the joint law of arguments and value has the product density (`compProd_eq_withDensity`); overloads by reparameterisation (`comap`) |
-| `Spec` | `Attr` | the `@[phylospec "component" "args" "data"]` attribute, tagging the Lean definition that gives an overload of a PhyloSpec component its meaning, for `lake exe phylospec-map`; an argument whose value is a nested generator is `name=generator(args)` |
+| `Spec` | `Attr` | the `@[phylospec "component" "args" "data"]` attribute, tagging the Lean definition that gives an overload of a PhyloSpec component its meaning, for `lake exe phylospec-map`; an argument whose value is a nested generator is `name=generator(args)`; and `@[phylospec_law binding "latex" "where" "reference" "normaliser"]` on the theorem stating a binding's law, with a rendering of the law by hand for the site |
 | `Spec` | `Bindings` | the PhyloSpec distributions phylolean already has: `Coalescent(populationSize)` (`coalescent`, law the coalescent with constant size), `PhyloCTMC(tree, qMatrix)` (`phyloCTMC`, the alignment `x` with probability `seqLik Q π x t`), the birth-death prior conditioned on the origin (`birthDeathOrigin`) with the diversification-turnover overload (`birthDeathDivTurnover_eq`), `BirthDeath(…, rootAge)` and `Yule(birthRate, rootAge)` as Markov kernels (`birthDeathRootAge`, `yuleRootAge`), and `Yule(birthRate, taxa)` (`yule`); `deathRate` may be `0` and `turnover` is in `[0, 1)`; untagged, birth-death-sampling with removal conditioned on the root age (`bdsRemovalRootAge`, sampling probability `0` allowed when every taxon is a fossil), for which PhyloSpec has no component |
 | `Spec` | `PopulationFunctions` | `Coalescent(populationSize: PopulationFunction)` as the conditioned coalescent (`popCoalescent`, any measurable family of sizes), with the constant, exponential (any real growth rate), exponential with ancestral size, logistic, expansion and skyline bindings (`constantCoalescent`, `exponentialCoalescent`, …, `skylineCoalescent`), tagged for the mapping with the population function as a nested generator; the constant function agrees with `Coalescent(populationSize: PositiveReal)` (`coalescentCond_constant`, `constantCoalescent_law`) |
 | `Spec` | `Model` | **the joint density of a whole PhyloSpec model**: a model is a list of statements `x ~ D(args)` and `x = f(args)` over a context of earlier variables (`Model`), its meaning the composition of their kernels (`law`); the law has the product of the per-statement densities on the product reference measure (`law_eq_withDensity`), jointly measurable and finite, so an engine's log-density is the sum of the per-statement log-densities; the posterior given data drawn last (`posterior_eq_withDensity'`); the example `tree ~ Coalescent(θ); alignment ~ PhyloCTMC(tree, Q)` (`coalCTMC_law`) |
@@ -160,7 +161,10 @@ with the generator and its own arguments, as in
 type of each argument (for a nested generator, the generator with its arguments and their types),
 any constraint across the arguments, as a string and as data (`constraintData`: comparisons,
 `∧ ∨ ¬` and `StrictMono` over the arguments' PhyloSpec paths, or `unparsed`), and whether it is
-proved; and the overloads not formalised, with the reason. `scripts/check-phylospec-map.py` checks it
+proved, and its law (`@[phylospec_law]`: the theorem, its statement, and the LaTeX rendering);
+and the overloads not formalised, with the reason. It fails if a tagged definition has no law
+theorem, or if the theorem's statement mentions neither the definition nor a constant it unfolds to
+by definition. `scripts/check-phylospec-map.py` checks it
 against PhyloSpec's component library: every tagged definition matches an overload (names, required
 arguments, each Lean type of the kind of the PhyloSpec type, `Fin n → T` against `Vector<T>`), nested
 generators likewise, and every distribution overload, and every generator of a nested argument's
@@ -180,8 +184,8 @@ PhyloSpec constraints naming an argument the mapped overload omits (ABSENT).
 `lake exe phylospec-ref` (`PhyloSpecRef.lean`) prints, as JSON, reference log-densities on three,
 four and five taxa for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`, the heights
 below the root under `BirthDeath(…, rootAge)`, and `PhyloCTMC(tree, qMatrix)` with the equal-input
-rate matrix, each with the theorem of `Exec/DensityCorrect.lean` that makes it the log of the
-binding's density. Rounding, the Newick reader and the parsing of sequences are not verified.
+rate matrix, each with the binding (`binding`) and the theorem of `Exec/DensityCorrect.lean` that
+makes it the log of the binding's density; the navigator shows them as worked examples. Rounding, the Newick reader and the parsing of sequences are not verified.
 Single cases:
 
     lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"

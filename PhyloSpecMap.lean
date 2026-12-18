@@ -17,10 +17,15 @@ Loads the environment of the built library and writes, for each definition tagge
 | `constraintData` | the same constraint as data over the arguments' PhyloSpec paths (grammar below), or `{unparsed}` |
 | `status` | `proved` if the definition and everything it uses have no `sorry`, `stated` otherwise |
 | `doc`, `module`, `line` | the definition's docstring, its module and the line of its declaration |
+| `law` | the theorem stating its law (`@[phylospec_law]`): `theorem`, its `statement`, `module` and `line`, the constant of the definition that the statement mentions (`mentions`), the LaTeX rendering (`latex`, `where`, `reference`, `normaliser`), and the source of the Lean names quoted in the prose (`names`) |
 
 and the distribution overloads of PhyloSpec that phylolean does not formalise, with the reason
 (`unformalised`). `scripts/check-phylospec-map.py` checks the result against PhyloSpec's
 `phylospec-core-component-library.json`. Default output: `phylolean-map.json`.
+
+It fails (exit code 1) if a tagged definition has no law theorem, or more than one, or if the
+statement of its law theorem mentions neither the definition nor a constant that the definition
+unfolds to by definition (as `birthDeathRootAge` unfolds to `bdRootKernel`).
 -/
 
 open Lean Meta PhyloLean.Spec
@@ -177,7 +182,96 @@ partial def nestTypes (as : Array PSArg) (ts : List String) : Array Json × List
       (out.push (Json.mkObj [("component", c), ("arguments", toJson (bs.map (·.name))),
         ("argumentTypes", Json.arr inner)]), ts)
 
-def entryJson (env : Environment) (e : PSEntry) : IO Json := do
+/-! ### The law -/
+
+/-- The constants of the library that `decl` unfolds to by definition: the heads of its body,
+unfolded in turn, without constructors (as `bdRootKernel`, `rootIidKernel` for
+`birthDeathRootAge`, not `Kernel.mk`). -/
+def unfoldHeads (decl : Name) : MetaM (Array Name) := do
+  let env ← getEnv
+  let ours (c : Name) : Bool := match env.getModuleIdxFor? c with
+    | some i => (`PhyloLean).isPrefixOf env.header.moduleNames[i.toNat]! &&
+      !(env.find? c matches some (.ctorInfo _))
+    | none => false
+  let some v := (← getConstInfo decl).value? | return #[decl]
+  lambdaTelescope v fun _ body => do
+    let mut out := #[decl]
+    let mut e := body
+    for _ in [0:16] do
+      e ← whnfCore e
+      let some c := e.getAppFn.constName? | break
+      if ours c && !out.contains c then out := out.push c
+      let some e' ← unfoldDefinition? e | break
+      e := e'
+    return out
+
+/-- The constant of `binding`, or of what it unfolds to, that the statement of `thm` mentions. -/
+def lawMentions (binding thm : Name) : MetaM (Option Name) := do
+  let used := (← getConstInfo thm).type.getUsedConstants
+  return (← unfoldHeads binding).find? used.contains
+
+/-- The source of a constant: its module and the line of its declaration. -/
+def declSource (env : Environment) (n : Name) : CoreM Json := do
+  let mod := (env.getModuleIdxFor? n).map fun i => env.header.moduleNames[i.toNat]!
+  let rng ← findDeclarationRanges? n
+  return Json.mkObj [("module", toJson (mod.map (·.toString))),
+    ("line", toJson (rng.map (·.range.pos.line)))]
+
+/-- The Lean names that the code quoted between backquotes in `s` starts with, as in
+`` `refMeasure s` ``. -/
+def quotedNames (s : String) : Array String :=
+  let isId (c : Char) := c.isAlphanum || c == '_' || c == '.' || c == '\'' ||
+    (c.toNat > 127 && !c.isWhitespace)
+  ((s.splitOn "`").toArray.zipIdx.filter (·.2 % 2 == 1)).map (fun (q, _) =>
+    String.ofList (q.toList.takeWhile isId)) |>.filter fun q =>
+      !q.isEmpty && !q.front.isDigit && !q.endsWith "."
+
+/-- Resolve a quoted name in the namespaces of the library: the first that exists. -/
+def resolveQuoted (env : Environment) (q : String) : Option Name :=
+  let n := q.toName
+  [`PhyloLean.Spec, `PhyloLean, `PhyloLean.HTree, Name.anonymous].findSome? fun ns =>
+    let m := ns ++ n
+    if env.contains m then some m else none
+
+/-- The law of `e.decl`: its theorem, checked to mention the definition. -/
+def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw) : IO Json := do
+  let ls := laws.filter (·.binding == e.decl)
+  let some l := ls[0]? | throw <| IO.userError s!"{e.decl} has no @[phylospec_law] theorem"
+  if ls.size > 1 then
+    throw <| IO.userError s!"{e.decl} has {ls.size} @[phylospec_law] theorems: {ls.map (·.thm)}"
+  -- the statement printed with the library's namespaces open
+  let ctx : Core.Context :=
+    { fileName := "<phylospec-map>"
+      fileMap := default
+      currNamespace := `PhyloLean.Spec
+      openDecls := [.simple `PhyloLean [], .simple `MeasureTheory [], .simple `ProbabilityTheory []] }
+  let ((stmt, mentions, src, names), _) ← (do
+      let some ci := env.find? l.thm | throwError "unknown theorem {l.thm}"
+      let (stmt, mentions) ← MetaM.run' do
+        return (← ppStr ci.type, ← lawMentions e.decl l.thm)
+      let qs := (quotedNames l.«where» ++ quotedNames l.reference ++ quotedNames l.normaliser)
+      let mut names : Array (String × Json) := #[]
+      for q in qs do
+        if names.any (·.1 == q) then continue
+        if let some n := resolveQuoted env q then
+          let j ← declSource env n
+          names := names.push (q, j.setObjVal! "lean" (toJson n.toString))
+      return (stmt, mentions, ← declSource env l.thm, names)).toIO ctx { env }
+  let some m := mentions | throw <| IO.userError (s!"the law theorem {l.thm} of {e.decl} " ++
+    s!"mentions neither {e.decl} nor a constant it unfolds to")
+  return Json.mkObj [
+    ("theorem", l.thm.toString),
+    ("statement", stmt),
+    ("module", src.getObjValD "module"),
+    ("line", src.getObjValD "line"),
+    ("mentions", m.toString),
+    ("latex", l.latex),
+    ("where", l.«where»),
+    ("reference", l.reference),
+    ("normaliser", l.normaliser),
+    ("names", Json.mkObj names.toList)]
+
+def entryJson (env : Environment) (laws : Array PSLaw) (e : PSEntry) : IO Json := do
   let ctx : Core.Context := { fileName := "<phylospec-map>", fileMap := default }
   let ((ty, ats, con, cj, axs, rng), _) ← (do
       let some ci := env.find? e.decl | throwError "unknown declaration {e.decl}"
@@ -201,7 +295,8 @@ def entryJson (env : Environment) (e : PSEntry) : IO Json := do
     ("doc", toJson doc),
     ("module", toJson (mod.map (·.toString))),
     ("line", toJson (rng.map (·.range.pos.line))),
-    ("status", if axs.contains ``sorryAx then "stated" else "proved")]
+    ("status", if axs.contains ``sorryAx then "stated" else "proved"),
+    ("law", ← lawJson env e laws)]
 
 unsafe def main (args : List String) : IO UInt32 := do
   let out := args.headD "phylolean-map.json"
@@ -211,7 +306,10 @@ unsafe def main (args : List String) : IO UInt32 := do
   let entries := (phylospecExt.getState env).qsort fun a b =>
     a.component < b.component || (a.component == b.component &&
       (a.leaves < b.leaves || (a.leaves == b.leaves && a.decl.toString < b.decl.toString)))
-  let js ← entries.mapM (entryJson env)
+  let laws := phylospecLawExt.getState env
+  let js ← match ← (entries.mapM (entryJson env laws)).toBaseIO with
+    | .ok js => pure js
+    | .error err => IO.eprintln s!"phylospec-map: {err}"; return 1
   let un := unformalised.map fun (c, a, r) =>
     Json.mkObj [("component", c), ("arguments", toJson a), ("reason", r)]
   IO.FS.writeFile out ((Json.mkObj [("library", "phylolean"), ("entries", Json.arr js),

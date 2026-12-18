@@ -38,8 +38,72 @@
     return out.join('');
   }
 
+  // LaTeX, with KaTeX (navigator.html); the source as code if KaTeX is missing or rejects it.
+  function tex(src, display) {
+    if (window.katex) {
+      try { return katex.renderToString(src, { displayMode: display, throwOnError: true }); }
+      catch (e) { console.error('KaTeX:', e.message, src); }
+    }
+    return `<code class="tex">${esc(src)}</code>`;
+  }
+  // Prose with $inline math$ and `code`; code is linked to its source when the exporter located
+  // the Lean name it starts with (`names`).
+  function prose(s, names) {
+    return String(s ?? '').split(/(\$[^$]+\$|`[^`]*`)/).map(seg => {
+      if (seg.length > 2 && seg.startsWith('$') && seg.endsWith('$')) return tex(seg.slice(1, -1), false);
+      if (seg.length > 1 && seg.startsWith('`') && seg.endsWith('`')) {
+        const c = seg.slice(1, -1), head = (c.match(/^[^\s(),:]+/) || [''])[0], url = names && names[head];
+        return url ? `<a href="${esc(url)}"><code>${esc(c)}</code></a>` : `<code>${esc(c)}</code>`;
+      }
+      return links(esc(seg));
+    }).join('');
+  }
+
+  function lawSection(l) {
+    const w = l.law;
+    if (!w) return '';
+    const thm = w.source ? `<a href="${esc(w.source)}"><code>${esc(short(w.theorem))}</code></a>` : `<code>${esc(short(w.theorem))}</code>`;
+    const via = w.mentions && w.mentions !== l.lean
+      ? ` It is stated for <code>${esc(short(w.mentions))}</code>, which <code>${esc(short(l.lean))}</code> unfolds to by definition.` : '';
+    return `<div class="label">Law</div>
+      <div class="law">
+        <div class="formula">${tex(w.latex, true)}</div>
+        <p class="caveat">A rendering of the theorem by hand, for reading; the theorem below is the authority.</p>
+        <p>${prose(w.where, w.names)}</p>
+        <dl>
+          <dt>Reference measure</dt><dd>${prose(w.reference, w.names)}</dd>
+          <dt>Normaliser</dt><dd>${prose(w.normaliser, w.names)}</dd>
+          <dt>Theorem</dt><dd>${thm}.${via}</dd>
+        </dl>
+        <details class="type"><summary>The authority: the statement of <code>${esc(short(w.theorem))}</code></summary><pre>${esc(w.statement)}</pre></details>
+      </div>`;
+  }
+
+  function examplesSection(l) {
+    const xs = l.examples || [];
+    if (!xs.length) return '';
+    const rows = xs.map(x => {
+      const args = Object.entries(x.arguments).map(([k, v]) =>
+        `<span class="arg"><b>${esc(k)}</b> = <code>${esc(String(v))}</code></span>`).join('');
+      const thm = x.theoremSource ? `<a href="${esc(x.theoremSource)}"><code>${esc(short(x.theorem))}</code></a>`
+        : `<code>${esc(short(x.theorem))}</code>`;
+      return `<tr><td><code class="newick">${esc(x.newick)}</code></td><td>${args}</td>
+        <td class="ld">${esc(String(x.logDensity))}</td><td>${thm}</td></tr>`;
+    }).join('');
+    return `<div class="label">Worked examples</div>
+      <table class="examples"><tr><th>Tree</th><th>Arguments</th><th>Log-density</th><th>Exact by</th></tr>${rows}</table>
+      <p class="caveat">From <code>lake exe phylospec-ref</code>, in floating point. Over the reals the program is
+      proved equal to the log of the density above, on the reference measure above, by the theorem named; the
+      Newick reader and rounding are not verified.</p>`;
+  }
+
   let data, rows, filter = 'all', query = '';
-  const key = r => `${r.namespace}.${r.name}(${r.arguments.map(a => a.name).join(',')})`;
+  const key = r => {
+    const k = `${r.namespace}.${r.name}(${r.arguments.map(a => a.name).join(',')})`;
+    // overloads with the same argument names (Coalescent's PositiveReal and PopulationFunction ones) differ in types
+    return rows.filter(x => `${x.namespace}.${x.name}(${x.arguments.map(a => a.name).join(',')})` === k).length > 1
+      ? `${r.namespace}.${r.name}(${r.arguments.map(a => a.name + ':' + a.type).join(',')})` : k;
+  };
   const failing = r => r.lean.some(l => l.failures.length);
   const kind = r => r.status === 'mapped' ? 'mapped' : 'unformalised';
 
@@ -121,6 +185,8 @@
         <h2>${l.source ? `<a href="${esc(l.source)}">${esc(short(l.lean))}</a>` : esc(short(l.lean))}</h2>
         <span class="pill proved">${esc(l.status)}</span>${l.note ? `<span class="opt">${inline(l.note)}</span>` : ''}
         <div class="doc">${md(l.doc)}</div>
+        ${lawSection(l)}
+        ${examplesSection(l)}
         <div class="label">Arguments</div>${argTable(r, l)}
         ${l.constraint ? `<div class="label">Constraint across the arguments</div><code>${esc(l.constraint)}</code>` : ''}
         ${l.failures.length || l.findings.length ? `<div class="label">Domain comparison</div>` : ''}

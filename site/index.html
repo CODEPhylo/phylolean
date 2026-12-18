@@ -79,6 +79,11 @@ arguments and types match, and compares the argument domains by testing points o
 The <a href="navigator.html">navigator</a> shows the result for every PhyloSpec distribution:</p>
 <ul>
   <li>which Lean definition formalises it, its type and docstring, and its source;</li>
+  <li>its law: the density written out, with its reference measure and normalising constant, next
+  to the Lean theorem that states the law, which the export checks; the formula is written by hand,
+  and the theorem is the authority;</li>
+  <li>worked examples, where there are reference values: trees and arguments with the log-density,
+  computed by a program proved equal to the log of the density;</li>
   <li>how each PhyloSpec argument domain compares with the Lean one;</li>
   <li>the reason, where a component is not formalised yet.</li>
 </ul>

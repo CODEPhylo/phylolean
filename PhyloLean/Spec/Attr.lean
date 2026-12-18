@@ -115,4 +115,62 @@ initialize registerBuiltinAttribute {
     | _ => Lean.Elab.throwUnsupportedSyntax
 }
 
+/-! ### The law of a tagged definition
+
+    @[phylospec_law yule r"latex" r"where" r"reference" r"normaliser"]
+    theorem yule_law … : (yule hn).law b = yuleTaxaPrior b.1
+
+on the theorem that states the law of the tagged definition `yule`: a human rendering of the law
+in LaTeX (display math), the notation it uses, the reference measure it is a density on, and its
+normalising constant. The last three are prose with inline math between `$`s and Lean names
+between backquotes. The rendering is not checked by Lean; the theorem is the authority. The
+definition is resolved here and must be tagged `@[phylospec]`; `lake exe phylospec-map` checks
+that the theorem's statement mentions it (or a constant it unfolds to by definition) and fails if
+a tagged definition has no law. -/
+
+/-- The law of a tagged definition. -/
+structure PSLaw where
+  /-- The theorem stating the law. -/
+  thm : Name
+  /-- The tagged definition whose law it is. -/
+  binding : Name
+  /-- The law, in LaTeX (display math). -/
+  latex : String
+  /-- The notation of `latex`, what is random and what is given. -/
+  «where» : String
+  /-- The reference measure. -/
+  reference : String
+  /-- The normalising constant. -/
+  normaliser : String
+  deriving Inhabited, Repr
+
+initialize phylospecLawExt : SimplePersistentEnvExtension PSLaw (Array PSLaw) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun as => as.foldl (· ++ ·) #[]
+  }
+
+/-- `@[phylospec_law binding "latex" "where" "reference" "normaliser"]` on a law theorem. -/
+syntax (name := phylospecLawAttr)
+  "phylospec_law " ident ppSpace str ppSpace str ppSpace str ppSpace str : attr
+
+initialize registerBuiltinAttribute {
+  name := `phylospecLawAttr
+  descr := "the theorem stating the law of a @[phylospec] definition, with a rendering in LaTeX"
+  applicationTime := .afterTypeChecking
+  add := fun thm stx _kind => do
+    match stx with
+    | `(attr| phylospec_law $b:ident $l:str $w:str $r:str $n:str) =>
+      let env ← getEnv
+      unless (env.find? thm).any (fun c => c matches .thmInfo _) do
+        throwError "@[phylospec_law]: {thm} is not a theorem"
+      let binding ← Elab.realizeGlobalConstNoOverloadWithInfo b
+      unless (phylospecExt.getState env).any (·.decl == binding) do
+        throwError "@[phylospec_law]: {binding} is not tagged @[phylospec]"
+      modifyEnv fun env => phylospecLawExt.addEntry env
+        { thm, binding, latex := l.getString, «where» := w.getString, reference := r.getString,
+          normaliser := n.getString }
+    | _ => Lean.Elab.throwUnsupportedSyntax
+}
+
 end PhyloLean.Spec

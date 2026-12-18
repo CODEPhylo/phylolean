@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Assemble the PhyloLean site (https://codephylo.github.io/phylolean/).
 
-    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA]
+    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF]
 
 MAP is `phylolean-map.json` (`lake exe phylospec-map`), CHECK the JSON written by
-`scripts/check-phylospec-map.py MAP LIBRARY --json CHECK`. Copies the static pages of `site/` to
-OUT and writes `OUT/data/navigator.json`: for every PhyloSpec overload the checker reports, the
-generator, its status, and for each Lean definition that formalises it the map's entry (type,
-argument types, constraint, docstring, source line) with the checker's notes, failures and
-findings for it; and the library's size, counted from the sources.
+`scripts/check-phylospec-map.py MAP LIBRARY --json CHECK`, REF the reference log-densities of
+`lake exe phylospec-ref`. Copies the static pages of `site/` to OUT and writes
+`OUT/data/navigator.json`: for every PhyloSpec overload the checker reports, the generator, its
+status, and for each Lean definition that formalises it the map's entry (type, argument types,
+constraint, docstring, source line, its law with the source of its theorem and of the Lean names
+its prose quotes) with the checker's notes, failures and findings for it, and the reference
+log-densities of REF whose `binding` it is, as worked examples, each with the source of its
+theorem; and the library's size, counted from the sources.
 """
 import json
 import os
@@ -34,11 +37,53 @@ def library_size():
     return {"files": files, "lines": lines, "theorems": theorems}
 
 
-def main(map_path, check_path, out, commit):
+def theorem_lines():
+    """The declaration line of every theorem of the library, by its last name component."""
+    found = {}
+    for d, _, fs in os.walk(os.path.join(ROOT, "PhyloLean")):
+        for f in fs:
+            if f.endswith(".lean"):
+                path = os.path.join(d, f)
+                mod = os.path.relpath(path, ROOT)[:-len(".lean")].replace(os.sep, ".")
+                with open(path, encoding="utf-8") as h:
+                    for i, line in enumerate(h, 1):
+                        t = re.match(r"(?:private |protected )?(?:theorem|lemma) ([^\s(:{\[]+)", line)
+                        if t:
+                            found.setdefault(t.group(1).split(".")[-1], []).append((mod, i))
+    return found
+
+
+def main(map_path, check_path, out, commit, ref_path=None):
     m = json.load(open(map_path, encoding="utf-8"))
     check = json.load(open(check_path, encoding="utf-8"))
     entries = {e["lean"]: e for e in m["entries"]}
     ref = commit or "main"
+
+    def src(module, line):
+        if module and line:
+            return f"{REPO}/blob/{ref}/{module.replace('.', '/')}.lean#L{line}"
+        return None
+
+    # worked examples: the reference log-densities, by the binding whose density they are
+    examples = {}
+    if ref_path:
+        lines = theorem_lines()
+        for x in json.load(open(ref_path, encoding="utf-8")):
+            where = lines.get(x["theorem"].split(".")[-1], [])
+            examples.setdefault(x.get("binding"), []).append({
+                "tree": x["tree"], "newick": x["newick"], "arguments": x["arguments"],
+                "logDensity": x["logDensity"], "theorem": x["theorem"],
+                # linked only when the name is unambiguous in the sources
+                "theoremSource": src(*where[0]) if len(where) == 1 else None})
+
+    def law(e):
+        l = e.get("law")
+        if not l:
+            return None
+        return dict({k: l[k] for k in ("theorem", "statement", "mentions", "latex", "where",
+                                        "reference", "normaliser")},
+                    source=src(l.get("module"), l.get("line")),
+                    names={q: src(n.get("module"), n.get("line")) for q, n in l["names"].items()})
 
     def about(name, msgs):
         # the checker names the definition right after the kind: "NARROWER PhyloLean.Spec.x: ..."
@@ -54,14 +99,13 @@ def main(map_path, check_path, out, commit):
                "nested": r["nested"], "status": r["status"], "reason": r.get("reason"), "lean": []}
         for x in r["lean"]:
             e = entries.get(x["lean"], {})
-            src = None
-            if e.get("module") and e.get("line"):
-                src = f"{REPO}/blob/{ref}/{e['module'].replace('.', '/')}.lean#L{e['line']}"
             row["lean"].append({
                 "lean": x["lean"], "status": x["status"], "note": x["note"], "omitted": x["omitted"],
                 "leanType": e.get("leanType"), "arguments": e.get("arguments", []),
                 "argumentTypes": e.get("argumentTypes", []), "data": e.get("data", []),
-                "constraint": e.get("constraint"), "doc": e.get("doc"), "source": src,
+                "constraint": e.get("constraint"), "doc": e.get("doc"),
+                "source": src(e.get("module"), e.get("line")),
+                "law": law(e), "examples": examples.get(x["lean"], []),
                 "failures": about(x["lean"], check["failures"]),
                 "findings": about(x["lean"], check["findings"])})
         rows.append(row)
@@ -79,10 +123,12 @@ def main(map_path, check_path, out, commit):
                                     "findings": [s for s in check["findings"]
                                                  if not any(s in l["findings"] for r in rows for l in r["lean"])]}},
                   h, ensure_ascii=False)
-    print(f"wrote {out}: {len(rows)} overloads, {site['theorems']} theorems, {site['lines']} lines")
+    print(f"wrote {out}: {len(rows)} overloads, {site['theorems']} theorems, {site['lines']} lines, "
+          f"{sum(len(v) for v in examples.values())} worked examples")
 
 
 if __name__ == "__main__":
     a = sys.argv[1:]
     commit = a[a.index("--commit") + 1] if "--commit" in a else None
-    main(a[0], a[1], a[2], commit)
+    ref_path = a[a.index("--ref") + 1] if "--ref" in a else None
+    main(a[0], a[1], a[2], commit, ref_path)

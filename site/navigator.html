@@ -4,9 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PhyloSpec navigator · PhyloLean</title>
-<meta name="description" content="Every PhyloSpec distribution, and the Lean definition that gives it a meaning.">
+<meta name="description" content="Every PhyloSpec distribution, the Lean definition that gives it a meaning, and its law.">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="navigator.css">
+<!-- KaTeX, for the laws: pinned, with the SRI hashes of the published files -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
+  integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"
+  integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
 </head>
 <body>
 <header class="site">
@@ -22,8 +27,10 @@
 <div class="nav-wrap">
   <div class="nav-top">
     <h1>PhyloSpec navigator</h1>
-    <p>Every PhyloSpec distribution, and the Lean definition that gives it a meaning. Argument domains
-    are compared by testing points on their boundaries, not by proof. <span id="meta"></span></p>
+    <p>Every PhyloSpec distribution, the Lean definition that gives it a meaning, and its law: a
+    formula with its reference measure, tied to the theorem that states it, and worked examples.
+    Argument domains are compared by testing points on their boundaries, not by proof.
+    <span id="meta"></span></p>
     <div class="controls">
       <input id="q" type="search" placeholder="Search components, arguments, Lean names…" aria-label="Search">
       <div class="filters" role="group" aria-label="Filter by status">
@@ -39,6 +46,6 @@
     <section id="detail" aria-live="polite"><p class="empty">Loading…</p></section>
   </div>
 </div>
-<script src="navigator.js"></script>
+<script defer src="navigator.js"></script>
 </body>
 </html>

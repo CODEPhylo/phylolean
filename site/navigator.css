@@ -65,3 +65,22 @@ table.args .sub code { white-space: normal; word-break: break-word; }
 .msg.reason { background: var(--accent-2-light); font-family: var(--serif); font-size: 1rem; }
 details.type summary { cursor: pointer; color: var(--muted); font-size: .85rem; }
 details.type pre { white-space: pre-wrap; word-break: break-word; font-family: var(--mono); font-size: .8rem; background: var(--light-gray); padding: .7rem; border-radius: 6px; }
+
+/* the law and the worked examples */
+.law { border-left: 3px solid var(--accent); padding: .2rem 0 .2rem 1rem; font-family: var(--serif); line-height: 1.7; }
+.law p { margin: .4rem 0; }
+.law .formula { overflow-x: auto; overflow-y: hidden; padding: .2rem 0; font-size: 1.05rem; }
+.law dl { display: grid; grid-template-columns: max-content 1fr; gap: .4rem 1rem; margin: .6rem 0; }
+.law dt { font-family: var(--sans); font-size: .8rem; font-weight: 600; color: var(--muted); padding-top: .2rem; }
+.law dd { margin: 0; }
+@media (max-width: 600px) { .law dl { grid-template-columns: 1fr; } }
+.law a code, .caveat a code { color: var(--accent); }
+.caveat { font-family: var(--sans); font-size: .8rem; color: var(--muted); margin: .3rem 0 .6rem; }
+code.tex { white-space: pre-wrap; word-break: break-word; }
+table.examples { width: 100%; border-collapse: collapse; font-size: .85rem; }
+table.examples th { text-align: left; font-weight: 600; color: var(--muted); font-size: .8rem; padding: .4rem .5rem; border-bottom: 1px solid var(--border); }
+table.examples td { padding: .45rem .5rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+table.examples code.newick { white-space: normal; word-break: break-all; }
+table.examples .arg { display: block; white-space: nowrap; }
+table.examples .arg code { white-space: normal; word-break: break-word; }
+table.examples td.ld { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }

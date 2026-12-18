@@ -14,6 +14,8 @@ The programs of `PhyloLean/Exec/Density.lean` over `Float`. Over `ℝ` they are 
 logarithms of the library's densities (`PhyloLean/Exec/DensityCorrect.lean`), on a well-formed tree
 on all the taxa with distinct positive node heights:
 
+Each entry names the PhyloSpec distribution and the Lean definition (`binding`) whose density it is.
+
 | Program | Theorem | PhyloSpec |
 |---|---|---|
 | `logYule` | `yule_dens_eq` | `Yule(birthRate, taxa)`, the density on tree space |
@@ -99,9 +101,10 @@ def alignments : List (String × List (String × String)) := [
   ("four", [("A", "ACGTAC"), ("B", "ACGTTC"), ("C", "AGGTAA"), ("D", "TGGTAA")]),
   ("five", [("A", "ACGTAC"), ("B", "ACGTTC"), ("C", "AGGTAA"), ("D", "TGGTAA"), ("E", "TGCTAA")])]
 
-def entry (dist : String) (args : List (String × String)) (treeName newick : String)
+def entry (dist binding : String) (args : List (String × String)) (treeName newick : String)
     (theorem_ : String) (v : Float) : String :=
-  "  {\"distribution\": " ++ jstr dist ++ ", \"arguments\": {" ++
+  "  {\"distribution\": " ++ jstr dist ++ ", \"binding\": " ++ jstr binding ++
+    ", \"arguments\": {" ++
     ", ".intercalate (args.map fun (k, x) => jstr k ++ ": " ++ x) ++ "}, \"tree\": " ++
     jstr treeName ++ ", \"newick\": " ++ jstr newick ++ ", \"theorem\": " ++ jstr theorem_ ++
     ", \"logDensity\": " ++ num v ++ "}"
@@ -111,13 +114,15 @@ def suite : List String := Id.run do
   for (name, nw) in trees do
     let some t := parseNewick nw | continue
     for b in [0.5, 2.0] do
-      out := out ++ [entry "phylospec.distributions.tree.Yule" [("birthRate", num b)] name nw
+      out := out ++ [entry "phylospec.distributions.tree.Yule" "PhyloLean.Spec.yule"
+        [("birthRate", num b)] name nw
         "PhyloLean.HTree.yule_dens_eq" (logYule b t)]
     for θ in [0.7, 1.5] do
-      out := out ++ [entry "phylospec.distributions.tree.Coalescent" [("populationSize", num θ)]
-        name nw "PhyloLean.HTree.coalescent_dens_eq" (logCoalescent θ t)]
+      out := out ++ [entry "phylospec.distributions.tree.Coalescent" "PhyloLean.Spec.coalescent"
+        [("populationSize", num θ)] name nw "PhyloLean.HTree.coalescent_dens_eq" (logCoalescent θ t)]
     for (b, d, ρ) in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0)] do
       out := out ++ [entry "phylospec.distributions.tree.BirthDeath"
+        "PhyloLean.Spec.birthDeathRootAge"
         [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ),
           ("rootAge", num (height t))]
         name nw "PhyloLean.HTree.rootDens_bdDepth_eq" (logBDRoot b d ρ t)]
@@ -125,6 +130,7 @@ def suite : List String := Id.run do
     for (μ, p) in [((4.0 / 3.0 : Float), [0.25, 0.25, 0.25, 0.25]),
         (1.0 / (1.0 - (0.01 + 0.04 + 0.09 + 0.16)), [0.1, 0.2, 0.3, 0.4])] do
       out := out ++ [entry "phylospec.distributions.sequence.PhyloCTMC"
+        "PhyloLean.Spec.phyloCTMC"
         [("qMatrix", jstr ("f81(mu=" ++ num μ ++ ", pi=" ++ toString p ++ ")")),
           ("alignment", jstr (toString seqs))]
         name nw "PhyloLean.HTree.likelihood_f81_eq" (logF81 μ (piVec p) seqs t)]
