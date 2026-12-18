@@ -37,9 +37,14 @@ jobs:
           lake exe phylospec-ref > ref.json
           python3 scripts/check-phylospec-ref.py ref.json
 
-      # Fails if a tagged binding has no law theorem, or its theorem does not mention it
-      - name: Export the PhyloSpec mapping, with the laws
+      # Fails if a tagged binding has no law theorem, or its theorem does not mention it, or it has
+      # no display theorem, or the printer has no notation for a symbol of a display theorem
+      - name: Export the PhyloSpec mapping, with the laws and the generated formulas
         run: lake exe phylospec-map
+
+      # A smoke test of the printer: the theorems are the guarantee
+      - name: Generated formulas agree with the reference densities and the per-coalescence form
+        run: python3 scripts/check-phylospec-display.py phylolean-map.json ref.json
 
       # PhyloSpec's library changes on its own schedule: report drift without failing the build
       - name: PhyloSpec mapping against PhyloSpec main

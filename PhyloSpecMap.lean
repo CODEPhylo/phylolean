@@ -1,4 +1,5 @@
 import PhyloLean.Spec.Attr
+import PhyloLean.Spec.Latex
 
 /-!
 # `phylospec-map`: export the PhyloSpec mapping
@@ -17,7 +18,7 @@ Loads the environment of the built library and writes, for each definition tagge
 | `constraintData` | the same constraint as data over the arguments' PhyloSpec paths (grammar below), or `{unparsed}` |
 | `status` | `proved` if the definition and everything it uses have no `sorry`, `stated` otherwise |
 | `doc`, `module`, `line` | the definition's docstring, its module and the line of its declaration |
-| `law` | the theorem stating its law (`@[phylospec_law]`): `theorem`, its `statement`, `module` and `line`, the constant of the definition that the statement mentions (`mentions`), the LaTeX rendering (`latex`, `where`, `reference`, `normaliser`), and the source of the Lean names quoted in the prose (`names`) |
+| `law` | the theorem stating its law (`@[phylospec_law]`): `theorem`, its `statement`, `module` and `line`, the constant of the definition that the statement mentions (`mentions`), the prose (`where`, `reference`, `normaliser`), the source of the Lean names quoted in the prose (`names`), and `display`: for each display theorem (`@[phylospec_display]`) its `theorem`, `statement`, `module`, `line`, and the formula **generated from the statement** by the printer of `PhyloLean/Spec/Latex.lean`: `latex`, the same term as a Python expression (`py`), and `kind` (`equation`: the statement `lhs = rhs`; `density`: the function under the `withDensity` of its right side) |
 
 and the distribution overloads of PhyloSpec that phylolean does not formalise, with the reason
 (`unformalised`). `scripts/check-phylospec-map.py` checks the result against PhyloSpec's
@@ -25,7 +26,9 @@ and the distribution overloads of PhyloSpec that phylolean does not formalise, w
 
 It fails (exit code 1) if a tagged definition has no law theorem, or more than one, or if the
 statement of its law theorem mentions neither the definition nor a constant that the definition
-unfolds to by definition (as `birthDeathRootAge` unfolds to `bdRootKernel`).
+unfolds to by definition (as `birthDeathRootAge` unfolds to `bdRootKernel`). It fails if a tagged
+definition has no display theorem, unless it is listed in `pendingDisplay`, and if the statement of
+a display theorem has a head symbol that the printer has no notation for.
 -/
 
 open Lean Meta PhyloLean.Spec
@@ -51,6 +54,10 @@ def unformalised : List (String × List String × String) := [
   ("phylospec.distributions.clock", [], "clock models are not formalised"),
   ("phylospec.distributions.siterates", [], "site-rate models are not formalised"),
   ("phylospec.distributions", [], "the standard distributions (Normal, Gamma, ...) are Mathlib's; their bindings are not written yet")]
+
+/-- Tagged definitions whose display theorem is not proved yet, with the reason: the site shows
+no formula for them. -/
+def pendingDisplay : List (Name × String) := []
 
 def ppStr (e : Expr) : MetaM String := return (← ppExpr e).pretty 100000
 
@@ -234,7 +241,8 @@ def resolveQuoted (env : Environment) (q : String) : Option Name :=
     if env.contains m then some m else none
 
 /-- The law of `e.decl`: its theorem, checked to mention the definition. -/
-def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw) : IO Json := do
+def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw)
+    (displays : Array PSDisplay) : IO Json := do
   let ls := laws.filter (·.binding == e.decl)
   let some l := ls[0]? | throw <| IO.userError s!"{e.decl} has no @[phylospec_law] theorem"
   if ls.size > 1 then
@@ -257,6 +265,25 @@ def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw) : IO Json := 
           let j ← declSource env n
           names := names.push (q, j.setObjVal! "lean" (toJson n.toString))
       return (stmt, mentions, ← declSource env l.thm, names)).toIO ctx { env }
+  -- the display theorems, printed
+  let ds := displays.filter (·.binding == e.decl)
+  let pending := (pendingDisplay.find? (·.1 == e.decl)).map (·.2)
+  if ds.isEmpty && pending.isNone then
+    throw <| IO.userError s!"{e.decl} has no @[phylospec_display] theorem"
+  let mut dj : Array Json := #[]
+  for d in ds do
+    let (j, _) ← (do
+        let some ci := env.find? d.thm | throwError "unknown theorem {d.thm}"
+        let (stmt, disp) ← MetaM.run' do
+          let disp ← try
+              Latex.display { named := Latex.namedFunctions } ci.type
+            catch ex => throwError "{d.thm}: {← ex.toMessageData.toString}"
+          return (← ppStr ci.type, disp)
+        let src ← declSource env d.thm
+        return Json.mkObj [("theorem", d.thm.toString), ("statement", stmt),
+          ("module", src.getObjValD "module"), ("line", src.getObjValD "line"),
+          ("latex", disp.latex), ("py", disp.py), ("kind", disp.kind)]).toIO ctx { env }
+    dj := dj.push j
   let some m := mentions | throw <| IO.userError (s!"the law theorem {l.thm} of {e.decl} " ++
     s!"mentions neither {e.decl} nor a constant it unfolds to")
   return Json.mkObj [
@@ -265,13 +292,15 @@ def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw) : IO Json := 
     ("module", src.getObjValD "module"),
     ("line", src.getObjValD "line"),
     ("mentions", m.toString),
-    ("latex", l.latex),
+    ("display", Json.arr dj),
+    ("displayPending", toJson pending),
     ("where", l.«where»),
     ("reference", l.reference),
     ("normaliser", l.normaliser),
     ("names", Json.mkObj names.toList)]
 
-def entryJson (env : Environment) (laws : Array PSLaw) (e : PSEntry) : IO Json := do
+def entryJson (env : Environment) (laws : Array PSLaw) (displays : Array PSDisplay)
+    (e : PSEntry) : IO Json := do
   let ctx : Core.Context := { fileName := "<phylospec-map>", fileMap := default }
   let ((ty, ats, con, cj, axs, rng), _) ← (do
       let some ci := env.find? e.decl | throwError "unknown declaration {e.decl}"
@@ -296,7 +325,7 @@ def entryJson (env : Environment) (laws : Array PSLaw) (e : PSEntry) : IO Json :
     ("module", toJson (mod.map (·.toString))),
     ("line", toJson (rng.map (·.range.pos.line))),
     ("status", if axs.contains ``sorryAx then "stated" else "proved"),
-    ("law", ← lawJson env e laws)]
+    ("law", ← lawJson env e laws displays)]
 
 unsafe def main (args : List String) : IO UInt32 := do
   let out := args.headD "phylolean-map.json"
@@ -307,7 +336,8 @@ unsafe def main (args : List String) : IO UInt32 := do
     a.component < b.component || (a.component == b.component &&
       (a.leaves < b.leaves || (a.leaves == b.leaves && a.decl.toString < b.decl.toString)))
   let laws := phylospecLawExt.getState env
-  let js ← match ← (entries.mapM (entryJson env laws)).toBaseIO with
+  let displays := phylospecDisplayExt.getState env
+  let js ← match ← (entries.mapM (entryJson env laws displays)).toBaseIO with
     | .ok js => pure js
     | .error err => IO.eprintln s!"phylospec-map: {err}"; return 1
   let un := unformalised.map fun (c, a, r) =>

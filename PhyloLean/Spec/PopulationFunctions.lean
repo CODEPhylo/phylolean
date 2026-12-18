@@ -127,22 +127,27 @@ noncomputable def constantCoalescent (s : ι → NonNegativeReal) :
 
 /-- **`Coalescent(constantPopulationFunction(θ))` has the law of `Coalescent(θ)`**. -/
 @[phylospec_law constantCoalescent
-  r"\begin{gathered} p(t) = \frac{1}{Z}\,\Bigl(\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\Bigr)\, \exp\Bigl(-\sum_{i=1}^{m}
-    \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
-    \frac{du}{N(u)} \\ N(u) = \theta, \qquad I(t) = t/\theta \end{gathered}"
-  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
-    the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
-    lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
-    standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
-    given: the parameters of $N$ and the sampling ages. With the constant size the density is
-    $\theta^{-(n-1)} \exp\bigl(-\sum_i \binom{k_i}{2} (\tau_i - \tau_{i-1})/\theta\bigr)$, that of
-    `Coalescent(populationSize: PositiveReal)` (`coalescent`), and so is the law."
-  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-1}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
+  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
+    ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
+    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
+    $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
+    1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
+    consecutive events, those that end at a sampling age included; $k_i$ is the number of lineages
+    in $(\tau_i, \tau_{i+1})$: the tips sampled by $\tau_i$ less the coalescences by $\tau_i$
+    (`intervalLineages`). The product has one factor $1/N(x_j)$ for each of the $n - 1$
+    coalescences. Every pair of lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of
+    the intensity $I$ it is the standard coalescent. The density is defined coalescence by
+    coalescence (`popDens`, `popStepDens_eq`); `popDens_eq_intervals` turns it into the sum over
+    intervals. Random: the ranked tree and the heights; given: the parameters of $N$ and the
+    sampling ages. With the constant size the law is that of `Coalescent(populationSize:
+    PositiveReal)` (`coalescent`, `coalescentCond_constant`)."
+  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
+    dx_{n-2}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
     space."
-  r"$Z = 1$: the intensity diverges, so the coalescent completes (`popNorm_popFun`); the law is
-    that of `coalescent s` at $\theta$ (`coalescentCond_constant`)."]
+  r"$Z = 1$: the intensity diverges, so the coalescent completes (`popNorm_popFun`); the law is that
+    of `coalescent s` at $\theta$ (`coalescentCond_constant`)."]
 theorem constantCoalescent_law (s : ι → NonNegativeReal) (θ : PositiveReal) :
     (constantCoalescent s).law θ = (coalescent s).law θ := by
   rw [constantCoalescent, popCoalescent_law, coalescentCond_constant]
@@ -164,30 +169,36 @@ noncomputable def exponentialCoalescent (s : ι → NonNegativeReal) :
     s
 
 @[phylospec_law exponentialCoalescent
-  r"\begin{gathered} p(t) = \frac{1}{Z}\,\Bigl(\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\Bigr)\, \exp\Bigl(-\sum_{i=1}^{m}
-    \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
-    \frac{du}{N(u)} \\ N(u) = N_0\, e^{-g u}, \qquad I(t) = \frac{e^{g t} - 1}{g\, N_0} \;\; (g \ne
-    0) \end{gathered}"
-  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
-    the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
-    lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
-    standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
-    given: the parameters of $N$ and the sampling ages. $N_0 > 0$ is the size at the present and $g
-    \in \mathbb R$ the growth rate (`SizeFun.exponential`); $I(t)$ is `integral_inv_exp_size`, and
-    $t/N_0$ at $g = 0$."
-  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-1}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
+  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
+    ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
+    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
+    $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
+    1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
+    consecutive events, those that end at a sampling age included; $k_i$ is the number of lineages
+    in $(\tau_i, \tau_{i+1})$: the tips sampled by $\tau_i$ less the coalescences by $\tau_i$
+    (`intervalLineages`). The product has one factor $1/N(x_j)$ for each of the $n - 1$
+    coalescences. Every pair of lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of
+    the intensity $I$ it is the standard coalescent. The density is defined coalescence by
+    coalescence (`popDens`, `popStepDens_eq`); `popDens_eq_intervals` turns it into the sum over
+    intervals. Random: the ranked tree and the heights; given: the parameters of $N$ and the
+    sampling ages. $N_0 > 0$ is the size at the present and $g \in \mathbb R$ the growth rate
+    (`SizeFun.exponential`); a closed form of $I$ is `integral_inv_exp_size`, and $I(t) = t/N_0$ at
+    $g = 0$."
+  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
+    dx_{n-2}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
     space."
-  r"$Z = \int \prod_j N(x_j)^{-1} \exp(\cdots)\, d(\text{ref})$ (`popNorm`) is the probability
-    that the coalescent with the size $N$ completes, $0 < Z \le 1$ (`popNorm_pos`,
-    `popNorm_le_one`): the law is the coalescent conditioned on completion (`coalescentCond`). $Z =
-    1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$ (`popNorm_eq_one_of_intensityLim`). In
-    general $Z$ has no closed form: it is $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard
-    coalescent with the tips at the ages $I(s_i)$ (`popNorm_eq`), and with every tip at the present
-    $Z = P(E_1 + \dots + E_{n-1} < I_\infty)$, the $E_j$ independent exponential with the rates
-    $\binom{n-j+1}{2}$ (`popNorm_eq_coalWaits`). Here: $g \ge 0$ gives $I_\infty = \infty$ and $Z =
-    1$ (`exponentialCoalescent_law_of_nonneg`); $g < 0$ gives $I_\infty = 1/(|g| N_0)$
+  r"$Z$ (`popNorm`) is the integral over the reference measure of the density without the factor
+    $1/Z$: the probability that the coalescent with the size $N$ completes, $0 < Z \le 1$
+    (`popNorm_pos`, `popNorm_le_one`). The law is the coalescent conditioned on completion
+    (`coalescentCond`). $Z = 1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$
+    (`popNorm_eq_one_of_intensityLim`). In general $Z$ has no closed form: it is
+    $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard coalescent with the tips at the ages
+    $I(s_a)$ (`popNorm_eq`), and with every tip at the present $Z = P(E_1 + \dots + E_{n-1} <
+    I_\infty)$, the $E_j$ independent exponential with the rates $\binom{n-j+1}{2}$
+    (`popNorm_eq_coalWaits`). Here: $g \ge 0$ gives $I_\infty = \infty$ and $Z = 1$
+    (`exponentialCoalescent_law_of_nonneg`); $g < 0$ gives $I_\infty = 1/(|g| N_0)$
     (`intensityLim_exponential_of_neg`) and $Z < 1$, with two tips at the present $Z = 1 -
     e^{-1/(|g| N_0)}$ (`popNorm_exponential_two`)."]
 theorem exponentialCoalescent_law (s : ι → NonNegativeReal) (a : PositiveReal × ℝ) :
@@ -231,30 +242,36 @@ noncomputable def exponentialAsymCoalescent (s : ι → NonNegativeReal) :
     s
 
 @[phylospec_law exponentialAsymCoalescent
-  r"\begin{gathered} p(t) = \frac{1}{Z}\,\Bigl(\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\Bigr)\, \exp\Bigl(-\sum_{i=1}^{m}
-    \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
-    \frac{du}{N(u)} \\ N(u) = N_A + (N_0 - N_A)\, e^{-g u} \end{gathered}"
-  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
-    the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
-    lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
-    standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
-    given: the parameters of $N$ and the sampling ages. $N_0 > 0$ is the size at the present, $N_A >
-    0$ the ancestral size and $g \in \mathbb R$ the growth rate, with $g \ge 0$ or $N_A \le N_0$
-    (`ExpAsymArgs`): with $g < 0$ and $N_A > N_0$ the size reaches $0$
-    (`exponentialAsym_eq_zero_of_neg`)."
-  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-1}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
+  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
+    ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
+    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
+    $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
+    1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
+    consecutive events, those that end at a sampling age included; $k_i$ is the number of lineages
+    in $(\tau_i, \tau_{i+1})$: the tips sampled by $\tau_i$ less the coalescences by $\tau_i$
+    (`intervalLineages`). The product has one factor $1/N(x_j)$ for each of the $n - 1$
+    coalescences. Every pair of lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of
+    the intensity $I$ it is the standard coalescent. The density is defined coalescence by
+    coalescence (`popDens`, `popStepDens_eq`); `popDens_eq_intervals` turns it into the sum over
+    intervals. Random: the ranked tree and the heights; given: the parameters of $N$ and the
+    sampling ages. $N_0 > 0$ is the size at the present, $N_A > 0$ the ancestral size and $g \in
+    \mathbb R$ the growth rate, with $g \ge 0$ or $N_A \le N_0$ (`ExpAsymArgs`): with $g < 0$ and
+    $N_A > N_0$ the size reaches $0$ (`exponentialAsym_eq_zero_of_neg`)."
+  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
+    dx_{n-2}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
     space."
-  r"$Z = \int \prod_j N(x_j)^{-1} \exp(\cdots)\, d(\text{ref})$ (`popNorm`) is the probability
-    that the coalescent with the size $N$ completes, $0 < Z \le 1$ (`popNorm_pos`,
-    `popNorm_le_one`): the law is the coalescent conditioned on completion (`coalescentCond`). $Z =
-    1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$ (`popNorm_eq_one_of_intensityLim`). In
-    general $Z$ has no closed form: it is $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard
-    coalescent with the tips at the ages $I(s_i)$ (`popNorm_eq`), and with every tip at the present
-    $Z = P(E_1 + \dots + E_{n-1} < I_\infty)$, the $E_j$ independent exponential with the rates
-    $\binom{n-j+1}{2}$ (`popNorm_eq_coalWaits`). Here: $g \ge 0$ or $N_A = N_0$ gives a bounded
-    size, so $I_\infty = \infty$ and $Z = 1$; $g < 0$ with $N_A < N_0$ gives a bounded intensity
+  r"$Z$ (`popNorm`) is the integral over the reference measure of the density without the factor
+    $1/Z$: the probability that the coalescent with the size $N$ completes, $0 < Z \le 1$
+    (`popNorm_pos`, `popNorm_le_one`). The law is the coalescent conditioned on completion
+    (`coalescentCond`). $Z = 1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$
+    (`popNorm_eq_one_of_intensityLim`). In general $Z$ has no closed form: it is
+    $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard coalescent with the tips at the ages
+    $I(s_a)$ (`popNorm_eq`), and with every tip at the present $Z = P(E_1 + \dots + E_{n-1} <
+    I_\infty)$, the $E_j$ independent exponential with the rates $\binom{n-j+1}{2}$
+    (`popNorm_eq_coalWaits`). Here: $g \ge 0$ or $N_A = N_0$ gives a bounded size, so $I_\infty =
+    \infty$ and $Z = 1$; $g < 0$ with $N_A < N_0$ gives a bounded intensity
     (`intensity_exponentialAsym_le_of_neg`), $I_\infty < \infty$ and $Z < 1$."]
 theorem exponentialAsymCoalescent_law (s : ι → NonNegativeReal) (a : ExpAsymArgs) :
     (exponentialAsymCoalescent s).law a = coalescentCond
@@ -288,20 +305,25 @@ noncomputable def logisticCoalescent (s : ι → NonNegativeReal) :
 
 /-- The logistic size is a population function for every growth rate: nothing is conditioned. -/
 @[phylospec_law logisticCoalescent
-  r"\begin{gathered} p(t) = \Bigl(\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\Bigr)\, \exp\Bigl(-\sum_{i=1}^{m}
-    \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
-    \frac{du}{N(u)} \\ N(u) = \frac{K}{1 + e^{g (u - t_{50})}}, \qquad I(t) = \frac{1}{K}\Bigl(t +
-    \frac{e^{g (t - t_{50})} - e^{-g t_{50}}}{g}\Bigr) \;\; (g \ne 0) \end{gathered}"
-  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
-    the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
-    lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
-    standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
-    given: the parameters of $N$ and the sampling ages. $t_{50} \ge 0$ is the inflection age, $K >
-    0$ the carrying capacity and $g \in \mathbb R$ the growth rate (`SizeFun.logistic`); $I(t)$ is
-    `integral_inv_logistic_size`, and $2t/K$ at $g = 0$."
-  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-1}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
+  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
+    ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
+    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
+    $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
+    1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
+    consecutive events, those that end at a sampling age included; $k_i$ is the number of lineages
+    in $(\tau_i, \tau_{i+1})$: the tips sampled by $\tau_i$ less the coalescences by $\tau_i$
+    (`intervalLineages`). The product has one factor $1/N(x_j)$ for each of the $n - 1$
+    coalescences. Every pair of lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of
+    the intensity $I$ it is the standard coalescent. The density is defined coalescence by
+    coalescence (`popDens`, `popStepDens_eq`); `popDens_eq_intervals` turns it into the sum over
+    intervals. Random: the ranked tree and the heights; given: the parameters of $N$ and the
+    sampling ages. $t_{50} \ge 0$ is the inflection age, $K > 0$ the carrying capacity and $g \in
+    \mathbb R$ the growth rate (`SizeFun.logistic`); a closed form of $I$ is
+    `integral_inv_logistic_size`, and $I(t) = 2t/K$ at $g = 0$."
+  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
+    dx_{n-2}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
     space."
   r"$Z = 1$ for every $g$: $N \le K$, so the intensity diverges and the coalescent completes; the
     law is the coalescent with the time change $I$, nothing conditioned (`logisticCoalescent_law`,
@@ -336,30 +358,36 @@ noncomputable def expansionCoalescent (s : ι → NonNegativeReal) :
     s
 
 @[phylospec_law expansionCoalescent
-  r"\begin{gathered} p(t) = \frac{1}{Z}\,\Bigl(\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\Bigr)\, \exp\Bigl(-\sum_{i=1}^{m}
-    \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
-    \frac{du}{N(u)} \\ N(u) = N_C\, e^{-g\,(u - x)^+} \end{gathered}"
-  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
-    the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
-    lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
-    standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
-    given: the parameters of $N$ and the sampling ages. $N_C > 0$ is the size from the present back
-    to the transition age $x \ge 0$, and $g \in \mathbb R$ the growth rate beyond it
-    (`SizeFun.expansion`); $(u - x)^+ = \max(u - x, 0)$."
-  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-1}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
+  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
+    ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
+    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
+    $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
+    1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
+    consecutive events, those that end at a sampling age included; $k_i$ is the number of lineages
+    in $(\tau_i, \tau_{i+1})$: the tips sampled by $\tau_i$ less the coalescences by $\tau_i$
+    (`intervalLineages`). The product has one factor $1/N(x_j)$ for each of the $n - 1$
+    coalescences. Every pair of lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of
+    the intensity $I$ it is the standard coalescent. The density is defined coalescence by
+    coalescence (`popDens`, `popStepDens_eq`); `popDens_eq_intervals` turns it into the sum over
+    intervals. Random: the ranked tree and the heights; given: the parameters of $N$ and the
+    sampling ages. $N_C > 0$ is the size from the present back to the transition age $t_x \ge 0$,
+    and $g \in \mathbb R$ the growth rate beyond it (`SizeFun.expansion`); $(u - t_x)^+ = \max(u -
+    t_x, 0)$."
+  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
+    dx_{n-2}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
     space."
-  r"$Z = \int \prod_j N(x_j)^{-1} \exp(\cdots)\, d(\text{ref})$ (`popNorm`) is the probability
-    that the coalescent with the size $N$ completes, $0 < Z \le 1$ (`popNorm_pos`,
-    `popNorm_le_one`): the law is the coalescent conditioned on completion (`coalescentCond`). $Z =
-    1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$ (`popNorm_eq_one_of_intensityLim`). In
-    general $Z$ has no closed form: it is $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard
-    coalescent with the tips at the ages $I(s_i)$ (`popNorm_eq`), and with every tip at the present
-    $Z = P(E_1 + \dots + E_{n-1} < I_\infty)$, the $E_j$ independent exponential with the rates
-    $\binom{n-j+1}{2}$ (`popNorm_eq_coalWaits`). Here: $g \ge 0$ gives $Z = 1$
-    (`expansionCoalescent_law_of_nonneg`); with $g < 0$ the size grows without bound into the past,
-    $I_\infty < \infty$ and $Z < 1$."]
+  r"$Z$ (`popNorm`) is the integral over the reference measure of the density without the factor
+    $1/Z$: the probability that the coalescent with the size $N$ completes, $0 < Z \le 1$
+    (`popNorm_pos`, `popNorm_le_one`). The law is the coalescent conditioned on completion
+    (`coalescentCond`). $Z = 1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$
+    (`popNorm_eq_one_of_intensityLim`). In general $Z$ has no closed form: it is
+    $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard coalescent with the tips at the ages
+    $I(s_a)$ (`popNorm_eq`), and with every tip at the present $Z = P(E_1 + \dots + E_{n-1} <
+    I_\infty)$, the $E_j$ independent exponential with the rates $\binom{n-j+1}{2}$
+    (`popNorm_eq_coalWaits`). Here: $g \ge 0$ gives $Z = 1$ (`expansionCoalescent_law_of_nonneg`);
+    with $g < 0$ the size grows without bound into the past, $I_\infty < \infty$ and $Z < 1$."]
 theorem expansionCoalescent_law (s : ι → NonNegativeReal)
     (a : PositiveReal × ℝ × NonNegativeReal) :
     (expansionCoalescent s).law a
@@ -406,30 +434,37 @@ noncomputable def expansionAsymCoalescent (s : ι → NonNegativeReal) :
     s
 
 @[phylospec_law expansionAsymCoalescent
-  r"\begin{gathered} p(t) = \frac{1}{Z}\,\Bigl(\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\Bigr)\, \exp\Bigl(-\sum_{i=1}^{m}
-    \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
-    \frac{du}{N(u)} \\ N(u) = N_A + (N_C - N_A)\, e^{-g\,(u - x)^+} \end{gathered}"
-  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
-    the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
-    lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
-    standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
-    given: the parameters of $N$ and the sampling ages. $N_C > 0$ is the size from the present back
-    to the transition age $x \ge 0$, $N_A > 0$ the ancestral size and $g \in \mathbb R$ the growth
-    rate, with $g \ge 0$ or $N_A \le N_C$ (`ExpansionAsymArgs`); $(u - x)^+ = \max(u - x, 0)$."
-  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-1}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
+  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
+    ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
+    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
+    $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
+    1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
+    consecutive events, those that end at a sampling age included; $k_i$ is the number of lineages
+    in $(\tau_i, \tau_{i+1})$: the tips sampled by $\tau_i$ less the coalescences by $\tau_i$
+    (`intervalLineages`). The product has one factor $1/N(x_j)$ for each of the $n - 1$
+    coalescences. Every pair of lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of
+    the intensity $I$ it is the standard coalescent. The density is defined coalescence by
+    coalescence (`popDens`, `popStepDens_eq`); `popDens_eq_intervals` turns it into the sum over
+    intervals. Random: the ranked tree and the heights; given: the parameters of $N$ and the
+    sampling ages. $N_C > 0$ is the size from the present back to the transition age $t_x \ge 0$,
+    $N_A > 0$ the ancestral size and $g \in \mathbb R$ the growth rate, with $g \ge 0$ or $N_A \le
+    N_C$ (`ExpansionAsymArgs`); $(u - t_x)^+ = \max(u - t_x, 0)$."
+  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
+    dx_{n-2}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
     space."
-  r"$Z = \int \prod_j N(x_j)^{-1} \exp(\cdots)\, d(\text{ref})$ (`popNorm`) is the probability
-    that the coalescent with the size $N$ completes, $0 < Z \le 1$ (`popNorm_pos`,
-    `popNorm_le_one`): the law is the coalescent conditioned on completion (`coalescentCond`). $Z =
-    1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$ (`popNorm_eq_one_of_intensityLim`). In
-    general $Z$ has no closed form: it is $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard
-    coalescent with the tips at the ages $I(s_i)$ (`popNorm_eq`), and with every tip at the present
-    $Z = P(E_1 + \dots + E_{n-1} < I_\infty)$, the $E_j$ independent exponential with the rates
-    $\binom{n-j+1}{2}$ (`popNorm_eq_coalWaits`). Here: $g \ge 0$ or $N_A = N_C$ gives a bounded size
-    and $Z = 1$; with $g < 0$ and $N_A < N_C$ the size grows without bound into the past, $I_\infty
-    < \infty$ and $Z < 1$."]
+  r"$Z$ (`popNorm`) is the integral over the reference measure of the density without the factor
+    $1/Z$: the probability that the coalescent with the size $N$ completes, $0 < Z \le 1$
+    (`popNorm_pos`, `popNorm_le_one`). The law is the coalescent conditioned on completion
+    (`coalescentCond`). $Z = 1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$
+    (`popNorm_eq_one_of_intensityLim`). In general $Z$ has no closed form: it is
+    $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard coalescent with the tips at the ages
+    $I(s_a)$ (`popNorm_eq`), and with every tip at the present $Z = P(E_1 + \dots + E_{n-1} <
+    I_\infty)$, the $E_j$ independent exponential with the rates $\binom{n-j+1}{2}$
+    (`popNorm_eq_coalWaits`). Here: $g \ge 0$ or $N_A = N_C$ gives a bounded size and $Z = 1$; with
+    $g < 0$ and $N_A < N_C$ the size grows without bound into the past, $I_\infty < \infty$ and $Z <
+    1$."]
 theorem expansionAsymCoalescent_law (s : ι → NonNegativeReal) (a : ExpansionAsymArgs) :
     (expansionAsymCoalescent s).law a = coalescentCond
       (SizeFun.expansionAsym a.1.1.1 a.1.2.1 a.1.2.2.1.1 a.1.2.2.2.1 a.1.1.2 a.1.2.2.2.2 a.2)
@@ -471,24 +506,30 @@ noncomputable def skylineCoalescent (k : ℕ) (s : ι → NonNegativeReal) :
 
 /-- The law of `SkylineCoalescent` is the coalescent with the skyline time change. -/
 @[phylospec_law skylineCoalescent
-  r"\begin{gathered} p(t) = \Bigl(\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\Bigr)\, \exp\Bigl(-\sum_{i=1}^{m}
-    \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
-    \frac{du}{N(u)} \\ N(u) = \theta_{e(u)}, \qquad e(u) = \#\{\, i : c_i \le u \,\} \end{gathered}"
-  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
-    the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
-    lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
-    standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
-    given: the parameters of $N$ and the sampling ages. The $k + 1$ epochs have the sizes $\theta_0,
-    \dots, \theta_k > 0$ (`populationSizes`), the size $\theta_i$ from the change time $c_i$ to
-    $c_{i+1}$, with $0 < c_1 < \dots < c_k$ (`changeTimes`), $c_0 = 0$ and $c_{k+1} = \infty$
-    (`SizeFun.skyline`, `epoch`). $I$ is piecewise linear, with the slope $1/\theta_i$ on the $i$-th
-    epoch."
-  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-1}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
+  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
+    ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
+    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
+    $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
+    1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
+    consecutive events, those that end at a sampling age included; $k_i$ is the number of lineages
+    in $(\tau_i, \tau_{i+1})$: the tips sampled by $\tau_i$ less the coalescences by $\tau_i$
+    (`intervalLineages`). The product has one factor $1/N(x_j)$ for each of the $n - 1$
+    coalescences. Every pair of lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of
+    the intensity $I$ it is the standard coalescent. The density is defined coalescence by
+    coalescence (`popDens`, `popStepDens_eq`); `popDens_eq_intervals` turns it into the sum over
+    intervals. Random: the ranked tree and the heights; given: the parameters of $N$ and the
+    sampling ages. The epochs have the sizes $\theta_0, \theta_1, \dots > 0$ (`populationSizes`) and
+    the change times $0 < c_0 < c_1 < \cdots$ (`changeTimes`), one fewer than the sizes. $e(u)$ is
+    the number of change times $c_i \le u$ (`epoch`): the size is $\theta_0$ before $c_0$ and
+    $\theta_{i+1}$ from $c_i$ on, up to the next change time (`SizeFun.skyline`). $I$ is piecewise
+    linear, with the slope $1/\theta_i$ on the epoch of the size $\theta_i$."
+  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
+    dx_{n-2}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
     space."
-  r"$Z = 1$: the size is bounded, so the intensity diverges and the coalescent completes; the law
-    is the coalescent with the time change $I$, nothing conditioned (`skylineCoalescent_law`,
+  r"$Z = 1$: the size is bounded, so the intensity diverges and the coalescent completes; the law is
+    the coalescent with the time change $I$, nothing conditioned (`skylineCoalescent_law`,
     `popNorm_popFun`)."]
 theorem skylineCoalescent_law (k : ℕ) (s : ι → NonNegativeReal) (a : SkylineArgs k) :
     (skylineCoalescent k s).law a = treePrior (PopFun.skyline (fun i => (a.1.1 i : ℝ))

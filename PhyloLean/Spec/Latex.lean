@@ -1,0 +1,505 @@
+import Lean
+
+/-!
+# A LaTeX printer for the statements of the display theorems
+
+`@[phylospec_display binding]` (`Spec/Attr.lean`) tags a proved theorem that states the density of
+a binding in textbook form. The formula on the site is **generated from the statement of that
+theorem** by the printer of this file: nobody writes the LaTeX. The printer walks the term and
+knows a small table of notations, listed here in full; **it fails on any head symbol that is not in
+the table**, so a statement it cannot print faithfully is an error of `lake exe phylospec-map`
+rather than an unreadable or wrong formula. Parentheses come from the structure of the term.
+
+Only Lean is imported (Mathlib's constants are named, not referenced), so the exporter can link it.
+
+## The table
+
+| Term | Printed |
+|---|---|
+| numerals | themselves |
+| `a + b`, `a - b`, `-a` | the same; a left operand that ends in the open body of a `∑`/`∏` is parenthesised, as is a right operand that is a sum or a negation, and the operand of `-a` when it is a sum or a negation |
+| `a * b` | juxtaposed (`\cdot` before a digit or a parenthesis); `(-a) * b` is written `-a b`; a factor that is a sum or a negation is parenthesised, and a `∑`/`∏` that is not the last factor is parenthesised, so that what follows it is not read as part of its body |
+| `a / b`, `a⁻¹` | `\frac{a}{b}`, `\frac{1}{a}` |
+| `a ^ b` | `a^{b}`, the base parenthesised unless it is a symbol or an application `f(x)` |
+| `Real.exp`, `Real.log`, `Real.sqrt`, `abs` | `\exp(…)`, `\log(…)`, `\sqrt{…}`, `|…|` |
+| `max a 0`; `max a b`, `min a b` | `(a)^{+}`; `\max(a, b)`, `\min(a, b)` |
+| `Nat.choose n k`, `Nat.factorial n` | `\binom{n}{k}`, `n!` |
+| `∑ j ∈ s, f j`, `∏ j ∈ s, f j` | `\sum`/`\prod` with the binder's name and **explicit bounds**: `Finset.univ` on `Fin n` and `Finset.range n` are `j = 0, …, n - 1`; `Finset.Icc a b` is `j = a, …, b`; `Finset.Ico a b` is `j = a, …, b - 1`; `Finset.univ` on a type variable `α` is `j ∈ α`. The body is parenthesised when it is a sum or a negation |
+| `∫ u in a..b, f u` | `\int_{a}^{b} f \, du` |
+| `if c then a else b` | `cases`; `c` built from `<`, `≤`, `=`, `≠`, `∧`, `∨`, `¬` |
+| `a = b` (the statement) | `a = b` |
+| casts and coercions: `Nat.cast`, `Int.cast`, `ENNReal.ofReal`, `Real.toNNReal`, `NNReal.toReal`, `ENNReal.ofNNReal`, `Subtype.val`, `Subtype.mk`, `Fin.val`, `Fin.castSucc`; `TimeTree.mk o _`, the time-tree of an oriented tree `o` | dropped |
+| `Fin.mk a _`, `Fin.succ i`, `Fin.last n` | `a`, `i + 1`, `n` |
+| `(a, b)` | `a, b` |
+| `Fintype.card α`, `α` a type variable | `n` |
+| a local variable | its name: Greek letters as commands, trailing digits and `_x` as subscripts, a name of several letters upright |
+| a local function applied, `f a` | `f(a)` when the argument is a real number (`ℝ`, `ℝ≥0`, `ℝ≥0∞`), `f_{a}` otherwise (an index) |
+| `PSDistribution.dens D a t` | `p(t \mid a)` |
+| a constant of the caller's list of named functions | its symbol, each explicit argument hidden, a subscript, or in parentheses, as the list says |
+
+Anything else, a projection of a product or a bare `fun` included, is an error.
+
+## The second output
+
+With the LaTeX the printer writes the same term as a Python expression, from the same walk:
+`V["x"]` for a local variable, `F["name"](…)` for a named function with the arguments it shows,
+`sum(… for j in range(a, b))` for a sum. `scripts/check-phylospec-display.py` evaluates it at the
+reference cases and compares with the executable log-density: a smoke test of the scoping and the
+ranges of what is displayed, not the guarantee, which is the theorem.
+-/
+
+open Lean Meta
+
+namespace PhyloLean.Spec.Latex
+
+/-- How an explicit argument of a named function is shown. -/
+inductive ArgStyle where
+  /-- Not shown. -/
+  | hide
+  /-- A subscript. -/
+  | sub
+  /-- In parentheses. -/
+  | arg
+  /-- In parentheses, after a bar. -/
+  | cond
+  deriving Inhabited, BEq, Repr
+
+/-- The notation of a named function: its symbol in LaTeX, its name in the Python output, and how
+each of its explicit arguments is shown. -/
+structure Notation where
+  tex : String
+  py : String
+  args : Array ArgStyle
+  deriving Inhabited, Repr
+
+/-- A printed term. `prec`: `0` a relation or a tuple, `5` cases, `10` a sum, `20` a negation,
+`25` a big operator, `30` a product, `40` a power, `90` `\exp(…)` and the like, `95` a factorial,
+`100` a symbol, an application or a delimited term. `opn`: it ends in the body of a big operator,
+so what is written after it would be read as part of that body. -/
+structure Out where
+  tex : String
+  py : String
+  prec : Nat
+  opn : Bool := false
+  deriving Inhabited
+
+def Out.paren (o : Out) : Out :=
+  { tex := "\\left(" ++ o.tex ++ "\\right)", py := "(" ++ o.py ++ ")", prec := 100 }
+
+/-- Parenthesise below the precedence `p`, or when the term is open on the right and `closed` is
+asked. -/
+def Out.atLeast (o : Out) (p : Nat) (closed : Bool := false) : Out :=
+  if o.prec < p || (closed && o.opn) then o.paren else o
+
+private def greek : List (Char × String) := [
+  ('α', "\\alpha"), ('β', "\\beta"), ('γ', "\\gamma"), ('δ', "\\delta"), ('ε', "\\varepsilon"),
+  ('ζ', "\\zeta"), ('η', "\\eta"), ('θ', "\\theta"), ('ι', "\\iota"), ('κ', "\\kappa"),
+  ('λ', "\\lambda"), ('μ', "\\mu"), ('ν', "\\nu"), ('ξ', "\\xi"), ('π', "\\pi"), ('ρ', "\\rho"),
+  ('σ', "\\sigma"), ('τ', "\\tau"), ('υ', "\\upsilon"), ('φ', "\\varphi"), ('χ', "\\chi"),
+  ('ψ', "\\psi"), ('ω', "\\omega"), ('Γ', "\\Gamma"), ('Δ', "\\Delta"), ('Θ', "\\Theta"),
+  ('Λ', "\\Lambda"), ('Ξ', "\\Xi"), ('Π', "\\Pi"), ('Σ', "\\Sigma"), ('Φ', "\\Phi"),
+  ('Ψ', "\\Psi"), ('Ω', "\\Omega")]
+
+private def subDigits : List (Char × Char) := [
+  ('₀', '0'), ('₁', '1'), ('₂', '2'), ('₃', '3'), ('₄', '4'), ('₅', '5'), ('₆', '6'), ('₇', '7'),
+  ('₈', '8'), ('₉', '9')]
+
+/-- The symbol of a local variable: `θ` is `\theta`, `N₀` and `N0` are `N_{0}`, `N_A` is `N_{A}`,
+`rate` is `\mathrm{rate}`. -/
+def symbolTex (name : String) : String :=
+  let cs := name.toList.map fun c => (subDigits.lookup c).getD c
+  let (base, rest) := match cs.span (· != '_') with
+    | (b, _ :: r) => (b, r)
+    | (b, []) =>
+      let digits := (b.reverse.takeWhile Char.isDigit).reverse
+      if digits.length < b.length then (b.take (b.length - digits.length), digits) else (b, [])
+  let (base, primes) := (base.filter (· != '\''), base.filter (· == '\''))
+  let letter (c : Char) : String := (greek.lookup c).getD (String.singleton c)
+  let b := match base with
+    | [c] => letter c
+    | cs => if cs.all (fun c => (greek.lookup c).isSome) then String.join (cs.map letter)
+      else "\\mathrm{" ++ String.ofList cs ++ "}"
+  let subTex := String.join (rest.map letter)
+  b ++ String.ofList primes ++ (if rest.isEmpty then "" else "_{" ++ subTex ++ "}")
+
+private def pyStr (s : String) : String := "\"" ++ s ++ "\""
+
+/-- A numeral. -/
+def natLit? (e : Expr) : Option Nat :=
+  match e.consumeMData with
+  | .lit (.natVal n) => some n
+  | e => match e.getAppFnArgs with
+    | (`OfNat.ofNat, #[_, .lit (.natVal n), _]) => some n
+    | _ => none
+
+private def num (n : Nat) : Out := { tex := toString n, py := toString n, prec := 100 }
+
+/-- The casts and coercions that are dropped: the constant and the position of the value. -/
+private def casts : List (Name × Nat × Nat) := [
+  (`Nat.cast, 3, 2), (`NatCast.natCast, 3, 2), (`Int.cast, 3, 2), (`IntCast.intCast, 3, 2),
+  (`Int.ofNat, 1, 0), (`ENNReal.ofReal, 1, 0), (`Real.toNNReal, 1, 0), (`NNReal.toReal, 1, 0),
+  (`ENNReal.ofNNReal, 1, 0), (`Subtype.val, 3, 2), (`Subtype.mk, 4, 2), (`Fin.val, 2, 1), (`PhyloLean.TimeTree.mk, 4, 2),
+  (`Fin.castSucc, 2, 1)]
+
+private def startsDelim (s : String) : Bool :=
+  s.startsWith "\\left(" || (s.toList.head?.map Char.isDigit).getD false
+
+private def mulOut (a b : Out) : Out :=
+  let a := a.atLeast 30 (closed := true)
+  let b := b.atLeast 25
+  { tex := a.tex ++ (if startsDelim b.tex then " \\cdot " else " \\, ") ++ b.tex,
+    py := "(" ++ a.py ++ " * " ++ b.py ++ ")", prec := 30, opn := b.opn }
+
+private def addOut (op : String) (a b : Out) : Out :=
+  let a := a.atLeast 10 (closed := true)
+  let b := b.atLeast 25
+  { tex := a.tex ++ " " ++ op ++ " " ++ b.tex, py := "(" ++ a.py ++ " " ++ op ++ " " ++ b.py ++ ")",
+    prec := 10, opn := b.opn }
+
+/-- A base that can carry a superscript as it is. -/
+private def tight (o : Out) : Bool :=
+  o.prec == 100 && !o.tex.startsWith "\\frac" && !o.tex.startsWith "\\binom" &&
+    !o.tex.startsWith "\\begin" && !o.tex.contains '^'
+
+structure Config where
+  /-- The named functions the formula may mention. -/
+  named : List (Name × Notation)
+
+/-- The explicit arguments among `args`, by the binders of the constant's type. -/
+private def explicitArgs (c : Name) (args : Array Expr) : MetaM (Array Expr) := do
+  let mut ty := (← getConstInfo c).type
+  let mut out := #[]
+  for a in args do
+    match ty with
+    | .forallE _ _ b bi =>
+      if bi.isExplicit then out := out.push a
+      ty := b
+    | _ => out := out.push a
+  return out
+
+mutual
+
+/-- `e - 1` for an upper bound, with the numerals combined: `n - 1 - 1` is `n - 2`. -/
+partial def predOut (cfg : Config) (e : Expr) : MetaM Out := do
+  let o ← go cfg e
+  let py := "(" ++ o.py ++ " - 1)"
+  if let some k := natLit? e then
+    if k ≥ 1 then return { num (k - 1) with py }
+  match e.consumeMData.getAppFnArgs with
+  | (`HSub.hSub, #[_, _, _, _, a, c]) =>
+    if let some k := natLit? c then
+      let a := (← go cfg a).atLeast 10 (closed := true)
+      return { tex := a.tex ++ " - " ++ toString (k + 1), py, prec := 10 }
+  | (`HAdd.hAdd, #[_, _, _, _, a, c]) =>
+    if let some k := natLit? c then
+      if k == 1 then return { (← go cfg a) with py }
+      if k ≥ 2 then
+        let a := (← go cfg a).atLeast 10 (closed := true)
+        return { tex := a.tex ++ " + " ++ toString (k - 1), py, prec := 10 }
+  | _ => pure ()
+  let o := o.atLeast 10 (closed := true)
+  return { tex := o.tex ++ " - 1", py, prec := 10 }
+
+/-- The binder and the range of a big operator: `j=a` and `b` for the LaTeX, the Python range. -/
+partial def rangeOut (cfg : Config) (s : Expr) (j : Out) : MetaM (String × String × String) := do
+  let fromTo (a b : Out) (pyHi : String) : String × String × String :=
+    (j.tex ++ " = " ++ a.tex, b.tex, "range(" ++ a.py ++ ", " ++ pyHi ++ ")")
+  match s.consumeMData.getAppFnArgs with
+  | (`Finset.univ, #[α, _]) =>
+    let α' ← whnfR α
+    match α'.getAppFnArgs with
+    | (`Fin, #[n]) => return fromTo (num 0) (← predOut cfg n) (← go cfg n).py
+    | _ =>
+      if α.isFVar then
+        let a ← go cfg α
+        return (j.tex ++ " \\in " ++ a.tex, "", a.py)
+      throwError "phylospec display: a sum or product over the type {α}"
+  | (`Finset.range, #[n]) => return fromTo (num 0) (← predOut cfg n) (← go cfg n).py
+  | (`Finset.Icc, #[_, _, _, a, b]) =>
+    let b' ← go cfg b
+    return fromTo (← go cfg a) b' ("(" ++ b'.py ++ " + 1)")
+  | (`Finset.Ico, #[_, _, _, a, b]) => return fromTo (← go cfg a) (← predOut cfg b) (← go cfg b).py
+  | _ => throwError "phylospec display: a sum or product over {s}"
+
+partial def bigOp (cfg : Config) (tex py : String) (s f : Expr) : MetaM Out := do
+  let f ← whnfR f
+  unless f.isLambda do throwError "phylospec display: the body of a big operator is not a fun: {f}"
+  lambdaBoundedTelescope f 1 fun js body => do
+    let j ← go cfg js[0]!
+    let (lo, hi, pyRange) ← rangeOut cfg s j
+    let b := (← go cfg body).atLeast 25
+    let jn := (← js[0]!.fvarId!.getUserName).eraseMacroScopes.toString
+    return {
+      tex := tex ++ "_{" ++ lo ++ "}" ++ (if hi.isEmpty then "" else "^{" ++ hi ++ "}") ++
+        " " ++ b.tex,
+      py := py ++ "((lambda V: " ++ b.py ++ ")({**V, " ++ pyStr jn ++ ": _j}) for _j in " ++
+        pyRange ++ ")",
+      prec := 25, opn := true }
+
+partial def propOut (cfg : Config) (e : Expr) : MetaM Out := do
+  let rel (tex py : String) (a b : Expr) : MetaM Out := do
+    let a ← go cfg a
+    let b ← go cfg b
+    return {
+      tex := a.tex ++ " " ++ tex ++ " " ++ b.tex,
+      py := "(" ++ a.py ++ " " ++ py ++ " " ++ b.py ++ ")", prec := 0 }
+  let conn (tex py : String) (p q : Expr) : MetaM Out := do
+    let p ← propOut cfg p
+    let q ← propOut cfg q
+    return {
+      tex := p.tex ++ " " ++ tex ++ " " ++ q.tex,
+      py := "(" ++ p.py ++ " " ++ py ++ " " ++ q.py ++ ")", prec := 0 }
+  match e.consumeMData.getAppFnArgs with
+  | (`LT.lt, #[_, _, a, b]) => rel "<" "<" a b
+  | (`LE.le, #[_, _, a, b]) => rel "\\le" "<=" a b
+  | (`GT.gt, #[_, _, a, b]) => rel ">" ">" a b
+  | (`GE.ge, #[_, _, a, b]) => rel "\\ge" ">=" a b
+  | (`Eq, #[_, a, b]) => rel "=" "==" a b
+  | (`Ne, #[_, a, b]) => rel "\\ne" "!=" a b
+  | (`And, #[p, q]) => conn "\\text{ and }" "and" p q
+  | (`Or, #[p, q]) => conn "\\text{ or }" "or" p q
+  | (`Not, #[p]) =>
+    let p ← propOut cfg p
+    return { tex := "\\text{not } " ++ p.paren.tex, py := "(not " ++ p.py ++ ")", prec := 0 }
+  | _ => throwError "phylospec display: no notation for the condition {e}"
+
+/-- The printed form of a real-valued (or natural, or extended real) term. -/
+partial def go (cfg : Config) (e : Expr) : MetaM Out := do
+  let e := (← instantiateMVars e).consumeMData.headBeta
+  if let some n := natLit? e then return num n
+  match e with
+  | .fvar id =>
+    let n := (← id.getUserName).eraseMacroScopes.toString
+    return { tex := symbolTex n, py := "V[" ++ pyStr n ++ "]", prec := 100 }
+  | .proj `Subtype 0 x => return ← go cfg x
+  | .letE _ _ v b _ => return ← go cfg (b.instantiate1 v)
+  | _ => pure ()
+  let fn := e.getAppFn
+  let args := e.getAppArgs
+  -- a local function applied
+  if fn.isFVar then
+    let f ← go cfg fn
+    let mut subs : Array Out := #[]
+    let mut pars : Array Out := #[]
+    for a in args do
+      let ty ← whnfR (← inferType a)
+      let real := ty.isConstOf `Real || ty.isConstOf `ENNReal || ty.isConstOf `NNReal
+      if real then pars := pars.push (← go cfg a) else subs := subs.push (← go cfg a)
+    let commas (os : Array Out) := ", ".intercalate (os.map (·.tex)).toList
+    let base := if subs.isEmpty then f.tex
+      else (if f.tex.contains '_' then "{" ++ f.tex ++ "}" else f.tex) ++ "_{" ++ commas subs ++ "}"
+    let tex := if pars.isEmpty then base else base ++ "\\left(" ++ commas pars ++ "\\right)"
+    let allArgs ← args.mapM (go cfg)
+    let py := f.py ++ "(" ++ ", ".intercalate (allArgs.map (·.py)).toList ++ ")"
+    return { tex, py, prec := 100 }
+  let some c := fn.constName? | throwError "phylospec display: cannot print {e}"
+  if let some (_, n, i) := casts.find? fun (k, n, _) => k == c && n == args.size then
+    let _ := n
+    return ← go cfg args[i]!
+  let fnCall (tex py : String) (x : Expr) : MetaM Out := do
+    let x ← go cfg x
+    return {
+      tex := tex ++ "\\left(" ++ x.tex ++ "\\right)", py := py ++ "(" ++ x.py ++ ")",
+      prec := 90 }
+  match c, args with
+  | `Fin.mk, #[_, v, _] => go cfg v
+  | `Fin.last, #[n] => go cfg n
+  | `Fin.succ, #[_, i] => return addOut "+" (← go cfg i) (num 1)
+  | `HAdd.hAdd, #[_, _, _, _, a, b] => return addOut "+" (← go cfg a) (← go cfg b)
+  | `HSub.hSub, #[_, _, _, _, a, b] => return addOut "-" (← go cfg a) (← go cfg b)
+  | `HMul.hMul, #[_, _, _, _, a, b] =>
+    let a' ← go cfg a
+    let b' ← go cfg b
+    -- `(-a) * b` is written `-a b`: the same number, and the usual way to write it
+    if let (`Neg.neg, #[_, _, a0]) := a.consumeMData.getAppFnArgs then
+      let m := mulOut (← go cfg a0) b'
+      return { tex := "-" ++ m.tex, py := "(" ++ a'.py ++ " * " ++ b'.py ++ ")", prec := 20,
+               opn := m.opn }
+    return mulOut a' b'
+  | `HDiv.hDiv, #[_, _, _, _, a, b] =>
+    let a ← go cfg a
+    let b ← go cfg b
+    return {
+      tex := "\\frac{" ++ a.tex ++ "}{" ++ b.tex ++ "}",
+      py := "(" ++ a.py ++ " / " ++ b.py ++ ")", prec := 100 }
+  | `Inv.inv, #[_, _, a] =>
+    let a ← go cfg a
+    return { tex := "\\frac{1}{" ++ a.tex ++ "}", py := "(1 / " ++ a.py ++ ")", prec := 100 }
+  | `HPow.hPow, #[_, _, _, _, a, b] =>
+    let a ← go cfg a
+    let b ← go cfg b
+    let a' := if tight a then a else a.paren
+    return {
+      tex := a'.tex ++ "^{" ++ b.tex ++ "}", py := "(" ++ a.py ++ " ** " ++ b.py ++ ")",
+      prec := 40 }
+  | `Neg.neg, #[_, _, a] =>
+    let a ← go cfg a
+    let a' := a.atLeast 25
+    return { tex := "-" ++ a'.tex, py := "(-" ++ a.py ++ ")", prec := 20, opn := a'.opn }
+  | `Real.exp, #[x] => fnCall "\\exp" "math.exp" x
+  | `Real.log, #[x] => fnCall "\\log" "math.log" x
+  | `Real.sqrt, #[x] =>
+    let x ← go cfg x
+    return { tex := "\\sqrt{" ++ x.tex ++ "}", py := "math.sqrt(" ++ x.py ++ ")", prec := 100 }
+  | `abs, #[_, _, _, x] =>
+    let x ← go cfg x
+    return { tex := "\\left|" ++ x.tex ++ "\\right|", py := "abs(" ++ x.py ++ ")", prec := 100 }
+  | `Max.max, #[_, _, a, b] =>
+    let a ← go cfg a
+    if natLit? b == some 0 then
+      return { tex := a.paren.tex ++ "^{+}", py := "max(" ++ a.py ++ ", 0)", prec := 40 }
+    let b ← go cfg b
+    return {
+      tex := "\\max\\left(" ++ a.tex ++ ", " ++ b.tex ++ "\\right)",
+      py := "max(" ++ a.py ++ ", " ++ b.py ++ ")", prec := 100 }
+  | `Min.min, #[_, _, a, b] =>
+    let a ← go cfg a
+    let b ← go cfg b
+    return {
+      tex := "\\min\\left(" ++ a.tex ++ ", " ++ b.tex ++ "\\right)",
+      py := "min(" ++ a.py ++ ", " ++ b.py ++ ")", prec := 100 }
+  | `Nat.choose, #[n, k] =>
+    let n ← go cfg n
+    let k ← go cfg k
+    return {
+      tex := "\\binom{" ++ n.tex ++ "}{" ++ k.tex ++ "}",
+      py := "math.comb(" ++ n.py ++ ", " ++ k.py ++ ")", prec := 100 }
+  | `Nat.factorial, #[n] =>
+    let n ← go cfg n
+    return {
+      tex := (if tight n then n else n.paren).tex ++ "!",
+      py := "math.factorial(" ++ n.py ++ ")", prec := 95 }
+  | `Finset.sum, #[_, _, _, s, f] => bigOp cfg "\\sum" "sum" s f
+  | `Finset.prod, #[_, _, _, s, f] => bigOp cfg "\\prod" "math.prod" s f
+  | `intervalIntegral, #[_, _, _, f, a, b, μ] =>
+    unless μ.getAppFn.isConstOf `MeasureTheory.MeasureSpace.volume do
+      throwError "phylospec display: an integral against {μ}"
+    let f ← whnfR f
+    unless f.isLambda do throwError "phylospec display: the integrand is not a fun: {f}"
+    let a ← go cfg a
+    let b ← go cfg b
+    lambdaBoundedTelescope f 1 fun us body => do
+      let u ← go cfg us[0]!
+      let un := (← us[0]!.fvarId!.getUserName).eraseMacroScopes.toString
+      let body := (← go cfg body).atLeast 25 (closed := true)
+      return {
+        tex := "\\int_{" ++ a.tex ++ "}^{" ++ b.tex ++ "} " ++ body.tex ++ " \\, d" ++ u.tex,
+        py := "F[\"integral\"](lambda _u: (lambda V: " ++ body.py ++ ")({**V, " ++ pyStr un ++
+          ": _u}), " ++ a.py ++ ", " ++ b.py ++ ")",
+        prec := 25 }
+  | `ite, #[_, p, _, a, b] =>
+    let p ← propOut cfg p
+    let a ← go cfg a
+    let b ← go cfg b
+    return {
+      tex := "\\begin{cases} " ++ a.tex ++ " & \\text{if } " ++ p.tex ++ " \\\\ " ++ b.tex ++
+        " & \\text{otherwise} \\end{cases}",
+      py := "(" ++ a.py ++ " if " ++ p.py ++ " else " ++ b.py ++ ")", prec := 5 }
+  | `Prod.mk, #[_, _, a, b] =>
+    let a ← go cfg a
+    let b ← go cfg b
+    return { tex := a.tex ++ ", " ++ b.tex, py := a.py ++ ", " ++ b.py, prec := 0 }
+  | `Fintype.card, #[α, _] =>
+    unless α.isFVar do throwError "phylospec display: the cardinality of {α}"
+    return { tex := "n", py := "V[\"n\"]", prec := 100 }
+  | `PhyloLean.Spec.PSDistribution.dens, #[_, _, _, _, _, a, t] =>
+    let a ← go cfg a
+    let t ← go cfg t
+    return {
+      tex := "p\\left(" ++ t.tex ++ " \\mid " ++ a.tex ++ "\\right)",
+      py := "F[\"dens\"](" ++ t.py ++ ", " ++ a.py ++ ")", prec := 100 }
+  | _, _ =>
+    let some (_, nt) := cfg.named.find? (·.1 == c)
+      | throwError "phylospec display: no notation for the head symbol {c} (in {e})"
+    let xs ← explicitArgs c args
+    unless xs.size == nt.args.size do
+      throwError "phylospec display: {c} is applied to {xs.size} explicit arguments, its notation \
+        has {nt.args.size} (in {e})"
+    let mut subs : Array Out := #[]
+    let mut pars : Array Out := #[]
+    let mut conds : Array Out := #[]
+    let mut shown : Array Out := #[]
+    for (x, st) in xs.zip nt.args do
+      if st == .hide then continue
+      let o ← go cfg x
+      shown := shown.push o
+      match st with
+      | .sub => subs := subs.push o
+      | .arg => pars := pars.push o
+      | _ => conds := conds.push o
+    let commas (os : Array Out) := ", ".intercalate (os.map (·.tex)).toList
+    let base := if subs.isEmpty then nt.tex else nt.tex ++ "_{" ++ commas subs ++ "}"
+    let inside := commas pars ++ (if conds.isEmpty then "" else " \\mid " ++ commas conds)
+    let tex := if pars.isEmpty && conds.isEmpty then base
+      else base ++ "\\left(" ++ inside ++ "\\right)"
+    let py := "F[" ++ pyStr nt.py ++ "](" ++ ", ".intercalate (shown.map (·.py)).toList ++ ")"
+    return { tex, py, prec := 100 }
+
+end
+
+/-- **The named functions a displayed formula may mention**, with their symbols. A hidden argument
+is a parameter or the tree that the symbol is understood to depend on; the prose of the law says
+what each symbol is.
+
+| Constant | Symbol |
+|---|---|
+| `rankHeights t.toGen (n - 1) j` | `x_j`, the height of the interior node of rank `j` of the tree `t` |
+| `bdF b d ρ t`, `bdF' b d ρ t` | `F(t)`, `F'(t)` |
+| `eventTime s x i` | `τ_i`, the `i`-th smallest of `0`, the sampling ages and the coalescence heights |
+| `eventCount s x` | `m`, the number of intervals between them |
+| `intervalLineages s x i` | `k_i`, the number of lineages in `(τ_i, τ_{i+1})` |
+| `SizeFun.N f u`, `SizeFun.intensity f t` | `N(u)`, `I(t)` |
+| `popNorm f s 0` | `Z` |
+| `epoch c u` | `e(u)`, the number of change times `c_i ≤ u` |
+| `siteLik Q x k o z` | `L_k(o, z)`, the partial likelihood at the site `k` of the tips of `o` given the state `z` at its root |
+| `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
+| `OrientedTimeTree.leaf i a`, `.node u l r`, `.height o` | `leaf(i, a)`, `node(u, l, r)`, `height(o)` |
+-/
+def namedFunctions : List (Name × Notation) := [
+  (`PhyloLean.rankHeights, ⟨"x", "x", #[.hide, .hide, .sub]⟩),
+  (`PhyloLean.bdF, ⟨"F", "F", #[.hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.bdF', ⟨"F'", "dF", #[.hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.eventTime, ⟨"\\tau", "tau", #[.hide, .hide, .sub]⟩),
+  (`PhyloLean.eventCount, ⟨"m", "m", #[.hide, .hide]⟩),
+  (`PhyloLean.intervalLineages, ⟨"k", "k", #[.hide, .hide, .sub]⟩),
+  (`PhyloLean.SizeFun.N, ⟨"N", "N", #[.hide, .arg]⟩),
+  (`PhyloLean.SizeFun.intensity, ⟨"I", "I", #[.hide, .arg]⟩),
+  (`PhyloLean.popNorm, ⟨"Z", "Z", #[.hide, .hide, .hide]⟩),
+  (`PhyloLean.epoch, ⟨"e", "e", #[.hide, .arg]⟩),
+  (`PhyloLean.Spec.siteLik, ⟨"L", "L", #[.hide, .hide, .sub, .arg, .arg]⟩),
+  (`PhyloLean.transition, ⟨"P", "P", #[.hide, .arg, .sub, .sub]⟩),
+  (`PhyloLean.OrientedTimeTree.leaf, ⟨"\\mathrm{leaf}", "leaf", #[.arg, .arg]⟩),
+  (`PhyloLean.OrientedTimeTree.node, ⟨"\\mathrm{node}", "node", #[.arg, .arg, .arg]⟩),
+  (`PhyloLean.OrientedTimeTree.height, ⟨"\\mathrm{height}", "height", #[.arg]⟩)]
+
+/-- A displayed statement: the formula in LaTeX, its right side (or the density) as a Python
+expression, and what was printed: `equation`, the statement `lhs = rhs` itself, or `density`, the
+function under the `withDensity` of its right side. -/
+structure Display where
+  latex : String
+  py : String
+  kind : String
+
+/-- Print the statement of a display theorem. After its hypotheses it is an equation. If the right
+side has a `Measure.withDensity μ fun y => d`, the formula is `d`, the density; otherwise it is the
+equation, `lhs = rhs`. -/
+def display (cfg : Config) (type : Expr) : MetaM Display :=
+  forallTelescope type fun _ body => do
+    let body ← instantiateMVars body
+    let (`Eq, #[_, lhs, rhs]) := body.getAppFnArgs
+      | throwError "phylospec display: the statement is not an equation: {body}"
+    let wd := rhs.find? fun e => e.isAppOfArity `MeasureTheory.Measure.withDensity 4
+    match wd with
+    | some e =>
+      let f ← whnfR e.appArg!
+      unless f.isLambda do
+        throwError "phylospec display: the density under withDensity is not a fun: {f}"
+      lambdaBoundedTelescope f 1 fun _ d => do
+        let o ← go cfg d
+        return { latex := o.tex, py := o.py, kind := "density" }
+    | none =>
+      let l ← go cfg lhs
+      let r ← go cfg rhs
+      return { latex := l.tex ++ " = " ++ r.tex, py := r.py, kind := "equation" }
+
+end PhyloLean.Spec.Latex

@@ -106,19 +106,25 @@ noncomputable def coalescent (s : ι → NonNegativeReal) : PSDistribution Posit
 
 /-- **The law of `Coalescent(populationSize = θ)` is the coalescent with constant size `θ`.** -/
 @[phylospec_law coalescent
-  r"p(t \mid \theta) = \theta^{-(n-1)}\, \exp\Bigl(-\sum_{i=1}^{m} \binom{k_i}{2}
-    \frac{\tau_i - \tau_{i-1}}{\theta}\Bigr)"
-  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank, each above the
-    sampling ages of the tips below it. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, and $k_i$ is the number of lineages (sampled, not yet
-    merged) in $(\tau_{i-1}, \tau_i)$: every pair of them coalesces at rate $1/\theta$. With every
-    tip at the present, $\tau_i = x_i$ and $k_i = n - i + 1$. Random: the ranked tree and the
-    heights; given: $\theta$ and the sampling ages (`treeDens`, `rankDens`)."
-  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-1}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
+  r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
+    ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
+    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
+    $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
+    1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
+    consecutive events, those that end at a sampling age included; $k_i$ is the number of lineages
+    in $(\tau_i, \tau_{i+1})$: the tips sampled by $\tau_i$ less the coalescences by $\tau_i$
+    (`intervalLineages`). Every pair of lineages coalesces at rate $1/\theta$; the factor in front
+    has one $1/\theta$ for each of the $n - 1$ coalescences. With every tip at the present,
+    $\tau_{i+1} = x_i$ and $k_i = n - i$. Random: the ranked tree and the heights; given: $\theta$
+    and the sampling ages. The density is defined coalescence by coalescence (`treeDens`,
+    `stepDens`); `treeDens_eq_intervals` turns it into the sum over intervals."
+  r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
+    dx_{n-2}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
     space."
-  r"None: the density is that of the coalescent `treePrior (constRate θ) s 0`, a probability
-    measure (`treePrior_eq_withDensity`)."]
+  r"None: the density is that of the coalescent `treePrior (constRate θ) s 0`, a probability measure
+    (`treePrior_eq_withDensity`)."]
 theorem coalescent_law (s : ι → NonNegativeReal) (θ : PositiveReal) :
     (coalescent s).law θ = treePrior (constRate θ.1 θ.2) (fun i => (s i : ℝ)) 0 :=
   (treePrior_eq_withDensity θ.2 (isConstRate_constRate θ.1 θ.2) _ 0).symm
@@ -233,26 +239,24 @@ noncomputable def birthDeathRootAge : Kernel BDArgs (TimeTree ι) :=
     (measurable_subtype_coe.comp (measurable_snd.comp (measurable_snd.comp measurable_snd)))
 
 @[phylospec_law birthDeathRootAge
-  r"p(x_1, \dots, x_{n-2} \mid b, d, \rho, R) = \frac{(n-2)!}{|\mathcal R_n|} \prod_{j=1}^{n-2}
-    \frac{F'(x_j)}{F(x_j)^2\,\bigl(1 - 1/F(R)\bigr)}, \qquad 0 < x_1 < \dots < x_{n-2} < R"
-  r"$t$ is a time-tree on the $n \ge 2$ taxa, all at the present: a labelled ranked tree and the
-    heights $0 < x_1 < \dots < x_{n-1}$ of its interior nodes in order of rank, $x_{n-1}$ the root.
-    Random: the ranked tree, uniform (`bdRootPrior_ranked`), and the heights below the root, the
-    order statistics of $n - 2$ independent node depths with the density $g(y) = F'(y) /
-    \bigl(F(y)^2\,(1 - 1/F(R))\bigr)$ on $(0, R)$ (`bdDepth`); the root is at $x_{n-1} = R$ almost
-    surely (`ae_bdRootPrior`). Given: $b > 0$, $d \ge 0$, $\rho \in (0, 1]$, $R$ and $n$. $F(t) = 1
-    + \rho b \int_0^t e^{(b-d)s}\,ds$, which is $1 + \rho b\,(e^{(b-d)t} - 1)/(b - d)$ for $b \ne d$
-    (`bdF_eq`) and $1 + \rho b\,t$ for $b = d$, and $F'(t) = \rho b\,e^{(b-d)t}$: $1/F(t)$ is the
-    probability that a node depth of the coalescent point process exceeds $t$. $|\mathcal R_n| =
-    n!\,(n-1)!/2^{n-1}$ is the number of labelled ranked trees on $n$ taxa."
-  r"Depends on $R$: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-2}$ on the heights below the root, with the root put at $R$, carried to tree space
+  r"$t$ is a time-tree on the $n \ge 2$ taxa, all at the present: a labelled ranked tree, the root
+    at the height $R$ almost surely (`ae_bdRootPrior`), and the heights $0 < y_0 < \dots < y_{n-3} <
+    R$ of the other interior nodes in order of rank. The formula is the density of those heights,
+    the same for each ranked tree. Random: the ranked tree, uniform (`bdRootPrior_ranked`), and the
+    heights below the root, the order statistics of $n - 2$ independent node depths on $(0, R)$
+    (`bdDepth`). Given: $b > 0$, $d \ge 0$, $\rho \in (0, 1]$, $R$ and $n$. $F$ has the closed form
+    $1 + \rho b\,(e^{(b-d)t} - 1)/(b - d)$ for $b \ne d$ (`bdF_eq`) and $1 + \rho b\,t$ for $b = d$;
+    $1/F(t)$ is the probability that a node depth of the coalescent point process exceeds $t$. The
+    constant in front is $(n-2)!/|\mathcal R_n|$, with $|\mathcal R_n| = n!\,(n-1)!/2^{n-1}$ the
+    number of labelled ranked trees on $n$ taxa (`rootConst_eq`)."
+  r"Depends on $R$: the sum over the labelled ranked trees of Lebesgue measure $dy_0 \cdots
+    dy_{n-3}$ on the heights below the root, with the root put at $R$, carried to tree space
     (`rootIidPrior`). With the root height fixed the law has no density on a reference measure that
     does not depend on $R$, such as `refMeasure 0`: the binding is a Markov kernel in its arguments,
     not a `PSDistribution`."
-  r"None: $\int_0^R g(y)\,dy = 1$ (`lintegral_bdDepth`), so the law is a probability measure
-    (`isProbabilityMeasure_bdRootPrior`). The constant $(n-2)!/|\mathcal R_n|$ is the uniform ranked
-    tree, $1/|\mathcal R_n|$, times the $(n-2)!$ orderings of the depths."]
+  r"None: the density of a node depth integrates to $1$ over $(0, R)$ (`lintegral_bdDepth`), so the
+    law is a probability measure (`isProbabilityMeasure_bdRootPrior`). The constant is the uniform
+    ranked tree, $1/|\mathcal R_n|$, times the $(n-2)!$ orderings of the depths."]
 theorem birthDeathRootAge_apply (a : BDArgs) :
     birthDeathRootAge (ι := ι) a = bdRootPrior a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1 := rfl
 
@@ -267,24 +271,25 @@ noncomputable def birthDeathRootAgeDivTurnover :
   (birthDeathRootAge (ι := ι)).comap ofDivTurnover measurable_ofDivTurnover
 
 @[phylospec_law birthDeathRootAgeDivTurnover
-  r"p(\,\cdot \mid r, \varepsilon, \rho, R) = p_{\mathrm{BD}}\Bigl(\,\cdot \;\Big|\; b =
-    \frac{r}{1 - \varepsilon},\; d = \frac{\varepsilon\, r}{1 - \varepsilon},\; \rho,\; R\Bigr)"
-  r"$p_{\mathrm{BD}}$ is the law of `birthDeathRootAge`, at the birth and death rates with
-    diversification rate $r = b - d > 0$ and turnover $\varepsilon = d/b \in [0, 1)$
-    (`ofDivTurnover`, `ofDivTurnover_spec`). Written out, as for `birthDeathRootAge`, with $F(t) = 1
-    + \frac{\rho}{1 - \varepsilon}\,(e^{rt} - 1)$ and $F'(t) = \frac{\rho\, r}{1 -
-    \varepsilon}\,e^{rt}$: the density of the heights $0 < x_1 < \dots < x_{n-2} < R$ below the root
-    is $\frac{(n-2)!}{|\mathcal R_n|} \prod_j F'(x_j) / \bigl(F(x_j)^2 (1 - 1/F(R))\bigr)$, the root
-    at $R$, the ranked tree uniform. $|\mathcal R_n| = n!\,(n-1)!/2^{n-1}$ is the number of labelled
-    ranked trees on $n$ taxa."
-  r"Depends on $R$: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-2}$ on the heights below the root, with the root put at $R$, carried to tree space
+  r"The law of `birthDeathRootAge` at the birth rate $b = r/(1 - \varepsilon)$ and the death rate $d
+    = \varepsilon r/(1 - \varepsilon)$, those with the diversification rate $r = b - d > 0$ and the
+    turnover $\varepsilon = d/b \in [0, 1)$ (`ofDivTurnover`, `ofDivTurnover_spec`). $t$ is a
+    time-tree on the $n \ge 2$ taxa, all at the present: a labelled ranked tree, the root at the
+    height $R$ almost surely (`ae_bdRootPrior`), and the heights $0 < y_0 < \dots < y_{n-3} < R$ of
+    the other interior nodes in order of rank. The formula is the density of those heights, the same
+    for each ranked tree. Random: the ranked tree, uniform (`bdRootPrior_ranked`), and the heights
+    below the root, the order statistics of $n - 2$ independent node depths on $(0, R)$ (`bdDepth`).
+    Given: $r$, $\varepsilon$, $\rho \in (0, 1]$, $R$ and $n$. The constant in front is
+    $(n-2)!/|\mathcal R_n|$, with $|\mathcal R_n| = n!\,(n-1)!/2^{n-1}$ the number of labelled
+    ranked trees on $n$ taxa (`rootConst_eq`)."
+  r"Depends on $R$: the sum over the labelled ranked trees of Lebesgue measure $dy_0 \cdots
+    dy_{n-3}$ on the heights below the root, with the root put at $R$, carried to tree space
     (`rootIidPrior`). With the root height fixed the law has no density on a reference measure that
     does not depend on $R$, such as `refMeasure 0`: the binding is a Markov kernel in its arguments,
     not a `PSDistribution`."
-  r"None: $\int_0^R g(y)\,dy = 1$ (`lintegral_bdDepth`), so the law is a probability measure
-    (`isProbabilityMeasure_bdRootPrior`). The constant $(n-2)!/|\mathcal R_n|$ is the uniform ranked
-    tree, $1/|\mathcal R_n|$, times the $(n-2)!$ orderings of the depths."]
+  r"None: the density of a node depth integrates to $1$ over $(0, R)$ (`lintegral_bdDepth`), so the
+    law is a probability measure (`isProbabilityMeasure_bdRootPrior`). The constant is the uniform
+    ranked tree, $1/|\mathcal R_n|$, times the $(n-2)!$ orderings of the depths."]
 theorem birthDeathRootAgeDivTurnover_apply
     (a : PositiveReal × Turnover × PosProbability × PositiveReal) :
     birthDeathRootAgeDivTurnover (ι := ι) a = birthDeathRootAge (ofDivTurnover a) := rfl
@@ -301,23 +306,23 @@ noncomputable def yuleRootAge : Kernel (PositiveReal × PositiveReal) (TimeTree 
     measurable_const measurable_const (measurable_subtype_coe.comp measurable_snd)
 
 @[phylospec_law yuleRootAge
-  r"p(x_1, \dots, x_{n-2} \mid b, R) = \frac{(n-2)!}{|\mathcal R_n|} \prod_{j=1}^{n-2} \frac{b\,
-    e^{-b x_j}}{1 - e^{-bR}}, \qquad 0 < x_1 < \dots < x_{n-2} < R"
   r"The birth-death law of `birthDeathRootAge` at $d = 0$, $\rho = 1$ (`yuleRootPrior b R =
-    bdRootPrior b 0 1 R`), where $F(t) = e^{bt}$ and the node depth density is $b e^{-by} / (1 -
-    e^{-bR})$ on $(0, R)$ (`yuleDepth_eq`). $t$ is a time-tree on the $n \ge 2$ taxa, all at the
-    present: a labelled ranked tree and the heights $0 < x_1 < \dots < x_{n-1}$ of its interior
-    nodes in order of rank, $x_{n-1}$ the root. Random: the ranked tree, uniform, and the heights
-    below the root; the root is at $x_{n-1} = R$ almost surely. Given: $b$, $R$ and $n$. $|\mathcal
-    R_n| = n!\,(n-1)!/2^{n-1}$ is the number of labelled ranked trees on $n$ taxa."
-  r"Depends on $R$: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-2}$ on the heights below the root, with the root put at $R$, carried to tree space
+    bdRootPrior b 0 1 R`, `yuleDepth_eq`). $t$ is a time-tree on the $n \ge 2$ taxa, all at the
+    present: a labelled ranked tree, the root at the height $R$ almost surely (`ae_bdRootPrior`),
+    and the heights $0 < y_0 < \dots < y_{n-3} < R$ of the other interior nodes in order of rank.
+    The formula is the density of those heights, the same for each ranked tree. Random: the ranked
+    tree, uniform (`bdRootPrior_ranked`), and the heights below the root, the order statistics of $n
+    - 2$ independent node depths on $(0, R)$ (`bdDepth`). Given: $b$, $R$ and $n$. The constant in
+    front is $(n-2)!/|\mathcal R_n|$, with $|\mathcal R_n| = n!\,(n-1)!/2^{n-1}$ the number of
+    labelled ranked trees on $n$ taxa (`rootConst_eq`)."
+  r"Depends on $R$: the sum over the labelled ranked trees of Lebesgue measure $dy_0 \cdots
+    dy_{n-3}$ on the heights below the root, with the root put at $R$, carried to tree space
     (`rootIidPrior`). With the root height fixed the law has no density on a reference measure that
     does not depend on $R$, such as `refMeasure 0`: the binding is a Markov kernel in its arguments,
     not a `PSDistribution`."
-  r"None: $\int_0^R g(y)\,dy = 1$ (`lintegral_bdDepth`), so the law is a probability measure
-    (`isProbabilityMeasure_bdRootPrior`). The constant $(n-2)!/|\mathcal R_n|$ is the uniform ranked
-    tree, $1/|\mathcal R_n|$, times the $(n-2)!$ orderings of the depths."]
+  r"None: the density of a node depth integrates to $1$ over $(0, R)$ (`lintegral_bdDepth`), so the
+    law is a probability measure (`isProbabilityMeasure_bdRootPrior`). The constant is the uniform
+    ranked tree, $1/|\mathcal R_n|$, times the $(n-2)!$ orderings of the depths."]
 theorem yuleRootAge_apply (a : PositiveReal × PositiveReal) :
     yuleRootAge (ι := ι) a = yuleRootPrior a.1.1 a.2.1 := rfl
 
@@ -345,16 +350,15 @@ noncomputable def yule (hn : 2 ≤ Fintype.card ι) : PSDistribution PositiveRea
 
 /-- The law of `Yule(birthRate = b, taxa)` is the Yule prior conditioned on the number of taxa. -/
 @[phylospec_law yule
-  r"p(t \mid b) = \frac{2^{n-1}}{(n-1)!}\; e^{-b x_{n-1}} \prod_{j=1}^{n-1} b\, e^{-b x_j}"
   r"$t$ is a time-tree on the $n \ge 2$ taxa, all at the present: a labelled ranked tree and the
-    heights $0 < x_1 < \dots < x_{n-1}$ of its interior nodes in order of rank, $x_{n-1}$ the root.
-    Random: the ranked tree and all the heights, the root included; given: $b$ and $n$. The constant
-    is $n!/|\mathcal R_n|$ (`yuleTaxaG`, `fact_div_card_rankedTrees`), where $|\mathcal R_n| =
-    n!\,(n-1)!/2^{n-1}$ is the number of labelled ranked trees on $n$ taxa. The law is the root
-    height with its marginal density followed by the Yule prior conditioned on that root age
-    (`yuleTaxaPrior`)."
-  r"`refMeasure 0`: the sum over the labelled ranked trees of Lebesgue measure $dx_1 \cdots
-    dx_{n-1}$ on the heights in order of rank, carried to tree space."
+    heights $0 < x_0 < \dots < x_{n-2}$ of its interior nodes in order of rank (`rankHeights`),
+    $x_{n-2}$ the root; the formula holds where the density is not zero. Random: the ranked tree and
+    all the heights, the root included; given: $b$ and $n$. The constant in front is $n!/|\mathcal
+    R_n|$ (`yuleTaxaG`, `yuleConst_eq`), where $|\mathcal R_n| = n!\,(n-1)!/2^{n-1}$ is the number
+    of labelled ranked trees on $n$ taxa. The law is the root height with its marginal density
+    followed by the Yule prior conditioned on that root age (`yuleTaxaPrior`)."
+  r"`refMeasure 0`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
+    dx_{n-2}$ on the heights in order of rank, carried to tree space."
   r"None: the density integrates to $1$ (`yuleTaxaPrior_eq_withDensity`,
     `isProbabilityMeasure_yuleTaxaPrior`)."]
 theorem yule_law (hn : 2 ≤ Fintype.card ι) (b : PositiveReal) :
@@ -556,15 +560,17 @@ noncomputable def phyloCTMC (m : ℕ) :
 /-- **Under `PhyloCTMC(tree = t, qMatrix = Q)` the alignment `x` has probability
 `seqLik Q π x t`.** -/
 @[phylospec_law phyloCTMC
-  r"P(X = x \mid t, Q) = \prod_{k=1}^{m} \sum_{z} \pi_{z_{\mathrm{root}}} \prod_{u \to v}
-    \bigl[e^{(h_u - h_v)\, Q}\bigr]_{z_u z_v}"
-  r"$x$ is an alignment of $m$ sites (`numSites`, data), $x_{k,i}$ the state of taxon $i$ at site
-    $k$. For each site the sum is over the states $z$ of the interior nodes of $t$, with $z_i =
-    x_{k,i}$ at the tips, and the product over the branches $u \to v$, of length $h_u - h_v$:
-    Felsenstein's likelihood (`seqLik`, computed by pruning). $\pi$ is the stationary distribution
-    carried by the Q-matrix ($\pi Q = 0$), the frequencies at the root. Random: the alignment;
-    given: the tree $t$, with all the taxa as tips, and $Q$. The sites are independent given $t$ and
-    $Q$."
+  r"$x$ is an alignment of $m$ sites (`numSites`, data), $x_{k,i}$ the state of the taxon $i$ at the
+    site $k$, the states in $S$. $o$ is the tree written as an oriented tree: $\mathrm{leaf}(i, a)$
+    is the tip $i$ at the age $a$, and $\mathrm{node}(u, l, r)$ a node at the height $u$ above the
+    subtrees $l$ and $r$; the likelihood does not depend on the orientation (`TimeTree.likelihood`).
+    $L_k(o, z)$ is the partial likelihood at the site $k$ of the tips of $o$ given the state $z$ at
+    its root (`siteLik`, Felsenstein's pruning), and $P(t) = e^{tQ}$ is the transition matrix of the
+    rate matrix $Q$ over a time $t$ (`transition`). $\pi$ is the stationary distribution carried by
+    the Q-matrix ($\pi Q = 0$), the frequencies at the root. Summed out, the likelihood at a site is
+    the sum, over the states of the interior nodes, of the root frequency times the transition
+    probabilities along the branches (`likelihood_eq_sum`). Random: the alignment; given: the tree,
+    with all the taxa as tips, and $Q$. The sites are independent given the tree and $Q$."
   r"Counting measure on the alignments $S^{m \times n}$: the density is the probability of each
     alignment."
   r"None: the likelihoods of all the alignments sum to $1$ (`sum_seqLik`)."]

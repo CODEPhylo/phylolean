@@ -117,16 +117,29 @@ initialize registerBuiltinAttribute {
 
 /-! ### The law of a tagged definition
 
-    @[phylospec_law yule r"latex" r"where" r"reference" r"normaliser"]
+    @[phylospec_law yule r"where" r"reference" r"normaliser"]
     theorem yule_law … : (yule hn).law b = yuleTaxaPrior b.1
 
-on the theorem that states the law of the tagged definition `yule`: a human rendering of the law
-in LaTeX (display math), the notation it uses, the reference measure it is a density on, and its
-normalising constant. The last three are prose with inline math between `$`s and Lean names
-between backquotes. The rendering is not checked by Lean; the theorem is the authority. The
-definition is resolved here and must be tagged `@[phylospec]`; `lake exe phylospec-map` checks
-that the theorem's statement mentions it (or a constant it unfolds to by definition) and fails if
-a tagged definition has no law. -/
+on the theorem that states the law of the tagged definition `yule`, with three pieces of prose: the
+notation of its density (what is random, what is given, what the symbols are), the reference
+measure it is a density on, and its normalising constant. The prose has inline math between `$`s
+and Lean names between backquotes; it explains, and is not checked by Lean. **The formula of the
+density is not written here**: it is generated from the statement of the binding's display
+theorems (below). The definition is resolved here and must be tagged `@[phylospec]`;
+`lake exe phylospec-map` checks that the theorem's statement mentions it (or a constant it unfolds
+to by definition) and fails if a tagged definition has no law.
+
+### The display theorems of a tagged definition
+
+    @[phylospec_display yule]
+    theorem yule_density … : (yule hn).dens b t = ENNReal.ofReal (2 ^ (n - 1) / (n - 1)! * …)
+
+on a proved theorem that states the density of the tagged definition in textbook form, or the
+definition of a function that the density mentions (`F(t) = …`). `lake exe phylospec-map` prints
+the statement as LaTeX with the printer of `Spec/Latex.lean`, a walk of the term over a fixed table
+of notations, and fails if the statement has a head symbol that is not in the table. A definition
+may have several display theorems; they are shown in the order of their declaration, the density
+first. -/
 
 /-- The law of a tagged definition. -/
 structure PSLaw where
@@ -134,9 +147,7 @@ structure PSLaw where
   thm : Name
   /-- The tagged definition whose law it is. -/
   binding : Name
-  /-- The law, in LaTeX (display math). -/
-  latex : String
-  /-- The notation of `latex`, what is random and what is given. -/
+  /-- The notation of the density, what is random and what is given. -/
   «where» : String
   /-- The reference measure. -/
   reference : String
@@ -150,17 +161,17 @@ initialize phylospecLawExt : SimplePersistentEnvExtension PSLaw (Array PSLaw) �
     addImportedFn := fun as => as.foldl (· ++ ·) #[]
   }
 
-/-- `@[phylospec_law binding "latex" "where" "reference" "normaliser"]` on a law theorem. -/
+/-- `@[phylospec_law binding "where" "reference" "normaliser"]` on a law theorem. -/
 syntax (name := phylospecLawAttr)
-  "phylospec_law " ident ppSpace str ppSpace str ppSpace str ppSpace str : attr
+  "phylospec_law " ident ppSpace str ppSpace str ppSpace str : attr
 
 initialize registerBuiltinAttribute {
   name := `phylospecLawAttr
-  descr := "the theorem stating the law of a @[phylospec] definition, with a rendering in LaTeX"
+  descr := "the theorem stating the law of a @[phylospec] definition, with its notation in prose"
   applicationTime := .afterTypeChecking
   add := fun thm stx _kind => do
     match stx with
-    | `(attr| phylospec_law $b:ident $l:str $w:str $r:str $n:str) =>
+    | `(attr| phylospec_law $b:ident $w:str $r:str $n:str) =>
       let env ← getEnv
       unless (env.find? thm).any (fun c => c matches .thmInfo _) do
         throwError "@[phylospec_law]: {thm} is not a theorem"
@@ -168,8 +179,43 @@ initialize registerBuiltinAttribute {
       unless (phylospecExt.getState env).any (·.decl == binding) do
         throwError "@[phylospec_law]: {binding} is not tagged @[phylospec]"
       modifyEnv fun env => phylospecLawExt.addEntry env
-        { thm, binding, latex := l.getString, «where» := w.getString, reference := r.getString,
+        { thm, binding, «where» := w.getString, reference := r.getString,
           normaliser := n.getString }
+    | _ => Lean.Elab.throwUnsupportedSyntax
+}
+
+/-- A display theorem of a tagged definition. -/
+structure PSDisplay where
+  /-- The theorem whose statement is displayed. -/
+  thm : Name
+  /-- The tagged definition whose density it states. -/
+  binding : Name
+  deriving Inhabited, Repr
+
+initialize phylospecDisplayExt : SimplePersistentEnvExtension PSDisplay (Array PSDisplay) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun as => as.foldl (· ++ ·) #[]
+  }
+
+/-- `@[phylospec_display binding]` on a theorem stating the density of `binding` in textbook
+form. -/
+syntax (name := phylospecDisplayAttr) "phylospec_display " ident : attr
+
+initialize registerBuiltinAttribute {
+  name := `phylospecDisplayAttr
+  descr := "a proved statement of the density of a @[phylospec] definition, printed as LaTeX"
+  applicationTime := .afterTypeChecking
+  add := fun thm stx _kind => do
+    match stx with
+    | `(attr| phylospec_display $b:ident) =>
+      let env ← getEnv
+      unless (env.find? thm).any (fun c => c matches .thmInfo _) do
+        throwError "@[phylospec_display]: {thm} is not a theorem"
+      let binding ← Elab.realizeGlobalConstNoOverloadWithInfo b
+      unless (phylospecExt.getState env).any (·.decl == binding) do
+        throwError "@[phylospec_display]: {binding} is not tagged @[phylospec]"
+      modifyEnv fun env => phylospecDisplayExt.addEntry env { thm, binding }
     | _ => Lean.Elab.throwUnsupportedSyntax
 }
 

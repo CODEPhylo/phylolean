@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Evaluate the generated formulas of the navigator and compare them with independent values.
+
+    python3 scripts/check-phylospec-display.py phylolean-map.json ref.json
+
+`lake exe phylospec-map` prints the statement of each display theorem twice from one walk of the
+term (`PhyloLean/Spec/Latex.lean`): as LaTeX, shown on the site, and as a Python expression (`py`).
+This script evaluates the Python expression, so what is tested is the structure of what is
+displayed: the scope of each product and sum, their ranges, the parentheses.
+
+**A smoke test, not the guarantee.** The guarantee is that each formula is the statement of a
+proved theorem. What this adds is a check of the printer on these statements. The symbols the
+formulas name (`x_j`, `tau_i`, `k_i`, `m`, `e(u)`, `P(t)`) are computed here from their Lean
+definitions, rewritten in Python by hand; `F`, `F'`, `N`, `I` and the pruning recursion `L` are
+evaluated from their own generated lines.
+
+1. **Reference cases** (`lake exe phylospec-ref`, tips at the present): the log of the generated
+   density against `logDensity`, for the bindings that have cases and a display theorem.
+2. **Dated tips**: random histories with sampling ages; the log of the generated density of each
+   coalescent binding against the per-coalescence form the library defines the density by
+   (`stepDens`, `popStepDens`): `prod_j N(x_j)^-1 exp(-sum_q (I(x_j) - I(start q))^+)` over the
+   pairs `q` of lineages of the state before the `j`-th coalescence. The normaliser `Z` is set to
+   `1` on both sides.
+
+Exit code 1 on a disagreement or if a formula cannot be evaluated.
+"""
+import json
+import math
+import random
+import re
+import sys
+
+TOL = 1e-9
+
+
+def integral(f, a, b, n=2000):
+    """Composite Simpson."""
+    if a == b:
+        return 0.0
+    h = (b - a) / n
+    s = f(a) + f(b)
+    for i in range(1, n):
+        s += (4 if i % 2 else 2) * f(a + i * h)
+    return s * h / 3
+
+
+def ev(expr, V, F):
+    return eval(expr, {"math": math, "V": V, "F": F})
+
+
+def events(s, x):
+    """tau, m, k of Coalescent/Intervals.lean: eventTime, eventCount, intervalLineages."""
+    pts = sorted(set([0.0] + list(s) + list(x)))
+    tau = lambda i: pts[i] if i < len(pts) else 0.0
+    k = lambda i: max(sum(1 for a in s if a <= tau(i)) - sum(1 for h in x if h <= tau(i)), 0)
+    return tau, len(pts) - 1, k
+
+
+def newick_heights(nw):
+    """The node heights of an ultrametric Newick tree with branch lengths, its tip count, and the
+    tree as nested tuples `("leaf", name, age)`, `("node", height, left, right)`."""
+    pos = 0
+
+    def node():
+        nonlocal pos
+        if nw[pos] == "(":
+            pos += 1
+            kids = [node()]
+            while nw[pos] == ",":
+                pos += 1
+                kids.append(node())
+            pos += 1  # ')'
+            sub = ("node", kids)
+        else:
+            start = pos
+            while nw[pos] not in ":,();":
+                pos += 1
+            sub = ("leaf", nw[start:pos])
+        length = 0.0
+        if nw[pos] == ":":
+            pos += 1
+            start = pos
+            while nw[pos] not in ",();":
+                pos += 1
+            length = float(nw[start:pos])
+        return (sub, length)
+
+    root = node()
+    heights, tips = [], [0]
+
+    def height(n):
+        (kind, body), _ = n
+        if kind == "leaf":
+            tips[0] += 1
+            return 0.0
+        hs = [height(c) + c[1] for c in body]
+        heights.append(max(hs))
+        return max(hs)
+
+    height(root)
+
+    def oriented(n):
+        (kind, body), _ = n
+        if kind == "leaf":
+            return ("leaf", body, 0.0)
+        l, r = body
+        return ("node", max(oriented_height(l) + l[1], oriented_height(r) + r[1]),
+                oriented(l), oriented(r))
+
+    def oriented_height(n):
+        (kind, body), _ = n
+        return 0.0 if kind == "leaf" else max(oriented_height(c) + c[1] for c in body)
+
+    return sorted(heights), tips[0], oriented(root)
+
+
+def ctmc_case(c, ds):
+    """`PhyloCTMC` with the equal-input matrix `Q = mu (Pi - I)`: the generated likelihood, with the
+    pruning recursion `L` evaluated from its own two generated lines."""
+    mu = float(re.search(r"mu=([0-9.eE+-]+)", c["arguments"]["qMatrix"]).group(1))
+    pi = [float(v) for v in re.search(r"pi=\[([^\]]*)\]", c["arguments"]["qMatrix"]).group(1).split(",")]
+    seqs = dict(re.findall(r"\((\w+), (\w+)\)", c["arguments"]["alignment"]))
+    _, _, o = newick_heights(c["newick"])
+    S = range(4)
+    x = lambda k, i: "ACGT".index(seqs[i][k])
+    F = {}
+    # P(t) = exp(tQ) = e^{-mu t} I + (1 - e^{-mu t}) Pi, by hand
+    F["P"] = lambda t, a, b: math.exp(-mu * t) * (a == b) + (1 - math.exp(-mu * t)) * pi[b]
+    F["height"] = lambda o: o[2] if o[0] == "leaf" else o[1]
+
+    def L(k, o, z):
+        if o[0] == "leaf":
+            return ev(ds["phyloCTMC_leaf"]["py"], {"x": x, "k": k, "i": o[1], "z": z}, F)
+        return ev(ds["phyloCTMC_node"]["py"],
+                  {"S": S, "k": k, "u": o[1], "l": o[2], "r": o[3], "z": z}, F)
+
+    F["L"] = L
+    V = {"π": lambda z: pi[z], "S": S, "m": len(next(iter(seqs.values()))), "o": o}
+    return math.log(ev(ds["phyloCTMC_density"]["py"], V, F))
+
+
+def displays(entry):
+    return {d["theorem"].split(".")[-1]: d for d in entry["law"]["display"]}
+
+
+def main(map_path, ref_path):
+    m = json.load(open(map_path, encoding="utf-8"))
+    entries = {e["lean"].split(".")[-1]: e for e in m["entries"]}
+    bad = 0
+    count = 0
+
+    def compare(what, got, want):
+        nonlocal bad, count
+        count += 1
+        ok = abs(got - want) <= TOL * max(1.0, abs(want))
+        if not ok:
+            bad += 1
+        print(f"{'ok ' if ok else 'BAD'} {what}: generated {got:.12f}, expected {want:.12f}")
+
+    # 1. the reference cases
+    names = {"birthRate": "b", "deathRate": "d", "samplingProbability": "ρ", "rootAge": "R",
+             "populationSize": "θ"}
+    for c in json.load(open(ref_path, encoding="utf-8")):
+        b = c["binding"].split(".")[-1]
+        ds = displays(entries[b]) if b in entries else {}
+        if not ds:
+            print(f"--  {b} ({c['tree']}): no display theorem, skipped")
+            continue
+        if b == "phyloCTMC":
+            compare(f"{b} {c['tree']} ({c['arguments']['qMatrix']})", ctmc_case(c, ds),
+                    c["logDensity"])
+            continue
+        x, n, _ = newick_heights(c["newick"])
+        V = {names[k]: v for k, v in c["arguments"].items()}
+        V["n"] = n
+        F = {"integral": integral, "x": lambda j: x[j]}
+        tau, mm, k = events([0.0] * n, x)
+        F.update(tau=tau, m=lambda: mm, k=k)
+        if b + "_F" in ds:
+            F["F"] = lambda t: ev(ds[b + "_F"]["py"], {**V, "t": t}, F)
+            F["dF"] = lambda t: ev(ds[b + "_F'"]["py"], {**V, "t": t}, F)
+        d = ds[b + "_density"]
+        if d["kind"] == "density":  # the heights below the root
+            V["y"] = lambda j: x[j]
+        args = ", ".join(f"{k}={v}" for k, v in c["arguments"].items())
+        compare(f"{b} {c['tree']} ({args})", math.log(ev(d["py"], V, F)), c["logDensity"])
+
+    # 2. dated tips: the coalescent bindings against the per-coalescence form
+    rng = random.Random(19)
+    pop = {
+        "coalescent": {"θ": 0.8},
+        "constantCoalescent": {"θ": 0.8},
+        "exponentialCoalescent": {"N₀": 1.3, "g": 0.4},
+        "exponentialAsymCoalescent": {"N₀": 1.3, "g": 0.4, "N_A": 0.2},
+        "logisticCoalescent": {"t₅₀": 0.6, "K": 1.7, "g": 0.9},
+        "expansionCoalescent": {"N_C": 1.1, "g": 0.7, "t_x": 0.5},
+        "expansionAsymCoalescent": {"N_C": 1.1, "g": 0.7, "t_x": 0.5, "N_A": 0.3},
+        "skylineCoalescent": {"θ": lambda i: [0.9, 0.4, 1.6][i]},
+    }
+    change = [0.35, 1.1]  # the skyline's change times
+    for b, params in pop.items():
+        ds = displays(entries[b])
+        for trial in range(3):
+            n = rng.randint(3, 7)
+            s = [0.0] + [round(rng.uniform(0, 1.2), 3) if rng.random() < 0.7 else 0.0
+                         for _ in range(n - 1)]
+            if trial == 2:
+                s = [0.0] * n
+            V = dict(params, n=n)
+            F = {"integral": integral, "Z": lambda: 1.0,
+                 "e": lambda u: sum(1 for ci in change if ci <= u)}
+            if b == "coalescent":
+                N = lambda u: params["θ"]
+                I = lambda u: u / params["θ"]
+            else:
+                N = lambda u: ev(ds[b + "_N"]["py"], {**V, "u": u}, F)
+                F["N"] = N
+                I = lambda t: ev(ds[b + "_I"]["py"], {**V, "t": t}, F)
+                F["I"] = I
+            # a random history, and the density as the library defines it
+            blocks = list(s)  # the birth of each block
+            t0, x, logref = 0.0, [], 0.0
+            for _ in range(n - 1):
+                i, j = rng.sample(range(len(blocks)), 2)
+                sigma = max(t0, blocks[i], blocks[j]) + rng.expovariate(1.5) + 1e-3
+                starts = [max(t0, blocks[p], blocks[q])
+                          for p in range(len(blocks)) for q in range(p + 1, len(blocks))]
+                logref += -math.log(N(sigma)) - sum(max(I(sigma) - I(a), 0.0) for a in starts)
+                blocks = [h for p, h in enumerate(blocks) if p not in (i, j)] + [sigma]
+                t0 = sigma
+                x.append(sigma)
+            tau, mm, k = events(s, x)
+            F.update(x=lambda j: x[j], tau=tau, m=lambda: mm, k=k)
+            got = math.log(ev(ds[b + "_density"]["py"], V, F))
+            dated = sum(1 for a in s if a > 0)
+            compare(f"{b} n={n}, {dated} dated tips, m={mm} intervals", got, logref)
+
+    print(f"{count - bad} of {count} agree")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 3:
+        sys.exit(__doc__)
+    sys.exit(main(sys.argv[1], sys.argv[2]))

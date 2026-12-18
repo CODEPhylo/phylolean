@@ -65,10 +65,22 @@
     const thm = w.source ? `<a href="${esc(w.source)}"><code>${esc(short(w.theorem))}</code></a>` : `<code>${esc(short(w.theorem))}</code>`;
     const via = w.mentions && w.mentions !== l.lean
       ? ` It is stated for <code>${esc(short(w.mentions))}</code>, which <code>${esc(short(l.lean))}</code> unfolds to by definition.` : '';
+    // The formulas: each is printed by the exporter from the statement of a proved theorem
+    // (PhyloLean/Spec/Latex.lean). Nothing here is written by hand.
+    const ds = w.display || [];
+    const dthm = d => d.source ? `<a href="${esc(d.source)}"><code>${esc(short(d.theorem))}</code></a>`
+      : `<code>${esc(short(d.theorem))}</code>`;
+    const formulas = ds.length
+      ? ds.map(d => `<div class="formula">${tex(d.latex, true)}</div>
+          <p class="caveat">${d.kind === 'density' ? 'The density' : 'Generated'}${d.kind === 'density' ? ', generated' : ''}
+          from the statement of the theorem ${dthm(d)}, not written by hand.</p>
+          <details class="type"><summary>The statement of <code>${esc(short(d.theorem))}</code></summary><pre>${esc(d.statement)}</pre></details>`).join('')
+      : `<p class="caveat">No formula is shown: ${esc(w.displayPending || 'no display theorem')}. Formulas here are only
+          generated from proved statements (<a href="https://github.com/CODEPhylo/phylolean/issues/19">#19</a>);
+          the law is the statement of the theorem below.</p>`;
     return `<div class="label">Law</div>
       <div class="law">
-        <p class="caveat">The law is the statement of the theorem below. A formula generated from that
-        statement will appear here (<a href="https://github.com/CODEPhylo/phylolean/issues/19">#19</a>).</p>
+        ${formulas}
         <p>${prose(w.where, w.names)}</p>
         <dl>
           <dt>Reference measure</dt><dd>${prose(w.reference, w.names)}</dd>

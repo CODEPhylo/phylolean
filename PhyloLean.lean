@@ -41,6 +41,7 @@ import PhyloLean.Coalescent.History
 import PhyloLean.Coalescent.HistoryLaw
 import PhyloLean.Coalescent.Invariants
 import PhyloLean.Coalescent.Laminar
+import PhyloLean.Coalescent.Intervals
 import PhyloLean.Coalescent.LineageCount
 import PhyloLean.Coalescent.Markov
 import PhyloLean.Coalescent.MarkovIntegral
@@ -101,7 +102,10 @@ import PhyloLean.Probability.MarkovMixing
 import PhyloLean.Probability.MetropolisHastings
 import PhyloLean.Spec.Attr
 import PhyloLean.Spec.Bindings
+import PhyloLean.Spec.Display
 import PhyloLean.Spec.Distribution
+import PhyloLean.Spec.Latex
+import PhyloLean.Spec.LatexTest
 import PhyloLean.Spec.Model
 import PhyloLean.Spec.PopulationFunctions
 import PhyloLean.Substitution.Clock
