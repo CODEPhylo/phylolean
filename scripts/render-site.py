@@ -80,7 +80,7 @@ def main(map_path, check_path, out, commit, ref_path=None):
         l = e.get("law")
         if not l:
             return None
-        return dict({k: l[k] for k in ("theorem", "statement", "mentions", "latex", "where",
+        return dict({k: l[k] for k in ("theorem", "statement", "mentions", "where",
                                         "reference", "normaliser")},
                     source=src(l.get("module"), l.get("line")),
                     names={q: src(n.get("module"), n.get("line")) for q, n in l["names"].items()})

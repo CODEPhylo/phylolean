@@ -67,15 +67,15 @@
       ? ` It is stated for <code>${esc(short(w.mentions))}</code>, which <code>${esc(short(l.lean))}</code> unfolds to by definition.` : '';
     return `<div class="label">Law</div>
       <div class="law">
-        <div class="formula">${tex(w.latex, true)}</div>
-        <p class="caveat">A rendering of the theorem by hand, for reading; the theorem below is the authority.</p>
+        <p class="caveat">The law is the statement of the theorem below. A formula generated from that
+        statement will appear here (<a href="https://github.com/CODEPhylo/phylolean/issues/19">#19</a>).</p>
         <p>${prose(w.where, w.names)}</p>
         <dl>
           <dt>Reference measure</dt><dd>${prose(w.reference, w.names)}</dd>
           <dt>Normaliser</dt><dd>${prose(w.normaliser, w.names)}</dd>
           <dt>Theorem</dt><dd>${thm}.${via}</dd>
         </dl>
-        <details class="type"><summary>The authority: the statement of <code>${esc(short(w.theorem))}</code></summary><pre>${esc(w.statement)}</pre></details>
+        <details class="type" open><summary>The statement of <code>${esc(short(w.theorem))}</code></summary><pre>${esc(w.statement)}</pre></details>
       </div>`;
   }
 
