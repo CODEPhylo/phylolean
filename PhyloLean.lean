@@ -1,6 +1,7 @@
 import PhyloLean.BirthDeath.Forward.Conditional
 import PhyloLean.BirthDeath.Forward.Density
 import PhyloLean.BirthDeath.Forward.DensitySA
+import PhyloLean.BirthDeath.Forward.ExtantSA
 import PhyloLean.BirthDeath.Forward.Extinction
 import PhyloLean.BirthDeath.Forward.Labelled
 import PhyloLean.BirthDeath.Forward.LabelledSA
@@ -13,6 +14,10 @@ import PhyloLean.BirthDeath.Forward.Planar
 import PhyloLean.BirthDeath.Forward.Process
 import PhyloLean.BirthDeath.Forward.ProcessSA
 import PhyloLean.BirthDeath.Forward.Root
+import PhyloLean.BirthDeath.Forward.RootBridgeSA
+import PhyloLean.BirthDeath.Forward.RootJointSA
+import PhyloLean.BirthDeath.Forward.RootLawSA
+import PhyloLean.BirthDeath.Forward.RootPlanarSA
 import PhyloLean.BirthDeath.Forward.RootSA
 import PhyloLean.BirthDeath.Forward.SampleCount
 import PhyloLean.BirthDeath.Forward.SampleCountSA

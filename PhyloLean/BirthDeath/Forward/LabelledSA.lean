@@ -740,45 +740,26 @@ theorem card_le_of_fitsAncestors {τ : RankedTree ι} {A : Finset ι} (hfit : Fi
   simpa using this
 
 open Classical in
-/-- **One ordering of the gaps**: for the labelling `p.1`, the positions `D` of the tied tips and
-the order `p.2` of the gaps, the planar density with the weights of the sampling times is the
-integrand of `saMeasure` at the ranked tree of `p`, with the ancestors' times read off the heights,
-when every tied tip is a left child, and `0` otherwise. -/
-theorem lintegral_strictMono_planarOf_sa (hp : BdsrParams lam mu psi rho r) (h : ℝ)
+/-- **One ordering of the gaps, at increasing heights without ties**: for the labelling `p.1`, the
+positions `D` of the tied tips and the order `p.2` of the gaps, the planar density with the
+weights of the sampling times is the integrand of `saMeasure` at the ranked tree of `p`, with the
+ancestors' times read off the heights, when every tied tip is a left child, and `0` otherwise. -/
+theorem planarOf_sa_pointwise (hp : BdsrParams lam mu psi rho r) (h : ℝ)
     (F : (ι → ℝ) × SATree ι → ℝ≥0∞)
     (p : (Fin (Fintype.card ι - 1 + 1) ≃ ι) × (Fin (Fintype.card ι - 1) ≃ Fin (Fintype.card ι - 1)))
-    {D : Finset ℕ} (hD : ∀ k ∈ D, k < Fintype.card ι - 1) (d : ι → ℝ) :
-    ∫⁻ y in {y : Fin (Fintype.card ι - 1) → ℝ | StrictMono y},
-        (∏ a, saWeight rho psi (ancImage p.1 D) a (d a)) *
-          (bdsrTreeDens lam mu psi rho r (Fintype.card ι - 1) D h
-              (planarOf (tiedTimes p.1 D d (y ∘ p.2)) p.1 (y ∘ p.2)) *
-            F (tipsOf p.1 (planarOf (tiedTimes p.1 D d (y ∘ p.2)) p.1 (y ∘ p.2)),
-              saOf p.1 (planarOf (tiedTimes p.1 D d (y ∘ p.2)) p.1 (y ∘ p.2))))
-      = ∫⁻ y, if OrientedRankedTree.AncLeft p (ancImage p.1 D) then
+    {D : Finset ℕ} (hD : ∀ k ∈ D, k < Fintype.card ι - 1) (d : ι → ℝ)
+    {y : Fin (Fintype.card ι - 1) → ℝ} (hmono : StrictMono y) (hy : ∀ a k, d a ≠ y k) :
+    (∏ a, saWeight rho psi (ancImage p.1 D) a (d a)) *
+        (bdsrTreeDens lam mu psi rho r (Fintype.card ι - 1) D h
+            (planarOf (tiedTimes p.1 D d (y ∘ p.2)) p.1 (y ∘ p.2)) *
+          F (tipsOf p.1 (planarOf (tiedTimes p.1 D d (y ∘ p.2)) p.1 (y ∘ p.2)),
+            saOf p.1 (planarOf (tiedTimes p.1 D d (y ∘ p.2)) p.1 (y ∘ p.2))))
+      = if OrientedRankedTree.AncLeft p (ancImage p.1 D) then
           2 ^ (ancImage p.1 D).card * saIntegrand lam mu psi rho r h F (ancImage p.1 D)
             (OrientedRankedTree.rankedOfPair p)
             (saSubst (OrientedRankedTree.rankedOfPair p) (ancImage p.1 D) d y, y) else 0 := by
   set A := ancImage p.1 D with hA
   set τ := OrientedRankedTree.rankedOfPair p with hτ
-  have hties : ∀ᵐ y ∂(volume : Measure (Fin (Fintype.card ι - 1) → ℝ)), ∀ a k, d a ≠ y k := by
-    rw [ae_all_iff]; intro a; rw [ae_all_iff]; intro k
-    rw [volume_pi]
-    filter_upwards [Measure.ae_eval_ne (μ := fun _ : Fin (Fintype.card ι - 1) =>
-      (volume : Measure ℝ)) k (d a)] with y hy
-    exact fun h => hy h.symm
-  have hR : ∀ g : (Fin (Fintype.card ι - 1) → ℝ) → ℝ≥0∞, (∀ y, ¬ StrictMono y → g y = 0) →
-      ∫⁻ y, g y = ∫⁻ y in {y : Fin (Fintype.card ι - 1) → ℝ | StrictMono y}, g y := by
-    intro g hg
-    rw [← lintegral_indicator PointProcess.measurableSet_strictMono]
-    refine lintegral_congr fun y => ?_
-    by_cases hy : StrictMono y
-    · rw [indicator_of_mem (show y ∈ {y : Fin (Fintype.card ι - 1) → ℝ | StrictMono y} from hy)]
-    · rw [indicator_of_notMem (show y ∉ {y : Fin (Fintype.card ι - 1) → ℝ | StrictMono y} from hy),
-        hg y hy]
-  rw [hR _ fun y hy => by
-    rw [saIntegrand_eq_zero h F A τ (z := (saSubst τ A d y, y)) fun hmem => hy hmem.1]; simp]
-  refine setLIntegral_congr_fun_ae PointProcess.measurableSet_strictMono ?_
-  filter_upwards [hties] with y hy hmono
   set c := tiedTimes p.1 D d (y ∘ p.2) with hc
   have htie : ∀ k (hk : k < Fintype.card ι - 1), k ∈ D →
       c (p.1 ⟨k, by omega⟩) = y (p.2 ⟨k, hk⟩) := fun k hk hkD => by
@@ -826,6 +807,48 @@ theorem lintegral_strictMono_planarOf_sa (hp : BdsrParams lam mu psi rho r) (h :
     rfl
   · have hna : ¬ OrientedRankedTree.AncLeft p A := fun hA' => hgd ((ancLeft_ancImage_iff p hD).1 hA')
     simp only [hgd, hna, ↓reduceIte]
+
+open Classical in
+/-- **One ordering of the gaps**: for the labelling `p.1`, the positions `D` of the tied tips and
+the order `p.2` of the gaps, the planar density with the weights of the sampling times is the
+integrand of `saMeasure` at the ranked tree of `p`, with the ancestors' times read off the heights,
+when every tied tip is a left child, and `0` otherwise. -/
+theorem lintegral_strictMono_planarOf_sa (hp : BdsrParams lam mu psi rho r) (h : ℝ)
+    (F : (ι → ℝ) × SATree ι → ℝ≥0∞)
+    (p : (Fin (Fintype.card ι - 1 + 1) ≃ ι) × (Fin (Fintype.card ι - 1) ≃ Fin (Fintype.card ι - 1)))
+    {D : Finset ℕ} (hD : ∀ k ∈ D, k < Fintype.card ι - 1) (d : ι → ℝ) :
+    ∫⁻ y in {y : Fin (Fintype.card ι - 1) → ℝ | StrictMono y},
+        (∏ a, saWeight rho psi (ancImage p.1 D) a (d a)) *
+          (bdsrTreeDens lam mu psi rho r (Fintype.card ι - 1) D h
+              (planarOf (tiedTimes p.1 D d (y ∘ p.2)) p.1 (y ∘ p.2)) *
+            F (tipsOf p.1 (planarOf (tiedTimes p.1 D d (y ∘ p.2)) p.1 (y ∘ p.2)),
+              saOf p.1 (planarOf (tiedTimes p.1 D d (y ∘ p.2)) p.1 (y ∘ p.2))))
+      = ∫⁻ y, if OrientedRankedTree.AncLeft p (ancImage p.1 D) then
+          2 ^ (ancImage p.1 D).card * saIntegrand lam mu psi rho r h F (ancImage p.1 D)
+            (OrientedRankedTree.rankedOfPair p)
+            (saSubst (OrientedRankedTree.rankedOfPair p) (ancImage p.1 D) d y, y) else 0 := by
+  set A := ancImage p.1 D with hA
+  set τ := OrientedRankedTree.rankedOfPair p with hτ
+  have hties : ∀ᵐ y ∂(volume : Measure (Fin (Fintype.card ι - 1) → ℝ)), ∀ a k, d a ≠ y k := by
+    rw [ae_all_iff]; intro a; rw [ae_all_iff]; intro k
+    rw [volume_pi]
+    filter_upwards [Measure.ae_eval_ne (μ := fun _ : Fin (Fintype.card ι - 1) =>
+      (volume : Measure ℝ)) k (d a)] with y hy
+    exact fun h => hy h.symm
+  have hR : ∀ g : (Fin (Fintype.card ι - 1) → ℝ) → ℝ≥0∞, (∀ y, ¬ StrictMono y → g y = 0) →
+      ∫⁻ y, g y = ∫⁻ y in {y : Fin (Fintype.card ι - 1) → ℝ | StrictMono y}, g y := by
+    intro g hg
+    rw [← lintegral_indicator PointProcess.measurableSet_strictMono]
+    refine lintegral_congr fun y => ?_
+    by_cases hy : StrictMono y
+    · rw [indicator_of_mem (show y ∈ {y : Fin (Fintype.card ι - 1) → ℝ | StrictMono y} from hy)]
+    · rw [indicator_of_notMem (show y ∉ {y : Fin (Fintype.card ι - 1) → ℝ | StrictMono y} from hy),
+        hg y hy]
+  rw [hR _ fun y hy => by
+    rw [saIntegrand_eq_zero h F A τ (z := (saSubst τ A d y, y)) fun hmem => hy hmem.1]; simp]
+  refine setLIntegral_congr_fun_ae PointProcess.measurableSet_strictMono ?_
+  filter_upwards [hties] with y hy hmono
+  exact planarOf_sa_pointwise hp h F p hD d hmono hy
 
 theorem ancImage_injOn {m : ℕ} (e : Fin (m + 1) ≃ ι) {D D' : Finset ℕ} (hD : ∀ k ∈ D, k < m)
     (hD' : ∀ k ∈ D', k < m) (h : ancImage e D = ancImage e D') : D = D' := by

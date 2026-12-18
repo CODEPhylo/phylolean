@@ -17,11 +17,10 @@ given them the tree has the law `saRootPrior d R`, whatever the origin `h`
 (`lintegral_bdsrLabelled_eq_saRootPrior`). At `r = 0` this is the fossilized birth-death prior
 given the sampling ages and the root age, law (C) of CODEPhylo/phylospec#207.
 
-Not here: the law of the sampling times and the tree given `n` and a birth at the root at `R`
-alone (law (B), CODEPhylo/phylolean#15), started from two lineages at `R`; its density of the
-sampling times is `saRootMeasure d R univ` and its normaliser the coefficient of
-`hasSum_bdsrRoot_count_closed`, which needs the labelled law of the pair of subtrees at a fixed
-root age rather than the split of the law from an origin.
+The law from two lineages started at the root age `R` itself, at every `R` (the fixed-root
+bridge), is in `RootBridgeSA`, and the law conditioned on the root age with a random number of
+samples in `RootLawSA`. Not here: the law given `n` as well (law (B), CODEPhylo/phylolean#15), whose
+normaliser is the coefficient of `hasSum_bdsrRoot_count_closed`.
 
 | Object | Meaning |
 |---|---|
