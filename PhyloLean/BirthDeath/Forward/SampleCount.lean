@@ -31,8 +31,10 @@ The distribution of `N` is the sequence of coefficients of `G` as a power series
 `G(z, h) = ∑ₙ P(N = n) zⁿ` (`hasSum_bdsPgf`), and these are the only bounded coefficients of a
 power series whose sum on `(0, 1)` is the closed form (`bdsProb_count_eq_of_hasSum`, by the isolated
 zeros of analytic functions). So `P(N = n)` is the `n`-th Taylor coefficient of the closed form in
-`z` at `0`. An engine can compute it by evaluating the closed form at the `M`-th roots of unity,
-`M > n` (the closed form extends to complex `z`), and taking a discrete Fourier transform; or by
+`z` at `0`. An engine can compute it by evaluating the closed form at `M > n` points on a circle
+(the closed form extends to complex `z`) and taking a discrete Fourier transform, with the radius at
+the saddle point of `G(ϱ)/ϱⁿ` so that rounding stays small relative to a small coefficient (see
+`fossilizedBirthDeath` in `Spec/Bindings.lean`); or by
 the triangular system for the coefficients `gₖ(t)` of `G`, from the backward equation,
 `gₖ' = λ ∑ⱼ gⱼ gₖ₋ⱼ - (λ + μ + ψ) gₖ + ψ (r δₖ₁ + (1 - r) gₖ₋₁)`, `g₀(0) = 1 - ρ`, `g₁(0) = ρ`,
 `gₖ(0) = 0` for `k ≥ 2` (documented here, not proved).

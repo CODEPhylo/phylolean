@@ -70,7 +70,7 @@ uniformly at random. The law is conditioned on a sample on each side of the root
 root is a branching at the root age. Its normaliser is the probability of `n` samples with both
 sides of the root sampled, the coefficient of `zⁿ` in `(G(z, R) - p₀(R))²` with
 `G(z, R) = p₀(R; λ, μ, ψ (1 - z), ρ (1 - z))` (`fbdNorm_eq_of_hasSum`); it has no simpler closed
-form, and an engine computes it by a fast Fourier transform of the closed form at roots of unity.
+form, and an engine computes it as a contour integral of the closed form (see the binding).
 
 `fbdGivenAges` is `saRootPrior` at `r = 0` (`BirthDeath/SampledAncestorsRootAge`). Its
 law differs from the removal model even on trees without sampled ancestors (a fossil tip has the
@@ -604,12 +604,17 @@ removal probability `0`. -/
     `hasSum_fbdNorm`, `fbdNorm_eq_of_hasSum`). The same number is $\sum_{i=1}^{n-1} q_i\,q_{n-i}$,
     $q_i$ the coefficient of $z^i$ in $G(z, R)$ (`fbdNorm_eq_sum`, `bdsrProb_count_eq_of_hasSum`).
     It has no simpler closed form in $n$, and it depends on the parameters and on $R$, so it cannot
-    be dropped in inference. An engine computes it by a fast Fourier transform: with $M > n$ and $0
-    < \varrho \le 1$, evaluate the closed form at the points $z_k = \varrho\,e^{2\pi i k/M}$ and
-    take $\varrho^{-n} M^{-1} \sum_{k=0}^{M-1} (G(z_k, R) - p_0(R))^2 e^{-2\pi i k n/M} = Z +
-    \sum_{j \ge 1} Z_{n + jM}\,\varrho^{jM}$, at cost $O(M \log M)$ for all $n < M$ at once; the
-    error is at most $\varrho^M$ (and at most $(1 - p_0(R))^2$), as the $Z_m$ are probabilities of
-    disjoint events. The Lean statement is for real $z \in [0, 1)$; the evaluation at complex $z$ is
+    be dropped in inference. An engine computes it as a contour integral of the closed form: with
+    $f(z) = (G(z, R) - p_0(R))^2$, a radius $\varrho > 0$ and $M > n$ points
+    $z_k = \varrho\,e^{2\pi i (k + 1/2)/M}$, $\varrho^{-n} M^{-1} \sum_{k=0}^{M-1} f(z_k)\,
+    e^{-2\pi i n (k + 1/2)/M} = Z + \sum_{j \ge 1} (-1)^j Z_{n + jM}\,\varrho^{jM}$ (the half-step
+    avoids $z = 1$, where the closed form is $0/0$ when $\lambda = \mu$). The aliasing is small when
+    $M$ is a few times $n$, but rounding is amplified by $\varrho^{-n}$ relative to $Z$, which can
+    be very small (many samples and a young root): a fixed $\varrho$ such as $1$ or $0.85$ loses
+    all accuracy for large $n$. Take $\varrho$ at the saddle point, the minimiser of
+    $\log f(\varrho) - n \log\varrho$ on the positive real axis below the first pole of $G$ (it may
+    be above $1$), and double $M$ until two estimates agree; this gives $\log Z$ to about $10^{-9}$
+    for $n$ in the thousands, at a cost of a few thousand evaluations of the closed form. The Lean statement is for real $z \in [0, 1)$; the evaluation at complex $z$ is
     checked numerically (`scripts/fbd_count_check.py`). $Z$ is at most $1$ and positive
     (`fbdNorm_le_one`, `fbdNorm_pos`), so the law is a probability measure
     (`isProbabilityMeasure_fbdTreeLaw`)."]
@@ -721,9 +726,8 @@ noncomputable def fossilizedBirthDeathDivTurnover : Kernel FBDRootDivArgs (SATre
     at $\lambda = r/(1 - \varepsilon)$, $\mu = \varepsilon\lambda$. The same number is
     $\sum_{i=1}^{n-1} q_i\,q_{n-i}$, $q_i$ the coefficient of $z^i$ in $G(z, R)$
     (`fbdNorm_eq_sum`). It depends on the parameters and on $R$, so it cannot be dropped in
-    inference. An engine computes it by a fast Fourier transform of the closed form $(G(z, R) -
-    p_0(R))^2$ at the points $z_k = \varrho\,e^{2\pi i k/M}$, $M > n$, at cost $O(M \log M)$, with
-    an error of at most $\varrho^M$ (see `fossilizedBirthDeath`). $Z$ is at most $1$ and positive
+    inference. An engine computes it as a contour integral of the closed form $(G(z, R) -
+    p_0(R))^2$ on a circle whose radius is the saddle point (see `fossilizedBirthDeath`). $Z$ is at most $1$ and positive
     (`fbdNorm_le_one`, `fbdNorm_pos`)."]
 theorem fossilizedBirthDeathDivTurnover_apply (a : FBDRootDivArgs) :
     fossilizedBirthDeathDivTurnover (ι := ι) a = fossilizedBirthDeath (ofDivTurnoverFBDRoot a) :=
