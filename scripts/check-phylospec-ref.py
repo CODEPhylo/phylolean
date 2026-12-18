@@ -24,7 +24,8 @@ def parse(s):
     return sub()[0]
 
 def heights(t):
-    """(tree with heights): leaves at 0 for these ultrametric trees."""
+    """(tree with heights): the tip farthest from the root at 0, every height its distance below
+    the root subtracted from the root's distance to that tip; tips at 0 for ultrametric trees."""
     def depth(n, d):
         if n[0] == "l": return [d]
         (l, ll), (r, rl) = n[1], n[2]
@@ -48,9 +49,21 @@ def yule(b, h):
     return math.log(math.factorial(n) / R) - b * x[-1] + sum(math.log(b) - b * xi for xi in x)
 
 def coalescent(theta, h):
-    x = sorted(internal(h)); n = len(x) + 1; lp = 0.0; prev = 0.0; k = n
-    for xi in x:
-        lp += -math.log(theta) - math.comb(k, 2) * (xi - prev) / theta; prev = xi; k -= 1
+    """Coalescence by coalescence, as the library defines the density (`stepDens`): at the
+    coalescence at height σ after the one at t0, -log θ - Σ_q (σ - start q)⁺ / θ over the pairs q of
+    lineages present, start q = max(t0, the births of the two). The tips' births are their ages."""
+    nodes = []
+    def collect(n):
+        if n[0] == "n": nodes.append(n); collect(n[2]); collect(n[3])
+    collect(h)
+    birth = {id(l): l[2] for l in leaves(h)}   # the lineages present, by the vertex below them
+    lp, t0 = 0.0, 0.0
+    for v in sorted(nodes, key=lambda n: n[1]):
+        sigma, bs = v[1], list(birth.values())
+        starts = [max(t0, bs[i], bs[j]) for i in range(len(bs)) for j in range(i + 1, len(bs))]
+        lp += -math.log(theta) - sum(max(sigma - a, 0.0) for a in starts) / theta
+        del birth[id(v[2])], birth[id(v[3])]
+        birth[id(v)] = sigma; t0 = sigma
     return lp
 
 def bdroot(b, d, rho, h):

@@ -15,6 +15,7 @@ densities read the heights in order of rank.
 |---|---|
 | `logYule b t` | `yuleTaxaDens b`, PhyloSpec's `Yule(birthRate, taxa)`: `n!/R · e^{-b x_top} · ∏ b e^{-b x_j}` |
 | `logCoalescent θ t` | `treeDens θ 0 0`, PhyloSpec's `Coalescent(populationSize, taxa)` with the tips at the present |
+| `logCoalescentDated θ t` | `treeDens θ s 0`, PhyloSpec's `Coalescent(populationSize, taxa)` with the sampling ages `s` the heights of the leaves |
 | `logBDRoot b d ρ t` | the density of the heights below the root in `bdRootPrior b d ρ R`, `R` the root height: PhyloSpec's `BirthDeath(…, rootAge = R)` |
 | `logLik P π y t` | Felsenstein's likelihood at one site with transition probabilities `P` |
 | `f81P μ π` | the transition probabilities of the equal-input (F81) rate matrix `μ (Π - I)` |
@@ -77,6 +78,44 @@ def contLog (θ : α) : α → List α → α
 /-- **`log` of PhyloSpec's `Coalescent(populationSize = θ, taxa)`** with the tips at the present:
 `∑_j (-log θ - C(k_j, 2) (x_j - x_{j-1}) / θ)`, `k_j` the lineages below the `j`-th coalescence. -/
 def logCoalescent (θ : α) (t : HTree α ι) : α := contLog θ 0 (sortedHeights t)
+
+/-- The heights of the leaves, left to right: the sampling ages of the tips. -/
+def leafHeights : HTree α ι → List α
+  | leaf _ u => [u]
+  | node _ l r => leafHeights l ++ leafHeights r
+
+/-- Drop each entry equal to the one before it: on a sorted list, the distinct entries. -/
+def dedupSorted : List α → List α
+  | [] => []
+  | [a] => [a]
+  | a :: b :: l => if beq a b then dedupSorted (b :: l) else a :: dedupSorted (b :: l)
+
+/-- `τ_0 < τ_1 < … < τ_m`: `0`, the sampling ages and the coalescence heights, without repeats, in
+increasing order. -/
+def eventTimes (t : HTree α ι) : List α :=
+  dedupSorted ((0 :: (leafHeights t ++ nodeHeights t)).mergeSort ble)
+
+/-- The number of entries of `xs` at most `u`. -/
+def countLe (u : α) (xs : List α) : Nat := (xs.filter fun x => ble x u).length
+
+/-- The number of lineages just after the height `u`: the tips sampled by `u` less the coalescences
+by `u`. -/
+def lineagesAt (t : HTree α ι) (u : α) : Nat :=
+  countLe u (leafHeights t) - countLe u (nodeHeights t)
+
+/-- `∑_i C(k_i, 2) (τ_{i+1} - τ_i)` over consecutive entries `τ_i, τ_{i+1}` of the list, `k_i` the
+lineages just after `τ_i`. -/
+def intervalSum (t : HTree α ι) : List α → α
+  | [] => 0
+  | [_] => 0
+  | a :: b :: l =>
+    ofNat (lineagesAt t a * (lineagesAt t a - 1) / 2) * (b - a) + intervalSum t (b :: l)
+
+/-- **`log` of PhyloSpec's `Coalescent(populationSize = θ, taxa)`** with the sampling ages the
+heights of the leaves: `-(n - 1) log θ - (1/θ) ∑_{i<m} C(k_i, 2) (τ_{i+1} - τ_i)`, the sum over the
+intervals between consecutive events (`0`, the sampling ages and the coalescences). -/
+def logCoalescentDated (θ : α) (t : HTree α ι) : α :=
+  -(ofNat (leafCount t - 1) * log θ) + -(intervalSum t (eventTimes t) / θ)
 
 /-- `1 + ρ b ∫₀ᵗ e^{(b - d) s} ds`. -/
 def bdFx (b d ρ t : α) : α :=

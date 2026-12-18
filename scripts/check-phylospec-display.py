@@ -14,8 +14,9 @@ formulas name (`x_j`, `tau_i`, `k_i`, `m`, `e(u)`, `P(t)`) are computed here fro
 definitions, rewritten in Python by hand; `F`, `F'`, `N`, `I` and the pruning recursion `L` are
 evaluated from their own generated lines.
 
-1. **Reference cases** (`lake exe phylospec-ref`, tips at the present): the log of the generated
-   density against `logDensity`, for the bindings that have cases and a display theorem.
+1. **Reference cases** (`lake exe phylospec-ref`): the log of the generated density against
+   `logDensity`, for the bindings that have cases and a display theorem. The coalescent cases
+   include serially sampled tips, the ages read off the branch lengths.
 2. **Dated tips**: random histories with sampling ages; the log of the generated density of each
    coalescent binding against the per-coalescence form the library defines the density by
    (`stepDens`, `popStepDens`): `prod_j N(x_j)^-1 exp(-sum_q (I(x_j) - I(start q))^+)` over the
@@ -54,6 +55,46 @@ def events(s, x):
     tau = lambda i: pts[i] if i < len(pts) else 0.0
     k = lambda i: max(sum(1 for a in s if a <= tau(i)) - sum(1 for h in x if h <= tau(i)), 0)
     return tau, len(pts) - 1, k
+
+
+def newick_dated(nw):
+    """The node heights in increasing order and the tip ages of a Newick tree with branch lengths,
+    the tip farthest from the root at 0."""
+    toks = re.findall(r"[(),;]|[^(),:;]+|:", nw)
+    pos = 0
+
+    def sub():  # (kind, children, branch length)
+        nonlocal pos
+        kids = []
+        if toks[pos] == "(":
+            pos += 1
+            kids.append(sub())
+            while toks[pos] == ",":
+                pos += 1
+                kids.append(sub())
+            pos += 1  # ')'
+        else:
+            pos += 1  # the name
+        ln = 0.0
+        if pos < len(toks) and toks[pos] == ":":
+            ln = float(toks[pos + 1])
+            pos += 2
+        return kids, ln
+
+    nodes, tips = [], []
+
+    def depth(n, d):
+        kids, _ = n
+        if kids:
+            nodes.append(d)
+            for c in kids:
+                depth(c, d + c[1])
+        else:
+            tips.append(d)
+
+    depth(sub(), 0.0)
+    D = max(tips)
+    return sorted(D - d for d in nodes), [D - d for d in tips]
 
 
 def newick_heights(nw):
@@ -171,10 +212,13 @@ def main(map_path, ref_path):
                     c["logDensity"])
             continue
         x, n, _ = newick_heights(c["newick"])
-        V = {names[k]: v for k, v in c["arguments"].items()}
+        V = {names[k]: v for k, v in c["arguments"].items() if k != "taxa"}
         V["n"] = n
+        ages = [0.0] * n
+        if "taxa" in c["arguments"]:  # dated tips: the heights below the root's farthest tip
+            x, ages = newick_dated(c["newick"])
         F = {"integral": integral, "x": lambda j: x[j]}
-        tau, mm, k = events([0.0] * n, x)
+        tau, mm, k = events(ages, x)
         F.update(tau=tau, m=lambda: mm, k=k)
         if b + "_F" in ds:
             F["F"] = lambda t: ev(ds[b + "_F"]["py"], {**V, "t": t}, F)

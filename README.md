@@ -199,10 +199,17 @@ PhyloSpec constraints naming an argument the mapped overload omits (ABSENT).
 four and five taxa for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`, the heights
 below the root under `BirthDeath(…, rootAge)`, and `PhyloCTMC(tree, qMatrix)` with the equal-input
 rate matrix, each with the binding (`binding`) and the theorem of `Exec/DensityCorrect.lean` that
-makes it the log of the binding's density; the navigator shows them as worked examples. Rounding, the Newick reader and the parsing of sequences are not verified.
-Single cases:
+makes it the log of the binding's density; the navigator shows them as worked examples. The
+coalescent cases include trees with serially sampled tips, the sampling ages read off the branch
+lengths (`logCoalescentDated`, `coalescent_dated_dens_eq` in `Exec/DatedCorrect.lean`; the density
+is proved positive on every such tree, `Coalescent/Support.lean`). Rounding, the Newick reader and
+the parsing of sequences are not verified.
+Single cases (refused, with the reason, when the tree does not meet the theorem's hypotheses:
+repeated tips, a child not below its parent, two nodes at one height; `yule` and
+`birthDeathRootAge` also refuse tips that are not at the present):
 
     lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"
+    lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"   # tips at ages 0, 0.5, 0.5
     lake exe phylospec-ref f81 1.3333333333333333 0.25,0.25,0.25,0.25 "((A:1,B:1):0.5,C:1.5);" A=ACGT,B=ACGA,C=TCGA
 
 The equal-input matrix is the library's `μ (Π - I)`, not normalised: Jukes-Cantor at one expected

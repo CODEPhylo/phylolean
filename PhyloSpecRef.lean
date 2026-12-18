@@ -6,7 +6,7 @@ import PhyloLean.Exec.Newick
 
     lake exe phylospec-ref                       -- the fixed suite, as JSON
     lake exe phylospec-ref yule <b> <newick>
-    lake exe phylospec-ref coalescent <θ> <newick>
+    lake exe phylospec-ref coalescent <θ> <newick>              -- the tip ages read off the tree
     lake exe phylospec-ref birthDeathRootAge <b> <d> <ρ> <newick>
     lake exe phylospec-ref f81 <μ> <π_A,π_C,π_G,π_T> <newick> <seqs>   -- seqs: A=ACGT,B=ACGA,...
 
@@ -20,11 +20,15 @@ Each entry names the PhyloSpec distribution and the Lean definition (`binding`) 
 |---|---|---|
 | `logYule` | `yule_dens_eq` | `Yule(birthRate, taxa)`, the density on tree space |
 | `logCoalescent` | `coalescent_dens_eq` | `Coalescent(populationSize, taxa)`, taxa at the present |
+| `logCoalescentDated` | `coalescent_dated_dens_eq` (`Exec/DatedCorrect.lean`) | `Coalescent(populationSize, taxa)`, the sampling ages of the taxa the heights of the leaves |
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
 
 Not verified: this file (the Newick reader, the parsing of numbers and sequences, the sum of the
-logs over sites) and floating point rounding. `μ (Π - I)` is the library's equal-input matrix,
+logs over sites) and floating point rounding. The heights are read from the branch lengths with the
+tip farthest from the root at `0`. Single cases check that the tree meets the theorems' hypotheses
+(`checkTree`: distinct tips, each child strictly below its parent, distinct node heights, and, for
+the coalescent, tip ages `≥ 0`) and refuse it otherwise. `μ (Π - I)` is the library's equal-input matrix,
 not normalised: Jukes–Cantor at one expected substitution per unit time is `μ = 4/3`, `π` uniform.
 -/
 
@@ -89,12 +93,53 @@ def logF81 (μ : Float) (π : Fin 4 → Float) (seqs : List (String × String))
 
 def piVec (p : List Float) : Fin 4 → Float := fun a => p.getD a.1 0
 
+/-- Why the tree does not meet the hypotheses of the theorems, if it does not: the tips are
+distinct, each child is strictly below its parent, and the node heights are distinct. -/
+def checkTree (t : HTree Float String) : Option String :=
+  let rec below : HTree Float String → Option String
+    | .leaf _ _ => none
+    | .node h l r =>
+      if !(l.height < h && r.height < h) then
+        some s!"a child is not strictly below its parent at height {h}"
+      else (below l).orElse fun _ => below r
+  let tips := t.tips
+  if tips.eraseDups.length != tips.length then some "a tip occurs twice"
+  else match below t with
+    | some e => some e
+    | none =>
+      let hs := nodeHeights t
+      if (hs.eraseDups).length != hs.length then some "two nodes have the same height"
+      else none
+
+/-- Why the tree is refused by a program whose theorem has every tip at the present, if it is:
+`checkTree`, or a tip above `10⁻⁹` of the root height (the reader puts the farthest tip at `0`). -/
+def checkContemporaneous (t : HTree Float String) : Option String :=
+  (checkTree t).orElse fun _ =>
+    if (leafHeights t).any (· > 1e-9 * t.height) then
+      some "the tips are not all at the present (the tree is not ultrametric); this program has \
+        no dated tips"
+    else none
+
+/-- The sampling ages of the tips, as `A=0.5, B=0.0, …`. -/
+def agesString (t : HTree Float String) : String :=
+  let rec go : HTree Float String → List String
+    | .leaf i u => [i ++ "=" ++ num u]
+    | .node _ l r => go l ++ go r
+  ", ".intercalate (go t)
+
 /-! ### The fixed suite -/
 
 def trees : List (String × String) := [
   ("three", "((A:1.0,B:1.0):0.5,C:1.5);"),
   ("four", "((A:0.3,B:0.3):0.9,(C:0.7,D:0.7):0.5);"),
   ("five", "(((A:0.2,B:0.2):0.3,C:0.5):0.6,(D:0.4,E:0.4):0.7);")]
+
+/-- Trees with serially sampled tips: the issue's case (ages `0, 0.5, 0.5`), and trees on four and
+five taxa with tips sampled after unrelated coalescences. -/
+def datedTrees : List (String × String) := [
+  ("dated3", "((A:1.0,B:0.5):0.5,C:1.0);"),
+  ("dated4", "((A:0.4,B:0.9):0.6,(C:0.3,D:0.5):0.4);"),
+  ("dated5", "(((A:0.2,B:0.5):0.3,C:0.4):0.6,(D:0.3,E:1.4):0.2);")]
 
 def alignments : List (String × List (String × String)) := [
   ("three", [("A", "ACGTAC"), ("B", "ACGTTC"), ("C", "AGGTAA")]),
@@ -134,6 +179,12 @@ def suite : List String := Id.run do
         [("qMatrix", jstr ("f81(mu=" ++ num μ ++ ", pi=" ++ toString p ++ ")")),
           ("alignment", jstr (toString seqs))]
         name nw "PhyloLean.HTree.likelihood_f81_eq" (logF81 μ (piVec p) seqs t)]
+  for (name, nw) in datedTrees do
+    let some t := parseNewick nw | continue
+    for θ in [0.7, 1.5] do
+      out := out ++ [entry "phylospec.distributions.tree.Coalescent" "PhyloLean.Spec.coalescent"
+        [("populationSize", num θ), ("taxa", jstr (agesString t))] name nw
+        "PhyloLean.HTree.coalescent_dated_dens_eq" (logCoalescentDated θ t)]
   return out
 
 
@@ -145,12 +196,16 @@ def main (args : List String) : IO UInt32 := do
     return 0
   | ["yule", b, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
     IO.println (num (logYule (fl b) t)); return 0
   | ["coalescent", θ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
-    IO.println (num (logCoalescent (fl θ) t)); return 0
+    if let some e := checkTree t then IO.eprintln s!"refused: {e}"; return 1
+    if (leafHeights t).any (· < 0) then IO.eprintln "a tip age is negative"; return 1
+    IO.println (num (logCoalescentDated (fl θ) t)); return 0
   | ["birthDeathRootAge", b, d, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
     IO.println (num (logBDRoot (fl b) (fl d) (fl ρ) t)); return 0
   | ["f81", μ, p, nw, s] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
