@@ -1,4 +1,5 @@
 import PhyloLean.TreeTopology.Diameter
+import Mathlib.Analysis.SpecialFunctions.Log.Base
 
 /-!
 # The NNI distance is at most `n ⌈log₂ n⌉ + O(n)`

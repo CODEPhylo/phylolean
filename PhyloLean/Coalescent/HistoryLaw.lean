@@ -2,6 +2,7 @@ import PhyloLean.Coalescent.History
 import PhyloLean.Coalescent.MergeGraft
 import PhyloLean.Coalescent.Singletons
 import PhyloLean.Coalescent.StepClock
+import Mathlib.Data.Sym.Card
 
 /-!
 # The law of the history when all lineages start together

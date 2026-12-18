@@ -1,5 +1,6 @@
 import PhyloLean.BirthDeath.Forward.Process
 import PhyloLean.BirthDeath.SamplingFunctions
+import Mathlib.MeasureTheory.Order.Group.Lattice
 
 /-!
 # The probability of no sampled descendant

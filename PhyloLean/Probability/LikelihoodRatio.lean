@@ -1,4 +1,5 @@
 import PhyloLean.Probability.MarkovChain
+import Mathlib.Probability.Kernel.WithDensity
 
 /-!
 # Metropolis–Hastings with a proposal reversible for the prior

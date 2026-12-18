@@ -1,4 +1,8 @@
 import PhyloLean.BirthDeath.Forward.Planar
+import Mathlib.Probability.Kernel.Composition.Lemmas
+import Mathlib.Probability.Distributions.Exponential
+import Mathlib.Topology.Algebra.Order.Floor
+import Mathlib.Tactic.LinearCombination
 
 /-!
 # The forward birth-death-sampling process
@@ -330,9 +334,12 @@ theorem ennreal_deficit {a m c : ℝ≥0∞} (ha : a ≤ 1) (hm : m ≤ 1) (h : 
     norm_cast at *
     rw [← NNReal.coe_le_coe] at *
     push_cast at *
-    have h0 := a.2
-    have h1 := m.2
-    nlinarith [mul_nonneg h0 (sub_nonneg.2 hm), mul_nonneg (sub_nonneg.2 ha) (sub_nonneg.2 hm)]
+    have h0 := NNReal.coe_nonneg a
+    have h1 := NNReal.coe_nonneg m
+    -- a m² + 2c - a = 2 (1 - m)(1 - a) + a (1 - m)² + 2 (m + c - 1)
+    have p1 := mul_nonneg (sub_nonneg.2 hm) (sub_nonneg.2 ha)
+    have p2 := mul_nonneg h0 (mul_nonneg (sub_nonneg.2 hm) (sub_nonneg.2 hm))
+    linear_combination 2 * p1 + p2 + 2 * h
 
 /-- **Non-explosion**: the truncation at `n` misses mass at most `(2 r h)ⁿ / n!`. -/
 theorem bdsTrunc_deficit (n : ℕ) {h : ℝ} (hh : 0 ≤ h) :

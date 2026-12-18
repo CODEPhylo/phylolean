@@ -1,4 +1,5 @@
-import Mathlib
+import Mathlib.Probability.Kernel.Composition.MeasureCompProd
+import Mathlib.Probability.Kernel.WithDensity
 
 /-!
 # Priors with a density, as kernels in their parameters

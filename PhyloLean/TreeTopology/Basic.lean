@@ -1,4 +1,5 @@
 import PhyloLean.TimeTree.Ranked
+import Mathlib.Tactic.DeriveCountable
 
 /-!
 # Rooted topologies and the Robinson–Foulds distance

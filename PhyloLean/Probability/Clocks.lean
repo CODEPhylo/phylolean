@@ -1,4 +1,13 @@
-import Mathlib
+import Mathlib.Probability.Distributions.Exponential
+import Mathlib.Combinatorics.SimpleGraph.Basic
+import Mathlib.MeasureTheory.Measure.RegularityCompacts
+import Mathlib.RingTheory.WittVector.IsPoly
+import Mathlib.Tactic.Basify
+import Mathlib.Tactic.ENatToNat
+import Mathlib.Tactic.Monotonicity.Lemmas
+import Mathlib.Tactic.Polynomial.Basic
+import Mathlib.Tactic.ReduceModChar
+import Mathlib.Topology.UniformSpace.Uniformizable
 
 /-!
 # Finite families of independent exponential clocks

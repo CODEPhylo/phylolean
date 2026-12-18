@@ -1,5 +1,6 @@
 import PhyloLean.BirthDeath.Forward.Root
 import PhyloLean.BirthDeath.SampleCountPgf
+import Mathlib.Analysis.Analytic.IsolatedZeros
 
 /-!
 # The number of samples: its generating function

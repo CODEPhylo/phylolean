@@ -1,4 +1,7 @@
 import PhyloLean.Coalescent.TreeDensity
+import Mathlib.Probability.Kernel.WithDensity
+import Mathlib.Probability.Kernel.Composition.MeasureCompProd
+import Mathlib.Probability.Kernel.Composition.Lemmas
 
 /-!
 # The coalescent as a kernel in its parameters

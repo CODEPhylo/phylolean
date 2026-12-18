@@ -1,4 +1,5 @@
 import PhyloLean.MultiSpecies.Stopped
+import Mathlib.Probability.Kernel.Composition.Lemmas
 
 /-!
 # The multispecies coalescent

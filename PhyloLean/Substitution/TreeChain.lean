@@ -1,4 +1,5 @@
 import PhyloLean.Substitution.Likelihood
+import Mathlib.Probability.ProbabilityMassFunction.Constructions
 
 /-!
 # The substitution process on a tree

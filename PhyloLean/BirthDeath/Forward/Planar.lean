@@ -1,4 +1,8 @@
-import Mathlib
+import Mathlib.MeasureTheory.Constructions.BorelSpace.Basic
+import Mathlib.RingTheory.WittVector.IsPoly
+import Mathlib.Tactic.ReduceModChar
+import Mathlib.Topology.MetricSpace.Polish
+import Mathlib.Topology.Separation.CompletelyRegular
 
 /-!
 # Planar trees with dated tips, as finite sequences

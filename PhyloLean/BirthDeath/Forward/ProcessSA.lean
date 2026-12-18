@@ -277,9 +277,9 @@ theorem ennreal_deficit₂ {a d m c : ℝ≥0∞} (had : a + d ≤ 1) (hm : m �
     norm_cast at *
     rw [← NNReal.coe_le_coe] at *
     push_cast at *
-    have h0 := a.2
-    have h1 := m.2
-    have h2 := d.2
+    have h0 := NNReal.coe_nonneg a
+    have h1 := NNReal.coe_nonneg m
+    have h2 := NNReal.coe_nonneg d
     nlinarith [mul_nonneg h0 (sub_nonneg.2 hm), mul_nonneg (sub_nonneg.2 ha) (sub_nonneg.2 hm),
       mul_nonneg h2 (sub_nonneg.2 hm), mul_nonneg (sub_nonneg.2 had) (sub_nonneg.2 hm),
       mul_nonneg (mul_nonneg h0 h1) (sub_nonneg.2 hm)]

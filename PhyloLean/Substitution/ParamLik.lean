@@ -1,4 +1,5 @@
 import PhyloLean.Substitution.Posterior
+import Mathlib.Analysis.Matrix.MeasurableSpace
 
 /-!
 # The likelihood as a function of the model parameters

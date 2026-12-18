@@ -1,4 +1,5 @@
 import PhyloLean.Substitution.RateMatrix
+import Mathlib.Analysis.Calculus.Deriv.Mul
 
 /-!
 # Stationary distributions and reversibility

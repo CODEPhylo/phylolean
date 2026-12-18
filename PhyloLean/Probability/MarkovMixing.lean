@@ -1,4 +1,5 @@
 import PhyloLean.Probability.MarkovChain
+import Mathlib.Probability.Moments.Variance
 
 /-!
 # From a Poincaré inequality to a mixing time, for a reversible kernel
