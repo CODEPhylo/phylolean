@@ -106,7 +106,7 @@ noncomputable def coalescent (s : ι → NonNegativeReal) : PSDistribution Posit
 
 /-- **The law of `Coalescent(populationSize = θ)` is the coalescent with constant size `θ`.** -/
 @[phylospec_law coalescent
-  r"p(t \mid \theta) = \prod_{j=1}^{n-1} \frac{1}{\theta}\; \exp\Bigl(-\sum_{i=1}^{m} \binom{k_i}{2}
+  r"p(t \mid \theta) = \theta^{-(n-1)}\, \exp\Bigl(-\sum_{i=1}^{m} \binom{k_i}{2}
     \frac{\tau_i - \tau_{i-1}}{\theta}\Bigr)"
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank, each above the
