@@ -9,11 +9,13 @@ the origin, as `BirthDeath/SamplingRootAge` does for the model with removal: the
 `g T · λ g R` of the origin and the root is dropped, and the law of the tree given `R` and the
 sampling times is the normalisation of
 
-  `∏_{a ∈ A} ψ (1 - r) · ∏_{tips} saTip (s i) · ∏_{branching j below the root} λ g (x j)`
+  `∏_{a ∈ A} ψ (1 - r) / 2 · ∏_{tips} saTip (s i) · ∏_{branching j below the root} λ g (x j)`
 
 on the sampled-ancestor trees with the root at `R` (`saRootMeasure`, `saRootPrior`). The root is a
 branching vertex: a ranked tree carries `A` below its root (`FitsAncestorsRoot`) when it carries
 `A` and no ancestor's parent is the root (with every taxon younger than `R`, no ancestor can be).
+It is the conditional law of the forward process given the sampling times and a birth at the root
+at `R` (`BirthDeath/Forward/RootSA`, `lintegral_bdsrLabelled_eq_saRootPrior`).
 At `r = 0` this is the fossilized birth-death prior given the sampling ages, law (C) of
 CODEPhylo/phylospec#207 (`Spec/Bindings`, `fbdGivenAges`); PhyloSpec's `FossilizedBirthDeath` is
 law (B), which does not condition on the ages (CODEPhylo/phylolean#15).
@@ -365,7 +367,7 @@ theorem measurable_saTaxa_param (hl : Measurable lamF) (hm : Measurable muF)
   unfold saTaxa
   refine Finset.measurable_prod _ fun i _ => ?_
   split_ifs
-  · exact ENNReal.measurable_ofReal.comp (hp.mul (measurable_const.sub hrem))
+  · exact ENNReal.measurable_ofReal.comp ((hp.mul (measurable_const.sub hrem)).div_const 2)
   · exact measurable_saTip_param hl hm hp hr hrem (s i)
 
 theorem measurable_saRootDens_param (hl : Measurable lamF) (hm : Measurable muF)

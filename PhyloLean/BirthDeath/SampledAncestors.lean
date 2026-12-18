@@ -26,13 +26,24 @@ valid heights, carried to the trees. An ancestor removes one free height. For `A
 `g top / g bot`), a sampled ancestor closes one edge and opens one, and contributes only its
 sampling factor `ψ (1 - r)`; a fossil tip contributes `ψ (r + (1 - r) p₀ (s i)) / g (s i)` (sampled,
 then removed or with no further sampled descendant), a tip at the present `ρ / g 0 = 4 ρ`, each
-branching vertex `λ g x`, the origin `g T`:
+branching vertex `λ g x`, the origin `g T`. This is the density of the *oriented* tree (Stadler
+2010, Theorem 3.5, with `p₁ ∝ g`). A labelled tree with ancestors `A` has `n - 1 - |A|` branching
+vertices and so `2 ^ (n - 1 - |A|)` orientations: a sampled ancestor is not a branching and has no
+orientation (Gavryushkina et al. 2014, eq. (1): the factor `2 λ q(xᵢ)` on each of the `m - 1`
+bifurcations, `(ψ (1 - r))^k` on the `k` ancestors, over `(m + k)!`). With the constant `2 ^ (n - 1)` taken out, as for
+`bdsDens`, an ancestor carries the factor `ψ (1 - r) / 2`, and the density here is
 
-  `g T · ∏_{branching j} λ g (x j) · ∏_{a ∈ A} ψ (1 - r) · ∏_{fossil tips} ψ (r + (1 - r) p₀ (s i)) / g (s i) · ∏_{tips at 0} 4 ρ`,
+  `g T · ∏_{branching j} λ g (x j) · ∏_{a ∈ A} ψ (1 - r) / 2 · ∏_{fossil tips} ψ (r + (1 - r) p₀ (s i)) / g (s i) · ∏_{tips at 0} 4 ρ`.
 
-Gavryushkina et al. (2014), eq. (2), after Stadler (2010), Theorem 3.5, with `p₁ ∝ g`. As in
+The factor `1/2` per ancestor depends on the tree, so it matters for the normalised laws. As in
 `BirthDeath/Sampling` this is a density of the tree and of its sampling times; the law of the tree
 given the sampling times is its normalisation, `saPrior`.
+
+**Derived from the forward process.** `BirthDeath/Forward/LabelledSA` proves that the labelled
+reconstructed tree of the forward process with removal probability `r` (`ProcessSA`), summed over
+the labellings, has the law `2 ^ (n - 1) · saMeasure` against the sampling times
+(`bdsrLaw_labelled`), and that `saPrior` is the conditional law of the tree given the sampling
+times (`lintegral_bdsrLabelled_eq_saPrior`).
 
 **Limitation.** The heights of the vertices in order of rank are distinct for a ranked tree, so a
 configuration in which two sampled ancestors have the same sampling time (on different lineages)
@@ -45,7 +56,7 @@ has no mass. With distinct ages of the ancestors nothing is lost.
 | `saCoord`, `saHeightMeasure s A τ` | Lebesgue on the free heights, point masses at the ancestors' heights |
 | `saFiberRef s A`, `saRef s` | the reference measure on the trees with ancestors `A`, and on sampled-ancestor trees |
 | `saTip y` | the factor of a tip: `4 ρ` at the present, `ψ (r + (1 - r) p₀ y) / g y` before |
-| `saTaxa s A`, `saHeights A τ x` | the factors of the taxa (`ψ (1 - r)` for an ancestor), and of the origin and the branching vertices |
+| `saTaxa s A`, `saHeights A τ x` | the factors of the taxa (`ψ (1 - r) / 2` for an ancestor), and of the origin and the branching vertices |
 | `saDens s`, `saMeasure s`, `saPrior s` | the density, the measure, and **the fossilized birth-death prior given the sampling times and the origin** |
 
 | Theorem | Statement |
@@ -169,10 +180,12 @@ noncomputable def saTip (y : ℝ) : ℝ :=
   if y = 0 then 4 * rho
   else psi * (rem + (1 - rem) * bdsP0 lam mu psi rho y) / bdsG lam mu psi rho y
 
-/-- The factor of the taxa, for the ancestors `A`: `ψ (1 - r)` for each sampled ancestor and
-`saTip (s i)` for each tip. -/
+/-- The factor of the taxa, for the ancestors `A`: `ψ (1 - r) / 2` for each sampled ancestor and
+`saTip (s i)` for each tip. The `1/2` is the orientation that a sampled ancestor does not have: a
+labelled tree with ancestors `A` has `2 ^ (n - 1 - |A|)` orientations, and the constant
+`2 ^ (n - 1)` is left out as in `bdsDens` (`bdsrLaw_labelled`). -/
 noncomputable def saTaxa (s : ι → ℝ) (A : Finset ι) : ℝ≥0∞ :=
-  ∏ i, if i ∈ A then ENNReal.ofReal (psi * (1 - rem))
+  ∏ i, if i ∈ A then ENNReal.ofReal (psi * (1 - rem) / 2)
     else ENNReal.ofReal (saTip lam mu psi rho rem (s i))
 
 /-- The factor of the origin at `T` and of the branching vertices, `g T ∏_j λ g (x j)` over the
