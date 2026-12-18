@@ -127,12 +127,11 @@ noncomputable def constantCoalescent (s : ι → NonNegativeReal) :
 
 /-- **`Coalescent(constantPopulationFunction(θ))` has the law of `Coalescent(θ)`**. -/
 @[phylospec_law constantCoalescent
-  r"\begin{gathered} p(t) = \frac{1}{Z}\,\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i}
+  r"\begin{gathered} p(t) = \frac{1}{Z}\,\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i=1}^{m}
     \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
     \frac{du}{N(u)} \\ N(u) = \theta, \qquad I(t) = t/\theta \end{gathered}"
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 <
-    \tau_1 < \cdots$ are the sampling ages and the coalescence heights in increasing order, $k_i$
+    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
     the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
     lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
     standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
@@ -165,13 +164,12 @@ noncomputable def exponentialCoalescent (s : ι → NonNegativeReal) :
     s
 
 @[phylospec_law exponentialCoalescent
-  r"\begin{gathered} p(t) = \frac{1}{Z}\,\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i}
+  r"\begin{gathered} p(t) = \frac{1}{Z}\,\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i=1}^{m}
     \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
     \frac{du}{N(u)} \\ N(u) = N_0\, e^{-g u}, \qquad I(t) = \frac{e^{g t} - 1}{g\, N_0} \;\; (g \ne
     0) \end{gathered}"
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 <
-    \tau_1 < \cdots$ are the sampling ages and the coalescence heights in increasing order, $k_i$
+    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
     the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
     lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
     standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
@@ -233,12 +231,11 @@ noncomputable def exponentialAsymCoalescent (s : ι → NonNegativeReal) :
     s
 
 @[phylospec_law exponentialAsymCoalescent
-  r"\begin{gathered} p(t) = \frac{1}{Z}\,\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i}
+  r"\begin{gathered} p(t) = \frac{1}{Z}\,\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i=1}^{m}
     \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
     \frac{du}{N(u)} \\ N(u) = N_A + (N_0 - N_A)\, e^{-g u} \end{gathered}"
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 <
-    \tau_1 < \cdots$ are the sampling ages and the coalescence heights in increasing order, $k_i$
+    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
     the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
     lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
     standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
@@ -291,13 +288,12 @@ noncomputable def logisticCoalescent (s : ι → NonNegativeReal) :
 
 /-- The logistic size is a population function for every growth rate: nothing is conditioned. -/
 @[phylospec_law logisticCoalescent
-  r"\begin{gathered} p(t) = \prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i}
+  r"\begin{gathered} p(t) = \prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i=1}^{m}
     \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
     \frac{du}{N(u)} \\ N(u) = \frac{K}{1 + e^{g (u - t_{50})}}, \qquad I(t) = \frac{1}{K}\Bigl(t +
     \frac{e^{g (t - t_{50})} - e^{-g t_{50}}}{g}\Bigr) \;\; (g \ne 0) \end{gathered}"
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 <
-    \tau_1 < \cdots$ are the sampling ages and the coalescence heights in increasing order, $k_i$
+    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
     the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
     lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
     standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
@@ -340,12 +336,11 @@ noncomputable def expansionCoalescent (s : ι → NonNegativeReal) :
     s
 
 @[phylospec_law expansionCoalescent
-  r"\begin{gathered} p(t) = \frac{1}{Z}\,\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i}
+  r"\begin{gathered} p(t) = \frac{1}{Z}\,\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i=1}^{m}
     \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
     \frac{du}{N(u)} \\ N(u) = N_C\, e^{-g\,(u - x)^+} \end{gathered}"
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 <
-    \tau_1 < \cdots$ are the sampling ages and the coalescence heights in increasing order, $k_i$
+    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
     the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
     lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
     standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
@@ -411,12 +406,11 @@ noncomputable def expansionAsymCoalescent (s : ι → NonNegativeReal) :
     s
 
 @[phylospec_law expansionAsymCoalescent
-  r"\begin{gathered} p(t) = \frac{1}{Z}\,\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i}
+  r"\begin{gathered} p(t) = \frac{1}{Z}\,\prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i=1}^{m}
     \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
     \frac{du}{N(u)} \\ N(u) = N_A + (N_C - N_A)\, e^{-g\,(u - x)^+} \end{gathered}"
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 <
-    \tau_1 < \cdots$ are the sampling ages and the coalescence heights in increasing order, $k_i$
+    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
     the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
     lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
     standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;
@@ -477,12 +471,11 @@ noncomputable def skylineCoalescent (k : ℕ) (s : ι → NonNegativeReal) :
 
 /-- The law of `SkylineCoalescent` is the coalescent with the skyline time change. -/
 @[phylospec_law skylineCoalescent
-  r"\begin{gathered} p(t) = \prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i}
+  r"\begin{gathered} p(t) = \prod_{j=1}^{n-1} \frac{1}{N(x_j)}\; \exp\Bigl(-\sum_{i=1}^{m}
     \binom{k_i}{2} \bigl[I(\tau_i) - I(\tau_{i-1})\bigr]\Bigr), \qquad I(t) = \int_0^t
     \frac{du}{N(u)} \\ N(u) = \theta_{e(u)}, \qquad e(u) = \#\{\, i : c_i \le u \,\} \end{gathered}"
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
-    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 <
-    \tau_1 < \cdots$ are the sampling ages and the coalescence heights in increasing order, $k_i$
+    ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, $k_i$
     the number of lineages (sampled, not yet merged) in $(\tau_{i-1}, \tau_i)$. Every pair of
     lineages coalesces at rate $1/N(u)$ at the age $u$: in the time of the intensity $I$ it is the
     standard coalescent (`popStepDens_eq`, `popDens`). Random: the ranked tree and the heights;

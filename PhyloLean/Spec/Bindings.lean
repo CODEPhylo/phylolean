@@ -106,12 +106,11 @@ noncomputable def coalescent (s : ι → NonNegativeReal) : PSDistribution Posit
 
 /-- **The law of `Coalescent(populationSize = θ)` is the coalescent with constant size `θ`.** -/
 @[phylospec_law coalescent
-  r"p(t \mid \theta) = \prod_{j=1}^{n-1} \frac{1}{\theta}\; \exp\Bigl(-\sum_{i} \binom{k_i}{2}
+  r"p(t \mid \theta) = \prod_{j=1}^{n-1} \frac{1}{\theta}\; \exp\Bigl(-\sum_{i=1}^{m} \binom{k_i}{2}
     \frac{\tau_i - \tau_{i-1}}{\theta}\Bigr)"
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_i \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_1 < \dots < x_{n-1}$ in order of rank, each above the
-    sampling ages of the tips below it. $\tau_0 = 0 < \tau_1 < \cdots$ are the sampling ages and the
-    coalescence heights in increasing order, and $k_i$ is the number of lineages (sampled, not yet
+    sampling ages of the tips below it. $\tau_0 = 0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the coalescence heights, without repeats, in increasing order: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n - 1$, and $m = n - 1$ with every tip at the present. The product has one factor per coalescence; a sampling age only ends an interval of the sum, and $k_i$ is the number of lineages (sampled, not yet
     merged) in $(\tau_{i-1}, \tau_i)$: every pair of them coalesces at rate $1/\theta$. With every
     tip at the present, $\tau_i = x_i$ and $k_i = n - i + 1$. Random: the ranked tree and the
     heights; given: $\theta$ and the sampling ages (`treeDens`, `rankDens`)."
