@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhyloLean</title>
+<meta name="description" content="Machine-checked mathematics for statistical phylogenetics, and formal meanings for PhyloSpec's model components, in Lean 4 and Mathlib.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="./"><span>Phylo</span>Lean</a>
+  <nav>
+    <a href="./" aria-current="page">Introduction</a>
+    <a href="navigator.html">Navigator</a>
+    <a href="https://github.com/CODEPhylo/phylolean">GitHub</a>
+    <a href="https://phylospec.com">PhyloSpec</a>
+  </nav>
+</header>
+
+<main class="prose">
+<h1>Introducing PhyloLean</h1>
+
+<p class="lede">PhyloLean is a library of machine-checked mathematics for statistical phylogenetics,
+written in <a href="https://lean-lang.org" target="_blank">Lean 4</a> on
+<a href="https://leanprover-community.github.io/mathlib4_docs/" target="_blank">Mathlib</a>. It sets out to give each of
+<a href="https://phylospec.com">PhyloSpec</a>'s model components a precise meaning as a probability law, and to prove what that law is.</p>
+
+<div class="stats" id="stats" hidden>
+  <div><b id="s-overloads">–</b><span>PhyloSpec distribution overloads formalised</span></div>
+  <div><b id="s-theorems">–</b><span>theorems and lemmas</span></div>
+  <div><b id="s-lines">–</b><span>lines of Lean</span></div>
+  <div><b>0</b><span><code>sorry</code>s; no axioms beyond Lean's standard three</span></div>
+</div>
+
+<p><a class="cta" href="navigator.html">Open the PhyloSpec navigator →</a></p>
+
+<h2>Why formalise phylogenetic models?</h2>
+
+<p>PhyloSpec standardises the names, arguments and types of model components, so that one model
+description can run in several inference engines. For that to work, every engine has to compute
+the same thing. A component's name and arguments don't settle that on their own. For example:</p>
+
+<ul>
+  <li><b>What is conditioned on?</b> A fossilized birth-death prior “conditioned on the number of taxa
+  and the root age” is a different law from BEAST's sampled-ancestor model, and from the prior given
+  every sampling age. They give different posteriors
+  (<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>).</li>
+  <li><b>Which argument values are valid?</b> A coalescent with exponential growth and a negative
+  growth rate does not coalesce with probability one. Its likelihood is defective unless it is
+  conditioned on full coalescence
+  (<a href="https://github.com/CODEPhylo/phylospec/issues/205">phylospec#205</a>).</li>
+  <li><b>Do the stated domains match the mathematics?</b> Root ages of zero, turnover of one and
+  sampling probability zero are allowed by some component signatures but have no meaning as a law
+  (<a href="https://github.com/CODEPhylo/phylospec/issues/206">phylospec#206</a>).</li>
+</ul>
+
+<p>In PhyloLean each component is a Lean definition: a probability distribution, or a Markov kernel
+in its arguments. Its argument types carry the constraints under which the law exists. Lean checks
+every proof, down to the axioms.</p>
+
+<h2>What is in the library</h2>
+
+<table>
+  <tr><th>Area</th><th>Highlights</th></tr>
+  <tr><td>Trees</td><td>Time-trees, ranked trees and rooted topologies; counting formulas; NNI, SPR and RNNI moves, connectivity and diameter bounds</td></tr>
+  <tr><td>Coalescent</td><td>The coalescent with dated tips as a probability measure on time-trees, and its density. Population functions as time changes, with the law conditioned on full coalescence where the intensity is finite</td></tr>
+  <tr><td>Birth–death</td><td>Yule and birth–death priors conditioned on the root age or the origin. The birth–death–sampling forward process with any removal probability. The sampled-ancestor density, derived from that process. The generating function of the number of samples</td></tr>
+  <tr><td>Substitution</td><td>Rate matrices, the phylogenetic CTMC on alignments, and site-rate models</td></tr>
+  <tr><td>MCMC</td><td>Markov kernels, Metropolis–Hastings, reversibility and mixing-time bounds from Poincaré inequalities; the coalescent heat-bath SPR move</td></tr>
+  <tr><td>Executable code</td><td>A heat-bath move proved correct over the reals, and reference log-densities for testing engines</td></tr>
+</table>
+
+<h2>The PhyloSpec navigator</h2>
+
+<p>Each binding is tagged with the PhyloSpec overload it gives a meaning to. On every push, CI
+exports these tags and checks them against PhyloSpec's component library. It checks that names,
+arguments and types match, and compares the argument domains by testing points on their boundaries.
+The <a href="navigator.html">navigator</a> shows the result for every PhyloSpec distribution:</p>
+<ul>
+  <li>which Lean definition formalises it, its type and docstring, and its source;</li>
+  <li>how each PhyloSpec argument domain compares with the Lean one;</li>
+  <li>the reason, where a component is not formalised yet.</li>
+</ul>
+
+<div class="hint">The domain comparison tests points; it is not a proof. A <b>failure</b> means a value
+PhyloSpec allows has no formal meaning in PhyloLean. Each failure is raised as an issue upstream.</div>
+
+<h2>Using it</h2>
+
+<pre><code>git clone https://github.com/CODEPhylo/phylolean
+cd phylolean
+lake exe cache get    # prebuilt Mathlib
+lake build</code></pre>
+
+<p>The <a href="https://github.com/CODEPhylo/phylolean#readme">README</a> describes every module,
+and <a href="https://github.com/CODEPhylo/phylolean/blob/main/REFERENCES.md">REFERENCES.md</a> lists the original source of each result proved.
+Open work is tracked in the <a href="https://github.com/CODEPhylo/phylolean/issues">issues</a>.</p>
+</main>
+
+<footer class="site" id="footer">PhyloLean is part of the <a href="https://github.com/CODEPhylo">CODEPhylo</a> project, alongside PhyloSpec.</footer>
+
+<script>
+fetch('data/navigator.json').then(r => r.json()).then(d => {
+  const s = d.site;
+  document.getElementById('s-overloads').textContent = `${s.mappedOverloads} / ${s.distributionOverloads}`;
+  document.getElementById('s-theorems').textContent = s.theorems.toLocaleString('en');
+  document.getElementById('s-lines').textContent = s.lines.toLocaleString('en');
+  document.getElementById('stats').hidden = false;
+  const c = s.commit ? `<a href="https://github.com/CODEPhylo/phylolean/commit/${s.commit}">${s.commit.slice(0, 7)}</a>` : 'a local build';
+  document.getElementById('footer').insertAdjacentHTML('beforeend', ` Built from ${c}.`);
+}).catch(() => {});
+</script>
+</body>
+</html>

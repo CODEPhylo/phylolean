@@ -44,4 +44,32 @@ jobs:
           git clone --depth 1 https://github.com/CODEPhylo/phylospec.git /tmp/phylospec
           lake exe phylospec-map
           python3 scripts/check-phylospec-map.py phylolean-map.json \
-            /tmp/phylospec/core/java/src/main/resources/phylospec-core-component-library.json
+            /tmp/phylospec/core/java/src/main/resources/phylospec-core-component-library.json \
+            --json check.json
+
+      # The site (https://codephylo.github.io/phylolean/): the landing page and the navigator,
+      # from the map and the checker's report of this build
+      - name: Assemble the site
+        run: python3 scripts/render-site.py phylolean-map.json check.json _site --commit ${{ github.sha }}
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  deploy-site:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhyloSpec navigator · PhyloLean</title>
+<meta name="description" content="Every PhyloSpec distribution, and the Lean definition that gives it a meaning.">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="navigator.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="./"><span>Phylo</span>Lean</a>
+  <nav>
+    <a href="./">Introduction</a>
+    <a href="navigator.html" aria-current="page">Navigator</a>
+    <a href="https://github.com/CODEPhylo/phylolean">GitHub</a>
+    <a href="https://phylospec.com">PhyloSpec</a>
+  </nav>
+</header>
+
+<div class="nav-wrap">
+  <div class="nav-top">
+    <h1>PhyloSpec navigator</h1>
+    <p>Every PhyloSpec distribution, and the Lean definition that gives it a meaning. Argument domains
+    are compared by testing points on their boundaries, not by proof. <span id="meta"></span></p>
+    <div class="controls">
+      <input id="q" type="search" placeholder="Search components, arguments, Lean names…" aria-label="Search">
+      <div class="filters" role="group" aria-label="Filter by status">
+        <button data-f="all" aria-pressed="true">All <span></span></button>
+        <button data-f="mapped" aria-pressed="false"><i class="dot mapped"></i>Formalised <span></span></button>
+        <button data-f="unformalised" aria-pressed="false"><i class="dot unformalised"></i>Not yet <span></span></button>
+        <button data-f="failing" aria-pressed="false"><i class="dot failing"></i>Domain failures <span></span></button>
+      </div>
+    </div>
+  </div>
+  <div class="panes">
+    <aside id="list" aria-label="PhyloSpec overloads"></aside>
+    <section id="detail" aria-live="polite"><p class="empty">Loading…</p></section>
+  </div>
+</div>
+<script src="navigator.js"></script>
+</body>
+</html>

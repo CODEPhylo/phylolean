@@ -16,6 +16,7 @@ Loads the environment of the built library and writes, for each definition tagge
 | `constraint` | a constraint across the arguments (nested ones included), when `Args` is a subtype of the product |
 | `constraintData` | the same constraint as data over the arguments' PhyloSpec paths (grammar below), or `{unparsed}` |
 | `status` | `proved` if the definition and everything it uses have no `sorry`, `stated` otherwise |
+| `doc`, `module`, `line` | the definition's docstring, its module and the line of its declaration |
 
 and the distribution overloads of PhyloSpec that phylolean does not formalise, with the reason
 (`unformalised`). `scripts/check-phylospec-map.py` checks the result against PhyloSpec's
@@ -178,12 +179,14 @@ partial def nestTypes (as : Array PSArg) (ts : List String) : Array Json × List
 
 def entryJson (env : Environment) (e : PSEntry) : IO Json := do
   let ctx : Core.Context := { fileName := "<phylospec-map>", fileMap := default }
-  let ((ty, ats, con, cj, axs), _) ← (do
+  let ((ty, ats, con, cj, axs, rng), _) ← (do
       let some ci := env.find? e.decl | throwError "unknown declaration {e.decl}"
       let (ty, ats, con, cj) ← MetaM.run' do
         let (ats, con, cj) ← argTypes ci.type (leafPaths "" e.args)
         return (← ppStr ci.type, ats, con, cj)
-      return (ty, ats, con, cj, ← collectAxioms e.decl)).toIO ctx { env }
+      return (ty, ats, con, cj, ← collectAxioms e.decl, ← findDeclarationRanges? e.decl)).toIO ctx { env }
+  let doc ← findDocString? env e.decl
+  let mod := (env.getModuleIdxFor? e.decl).map fun i => env.header.moduleNames[i.toNat]!
   -- fewer leaf types than leaves: report the plain split, for the checker to flag
   let ats := if ats.size == e.leaves then Json.arr (nestTypes e.args ats.toList).1 else toJson ats
   return Json.mkObj [
@@ -195,6 +198,9 @@ def entryJson (env : Environment) (e : PSEntry) : IO Json := do
     ("data", toJson e.data),
     ("lean", e.decl.toString),
     ("leanType", ty),
+    ("doc", toJson doc),
+    ("module", toJson (mod.map (·.toString))),
+    ("line", toJson (rng.map (·.range.pos.line))),
     ("status", if axs.contains ``sorryAx then "stated" else "proved")]
 
 unsafe def main (args : List String) : IO UInt32 := do

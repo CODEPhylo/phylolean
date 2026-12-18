@@ -3,6 +3,11 @@
 A Lean 4 library, on Mathlib, for the mathematics of statistical phylogenetics: time-trees,
 the coalescent, and Markov chains on tree space.
 
+Site: <https://codephylo.github.io/phylolean/>, with the
+[PhyloSpec navigator](https://codephylo.github.io/phylolean/navigator.html): every PhyloSpec
+distribution, the Lean definition that formalises it and the domain comparison, rebuilt by CI on
+every push to `main` (`site/`, `scripts/render-site.py`).
+
 Lean 4.36.0, Mathlib v4.36.0. No `sorry`, no axioms beyond `propext`, `Classical.choice` and
 `Quot.sound`: checked for every declaration by `scripts/CheckAxioms.lean`, which CI runs
 (`.github/workflows/build.yml`) after building, with the executables and the reference densities.

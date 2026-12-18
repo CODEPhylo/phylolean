@@ -156,7 +156,7 @@ def vector_elem(ps_type):
     return m.group(1) if m else None
 
 
-def main(map_path, lib_path):
+def main(map_path, lib_path, json_out=None):
     m = json.load(open(map_path))
     lib = json.load(open(lib_path))["componentLibrary"]
     parent = {t["name"]: base(t["extends"]) for t in lib["types"] if t.get("extends")}
@@ -376,8 +376,12 @@ def main(map_path, lib_path):
         overlap = lambda u: len(names & {a.split(":")[0].strip() for a in u["arguments"]})
         return sorted(us, key=overlap, reverse=True)
 
-    def row(g, i):
+    rows = []
+
+    def row(g, i, nested=False):
         sig = f"{g['name']}({', '.join(a['name'] for a in g['arguments'])})"
+        r = {"generator": g, "signature": sig, "nested": nested, "lean": []}
+        rows.append(r)
         if i in mapped:
             for e, omitted, notes in mapped[i]:
                 inner = [f"{a}={t['component'].split('.')[-1]}" for a, t
@@ -390,10 +394,15 @@ def main(map_path, lib_path):
                 who = e["lean"].split(".")[-1] if e["status"] else f"in {e['lean'].split('.')[-1]}"
                 status = f"{e['status']}{con}" if e["status"] else "nested"
                 print(f"{sig:70} {who} ({status}{note})")
+                r["status"] = "mapped"
+                r["lean"].append({"lean": e["lean"], "status": status, "note": note.lstrip("; "),
+                                  "omitted": omitted})
         elif covering(g):
             print(f"{sig:70} unformalised: {covering(g)[0]['reason']}")
+            r["status"], r["reason"] = "unformalised", covering(g)[0]["reason"]
         else:
             print(f"{sig:70} MISSING: neither mapped nor listed as unformalised")
+            r["status"] = "missing"
             failures.append(f"{full(g)} {sig} is neither mapped nor listed as unformalised")
 
     print("Domains compared by boundary testing of constraint containment, not by proof.\n")
@@ -406,7 +415,7 @@ def main(map_path, lib_path):
         for i, g in enumerate(gens):
             if (not g["namespace"].startswith("phylospec.distributions")
                     and base(g.get("generatedType", "")) in nested_types):
-                row(g, i)
+                row(g, i, nested=True)
 
     for f in findings:
         print("FINDING:", f, file=sys.stderr)
@@ -416,8 +425,17 @@ def main(map_path, lib_path):
     n = sum(len(v) for i, v in mapped.items() if gens[i]["namespace"].startswith("phylospec.distributions"))
     print(f"\n{n} definitions map {nd} of {len(dists)} distribution overloads; "
           f"{len(findings)} findings; {len(failures)} failures")
+    if json_out:
+        json.dump({"rows": rows, "findings": findings, "failures": failures,
+                   "summary": {"definitions": n, "mappedOverloads": nd, "distributionOverloads": len(dists),
+                               "findings": len(findings), "failures": len(failures)},
+                   "phylospecVersion": lib.get("version")},
+                  open(json_out, "w"), ensure_ascii=False, indent=1)
     return 1 if failures else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1], sys.argv[2]))
+    # check-phylospec-map.py MAP LIBRARY [--json OUT]
+    a = sys.argv[1:]
+    out = a[a.index("--json") + 1] if "--json" in a else None
+    sys.exit(main(a[0], a[1], out))
