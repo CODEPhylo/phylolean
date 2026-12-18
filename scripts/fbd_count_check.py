@@ -1,0 +1,309 @@
+#!/usr/bin/env python3
+"""Numerical check of law (B) of the fossilized birth-death process: conditioned on the root age
+and on the number of samples (CODEPhylo/phylolean#15), PhyloSpec's `FossilizedBirthDeath`.
+
+    python3 scripts/fbd_count_check.py [phylolean-map.json]
+
+The normaliser of law (B) is, in Lean (`BirthDeath/Forward/RootCountSA.lean`),
+
+    Z_n(R) = P(n samples, both sides of the root sampled | root at R)
+           = [z^n] (G(z, R) - p0(R))^2 = sum_{i=1}^{n-1} q_i q_{n-i},
+    G(z, R) = p0(R; lam, mu, psi (1 - z), rho (1 - z)),   q_i = [z^i] G(z, R)
+
+(`fbdNorm_eq_of_hasSum`, `fbdNorm_eq_sum`; removal probability 0). The closed forms are
+REIMPLEMENTED here from the Lean definitions (`bdsP0`, `sampleCountPgf`), over the complex numbers.
+
+Checks (exit status 1 if any fails):
+
+1. **The engine's algorithm.** The coefficients by a discrete Fourier transform of the closed form
+   at the points `rad e^{2 pi i k / M}` agree for two radii and two sizes `M`, are the convolution
+   of the coefficients of `G`, and sum to `(1 - p0(R))^2`, the normaliser of law (A).
+2. **The closed form at complex z**: against an RK4 integration of the backward equation
+   `G' = lam G^2 - (lam + mu + psi) G + mu + psi z G`, `G(z, 0) = 1 - rho + rho z`.
+3. **Against the density.** For n = 2 and n = 3 the unnormalised density of the tree,
+   `2^(n-1)/n! g(R)^2 saRootMeasure`, is summed over the sets of sampled ancestors and the ranked
+   trees and integrated over the sampling ages and the heights by quadrature. This does not use the
+   generating function.
+4. **Against simulation** of the process from the root: two lineages at R, n = 2, ..., 7.
+5. **The displayed formula** (with `phylolean-map.json`, written by `lake exe phylospec-map`): the
+   Python expressions generated from the display theorems of `fossilizedBirthDeath` and
+   `fossilizedBirthDeathDivTurnover` are evaluated, `c_1`, `c_2`, `B`, `B'`, `p_0`, `g`, `w` and
+   `Z` each from its own generated line (`q_i` from the transform of check 1), on the trees of
+   `scripts/fbd_root_check.py`. The log-density is compared with law (A)'s density of that script
+   (itself checked against BEAST's `SABirthDeathModel`), times `(1 - p0(R))^2 / Z_n`.
+"""
+
+import cmath
+import json
+import math
+import os
+import random
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fbd_root_check import TREES, bdsG, bdsP0, lean_log_density, saTip  # noqa: E402
+
+TOL = 1e-9
+
+
+# --------------------------------------------------------------------------------------------
+# The closed form, over the complex numbers (Lean: bdsC1, bdsC2, bdsB, bdsB', bdsP0,
+# sampleCountPgf at r = 0).
+# --------------------------------------------------------------------------------------------
+
+
+def p0c(lam, mu, psi, rho, t):
+    c1 = cmath.sqrt((lam - mu - psi) ** 2 + 4 * lam * psi)
+    c2 = -(lam - mu - 2 * lam * rho - psi) / c1
+    e1, e2 = cmath.exp(-(c1 * t / 2)), cmath.exp(c1 * t / 2)
+    B = e1 * (1 - c2) + e2 * (1 + c2)
+    dB = c1 / 2 * (e2 * (1 + c2) - e1 * (1 - c2))
+    return (lam + mu + psi - 2 * (dB / B)) / (2 * lam)
+
+
+def pgf(lam, mu, psi, rho, z, t):
+    """sampleCountPgf at r = 0: p0(t; lam, mu, psi (1 - z), rho (1 - z))."""
+    return p0c(lam, mu, psi * (1 - z), rho * (1 - z), t)
+
+
+def coefficients(f, M, rad):
+    """[z^n] f for n < M, by a discrete Fourier transform at rad e^{2 pi i k / M}: the engine's
+    algorithm (a fast Fourier transform does the same sums in O(M log M))."""
+    vals = [f(rad * cmath.exp(2j * math.pi * k / M)) for k in range(M)]
+    out = []
+    for n in range(M):
+        s = sum(v * cmath.exp(-2j * math.pi * k * n / M) for k, v in enumerate(vals))
+        out.append((s / M).real / rad ** n)
+    return out
+
+
+def root_coefficients(lam, mu, psi, rho, R, M=256, rad=0.85):
+    p0 = bdsP0(lam, mu, psi, rho, R)
+    return coefficients(lambda z: (pgf(lam, mu, psi, rho, z, R) - p0) ** 2, M, rad)
+
+
+def lineage_coefficients(lam, mu, psi, rho, R, M=256, rad=0.85):
+    return coefficients(lambda z: pgf(lam, mu, psi, rho, z, R), M, rad)
+
+
+# --------------------------------------------------------------------------------------------
+# Independent routes
+# --------------------------------------------------------------------------------------------
+
+
+def pgf_rk4(lam, mu, psi, rho, z, t, steps=4000):
+    """G' = lam G^2 - (lam + mu + psi) G + mu + psi z G, G(0) = 1 - rho + rho z."""
+    f = lambda G: lam * G * G - (lam + mu + psi) * G + mu + psi * z * G
+    G, h = 1 - rho + rho * z, t / steps
+    for _ in range(steps):
+        k1 = f(G)
+        k2 = f(G + h / 2 * k1)
+        k3 = f(G + h / 2 * k2)
+        k4 = f(G + h * k3)
+        G += h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+    return G
+
+
+def quadrature(lam, mu, psi, rho, R, N=2000):
+    """Z_2 and Z_3 from the density, by Simpson's rule. W(y) is the factor of a tip sampled below
+    y, integrated against delta_0 + Leb: 4 rho + int_0^y psi p0(s) / g(s) ds.
+
+    n = 2: one ranked tree, no ancestor:  2/2! g(R)^2 W(R)^2.
+    n = 3: 3 ranked trees with no ancestor (a cherry at y, both its tips below y, the third tip
+           below R): lam g(y) W(y)^2 W(R); and 6 pairs (ancestor a above the tip b, the third tip
+           below R; the ancestor's age y is the height of its vertex): psi/2 W(y) W(R)."""
+    h = R / N
+    w = lambda s: psi * bdsP0(lam, mu, psi, rho, s) / bdsG(lam, mu, psi, rho, s)
+    # W on the grid, each step by Simpson with the midpoint
+    W = [4 * rho]
+    for i in range(N):
+        a = i * h
+        W.append(W[-1] + h / 6 * (w(a) + 4 * w(a + h / 2) + w(a + h)))
+
+    def simpson(vals):
+        s = vals[0] + vals[-1] + sum((4 if i % 2 else 2) * v for i, v in enumerate(vals[1:-1], 1))
+        return s * h / 3
+
+    gR2 = bdsG(lam, mu, psi, rho, R) ** 2
+    cherry = simpson([lam * bdsG(lam, mu, psi, rho, i * h) * W[i] ** 2 for i in range(N + 1)])
+    anc = simpson([psi / 2 * W[i] for i in range(N + 1)])
+    z2 = 2 / 2 * gR2 * W[N] ** 2
+    z3 = 4 / 6 * gR2 * W[N] * (3 * cherry + 6 * anc)
+    return z2, z3
+
+
+def simulate_count(lam, mu, psi, rho, R, rng, cap=400):
+    """The number of samples left by one lineage at height R, without removal."""
+    t, k, count = R, 1, 0
+    total = lam + mu + psi
+    while k > 0 and k < cap:
+        t -= rng.expovariate(k * total)
+        if t <= 0:
+            break
+        u = rng.random() * total
+        if u < lam:
+            k += 1
+        elif u < lam + mu:
+            k -= 1
+        else:
+            count += 1
+    return count + sum(1 for _ in range(k) if rng.random() < rho)
+
+
+# --------------------------------------------------------------------------------------------
+# The displayed formula
+# --------------------------------------------------------------------------------------------
+
+
+def coordinates(tree):
+    """The taxa (age, is an ancestor) and the vertices below the root in order of rank (height,
+    is a sampled ancestor) of a tree of fbd_root_check.py."""
+    taxa, nodes = [], []
+
+    def go(u, root):
+        if u[0] == "tip":
+            taxa.append((u[1], 0))
+        elif u[0] == "sa":
+            taxa.append((u[1], 1))
+            nodes.append((u[1], 1))
+            go(u[2], False)
+        else:
+            if not root:
+                nodes.append((u[1], 0))
+            go(u[2], False)
+            go(u[3], False)
+
+    go(tree, True)
+    return taxa, sorted(nodes)
+
+
+def display_log_density(ds, name, V, tree, q):
+    """The log of the generated density of `name` at the tree, every named function evaluated from
+    its own generated line."""
+    ev = lambda key, extra=None: eval(ds[name + "_" + key]["py"],
+                                      {"math": math, "V": {**V, **(extra or {})}, "F": F})
+    taxa, nodes = coordinates(tree)
+    n = len(taxa)
+    V = {**V, "n": n, "ι": range(n)}
+    F = {}
+    F["c1"] = lambda: ev("c1")
+    F["c2"] = lambda: ev("c2")
+    F["B"] = lambda t: ev("B", {"t": t})
+    F["dB"] = lambda t: ev("B'", {"t": t})
+    F["p0"] = lambda t: ev("p0", {"t": t})
+    F["g"] = lambda t: ev("g", {"t": t})
+    F["w"] = lambda s: ev("w", {"s": s})
+    F["q"] = lambda i: q[i]
+    F["Z"] = lambda: ev("Z")
+    F["a"] = lambda i: taxa[i][1]
+    F["d"] = lambda i: taxa[i][0]
+    F["b"] = lambda j: nodes[j][1]
+    F["y"] = lambda j: nodes[j][0]
+    assert len(nodes) == n - 2
+    return math.log(ev("density")), F["Z"]()
+
+
+def main():
+    bad = 0
+    count = 0
+
+    def check(what, got, want, tol=TOL):
+        nonlocal bad, count
+        count += 1
+        ok = abs(got - want) <= tol * max(1.0, abs(want))
+        bad += not ok
+        print(f"{'ok ' if ok else 'BAD'} {what}: {got:.12g} vs {want:.12g}")
+
+    params = [  # lam, mu, psi, rho, R
+        (1.0, 0.5, 0.4, 0.6, 1.5),
+        (1.3, 0.9, 0.2, 0.1, 2.0),
+        (0.7, 0.3, 1.1, 0.0, 1.2),
+        (2.0, 1.0, 0.5, 1.0, 0.8),
+    ]
+
+    print("1. the coefficients by a Fourier transform of the closed form")
+    for lam, mu, psi, rho, R in params:
+        tag = f"lam={lam} mu={mu} psi={psi} rho={rho} R={R}"
+        Z = root_coefficients(lam, mu, psi, rho, R)
+        Z2 = root_coefficients(lam, mu, psi, rho, R, M=512, rad=0.6)
+        q = lineage_coefficients(lam, mu, psi, rho, R)
+        p0 = bdsP0(lam, mu, psi, rho, R)
+        for n in (2, 3, 5, 10, 20):
+            check(f"{tag}: Z_{n}, M=256 rad=0.85 vs M=512 rad=0.6", Z[n], Z2[n], 1e-10)
+            check(f"{tag}: Z_{n} vs sum_i q_i q_(n-i)", Z[n],
+                  sum(q[i] * q[n - i] for i in range(1, n)), 1e-10)
+        check(f"{tag}: Z_0", Z[0], 0.0, 1e-12)
+        check(f"{tag}: Z_1", Z[1], 0.0, 1e-12)
+        check(f"{tag}: q_0 vs p0(R)", q[0], p0, 1e-12)
+        # n < 80: beyond, the rounding error of the transform, times rad^-n, is not small
+        check(f"{tag}: sum_(n<80) Z_n vs (1 - p0(R))^2", sum(Z[:80]), (1 - p0) ** 2, 1e-8)
+
+    print("2. the closed form at complex z against the backward equation")
+    for lam, mu, psi, rho, R in params:
+        for z in (0.85 * cmath.exp(2j * math.pi * k / 7) for k in (1, 3, 5)):
+            a, b = pgf(lam, mu, psi, rho, z, R), pgf_rk4(lam, mu, psi, rho, z, R)
+            check(f"lam={lam} mu={mu} psi={psi} rho={rho} R={R} z={z:.3f}: |closed - RK4|",
+                  abs(a - b), 0.0, 1e-9)
+
+    print("3. Z_2 and Z_3 against the density, integrated")
+    for lam, mu, psi, rho, R in params:
+        Z = root_coefficients(lam, mu, psi, rho, R)
+        z2, z3 = quadrature(lam, mu, psi, rho, R)
+        tag = f"lam={lam} mu={mu} psi={psi} rho={rho} R={R}"
+        check(f"{tag}: Z_2, transform vs density", Z[2], z2, 1e-8)
+        check(f"{tag}: Z_3, transform vs density", Z[3], z3, 1e-8)
+
+    print("4. against simulation of two lineages at the root")
+    rng = random.Random(20)
+    reps = 200000
+    for lam, mu, psi, rho, R in params[:2]:
+        Z = root_coefficients(lam, mu, psi, rho, R)
+        hits = [0] * 8
+        for _ in range(reps):
+            a = simulate_count(lam, mu, psi, rho, R, rng)
+            b = simulate_count(lam, mu, psi, rho, R, rng)
+            if a > 0 and b > 0 and a + b < 8:
+                hits[a + b] += 1
+        for n in range(2, 8):
+            est = hits[n] / reps
+            se = math.sqrt(Z[n] * (1 - Z[n]) / reps)
+            count += 1
+            ok = abs(est - Z[n]) <= 4 * se
+            bad += not ok
+            print(f"{'ok ' if ok else 'BAD'} lam={lam} mu={mu} psi={psi} rho={rho} R={R}: "
+                  f"Z_{n} = {Z[n]:.6f}, simulated {est:.6f} (se {se:.6f})")
+
+    if len(sys.argv) > 1:
+        print("5. the displayed formula")
+        m = json.load(open(sys.argv[1], encoding="utf-8"))
+        entries = {e["lean"].split(".")[-1]: e for e in m["entries"]}
+        for name in ("fossilizedBirthDeath", "fossilizedBirthDeathDivTurnover"):
+            ds = {d["theorem"].split(".")[-1]: d for d in entries[name]["law"]["display"]}
+            for lam, mu, psi, rho, _ in params[:3]:
+                for label, tree in TREES:
+                    if rho == 0 and any(a == 0 and anc == 0 for a, anc in coordinates(tree)[0]):
+                        continue  # a tip at the present has density 0 without sampling there
+                    R = tree[1]
+                    n = len(coordinates(tree)[0])
+                    if name == "fossilizedBirthDeath":
+                        V = {"λ": lam, "μ": mu, "ψ": psi, "ρ": rho, "R": R}
+                    else:
+                        V = {"r": lam - mu, "ε": mu / lam, "ψ": psi, "ρ": rho, "R": R}
+                    q = lineage_coefficients(lam, mu, psi, rho, R)
+                    Zn = root_coefficients(lam, mu, psi, rho, R)[n]
+                    got, Zdisp = display_log_density(ds, name, V, tree, q)
+                    want = (lean_log_density(tree, lam, mu, psi, rho, 0.0, False)
+                            + 2 * math.log(1 - bdsP0(lam, mu, psi, rho, R)) - math.log(Zn))
+                    tag = f"{name} {label} (lam={lam} mu={mu} psi={psi} rho={rho})"
+                    check(f"{tag}: generated Z", Zdisp, Zn, 1e-9)
+                    check(f"{tag}: generated log-density", got, want, 1e-9)
+    else:
+        print("5. the displayed formula: skipped (no phylolean-map.json given)")
+
+    print(f"{count - bad} of {count} agree")
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

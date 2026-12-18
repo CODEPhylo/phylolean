@@ -269,7 +269,8 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
   if let some n := natLit? e then return num n
   match e with
   | .fvar id =>
-    let n := (← id.getUserName).eraseMacroScopes.toString
+    -- unescaped: a variable named `«λ»` (`λ` is a keyword) is printed as `λ`
+    let n := (← id.getUserName).eraseMacroScopes.toString (escape := false)
     return { tex := symbolTex n, py := "V[" ++ pyStr n ++ "]", prec := 100 }
   | .proj `Subtype 0 x => return ← go cfg x
   | .letE _ _ v b _ => return ← go cfg (b.instantiate1 v)
@@ -454,6 +455,15 @@ what each symbol is.
 | `siteLik Q x k o z` | `L_k(o, z)`, the partial likelihood at the site `k` of the tips of `o` given the state `z` at its root |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
 | `OrientedTimeTree.leaf i a`, `.node u l r`, `.height o` | `leaf(i, a)`, `node(u, l, r)`, `height(o)` |
+| `bdsC1 λ μ ψ`, `bdsC2 λ μ ψ ρ` | `c_1`, `c_2`, the constants of the birth-death-sampling functions |
+| `bdsB λ μ ψ ρ t`, `bdsB' λ μ ψ ρ t` | `B(t)`, `B'(t)` |
+| `bdsP0 λ μ ψ ρ t`, `bdsG λ μ ψ ρ t` | `p_0(t)`, the probability that a lineage at the height `t` leaves no sample, and `g(t) = 1/B(t)²` |
+| `saTip λ μ ψ ρ r s` | `w(s)`, the factor of a tip sampled at the age `s` |
+| `fbdNorm ι λ μ ψ ρ r R` | `Z`, the probability of `n` samples, both sides of the root sampled |
+| `sampleCountProb hp R i` | `q_i`, the probability that one lineage at the height `R` leaves `i` samples |
+| `saAncestor A i` | `a_i`, `1` if the taxon `i` is a sampled ancestor and `0` if it is a tip |
+| `saAncestorNode τ A j` | `b_j`, `1` if the vertex of rank `j` is a sampled ancestor and `0` if it is a branching |
+| `fbdAge τ A z i`, `fbdHeight z j` | `d_i`, the sampling age of the taxon `i`, and `y_j`, the height of the vertex of rank `j` below the root, at the coordinates `z` |
 -/
 def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.rankHeights, ⟨"x", "x", #[.hide, .hide, .sub]⟩),
@@ -470,7 +480,20 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.transition, ⟨"P", "P", #[.hide, .arg, .sub, .sub]⟩),
   (`PhyloLean.OrientedTimeTree.leaf, ⟨"\\mathrm{leaf}", "leaf", #[.arg, .arg]⟩),
   (`PhyloLean.OrientedTimeTree.node, ⟨"\\mathrm{node}", "node", #[.arg, .arg, .arg]⟩),
-  (`PhyloLean.OrientedTimeTree.height, ⟨"\\mathrm{height}", "height", #[.arg]⟩)]
+  (`PhyloLean.OrientedTimeTree.height, ⟨"\\mathrm{height}", "height", #[.arg]⟩),
+  (`PhyloLean.bdsC1, ⟨"c_1", "c1", #[.hide, .hide, .hide]⟩),
+  (`PhyloLean.bdsC2, ⟨"c_2", "c2", #[.hide, .hide, .hide, .hide]⟩),
+  (`PhyloLean.bdsB, ⟨"B", "B", #[.hide, .hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.bdsB', ⟨"B'", "dB", #[.hide, .hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.bdsP0, ⟨"p_0", "p0", #[.hide, .hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.bdsG, ⟨"g", "g", #[.hide, .hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.saTip, ⟨"w", "w", #[.hide, .hide, .hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.fbdNorm, ⟨"Z", "Z", #[.hide, .hide, .hide, .hide, .hide, .hide, .hide]⟩),
+  (`PhyloLean.sampleCountProb, ⟨"q", "q", #[.hide, .hide, .sub]⟩),
+  (`PhyloLean.saAncestor, ⟨"a", "a", #[.hide, .sub]⟩),
+  (`PhyloLean.saAncestorNode, ⟨"b", "b", #[.hide, .hide, .sub]⟩),
+  (`PhyloLean.fbdAge, ⟨"d", "d", #[.hide, .hide, .hide, .sub]⟩),
+  (`PhyloLean.fbdHeight, ⟨"y", "y", #[.hide, .sub]⟩)]
 
 /-- A displayed statement: the formula in LaTeX, its right side (or the density) as a Python
 expression, and what was printed: `equation`, the statement `lhs = rhs` itself, or `density`, the

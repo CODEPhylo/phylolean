@@ -46,6 +46,11 @@ jobs:
       - name: Generated formulas agree with the reference densities and the per-coalescence form
         run: python3 scripts/check-phylospec-display.py phylolean-map.json ref.json
 
+      # The normaliser of FossilizedBirthDeath by a Fourier transform of the closed form, against
+      # the density integrated and simulation; and its generated formulas
+      - name: FossilizedBirthDeath, the normaliser and the generated formulas
+        run: python3 scripts/fbd_count_check.py phylolean-map.json
+
       # PhyloSpec's library changes on its own schedule: report drift without failing the build
       - name: PhyloSpec mapping against PhyloSpec main
         continue-on-error: true
