@@ -6,7 +6,7 @@ import PhyloLean.BirthDeath.SamplingFunctions
 
 The birth-death process with birth rate `λ`, death rate `μ`, sampling through time at rate `ψ`
 (a sampled lineage is removed), sampling probability `ρ` at the present and time of origin `T`
-(Stadler 2010). For a tree with `n` tips sampled at the heights `s i ≥ 0` (the present is `0`) and
+(Stadler 2010; Stadler et al. 2012). For a tree with `n` tips sampled at the heights `s i ≥ 0` (the present is `0`) and
 node heights `x j < T`, the probability density of the tree and of its sampling times is, up to a
 constant that depends only on `n`, the product of a factor for the edge above the root, one for
 each node and one for each tip:

@@ -38,8 +38,8 @@ the root height fixed these laws have no density on a reference measure that doe
 `R`, so they are Markov kernels rather than `PSDistribution`s. `Yule(birthRate, taxa)`, conditioned
 on the number of taxa only, has a density and is a `PSDistribution` (`yule`), for two or more taxa.
 
-**Birth-death-sampling with removal.** `bdsRemovalRootAge` is Stadler's birth-death-sampling model
-with removal (a sampled lineage is removed, so every sample is a tip), conditioned on the root age:
+**Birth-death-sampling with removal.** `bdsRemovalRootAge` is the birth-death-sampling model
+(Stadler 2010; Stadler et al. 2012) with removal (a sampled lineage is removed, so every sample is a tip), conditioned on the root age:
 a kernel whose argument type carries the constraint that the root age is above every taxon
 (CODEPhylo/phylospec#203). PhyloSpec has no component for it, so it is not tagged.
 
