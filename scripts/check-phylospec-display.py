@@ -623,6 +623,89 @@ def main(map_path, ref_path):
                 want += lk - 0.5 * math.log(2 * math.pi * vk) - (mk - root[k]) ** 2 / (2 * vk)
             compare(f"phyloBM {c['tree']} ({len(taxa)} taxa, {m_} sites)", got, want)
 
+    # 1j. PhyloOU: the generated density (V_o from the clade covariance K_o and the tip heights,
+    # each by its recursion) against Gaussian pruning with the OU transitions
+    if "phyloOU" in entries:
+        ds = displays(entries["phyloOU"])
+        rb = random.Random(17)
+        seen = set()
+        for c in json.load(open(ref_path, encoding="utf-8")):
+            if "newick" not in c or c["newick"] in seen:
+                continue
+            _, _, o = newick_heights(c["newick"])
+            height = lambda o: o[2] if o[0] == "leaf" else o[1]
+            tips = lambda o: frozenset([o[1]]) if o[0] == "leaf" else tips(o[2]) | tips(o[3])
+            taxa = sorted(tips(o))
+            if len(taxa) < 2:
+                continue
+            seen.add(c["newick"])
+            m_, al = 3, rb.uniform(0.3, 2.0)
+            var = [rb.uniform(0.3, 2.0) for _ in range(m_)]
+            opt = [rb.uniform(-1.0, 1.0) for _ in range(m_)]
+            root = [rb.uniform(-1.0, 1.0) for _ in range(m_)]
+            xs = [{i: rb.gauss(opt[k], 1.0) for i in taxa} for k in range(m_)]
+
+            def det_inv(M):
+                n = len(taxa)
+                A = [[M[a][b] for b in taxa] + [1.0 if a == b else 0.0 for b in taxa] for a in taxa]
+                det = 1.0
+                for col in range(n):
+                    piv = max(range(col, n), key=lambda q: abs(A[q][col]))
+                    if piv != col:
+                        A[col], A[piv] = A[piv], A[col]
+                        det = -det
+                    det *= A[col][col]
+                    A[col] = [v / A[col][col] for v in A[col]]
+                    for q in range(n):
+                        if q != col:
+                            f = A[q][col]
+                            A[q] = [vq - f * vc for vq, vc in zip(A[q], A[col])]
+                return det, {a: {b: A[ia][n + ib] for ib, b in enumerate(taxa)} for ia, a in enumerate(taxa)}
+
+            F = {"tips": tips, "height": height}
+
+            def tipH(o_, i):
+                if o_[0] == "leaf":
+                    return ev(ds["phyloOU_tipHeight_leaf"]["py"], {"j": o_[1], "a": o_[2], "i": i}, F)
+                return ev(ds["phyloOU_tipHeight_node"]["py"], {"u": o_[1], "l": o_[2], "r": o_[3], "i": i}, F)
+
+            def K(o_, i, j):
+                if o_[0] == "leaf":
+                    return ev(ds["phyloOU_leaf"]["py"], {"i": o_[1], "a": o_[2], "i'": i, "j'": j}, F)
+                return ev(ds["phyloOU_node"]["py"], {"α": al, "u": o_[1], "l": o_[2], "r": o_[3],
+                                                     "i": i, "j": j}, F)
+
+            F["tipHeight"], F["K"] = tipH, K
+            Vc = lambda o_, i, j: ev(ds["phyloOU_cov"]["py"], {"α": al, "o": o_, "i": i, "j": j}, F)
+            F["Vmat"] = lambda o_: {a: {b: Vc(o_, a, b) for b in taxa} for a in taxa}
+            F["det"] = lambda M: det_inv(M)[0]
+            F["inv"] = lambda M: det_inv(M)[1]
+            V = {"x": lambda k, i: xs[k][i], "x₀": lambda k: root[k], "θ": lambda k: opt[k],
+                 "v": lambda k: var[k], "α": al, "o": o, "n": len(taxa), "m": m_, "ι": taxa}
+            got = math.log(ev(ds["phyloOU_density"]["py"], V, F))
+
+            def prune(k, o_):  # (log scale, mean, variance): the likelihood of o_ as N(mean; value, var)
+                if o_[0] == "leaf":
+                    return 0.0, xs[k][o_[1]], 0.0
+                msgs = []
+                for ch in (o_[2], o_[3]):
+                    lc, mc, vc = prune(k, ch)
+                    d = o_[1] - height(ch)
+                    e = math.exp(-al * d)
+                    vd = var[k] * (1 - math.exp(-2 * al * d)) / (2 * al)
+                    b = opt[k] * (1 - e)  # child = e * parent + b + noise
+                    msgs.append((lc - math.log(e), (mc - b) / e, (vc + vd) / e ** 2))
+                (l1, m1, v1), (l2, m2, v2) = msgs
+                s2 = v1 + v2
+                lnorm = -0.5 * math.log(2 * math.pi * s2) - (m1 - m2) ** 2 / (2 * s2)
+                return l1 + l2 + lnorm, (m1 * v2 + m2 * v1) / s2, v1 * v2 / s2
+
+            want = 0.0
+            for k in range(m_):
+                lk, mk, vk = prune(k, o)
+                want += lk - 0.5 * math.log(2 * math.pi * vk) - (mk - root[k]) ** 2 / (2 * vk)
+            compare(f"phyloOU {c['tree']} ({len(taxa)} taxa, alpha {al:.2f})", got, want)
+
     # 1h. Dirichlet with three entries: mass 1 and the means alpha_i / sum alpha on the triangle
     # q_0 = u, q_1 = (1 - u) v, Jacobian 1 - u
     if "dirichlet" in entries:

@@ -496,6 +496,8 @@ what each symbol is.
 | `branchRatesOf v K C` | `r_C`, the rate of the branch above the clade `C` |
 | `OrientedTimeTree.tips o` | `tips(o)`, the clade of `o` |
 | `bmCovOf v K o i j`, `bmMatOf v K o` | `C_o(i, j)`, the Brownian covariance of the tips `i` and `j` in `o`, and the matrix `C_o` |
+| `tipHeightOf o i` | `height(o, i)`, the height of the tip `i` of `o` |
+| `ouBaseOf α o i j`, `ouCovOf α o i j`, `ouMatOf α o` | `K_o(i, j)` and `V_o(i, j)`, the clade and the Ornstein-Uhlenbeck covariances of the tips `i` and `j` in `o`, and the matrix `V_o` |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
 | `OrientedTimeTree.leaf i a`, `.node u l r`, `.height o` | `leaf(i, a)`, `node(u, l, r)`, `height(o)` |
 | `bdsC1 λ μ ψ`, `bdsC2 λ μ ψ ρ` | `c_1`, `c_2`, the constants of the birth-death-sampling functions |
@@ -531,6 +533,10 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.branchRatesOf, ⟨"r", "r", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.Spec.bmCovOf, ⟨"C", "C", #[.hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.bmMatOf, ⟨"C", "Cmat", #[.hide, .hide, .sub]⟩),
+  (`PhyloLean.Spec.tipHeightOf, ⟨"\\mathrm{height}", "tipHeight", #[.arg, .arg]⟩),
+  (`PhyloLean.Spec.ouBaseOf, ⟨"K", "K", #[.hide, .sub, .arg, .arg]⟩),
+  (`PhyloLean.Spec.ouCovOf, ⟨"V", "V", #[.hide, .sub, .arg, .arg]⟩),
+  (`PhyloLean.Spec.ouMatOf, ⟨"V", "Vmat", #[.hide, .sub]⟩),
   (`PhyloLean.Spec.normalCDF, ⟨"\\Phi", "Phi", #[.sub, .sub, .arg]⟩),
   (`PhyloLean.Spec.numBranches, ⟨"2n - 2", "numBranches", #[.hide]⟩),
   (`PhyloLean.OrientedTimeTree.tips, ⟨"\\mathrm{tips}", "tips", #[.arg]⟩),
