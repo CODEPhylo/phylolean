@@ -120,6 +120,7 @@ import PhyloLean.Spec.Discrete
 import PhyloLean.Spec.MarkovChain
 import PhyloLean.Spec.SubstitutionModels
 import PhyloLean.Spec.Codon
+import PhyloLean.Spec.AminoAcid
 import PhyloLean.Spec.Display
 import PhyloLean.Spec.Vector
 import PhyloLean.Spec.TreeCov

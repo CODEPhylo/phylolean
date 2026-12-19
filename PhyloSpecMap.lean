@@ -53,13 +53,7 @@ def unformalised : List (String × List String × String) := [
     "not a density: the values satisfy ∑ weights_i x_i = mean · ∑ weights, a hyperplane that moves with weights and mean, so no fixed reference measure dominates every law; it is the image of Dirichlet(concentration) (Spec/Vector.lean) under x_i = mean · (∑ weights) p_i / weights_i"),
   ("phylospec.distributions.continuous.PhyloBM", ["tree", "branchRates", "siteRates"],
     "without rootValues: Brownian motion has no stationary law to draw the root from, and a flat prior on the root value gives an improper law (integrating it out is the REML likelihood, which is not a probability law on the traits); PhyloSpec does not say what the default is; CODEPhylo/phylospec#220 proposes making rootValues required"),
-  ("phylospec.functions.substitution.wag", ["baseFrequencies"],
-    "not bound yet: a 20-state GTR whose exchangeabilities are WAG's published table; the structure is revQ (Spec/SubstitutionModels.lean), the table is data whose source is to be settled (#2)"),
-  ("phylospec.functions.substitution.jtt", ["baseFrequencies"],
-    "not bound yet: a 20-state GTR whose exchangeabilities are JTT's published table; the structure is revQ (Spec/SubstitutionModels.lean), the table is data whose source is to be settled (#2)"),
-  ("phylospec.functions.substitution.lg", ["baseFrequencies"],
-    "not bound yet: a 20-state GTR whose exchangeabilities are LG's published table; the structure is revQ (Spec/SubstitutionModels.lean), the table is data whose source is to be settled (#2)"),
-  ("phylospec.distributions", [], "not bound: outside PhyloSpec's primitive distributions and combinators (#5, all bound in Spec/Continuous.lean, Spec/Discrete.lean, Spec/Combinators.lean and Spec/Vector.lean); a further distribution is bound where Mathlib proves its normalisation")]
+        ("phylospec.distributions", [], "not bound: outside PhyloSpec's primitive distributions and combinators (#5, all bound in Spec/Continuous.lean, Spec/Discrete.lean, Spec/Combinators.lean and Spec/Vector.lean); a further distribution is bound where Mathlib proves its normalisation")]
 
 /-- Deliberate narrowings: points that PhyloSpec's types admit but a binding's Lean domain
 excludes, each with its reason. `scripts/check-phylospec-map.py` reports a NARROWER finding listed

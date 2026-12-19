@@ -528,6 +528,7 @@ what each symbol is.
 | `hkyExch κ i j`, `gtrExch … i j` | `s_{ij}`, the exchangeabilities of HKY (and K80) and of GTR |
 | `mkQ r i j` | `Q_{ij}`, the Mk rate matrix |
 | `gyExch κ ω i j`, `codonDiff i j`, `codonTs i j`, `aminoAcid i` | `s_{ij}`, the GY94 exchangeabilities; `d(i, j)` and `ts(i, j)`, the positions at which the codons differ and differ by a transition; `aa(i)`, the amino acid of the codon; `ns(i, j)`, `1` if the amino acids differ (`codonNs`) |
+| `aaExch t d i j`, `pamlExch t i j`, `pamlFreq f i`, `aaFreq f i` | `s_{ij}`, an amino-acid model's exchangeabilities; `e_{ij}` and `f_i`, the entries of its PAML table; `π_i`, its own frequencies |
 | `ouStatCovOf α o i j`, `ouStatMatOf α o` | `V*_o(i, j)`, the Ornstein-Uhlenbeck covariance with a stationary root, and its matrix |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
 | `siteTransition q k t a b`, `siteFreq q k z` | `P_{k,a,b}(t)`, the entry of `exp(t Q_k)` with the rate matrix of the site `k`, and `π_{k,z}`, its stationary frequency of `z` |
@@ -587,6 +588,10 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.codonTs, ⟨"\\mathrm{ts}", "ts", #[.arg, .arg]⟩),
   (`PhyloLean.Spec.aminoAcid, ⟨"\\mathrm{aa}", "aa", #[.arg]⟩),
   (`PhyloLean.Spec.codonNs, ⟨"\\mathrm{ns}", "ns", #[.arg, .arg]⟩),
+  (`PhyloLean.Spec.aaExch, ⟨"s", "s", #[.hide, .hide, .sub, .sub]⟩),
+  (`PhyloLean.Spec.pamlExch, ⟨"e", "e", #[.hide, .sub, .sub]⟩),
+  (`PhyloLean.Spec.pamlFreq, ⟨"f", "f", #[.hide, .sub]⟩),
+  (`PhyloLean.Spec.aaFreq, ⟨"\\pi", "piM", #[.hide, .sub]⟩),
   (`PhyloLean.Spec.normalCDF, ⟨"\\Phi", "Phi", #[.sub, .sub, .arg]⟩),
   (`PhyloLean.Spec.numBranches, ⟨"2n - 2", "numBranches", #[.hide]⟩),
   (`PhyloLean.Spec.numCompositions, ⟨"N", "Ncomp", #[.sub, .arg]⟩),

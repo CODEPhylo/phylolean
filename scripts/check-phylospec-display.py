@@ -951,6 +951,71 @@ def main(map_path, ref_path):
             compare_q(f"gy94 kappa {kappa} omega {omega}",
                       lambda i, j: ev(d["phyloCTMCGY94_q"]["py"], dict(V, i=i, j=j), F), want)
 
+    # 1o. WAG, JTT, LG (Spec/AminoAcid.lean): the generated Q-matrices against a reference built
+    # from the same tables, reordered from PAML's A R N D ... V to A C D ... Y by the letters rather
+    # than by Lean's pamlIndex, with the lower triangle unpacked independently, and the model
+    # frequencies divided by their sum
+    if "phyloCTMCWAG" in entries:
+        import functools
+        aa_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "PhyloLean",
+                                   "Spec", "AminoAcid.lean"), encoding="utf-8").read()
+        paml_order, state_order = "ARNDCQEGHILKMFPSTWYV", "ACDEFGHIKLMNPQRSTVWY"
+
+        def lean_nat_list(name):
+            body = re.search(r"def " + name + r" : List ℕ := \[(.*?)\]", aa_src, re.S).group(1)
+            return [int(x) for x in re.findall(r"\d+", body)]
+
+        lean_index = [int(x) for x in re.search(r"def pamlIndex : Fin 20 → Fin 20 :=\s*!\[(.*?)\]",
+                                                  aa_src, re.S).group(1).split(",")]
+        compare("amino acids: Lean's pamlIndex sends A C D ... Y to their places in A R N D ... V",
+                sum(paml_order[lean_index[k]] == state_order[k] for k in range(20)), 20)
+        rg = random.Random(33)
+        w = [rg.uniform(0.2, 2.0) for _ in range(20)]
+        custom = [x / sum(w) for x in w]
+        for model, table, digits in (("WAG", "wag", 7), ("JTT", "jtt", 0), ("LG", "lg", 6)):
+            ex, fr = lean_nat_list(table + "ExchTable"), lean_nat_list(table + "FreqTable")
+            compare(f"{table}: 190 exchangeabilities and 20 frequencies", len(ex) + len(fr), 210)
+            # the reference: the full symmetric table in PAML's order, then indexed by letters
+            full = [[0.0] * 20 for _ in range(20)]
+            k = 0
+            for a in range(1, 20):
+                for b in range(a):
+                    full[a][b] = full[b][a] = ex[k] / 10 ** digits
+                    k += 1
+            pos = [paml_order.index(c) for c in state_order]
+            exch = [[full[pos[i]][pos[j]] for j in range(20)] for i in range(20)]
+            model_pi = [fr[pos[i]] / sum(fr) for i in range(20)]
+
+            def reference(pi):
+                q = [[exch[i][j] * pi[j] if i != j else 0.0 for j in range(20)] for i in range(20)]
+                for i in range(20):
+                    q[i][i] = -sum(q[i])
+                mean = -sum(pi[i] * q[i][i] for i in range(20))
+                return [[v / mean for v in row] for row in q]
+
+            # the generated formulas, with e and f read through Lean's pamlIndex and triIndex
+            def e(i, j, ex=ex):
+                a, b = max(lean_index[i], lean_index[j]), min(lean_index[i], lean_index[j])
+                return ex[a * (a - 1) // 2 + b]
+
+            F = {"e": e, "f": lambda i, fr=fr: fr[lean_index[i]]}
+            d = displays(entries["phyloCTMC" + model])
+            dm = displays(entries["phyloCTMC" + model + "Model"])
+            F["s"] = functools.lru_cache(None)(
+                lambda i, j, d=d: ev(d["phyloCTMC" + model + "_exch"]["py"], {"i": i, "j": j}, F))
+            F["piM"] = functools.lru_cache(None)(
+                lambda i, dm=dm: ev(dm["phyloCTMC" + model + "Model_freq"]["py"], {"i": i}, F))
+            compare_q(f"{table} model frequencies", lambda i, j: F["piM"](i) if j == 0 else 0.0,
+                      [[model_pi[i] if j == 0 else 0.0 for j in range(20)] for i in range(20)])
+            for label, pi, disp, qname in (("custom", custom, d, "phyloCTMC" + model + "_q"),
+                                           ("model", None, dm, "phyloCTMC" + model + "Model_q")):
+                V = {"π": (lambda k, pi=pi: pi[k]) if pi else F["piM"]}
+                beta = ev(d["phyloCTMC" + model + "_beta"]["py"], V, F)
+                F["beta"] = lambda beta=beta: beta
+                compare_q(f"{table} with {label} frequencies",
+                          lambda i, j: ev(disp[qname]["py"], dict(V, i=i, j=j), F),
+                          reference(pi if pi else model_pi))
+
     # 1h. Dirichlet with three entries: mass 1 and the means alpha_i / sum alpha on the triangle
     # q_0 = u, q_1 = (1 - u) v, Jacobian 1 - u
     if "dirichlet" in entries:
