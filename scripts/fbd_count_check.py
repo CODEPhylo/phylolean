@@ -27,8 +27,10 @@ Checks (exit status 1 if any fails):
 4. **Against simulation** of the process from the root: two lineages at R, n = 2, ..., 7.
 5. **The displayed formula** (with `phylolean-map.json`, written by `lake exe phylospec-map`): the
    Python expressions generated from the display theorems of `fossilizedBirthDeath` and
-   `fossilizedBirthDeathDivTurnover` are evaluated, `c_1`, `c_2`, `B`, `B'`, `p_0`, `g`, `w` and
-   `Z` each from its own generated line (`q_i` from the transform of check 1), on the trees of
+   `fossilizedBirthDeathDivTurnover` are evaluated, `c_1`, `c_2`, `B`, `B'`, `p_0`, `g`, `w`, `Z`,
+   `a_i`, `b_j`, `d_i` and `G` each from its own generated line, and `q_i` by a transform of the
+   generated `G` at complex `z` (compared with check 1's, and the generated series `G = sum q_i z^i`
+   at z = 1/2), from only the coordinates and the shape of the trees of
    `scripts/fbd_root_check.py`. The log-density is compared with law (A)'s density of that script
    (itself checked against BEAST's `SABirthDeathModel`), times `(1 - p0(R))^2 / Z_n`.
 """
@@ -178,30 +180,65 @@ def coordinates(tree):
     return taxa, sorted(nodes)
 
 
-def display_log_density(ds, name, V, tree, q):
+def display_log_density(ds, name, V, tree):
     """The log of the generated density of `name` at the tree, every named function evaluated from
-    its own generated line."""
-    ev = lambda key, extra=None: eval(ds[name + "_" + key]["py"],
-                                      {"math": math, "V": {**V, **(extra or {})}, "F": F})
+    its own generated line. From the tree come only its coordinates (the ages x_i of the taxa, the
+    heights y_j of the vertices below the root in order of rank), the set A of sampled ancestors
+    and the rank r(i) of the vertex above each of them; a_i, b_j, d_i, q_i and Z are generated.
+    Returns the log-density, Z, and the generated a, b, d, q for comparison."""
     taxa, nodes = coordinates(tree)
     n = len(taxa)
-    V = {**V, "n": n, "ι": range(n)}
-    F = {}
-    F["c1"] = lambda: ev("c1")
-    F["c2"] = lambda: ev("c2")
-    F["B"] = lambda t: ev("B", {"t": t})
-    F["dB"] = lambda t: ev("B'", {"t": t})
-    F["p0"] = lambda t: ev("p0", {"t": t})
-    F["g"] = lambda t: ev("g", {"t": t})
-    F["w"] = lambda s: ev("w", {"s": s})
-    F["q"] = lambda i: q[i]
-    F["Z"] = lambda: ev("Z")
-    F["a"] = lambda i: taxa[i][1]
-    F["d"] = lambda i: taxa[i][0]
-    F["b"] = lambda j: nodes[j][1]
-    F["y"] = lambda j: nodes[j][0]
     assert len(nodes) == n - 2
-    return math.log(ev("density")), F["Z"]()
+    anc = {i for i, (_, is_anc) in enumerate(taxa) if is_anc}
+    rank = {i: nodes.index((taxa[i][0], 1)) for i in anc}
+
+    def functions(V, mod):
+        """The birth-death-sampling functions at the parameters V, in the module `mod` (`math`,
+        or `cmath` for the generating function at complex z)."""
+        F = {}
+        # a display shared by both bindings keeps the name of the first (fossilizedBirthDeath_a)
+        line = lambda key: (ds.get(name + "_" + key) or ds["fossilizedBirthDeath_" + key])["py"]
+        ev = lambda key, extra=None: eval(line(key),
+                                          {"math": mod, "V": {**V, **(extra or {})}, "F": F})
+        F["c1"] = lambda: ev("c1")
+        F["c2"] = lambda: ev("c2")
+        F["B"] = lambda t: ev("B", {"t": t})
+        F["dB"] = lambda t: ev("B'", {"t": t})
+        F["p0"] = lambda t: ev("p0", {"t": t})
+        F["g"] = lambda t: ev("g", {"t": t})
+        F["w"] = lambda s: ev("w", {"s": s})
+
+        def p0at(t, l, m, p, r):
+            # p_0(t; λ, μ, ψ, ρ): the same generated lines at the parameters written out
+            W = ({"λ": l, "μ": m} if "λ" in V else {"r": l - m, "ε": m / l})
+            return functions({**V, **W, "ψ": p, "ρ": r}, mod)[1]["p0"](t)
+
+        F["p0at"] = p0at
+        F["G"] = lambda z, t: ev("G", {"z": z, "t": t})
+        return ev, F
+
+    V = {**V, "n": n, "ι": range(n), "A": anc}
+    ev, F = functions(V, math)
+    _, Fc = functions(V, cmath)
+    # q_i from the generated G by a discrete Fourier transform on the circle of radius rad
+    M, rad = 256, 0.85
+    vals = [Fc["G"](rad * cmath.exp(2j * math.pi * k / M), V["R"]) for k in range(M)]
+    q = [(sum(vals[k] * cmath.exp(-2j * math.pi * i * k / M) for k in range(M)) / M / rad ** i).real
+         for i in range(61)]
+    F["q"] = lambda i: q[i]
+    # the series at z = 1/2, to 61 terms: the rest is below 2^-60
+    F["tsum"] = lambda f: sum(f(j) for j in range(61))
+    F["Z"] = lambda: ev("Z")
+    F["x"] = lambda i: taxa[i][0]
+    F["y"] = lambda j: nodes[j][0]
+    F["r"] = lambda i: rank[i]
+    F["a"] = lambda i: ev("a", {"i": i})
+    F["b"] = lambda j: ev("b", {"j": j})
+    F["d"] = lambda i: ev("d", {"i": i})
+    generated = {"a": [F["a"](i) for i in range(n)], "b": [F["b"](j) for j in range(n - 2)],
+                 "d": [F["d"](i) for i in range(n)], "q": q,
+                 "series": (ev("q", {"z": 0.5}), F["G"](0.5, V["R"]))}
+    return math.log(ev("density")), F["Z"](), generated
 
 
 def main():
@@ -292,7 +329,19 @@ def main():
                         V = {"r": lam - mu, "ε": mu / lam, "ψ": psi, "ρ": rho, "R": R}
                     q = lineage_coefficients(lam, mu, psi, rho, R)
                     Zn = root_coefficients(lam, mu, psi, rho, R)[n]
-                    got, Zdisp = display_log_density(ds, name, V, tree, q)
+                    got, Zdisp, gen = display_log_density(ds, name, V, tree)
+                    taxa, nodes = coordinates(tree)
+                    tag0 = f"{name} {label} (lam={lam} mu={mu} psi={psi} rho={rho})"
+                    count += 1
+                    same = (gen["a"] == [t[1] for t in taxa] and gen["b"] == [v[1] for v in nodes]
+                            and gen["d"] == [t[0] for t in taxa])
+                    bad += not same
+                    print(f"{'ok ' if same else 'BAD'} {tag0}: generated a_i, b_j, d_i are the "
+                          f"tree's")
+                    check(f"{tag0}: q_i from the generated G vs the closed form, largest difference",
+                          max(abs(gen["q"][i] - q[i]) for i in range(n + 1)), 0.0, 1e-9)
+                    check(f"{tag0}: generated series sum_i q_i z^i vs G(z, R) at z = 1/2",
+                          gen["series"][0], gen["series"][1], 1e-9)
                     want = (lean_log_density(tree, lam, mu, psi, rho, 0.0, False)
                             + 2 * math.log(1 - bdsP0(lam, mu, psi, rho, R)) - math.log(Zn))
                     tag = f"{name} {label} (lam={lam} mu={mu} psi={psi} rho={rho})"

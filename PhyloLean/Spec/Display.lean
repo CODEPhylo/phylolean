@@ -475,6 +475,65 @@ theorem fossilizedBirthDeath_c1 («λ» μ : PositiveReal) (ψ : PositiveReal) :
 theorem fossilizedBirthDeath_c2 («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) :
     bdsC2 «λ» μ ψ ρ = -((«λ» : ℝ) - μ - 2 * «λ» * ρ - ψ) / bdsC1 «λ» μ ψ := rfl
 
+/-! #### The symbols of the fossilized birth-death density
+
+`x_i` (`fbdTipAge`) and `y_j` (`fbdHeight`) are the coordinates the density is taken in: the age of
+the taxon `i` and the height of the vertex of rank `j` below the root. Every other symbol is defined
+by a display theorem below. -/
+
+/-- **The age coordinate `x_i` of the taxon `i`**, the first block of the coordinates `z`. -/
+def fbdTipAge (z : (ι → ℝ) × (Fin (Fintype.card ι - 2) → ℝ)) (i : ι) : ℝ := z.1 i
+
+/-- **`p₀` with its parameters as arguments**, `p₀(t; λ, μ, ψ, ρ)`: the generating function `G`
+is `p₀` at substituted parameters. -/
+noncomputable def bdsP0At (t lam mu psi rho : ℝ) : ℝ := bdsP0 lam mu psi rho t
+
+/-- **`q_i` are the coefficients of `G(z, R)`**: `G(z, R) = ∑_i q_i z^i` for `z ∈ [0, 1)`, with
+`G` the generating function of the number of samples left by one lineage at the height `R`
+(`hasSum_bdsrPgf`, `bdsrPgf_eq_sampleCountPgf`). -/
+theorem sampleCountPgf_eq_tsum {lam mu psi rho : ℝ} (hp : BdsrParams lam mu psi rho 0)
+    (hl : 0 < lam) (hpsi : 0 < psi) {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z < 1) {R : ℝ} (hR : 0 ≤ R) :
+    sampleCountPgf lam mu psi rho 0 z R = ∑' i, sampleCountProb hp R i * z ^ i := by
+  rw [← bdsrPgf_eq_sampleCountPgf hp hl hpsi hz0 hz1 hR]
+  exact (hasSum_bdsrPgf hp hz0 hz1.le R).tsum_eq.symm
+
+/-- `a_i = 1` for a sampled ancestor, `0` for a tip. -/
+@[phylospec_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover]
+theorem fossilizedBirthDeath_a (A : Finset ι) (i : ι) :
+    saAncestor A i = if i ∈ A then 1 else 0 := rfl
+
+/-- `b_j = 1` if the vertex of rank `j` is the parent `r(i)` of a sampled ancestor `i`, so a sampled
+ancestor rather than a branching. -/
+@[phylospec_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover]
+theorem fossilizedBirthDeath_b (τ : RankedTree ι) (A : Finset ι) (j : ℕ) :
+    saAncestorNode τ A j = if j ∈ A.image (parentRank τ) then 1 else 0 := rfl
+
+/-- `d_i`, the sampling age of the taxon `i`: the height `y_{r(i)}` of its vertex for a sampled
+ancestor, its own coordinate `x_i` for a tip. -/
+@[phylospec_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover]
+theorem fossilizedBirthDeath_d (τ : RankedTree ι) (A : Finset ι)
+    (z : (ι → ℝ) × (Fin (Fintype.card ι - 2) → ℝ)) (i : ι) :
+    fbdAge τ A z i = if h : i ∈ A ∧ parentRank τ i < Fintype.card ι - 2
+      then fbdHeight z ⟨parentRank τ i, h.2⟩ else fbdTipAge z i := rfl
+
+/-- `q_i`, the probability that one lineage at the root age leaves `i` samples: the coefficients of
+`G(z, R)`, for `z ∈ [0, 1)`. -/
+@[phylospec_display fossilizedBirthDeath]
+theorem fossilizedBirthDeath_q («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (R : PositiveReal)
+    {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z < 1) :
+    sampleCountPgf ((«λ» : ℝ)) ((μ : ℝ)) ψ ρ 0 z R
+      = ∑' i, sampleCountProb (bdsrParams_zero (lam := («λ» : ℝ)) (mu := (μ : ℝ)) «λ».2 (μ.2).le ψ.2 ρ.2.1 ρ.2.2) R i
+          * z ^ i :=
+  sampleCountPgf_eq_tsum _ «λ».2 ψ.2 hz0 hz1 R.2.le
+
+/-- `G(z, t) = p₀(t; λ, μ, ψ (1 - z), ρ (1 - z))`, the generating function of the number of
+samples left by one lineage at the height `t`. -/
+@[phylospec_display fossilizedBirthDeath]
+theorem fossilizedBirthDeath_G («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (z t : ℝ) :
+    sampleCountPgf ((«λ» : ℝ)) ((μ : ℝ)) ψ ρ 0 z t
+      = bdsP0At t ((«λ» : ℝ)) ((μ : ℝ)) ((ψ : ℝ) * (1 - z)) ((ρ : ℝ) * (1 - z)) := by
+  simp only [sampleCountPgf, bdsP0At, zero_mul, add_zero]
+
 open Classical in
 /-- **The density of `FossilizedBirthDeath(diversificationRate = r, turnover = ε,
 serialSamplingRate = ψ, samplingProbability = ρ, rootAge = R)`**: for each set `A` of sampled ancestors
@@ -555,6 +614,24 @@ theorem fossilizedBirthDeathDivTurnover_c1 (r : PositiveReal) (ε : PosTurnover)
 @[phylospec_display fossilizedBirthDeathDivTurnover]
 theorem fossilizedBirthDeathDivTurnover_c2 (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) :
     bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ = -(((r : ℝ) / (1 - ε)) - ((ε : ℝ) * ((r : ℝ) / (1 - ε))) - 2 * ((r : ℝ) / (1 - ε)) * ρ - ψ) / bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ := rfl
+
+/-- `q_i`, the probability that one lineage at the root age leaves `i` samples: the coefficients of
+`G(z, R)`, for `z ∈ [0, 1)`. -/
+@[phylospec_display fossilizedBirthDeathDivTurnover]
+theorem fossilizedBirthDeathDivTurnover_q (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (R : PositiveReal)
+    {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z < 1) :
+    sampleCountPgf ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ 0 z R
+      = ∑' i, sampleCountProb (bdsrParams_zero (lam := (r : ℝ) / (1 - ε)) (mu := (ε : ℝ) * ((r : ℝ) / (1 - ε))) (div_pos r.2 (sub_pos.2 ε.2.2)) (mul_nonneg ε.2.1.le (div_pos r.2 (sub_pos.2 ε.2.2)).le) ψ.2 ρ.2.1 ρ.2.2) R i
+          * z ^ i :=
+  sampleCountPgf_eq_tsum _ (div_pos r.2 (sub_pos.2 ε.2.2)) ψ.2 hz0 hz1 R.2.le
+
+/-- `G(z, t) = p₀(t; λ, μ, ψ (1 - z), ρ (1 - z))`, the generating function of the number of
+samples left by one lineage at the height `t`. -/
+@[phylospec_display fossilizedBirthDeathDivTurnover]
+theorem fossilizedBirthDeathDivTurnover_G (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (z t : ℝ) :
+    sampleCountPgf ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ 0 z t
+      = bdsP0At t ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ((ψ : ℝ) * (1 - z)) ((ρ : ℝ) * (1 - z)) := by
+  simp only [sampleCountPgf, bdsP0At, zero_mul, add_zero]
 
 /-! ### The coalescent -/
 

@@ -34,6 +34,7 @@ Only Lean is imported (Mathlib's constants are named, not referenced), so the ex
 | casts and coercions: `Nat.cast`, `Int.cast`, `ENNReal.ofReal`, `Real.toNNReal`, `NNReal.toReal`, `ENNReal.ofNNReal`, `Subtype.val`, `Subtype.mk`, `Fin.val`, `Fin.castSucc`; `TimeTree.mk o _`, the time-tree of an oriented tree `o` | dropped |
 | `∑ k ∈ s.erase a` | `∑_{k ≠ a}` |
 | `Fin.mk a _`, `Fin.succ i`, `Fin.last n` | `a`, `i + 1`, `n` |
+| `if h : p then a else b`, `s.image f`, `∑' i, f i` | a `cases` (the proof `h` not shown), `\{f(x) : x ∈ s\}`, `\sum_{i=0}^{\infty}` |
 | `(a, b)` | `a, b` |
 | `Fintype.card α`, `α` a type variable | `n` for the taxa `ι`, `K` for any other (the states) |
 | a local variable | its name: Greek letters as commands, trailing digits and `_x` as subscripts, a name of several letters upright |
@@ -66,6 +67,8 @@ inductive ArgStyle where
   | arg
   /-- In parentheses, after a bar. -/
   | cond
+  /-- In parentheses, after a semicolon: a parameter written out (`p_0(t; λ, μ, ψ, ρ)`). -/
+  | param
   deriving Inhabited, BEq, Repr
 
 /-- The notation of a named function: its symbol in LaTeX, its name in the Python output, and how
@@ -452,6 +455,37 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
       tex := "\\begin{cases} " ++ rows ++ " \\\\ " ++ b.tex ++
         " & \\text{otherwise} \\end{cases}",
       py := py ++ b.py ++ close, prec := 5 }
+  | `dite, #[_, p, _, a, b] =>
+    -- `if h : p then a h else b h`: the proof `h` is not shown (it only builds indices)
+    let pOut ← propOut cfg p
+    let a ← withLocalDeclD `h p fun h => go cfg (mkApp a h).headBeta
+    let b ← withLocalDeclD `h (mkNot p) fun h => go cfg (mkApp b h).headBeta
+    return {
+      tex := "\\begin{cases} " ++ a.tex ++ " & \\text{if } " ++ pOut.tex ++ " \\\\ " ++ b.tex ++
+        " & \\text{otherwise} \\end{cases}",
+      py := "(" ++ a.py ++ " if " ++ pOut.py ++ " else " ++ b.py ++ ")", prec := 5 }
+  | `Finset.image, #[α, _, _, f, t] =>
+    -- `s.image f`: the set `{f(x) : x ∈ s}`
+    withLocalDeclD `k α fun x => do
+      let fx ← go cfg (mkApp f x).headBeta
+      let t ← go cfg t
+      return {
+        tex := "\\left\\{" ++ fx.tex ++ " : k \\in " ++ t.tex ++ "\\right\\}",
+        py := "{(lambda V: " ++ fx.py ++ ")({**V, \"k\": _x}) for _x in " ++ t.py ++ "}",
+        prec := 100 }
+  | `tsum, #[_, _, _, _, f, _] =>
+    -- `∑' i, f i` over the naturals: `∑_{i=0}^∞`, and `F["tsum"]` in Python
+    let f ← whnfR f
+    unless f.isLambda do throwError "phylospec display: the body of a series is not a fun: {f}"
+    lambdaBoundedTelescope f 1 fun js body => do
+      let j ← go cfg js[0]!
+      let jn := (← js[0]!.fvarId!.getUserName).eraseMacroScopes.toString
+      let b := (← go cfg body).atLeast 25
+      return {
+        tex := "\\sum_{" ++ j.tex ++ " = 0}^{\\infty} " ++ b.tex,
+        py := "F[\"tsum\"](lambda _j: (lambda V: " ++ b.py ++ ")({**V, " ++ pyStr jn ++
+          ": _j}))",
+        prec := 25 }
   | `Prod.mk, #[_, _, a, b] =>
     let a ← go cfg a
     let b ← go cfg b
@@ -478,6 +512,7 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
     let mut subs : Array Out := #[]
     let mut pars : Array Out := #[]
     let mut conds : Array Out := #[]
+    let mut params : Array Out := #[]
     let mut shown : Array Out := #[]
     for (x, st) in xs.zip nt.args do
       if st == .hide then continue
@@ -486,11 +521,13 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
       match st with
       | .sub => subs := subs.push o
       | .arg => pars := pars.push o
+      | .param => params := params.push o
       | _ => conds := conds.push o
     let commas (os : Array Out) := ", ".intercalate (os.map (·.tex)).toList
     let base := if subs.isEmpty then nt.tex else nt.tex ++ "_{" ++ commas subs ++ "}"
-    let inside := commas pars ++ (if conds.isEmpty then "" else " \\mid " ++ commas conds)
-    let tex := if pars.isEmpty && conds.isEmpty then base
+    let inside := commas pars ++ (if params.isEmpty then "" else "; " ++ commas params) ++
+      (if conds.isEmpty then "" else " \\mid " ++ commas conds)
+    let tex := if pars.isEmpty && params.isEmpty && conds.isEmpty then base
       else base ++ "\\left(" ++ inside ++ "\\right)"
     let py := "F[" ++ pyStr nt.py ++ "](" ++ ", ".intercalate (shown.map (·.py)).toList ++ ")"
     return { tex, py, prec := 100 }
@@ -543,6 +580,8 @@ what each symbol is.
 | `saAncestor A i` | `a_i`, `1` if the taxon `i` is a sampled ancestor and `0` if it is a tip |
 | `saAncestorNode τ A j` | `b_j`, `1` if the vertex of rank `j` is a sampled ancestor and `0` if it is a branching |
 | `fbdAge τ A z i`, `fbdHeight z j` | `d_i`, the sampling age of the taxon `i`, and `y_j`, the height of the vertex of rank `j` below the root, at the coordinates `z` |
+| `fbdTipAge z i`, `parentRank τ i` | `x_i`, the age coordinate of the taxon `i`, and `r(i)`, the rank of the vertex above it |
+| `sampleCountPgf λ μ ψ ρ r z t`, `bdsP0At t λ μ ψ ρ` | `G(z, t)`, the generating function of the number of samples of one lineage at the height `t`, and `p_0(t; λ, μ, ψ, ρ)`, `p_0` at the parameters written out |
 -/
 def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.rankHeights, ⟨"x", "x", #[.hide, .hide, .sub]⟩),
@@ -613,7 +652,11 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.saAncestor, ⟨"a", "a", #[.hide, .sub]⟩),
   (`PhyloLean.saAncestorNode, ⟨"b", "b", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.fbdAge, ⟨"d", "d", #[.hide, .hide, .hide, .sub]⟩),
-  (`PhyloLean.fbdHeight, ⟨"y", "y", #[.hide, .sub]⟩)]
+  (`PhyloLean.fbdHeight, ⟨"y", "y", #[.hide, .sub]⟩),
+  (`PhyloLean.Spec.fbdTipAge, ⟨"x", "x", #[.hide, .sub]⟩),
+  (`PhyloLean.parentRank, ⟨"r", "r", #[.hide, .arg]⟩),
+  (`PhyloLean.sampleCountPgf, ⟨"G", "G", #[.hide, .hide, .hide, .hide, .hide, .arg, .arg]⟩),
+  (`PhyloLean.Spec.bdsP0At, ⟨"p_0", "p0at", #[.arg, .param, .param, .param, .param]⟩)]
 
 /-- A displayed statement: the formula in LaTeX, its right side (or the density) as a Python
 expression, and what was printed: `equation`, the statement `lhs = rhs` itself, or `density`, the
