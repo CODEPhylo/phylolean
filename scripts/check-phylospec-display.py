@@ -410,6 +410,62 @@ def main(map_path, ref_path):
                 compare(f"{name} {c['tree']} ({nb} branch rates{', site rates' if sig else ''})",
                         got, want)
 
+    # 1c'. a rate matrix per site (with the site, branch and overall rates): the generated formulas
+    # against pruning by hand, with a different F81 model at each site
+    if "phyloCTMCSiteQ" in entries:
+        rb = random.Random(19)
+        for name in ("phyloCTMCSiteQ", "phyloCTMCSiteQFull"):
+            ds = displays(entries[name])
+            for c in json.load(open(ref_path, encoding="utf-8")):
+                if c["binding"].split(".")[-1] != "phyloCTMC":
+                    continue
+                seqs = dict(re.findall(r"\((\w+), (\w+)\)", c["arguments"]["alignment"]))
+                _, _, o = newick_heights(c["newick"])
+                S = range(4)
+                m_ = len(next(iter(seqs.values())))
+                n = len(seqs)
+                mus = [rb.uniform(0.2, 2.0) for _ in range(m_)]
+                pis = []
+                for _ in range(m_):
+                    w = [rb.uniform(0.2, 1.0) for _ in S]
+                    pis.append([v / sum(w) for v in w])
+                full = name.endswith("Full")
+                sig = [rb.uniform(0.1, 2.5) for _ in range(m_)] if full else [1.0] * m_
+                rates = [rb.uniform(0.1, 3.0) for _ in range(2 * n - 2)]
+                mu_all = rb.uniform(0.3, 2.0) if full else 1.0
+                height = lambda o: o[2] if o[0] == "leaf" else o[1]
+                tips = lambda o: frozenset([o[1]]) if o[0] == "leaf" else tips(o[2]) | tips(o[3])
+                clades = lambda o: {tips(o)} | (set() if o[0] == "leaf" else clades(o[2]) | clades(o[3]))
+                order = sorted(clades(o), key=lambda C: (len(C), sorted(C, reverse=True)))
+                pos = {C: i for i, C in enumerate(order)}
+                r = (lambda C: rates[pos[C]] if pos[C] < len(rates) else 1.0) if full else (lambda C: 1.0)
+                x = lambda k, i: "ACGT".index(seqs[i][k])
+                Pk = lambda k, t, a, b: (math.exp(-mus[k] * t) * (a == b)
+                                         + (1 - math.exp(-mus[k] * t)) * pis[k][b])
+                F = {"Pk": Pk, "pi": lambda k, z: pis[k][z], "height": height, "tips": tips, "r": r}
+
+                def L(k, o_, z):
+                    if o_[0] == "leaf":
+                        return ev(ds[name + "_leaf"]["py"], {"x": x, "k": k, "i": o_[1], "z": z}, F)
+                    return ev(ds[name + "_node"]["py"], {"S": S, "k": k, "u": o_[1], "l": o_[2],
+                                                         "r": o_[3], "z": z, "μ": mu_all,
+                                                         "σ": lambda k: sig[k]}, F)
+
+                F["L"] = L
+                got = math.log(ev(ds[name + "_density"]["py"], {"S": S, "m": m_, "o": o}, F))
+
+                def ref(k, o_):  # by hand
+                    if o_[0] == "leaf":
+                        return [1.0 if z == x(k, o_[1]) else 0.0 for z in S]
+                    out = [1.0] * 4
+                    for ch in (o_[2], o_[3]):
+                        t = mu_all * sig[k] * r(tips(ch)) * (o_[1] - height(ch))
+                        pc = ref(k, ch)
+                        out = [out[z] * sum(Pk(k, t, z, w) * pc[w] for w in S) for z in S]
+                    return out
+                want = sum(math.log(sum(pis[k][z] * ref(k, o)[z] for z in S)) for k in range(m_))
+                compare(f"{name} {c['tree']} ({m_} sites, a matrix each)", got, want)
+
     # 1d. the continuous distributions: the generated density integrates to 1, and has the known
     # mean (the median for Cauchy); Normal also against Python's NormalDist
     if "normal" in entries:

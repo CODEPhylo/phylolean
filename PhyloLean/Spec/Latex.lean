@@ -499,6 +499,8 @@ what each symbol is.
 | `tipHeightOf o i` | `height(o, i)`, the height of the tip `i` of `o` |
 | `ouBaseOf α o i j`, `ouCovOf α o i j`, `ouMatOf α o` | `K_o(i, j)` and `V_o(i, j)`, the clade and the Ornstein-Uhlenbeck covariances of the tips `i` and `j` in `o`, and the matrix `V_o` |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
+| `siteTransition q k t a b`, `siteFreq q k z` | `P_{k,a,b}(t)`, the entry of `exp(t Q_k)` with the rate matrix of the site `k`, and `π_{k,z}`, its stationary frequency of `z` |
+| `siteQSiteLik q x k o z`, `siteQFullSiteLik q σ v μ K x k o z` | `L_k(o, z)` with a rate matrix per site (and the rates) |
 | `OrientedTimeTree.leaf i a`, `.node u l r`, `.height o` | `leaf(i, a)`, `node(u, l, r)`, `height(o)` |
 | `bdsC1 λ μ ψ`, `bdsC2 λ μ ψ ρ` | `c_1`, `c_2`, the constants of the birth-death-sampling functions |
 | `bdsB λ μ ψ ρ t`, `bdsB' λ μ ψ ρ t` | `B(t)`, `B'(t)` |
@@ -531,6 +533,11 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.siteBranchSiteLik,
     ⟨"L", "L", #[.hide, .hide, .hide, .hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.branchRatesOf, ⟨"r", "r", #[.hide, .hide, .sub]⟩),
+  (`PhyloLean.Spec.siteQSiteLik, ⟨"L", "L", #[.hide, .hide, .sub, .arg, .arg]⟩),
+  (`PhyloLean.Spec.siteQFullSiteLik,
+    ⟨"L", "L", #[.hide, .hide, .hide, .hide, .hide, .hide, .sub, .arg, .arg]⟩),
+  (`PhyloLean.Spec.siteFreq, ⟨"\\pi", "pi", #[.hide, .sub, .sub]⟩),
+  (`PhyloLean.Spec.siteTransition, ⟨"P", "Pk", #[.hide, .sub, .arg, .sub, .sub]⟩),
   (`PhyloLean.Spec.bmCovOf, ⟨"C", "C", #[.hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.bmMatOf, ⟨"C", "Cmat", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.Spec.tipHeightOf, ⟨"\\mathrm{height}", "tipHeight", #[.arg, .arg]⟩),

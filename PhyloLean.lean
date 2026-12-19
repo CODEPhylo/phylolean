@@ -129,6 +129,7 @@ import PhyloLean.Spec.Latex
 import PhyloLean.Spec.LatexTest
 import PhyloLean.Spec.Model
 import PhyloLean.Spec.PhyloCTMCBranchRates
+import PhyloLean.Spec.PhyloCTMCSiteQ
 import PhyloLean.Spec.PhyloCTMCRates
 import PhyloLean.Spec.PopulationFunctions
 import PhyloLean.Substitution.BranchRates

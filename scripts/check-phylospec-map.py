@@ -317,10 +317,12 @@ def main(map_path, lib_path, json_out=None):
         lens = []
         for p, lt, pt in leaves:
             le = fin_elem(lt)
+            if le is not None:
+                # the length is fixed by the type whatever the elements
+                lens.append((p, fin_len(lt)))
             if le is not None and base(le) in LEAN_DOM:
                 f = LEAN_DOM[base(le)]
                 lean_atoms.append((f"{p} : {lt}", lambda x, p=p, f=f: all(f(y) for y in x[p])))
-                lens.append((p, fin_len(lt)))
             elif le is None and base(lt) in LEAN_DOM:
                 f = LEAN_DOM[base(lt)]
                 lean_atoms.append((f"{p} : {lt}", lambda x, p=p, f=f: f(x[p])))

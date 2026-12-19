@@ -42,8 +42,6 @@ def unformalised : List (String × List String × String) := [
     "without rootAge, as above"),
   ("phylospec.functions.coalescent.compoundPopulationFunction", ["functions", "changeTimes"],
     "law level only (Spec/PopulationFunctions.lean: coalescentCond f s 0 for any SizeFun f, compound sizes included): a PSDistribution needs one measurable parameter space, and a vector of population functions of arbitrary shapes has none"),
-  ("phylospec.distributions.sequence.PhyloCTMC", ["siteQMatrices", "siteRates", "branchRates", "rate"],
-    "per-site Q-matrices are not formalised"),
   ("phylospec.distributions.clock.StrictClock", [],
     "not a density: every rate is clockRate, a point mass, which has no density on the product of the positive reals; constant branch rates are phyloCTMCBranch_const"),
   ("phylospec.distributions.siterates", [],
