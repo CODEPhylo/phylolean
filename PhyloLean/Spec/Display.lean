@@ -1,6 +1,6 @@
 import PhyloLean.Spec.PopulationFunctions
 import PhyloLean.Exec.DensityCorrect
-import PhyloLean.Coalescent.Intervals
+import PhyloLean.Coalescent.Support
 
 /-!
 # Display theorems: the density of each binding, in textbook form
@@ -13,7 +13,10 @@ cannot say something the library has not proved.
 
 **Shapes.** For a `PSDistribution` the statement is `D.dens a t = ENNReal.ofReal (…)` under the
 hypothesis `D.dens a t ≠ 0`: the formula holds where the density is not zero, and reads the tree
-through `rankHeights t.toGen (n - 1)`, its heights in order of rank (`x_0 < … < x_{n-2}`). For a
+through `rankHeights t.toGen (n - 1)`, its heights in order of rank (`x_0 < … < x_{n-2}`). The
+coalescents need no such hypothesis: their density is positive at every tree on all the taxa with
+distinct node heights sampled at the ages `s` (`SampledAt`, `Coalescent/Support.lean`), and their
+display theorems hold for every such tree. For a
 kernel conditioned on the root age, which has no density on a fixed reference measure, the
 statement is the law as a sum over the ranked trees of the image of
 `(volume.restrict {0 < y_0 < … < y_{n-3} < R}).withDensity (fun y => …)`, and the formula is the
@@ -198,7 +201,7 @@ theorem stepDens_ne_zero {θ : ℝ} (𝒜 : Finset (Finset ι)) (T : Gen ι) (t�
   exact h (by unfold stepDens firstRingDens; rw [if_neg hc])
 
 /-- **The density of the coalescent with a constant size and dated tips, over the intervals between
-events**: where it is not zero, with `x` the heights of the tree in order of rank,
+events**: at every tree sampled at the ages `s`, with `x` the heights of the tree in order of rank,
 `treeDens θ s 0 t = θ^{-(n-1)} exp(-(1/θ) ∑_{i<m} C(k_i, 2) (τ_{i+1} - τ_i))`. -/
 theorem treeDens_eq_intervals [Nonempty ι] {θ : ℝ} (hθ : 0 < θ) {s : ι → ℝ} (hs : ∀ a, 0 ≤ s a)
     (t : TimeTree ι) (h : treeDens θ s 0 t ≠ 0) :
@@ -220,7 +223,7 @@ theorem treeDens_eq_intervals [Nonempty ι] {θ : ℝ} (hθ : 0 < θ) {s : ι �
     histExp_eq_sum_intervals (I := fun u => u) (fun _ _ h => h) hs hL hOK]
 
 /-- **The density of the coalescent with a population size and dated tips, over the intervals
-between events**: where it is not zero,
+between events**: at every tree sampled at the ages `s`,
 `popDens f s 0 t = ∏_j N(x_j)⁻¹ · exp(-∑_{i<m} C(k_i, 2) (I τ_{i+1} - I τ_i))`, `I` the
 intensity. -/
 theorem popDens_eq_intervals [Nonempty ι] (f : SizeFun) {s : ι → ℝ} (hs : ∀ a, 0 ≤ s a)
@@ -250,7 +253,7 @@ variable [Nonempty ι]
 
 /-! ### Yule -/
 
-/-- **The density of `Yule(birthRate = b, taxa)`**, where it is not zero:
+/-- **The density of `Yule(birthRate = b, taxa)`**, at every tree sampled at the ages `s`:
 `2^{n-1}/(n-1)! · e^{-b x_{n-2}} ∏_j b e^{-b x_j}`, with `x_0 < … < x_{n-2}` the heights of the
 interior nodes in order of rank, `x_{n-2}` the root. -/
 @[phylospec_display yule]
@@ -542,12 +545,12 @@ theorem fossilizedBirthDeathDivTurnover_c2 (r : PositiveReal) (ε : PosTurnover)
 /-! ### The coalescent -/
 
 /-- **The density of `Coalescent(populationSize = θ, taxa)`**, the tips sampled at the ages `s`,
-where it is not zero: `θ^{-(n-1)} exp(-(1/θ) ∑_{i=0}^{m-1} C(k_i, 2) (τ_{i+1} - τ_i))`, over the
+at every tree sampled at the ages `s`: `θ^{-(n-1)} exp(-(1/θ) ∑_{i=0}^{m-1} C(k_i, 2) (τ_{i+1} - τ_i))`, over the
 `m` intervals between the events `τ_0 < … < τ_m` (`0`, the sampling ages, the coalescences), `k_i`
 lineages in the `i`-th. -/
 @[phylospec_display coalescent]
 theorem coalescent_density (s : ι → NonNegativeReal) (θ : PositiveReal) (t : TimeTree ι)
-    (h : (coalescent s).dens θ t ≠ 0) :
+    (ht : SampledAt (fun a => (s a : ℝ)) t) :
     (coalescent s).dens θ t = ENNReal.ofReal (1 / θ ^ (Fintype.card ι - 1) * Real.exp (-(1 / θ *
       ∑ i ∈ Finset.range
           (eventCount (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))),
@@ -555,7 +558,8 @@ theorem coalescent_density (s : ι → NonNegativeReal) (θ : PositiveReal) (t :
             (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
           (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1)
             - eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) :=
-  treeDens_eq_intervals θ.2 (fun a => (s a).2) t h
+  treeDens_eq_intervals θ.2 (fun a => (s a).2) t
+    (treeDens_ne_zero_of_sampledAt θ.2 (fun a => (s a).2) ht)
 
 /-! ### The coalescent with a population function -/
 
@@ -563,12 +567,12 @@ section Pop
 
 variable {Φ : Type*} [MeasurableSpace Φ]
 
-/-- **The density of `Coalescent(populationSize: F a, taxa)`**, where it is not zero:
+/-- **The density of `Coalescent(populationSize: F a, taxa)`**, at every tree sampled at the ages `s`:
 `Z⁻¹ ∏_j N(x_j)⁻¹ · exp(-∑_{i=0}^{m-1} C(k_i, 2) (I(τ_{i+1}) - I(τ_i)))`, with `N` the size, `I` its
 intensity and `Z` the probability of completion. -/
 theorem popCoalescent_density (F : Φ → SizeFun) (hF : Measurable fun z : Φ × ℝ => (F z.1).N z.2)
     (s : ι → NonNegativeReal) (a : Φ) (t : TimeTree ι)
-    (h : (popCoalescent F hF s).dens a t ≠ 0) :
+    (ht : SampledAt (fun a => (s a : ℝ)) t) :
     (popCoalescent F hF s).dens a t = (popNorm (F a) (fun a => (s a : ℝ)) 0)⁻¹ * ENNReal.ofReal
       ((∏ j, ((F a).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
         ∑ i ∈ Finset.range
@@ -579,14 +583,13 @@ theorem popCoalescent_density (F : Φ → SizeFun) (hF : Measurable fun z : Φ �
                 (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
               - (F a).intensity
                 (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) := by
-  change (popNorm (F a) (fun i => (s i : ℝ)) 0)⁻¹ * popDens (F a) (fun i => (s i : ℝ)) 0 t ≠ 0 at h
   change (popNorm (F a) (fun i => (s i : ℝ)) 0)⁻¹ * popDens (F a) (fun i => (s i : ℝ)) 0 t = _
-  rw [popDens_eq_intervals (F a) (fun a => (s a).2) t (right_ne_zero_of_mul h)]
+  rw [popDens_eq_intervals (F a) (fun a => (s a).2) t (popDens_ne_zero_of_sampledAt (F a) (fun a => (s a).2) ht)]
 
-/-- **The density of `Coalescent(constantPopulationFunction(populationSize = θ))`**, where it is not zero. -/
+/-- **The density of `Coalescent(constantPopulationFunction(populationSize = θ))`**, at every tree sampled at the ages `s`. -/
 @[phylospec_display constantCoalescent]
 theorem constantCoalescent_density (s : ι → NonNegativeReal) (θ : PositiveReal)
-    (t : TimeTree ι) (h : (constantCoalescent s).dens θ t ≠ 0) :
+    (t : TimeTree ι) (ht : SampledAt (fun a => (s a : ℝ)) t) :
     (constantCoalescent s).dens θ t
       = (popNorm (SizeFun.constant θ θ.2) (fun a => (s a : ℝ)) 0)⁻¹ * ENNReal.ofReal
         ((∏ j, ((SizeFun.constant θ θ.2).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
@@ -594,7 +597,7 @@ theorem constantCoalescent_density (s : ι → NonNegativeReal) (θ : PositiveRe
             ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
               ((SizeFun.constant θ θ.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
                 - (SizeFun.constant θ θ.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) :=
-  popCoalescent_density _ _ s _ t h
+  popCoalescent_density _ _ s _ t ht
 
 /-- The population size of `Coalescent(constantPopulationFunction(populationSize = θ))`. -/
 @[phylospec_display constantCoalescent]
@@ -607,10 +610,10 @@ theorem constantCoalescent_I (θ : PositiveReal) (t : ℝ) (ht : 0 ≤ t) :
     (SizeFun.constant θ θ.2).intensity t = ∫ u in (0 : ℝ)..t, ((SizeFun.constant θ θ.2).N u)⁻¹ :=
   SizeFun.intensity_eq _ ht
 
-/-- **The density of `Coalescent(exponentialPopulationFunction(populationSize = N₀, growthRate = g))`**, where it is not zero. -/
+/-- **The density of `Coalescent(exponentialPopulationFunction(populationSize = N₀, growthRate = g))`**, at every tree sampled at the ages `s`. -/
 @[phylospec_display exponentialCoalescent]
 theorem exponentialCoalescent_density (s : ι → NonNegativeReal) (N₀ : PositiveReal) (g : ℝ)
-    (t : TimeTree ι) (h : (exponentialCoalescent s).dens (N₀, g) t ≠ 0) :
+    (t : TimeTree ι) (ht : SampledAt (fun a => (s a : ℝ)) t) :
     (exponentialCoalescent s).dens (N₀, g) t
       = (popNorm (SizeFun.exponential N₀ g N₀.2) (fun a => (s a : ℝ)) 0)⁻¹ * ENNReal.ofReal
         ((∏ j, ((SizeFun.exponential N₀ g N₀.2).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
@@ -618,7 +621,7 @@ theorem exponentialCoalescent_density (s : ι → NonNegativeReal) (N₀ : Posit
             ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
               ((SizeFun.exponential N₀ g N₀.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
                 - (SizeFun.exponential N₀ g N₀.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) :=
-  popCoalescent_density _ _ s _ t h
+  popCoalescent_density _ _ s _ t ht
 
 /-- The population size of `Coalescent(exponentialPopulationFunction(populationSize = N₀, growthRate = g))`. -/
 @[phylospec_display exponentialCoalescent]
@@ -631,11 +634,11 @@ theorem exponentialCoalescent_I (N₀ : PositiveReal) (g : ℝ) (t : ℝ) (ht : 
     (SizeFun.exponential N₀ g N₀.2).intensity t = ∫ u in (0 : ℝ)..t, ((SizeFun.exponential N₀ g N₀.2).N u)⁻¹ :=
   SizeFun.intensity_eq _ ht
 
-/-- **The density of `Coalescent(exponentialPopulationFunction(populationSize = N₀, growthRate = g, ancestralPopulationSize = N_A))`**, where it is not zero. -/
+/-- **The density of `Coalescent(exponentialPopulationFunction(populationSize = N₀, growthRate = g, ancestralPopulationSize = N_A))`**, at every tree sampled at the ages `s`. -/
 @[phylospec_display exponentialAsymCoalescent]
 theorem exponentialAsymCoalescent_density (s : ι → NonNegativeReal) (N₀ : PositiveReal) (g : ℝ) (N_A : PositiveReal)
     (hg : 0 ≤ g ∨ (N_A : ℝ) ≤ N₀)
-    (t : TimeTree ι) (h : (exponentialAsymCoalescent s).dens ⟨(N₀, g, N_A), hg⟩ t ≠ 0) :
+    (t : TimeTree ι) (ht : SampledAt (fun a => (s a : ℝ)) t) :
     (exponentialAsymCoalescent s).dens ⟨(N₀, g, N_A), hg⟩ t
       = (popNorm (SizeFun.exponentialAsym N₀ g N_A N₀.2 N_A.2 hg) (fun a => (s a : ℝ)) 0)⁻¹ * ENNReal.ofReal
         ((∏ j, ((SizeFun.exponentialAsym N₀ g N_A N₀.2 N_A.2 hg).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
@@ -643,7 +646,7 @@ theorem exponentialAsymCoalescent_density (s : ι → NonNegativeReal) (N₀ : P
             ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
               ((SizeFun.exponentialAsym N₀ g N_A N₀.2 N_A.2 hg).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
                 - (SizeFun.exponentialAsym N₀ g N_A N₀.2 N_A.2 hg).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) :=
-  popCoalescent_density _ _ s _ t h
+  popCoalescent_density _ _ s _ t ht
 
 /-- The population size of `Coalescent(exponentialPopulationFunction(populationSize = N₀, growthRate = g, ancestralPopulationSize = N_A))`. -/
 @[phylospec_display exponentialAsymCoalescent]
@@ -658,10 +661,10 @@ theorem exponentialAsymCoalescent_I (N₀ : PositiveReal) (g : ℝ) (N_A : Posit
     (SizeFun.exponentialAsym N₀ g N_A N₀.2 N_A.2 hg).intensity t = ∫ u in (0 : ℝ)..t, ((SizeFun.exponentialAsym N₀ g N_A N₀.2 N_A.2 hg).N u)⁻¹ :=
   SizeFun.intensity_eq _ ht
 
-/-- **The density of `Coalescent(logisticPopulationFunction(inflectionAge = t₅₀, carryingCapacity = K, growthRate = g))`**, where it is not zero. -/
+/-- **The density of `Coalescent(logisticPopulationFunction(inflectionAge = t₅₀, carryingCapacity = K, growthRate = g))`**, at every tree sampled at the ages `s`. -/
 @[phylospec_display logisticCoalescent]
 theorem logisticCoalescent_density (s : ι → NonNegativeReal) (t₅₀ : NonNegativeReal) (K : PositiveReal) (g : ℝ)
-    (t : TimeTree ι) (h : (logisticCoalescent s).dens (t₅₀, K, g) t ≠ 0) :
+    (t : TimeTree ι) (ht : SampledAt (fun a => (s a : ℝ)) t) :
     (logisticCoalescent s).dens (t₅₀, K, g) t
       = (popNorm (SizeFun.logistic t₅₀ K g K.2) (fun a => (s a : ℝ)) 0)⁻¹ * ENNReal.ofReal
         ((∏ j, ((SizeFun.logistic t₅₀ K g K.2).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
@@ -669,7 +672,7 @@ theorem logisticCoalescent_density (s : ι → NonNegativeReal) (t₅₀ : NonNe
             ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
               ((SizeFun.logistic t₅₀ K g K.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
                 - (SizeFun.logistic t₅₀ K g K.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) :=
-  popCoalescent_density _ _ s _ t h
+  popCoalescent_density _ _ s _ t ht
 
 /-- The population size of `Coalescent(logisticPopulationFunction(inflectionAge = t₅₀, carryingCapacity = K, growthRate = g))`. -/
 @[phylospec_display logisticCoalescent]
@@ -682,10 +685,10 @@ theorem logisticCoalescent_I (t₅₀ : NonNegativeReal) (K : PositiveReal) (g :
     (SizeFun.logistic t₅₀ K g K.2).intensity t = ∫ u in (0 : ℝ)..t, ((SizeFun.logistic t₅₀ K g K.2).N u)⁻¹ :=
   SizeFun.intensity_eq _ ht
 
-/-- **The density of `Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate = g, transitionAge = t_x))`**, where it is not zero. -/
+/-- **The density of `Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate = g, transitionAge = t_x))`**, at every tree sampled at the ages `s`. -/
 @[phylospec_display expansionCoalescent]
 theorem expansionCoalescent_density (s : ι → NonNegativeReal) (N_C : PositiveReal) (g : ℝ) (t_x : NonNegativeReal)
-    (t : TimeTree ι) (h : (expansionCoalescent s).dens (N_C, g, t_x) t ≠ 0) :
+    (t : TimeTree ι) (ht : SampledAt (fun a => (s a : ℝ)) t) :
     (expansionCoalescent s).dens (N_C, g, t_x) t
       = (popNorm (SizeFun.expansion N_C g t_x N_C.2) (fun a => (s a : ℝ)) 0)⁻¹ * ENNReal.ofReal
         ((∏ j, ((SizeFun.expansion N_C g t_x N_C.2).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
@@ -693,7 +696,7 @@ theorem expansionCoalescent_density (s : ι → NonNegativeReal) (N_C : Positive
             ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
               ((SizeFun.expansion N_C g t_x N_C.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
                 - (SizeFun.expansion N_C g t_x N_C.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) :=
-  popCoalescent_density _ _ s _ t h
+  popCoalescent_density _ _ s _ t ht
 
 /-- The population size of `Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate = g, transitionAge = t_x))`. -/
 @[phylospec_display expansionCoalescent]
@@ -706,11 +709,11 @@ theorem expansionCoalescent_I (N_C : PositiveReal) (g : ℝ) (t_x : NonNegativeR
     (SizeFun.expansion N_C g t_x N_C.2).intensity t = ∫ u in (0 : ℝ)..t, ((SizeFun.expansion N_C g t_x N_C.2).N u)⁻¹ :=
   SizeFun.intensity_eq _ ht
 
-/-- **The density of `Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate = g, transitionAge = t_x, ancestralPopulationSize = N_A))`**, where it is not zero. -/
+/-- **The density of `Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate = g, transitionAge = t_x, ancestralPopulationSize = N_A))`**, at every tree sampled at the ages `s`. -/
 @[phylospec_display expansionAsymCoalescent]
 theorem expansionAsymCoalescent_density (s : ι → NonNegativeReal) (N_C : PositiveReal) (g : ℝ) (t_x : NonNegativeReal)
     (N_A : PositiveReal) (hg : 0 ≤ g ∨ (N_A : ℝ) ≤ N_C)
-    (t : TimeTree ι) (h : (expansionAsymCoalescent s).dens ⟨(N_C, g, t_x, N_A), hg⟩ t ≠ 0) :
+    (t : TimeTree ι) (ht : SampledAt (fun a => (s a : ℝ)) t) :
     (expansionAsymCoalescent s).dens ⟨(N_C, g, t_x, N_A), hg⟩ t
       = (popNorm (SizeFun.expansionAsym N_C g t_x N_A N_C.2 N_A.2 hg) (fun a => (s a : ℝ)) 0)⁻¹ * ENNReal.ofReal
         ((∏ j, ((SizeFun.expansionAsym N_C g t_x N_A N_C.2 N_A.2 hg).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
@@ -718,7 +721,7 @@ theorem expansionAsymCoalescent_density (s : ι → NonNegativeReal) (N_C : Posi
             ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
               ((SizeFun.expansionAsym N_C g t_x N_A N_C.2 N_A.2 hg).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
                 - (SizeFun.expansionAsym N_C g t_x N_A N_C.2 N_A.2 hg).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) :=
-  popCoalescent_density _ _ s _ t h
+  popCoalescent_density _ _ s _ t ht
 
 /-- The population size of `Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate = g, transitionAge = t_x, ancestralPopulationSize = N_A))`. -/
 @[phylospec_display expansionAsymCoalescent]
@@ -733,11 +736,11 @@ theorem expansionAsymCoalescent_I (N_C : PositiveReal) (g : ℝ) (t_x : NonNegat
     (SizeFun.expansionAsym N_C g t_x N_A N_C.2 N_A.2 hg).intensity t = ∫ u in (0 : ℝ)..t, ((SizeFun.expansionAsym N_C g t_x N_A N_C.2 N_A.2 hg).N u)⁻¹ :=
   SizeFun.intensity_eq _ ht
 
-/-- **The density of `SkylineCoalescent(populationSizes = θ, changeTimes = c)`**, where it is not zero. -/
+/-- **The density of `SkylineCoalescent(populationSizes = θ, changeTimes = c)`**, at every tree sampled at the ages `s`. -/
 @[phylospec_display skylineCoalescent]
 theorem skylineCoalescent_density (k : ℕ) (s : ι → NonNegativeReal) (θ : Fin (k + 1) → PositiveReal)
     (c : Fin k → PositiveReal) (hc : StrictMono fun i => (c i : ℝ))
-    (t : TimeTree ι) (h : (skylineCoalescent k s).dens ⟨(θ, c), hc⟩ t ≠ 0) :
+    (t : TimeTree ι) (ht : SampledAt (fun a => (s a : ℝ)) t) :
     (skylineCoalescent k s).dens ⟨(θ, c), hc⟩ t
       = (popNorm (skylineSize ⟨(θ, c), hc⟩) (fun a => (s a : ℝ)) 0)⁻¹ * ENNReal.ofReal
         ((∏ j, ((skylineSize ⟨(θ, c), hc⟩).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
@@ -745,7 +748,7 @@ theorem skylineCoalescent_density (k : ℕ) (s : ι → NonNegativeReal) (θ : F
             ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
               ((skylineSize ⟨(θ, c), hc⟩).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
                 - (skylineSize ⟨(θ, c), hc⟩).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) :=
-  popCoalescent_density _ _ s _ t h
+  popCoalescent_density _ _ s _ t ht
 
 /-- The population size of `SkylineCoalescent(populationSizes = θ, changeTimes = c)`. -/
 @[phylospec_display skylineCoalescent]

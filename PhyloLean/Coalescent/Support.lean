@@ -1,6 +1,7 @@
 import PhyloLean.Coalescent.Intervals
 import PhyloLean.Coalescent.TreeDensity
 import PhyloLean.Coalescent.RankedLaw
+import PhyloLean.Coalescent.PopulationDensity
 
 /-!
 # The coalescent density is positive on every tree with dated tips
@@ -18,6 +19,8 @@ factor of the density is zero.
 | `strictMono_rankHeights_toGen` | with distinct node heights, the heights in order of rank increase |
 | `histOK_tree` | along the history of its ranked tree, a time-tree's own heights are admissible for its own sampling ages |
 | `rankDens_tree_ne_zero`, `treeDens_tree_ne_zero` | **the density of the coalescent at such a tree is not zero** |
+| `SampledAt s t` | `t` is on all the tips, with distinct node heights, its tips sampled at the ages `s` |
+| `treeDens_ne_zero_of_sampledAt`, `popDens_ne_zero_of_sampledAt` | **for nonnegative ages `s`, the density with constant size, and with any population size, is not zero at every tree sampled at `s`** |
 -/
 
 open MeasureTheory Finset
@@ -185,6 +188,43 @@ theorem treeDens_tree_ne_zero {θ : ℝ} (hθ : 0 < θ) (t : TimeTree ι) (ht : 
   unfold treeDens
   rw [Finset.sum_eq_single ⟨_, hr⟩]
   · rw [if_pos he]; exact rankDens_tree_ne_zero hθ t ht hd hs
+  · intro r _ hne
+    rw [if_neg]
+    rw [he]
+    intro h
+    exact hne (Subtype.ext (Option.some_inj.1 h).symm)
+  · intro h; exact absurd (Finset.mem_univ _) h
+
+/-- `t` is a time-tree on all the tips, with distinct node heights, whose tips are sampled at the
+ages `s`: the trees the reference measure `refMeasure s` is built from. -/
+def SampledAt (s : ι → ℝ) (t : TimeTree ι) : Prop :=
+  t.tips = Finset.univ ∧ t.DistinctHeights ∧ ∀ a, t.toGen a a = s a
+
+/-- **The coalescent density with a constant size is not zero at any tree sampled at the
+nonnegative ages `s`.** -/
+theorem treeDens_ne_zero_of_sampledAt {θ : ℝ} (hθ : 0 < θ) {s : ι → ℝ} (hs : ∀ a, 0 ≤ s a)
+    {t : TimeTree ι} (h : SampledAt s t) : treeDens θ s 0 t ≠ 0 := by
+  obtain ⟨ht, hd, hst⟩ := h
+  obtain rfl : s = fun a => t.toGen a a := funext fun a => (hst a).symm
+  exact treeDens_tree_ne_zero hθ t ht hd hs
+
+/-- **The coalescent density with the population size `f` is not zero at any tree sampled at the
+nonnegative ages `s`.** -/
+theorem popDens_ne_zero_of_sampledAt (f : SizeFun) {s : ι → ℝ} (hs : ∀ a, 0 ≤ s a)
+    {t : TimeTree ι} (h : SampledAt s t) : popDens f s 0 t ≠ 0 := by
+  classical
+  obtain ⟨ht, hd, hst⟩ := h
+  obtain rfl : s = fun a => t.toGen a a := funext fun a => (hst a).symm
+  have hr : (t.toRanked hd).tips = Finset.univ := by rw [TimeTree.tips_toRanked]; exact ht
+  have he := rankedOfGen_eq t ht rfl hd
+  have hOK := histOK_tree t ht hd hs
+  unfold popDens treeDensOf
+  rw [Finset.sum_eq_single ⟨_, hr⟩]
+  · rw [if_pos he]
+    unfold rankDensOf
+    rw [histDensOf_popStepDens_eq_histExp f _ _ _ _ _ _ le_rfl hOK]
+    refine ENNReal.ofReal_ne_zero_iff.2 (mul_pos (Finset.prod_pos fun j _ => ?_) (Real.exp_pos _))
+    exact inv_pos.2 (f.N_pos (histOK_lt _ _ _ _ _ _ hOK j).le)
   · intro r _ hne
     rw [if_neg]
     rw [he]

@@ -129,8 +129,9 @@ noncomputable def constantCoalescent (s : ι → NonNegativeReal) :
 @[phylospec_law constantCoalescent
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
-    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
-    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds at every
+    such tree with distinct coalescence heights, where the density is positive (`SampledAt`,
+    `Coalescent/Support.lean`). $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
     coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
     $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
     1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
@@ -171,8 +172,9 @@ noncomputable def exponentialCoalescent (s : ι → NonNegativeReal) :
 @[phylospec_law exponentialCoalescent
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
-    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
-    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds at every
+    such tree with distinct coalescence heights, where the density is positive (`SampledAt`,
+    `Coalescent/Support.lean`). $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
     coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
     $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
     1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
@@ -244,8 +246,9 @@ noncomputable def exponentialAsymCoalescent (s : ι → NonNegativeReal) :
 @[phylospec_law exponentialAsymCoalescent
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
-    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
-    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds at every
+    such tree with distinct coalescence heights, where the density is positive (`SampledAt`,
+    `Coalescent/Support.lean`). $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
     coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
     $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
     1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
@@ -307,8 +310,9 @@ noncomputable def logisticCoalescent (s : ι → NonNegativeReal) :
 @[phylospec_law logisticCoalescent
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
-    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
-    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds at every
+    such tree with distinct coalescence heights, where the density is positive (`SampledAt`,
+    `Coalescent/Support.lean`). $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
     coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
     $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
     1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
@@ -360,8 +364,9 @@ noncomputable def expansionCoalescent (s : ι → NonNegativeReal) :
 @[phylospec_law expansionCoalescent
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
-    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
-    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds at every
+    such tree with distinct coalescence heights, where the density is positive (`SampledAt`,
+    `Coalescent/Support.lean`). $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
     coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
     $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
     1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
@@ -436,8 +441,9 @@ noncomputable def expansionAsymCoalescent (s : ι → NonNegativeReal) :
 @[phylospec_law expansionAsymCoalescent
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
-    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
-    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds at every
+    such tree with distinct coalescence heights, where the density is positive (`SampledAt`,
+    `Coalescent/Support.lean`). $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
     coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
     $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
     1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
@@ -508,8 +514,9 @@ noncomputable def skylineCoalescent (k : ℕ) (s : ι → NonNegativeReal) :
 @[phylospec_law skylineCoalescent
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
-    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds where the
-    density is not zero. $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
+    (`rankHeights`), each above the sampling ages of the tips below it; the formula holds at every
+    such tree with distinct coalescence heights, where the density is positive (`SampledAt`,
+    `Coalescent/Support.lean`). $\tau_0 < \tau_1 < \cdots < \tau_m$ are $0$, the sampling ages and the
     coalescence heights, without repeats, in increasing order (`eventTime`, `eventCount`), so
     $\tau_0 = 0$: at most $2n$ points ($0$, $n$ sampling ages, $n - 1$ coalescences), so $m \le 2n -
     1$, and $m = n - 1$ with every tip at the present. The sum is over all the $m$ intervals between
