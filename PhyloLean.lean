@@ -117,6 +117,7 @@ import PhyloLean.Spec.Attr
 import PhyloLean.Spec.Bindings
 import PhyloLean.Spec.ClassicSkyline
 import PhyloLean.Spec.Discrete
+import PhyloLean.Spec.MarkovChain
 import PhyloLean.Spec.Display
 import PhyloLean.Spec.Vector
 import PhyloLean.Spec.TreeCov

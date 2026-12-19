@@ -762,6 +762,55 @@ def main(map_path, ref_path):
                 want += lk - 0.5 * math.log(2 * math.pi * vk) - (mk - root[k]) ** 2 / (2 * vk)
             compare(f"phyloOU {c['tree']} ({len(taxa)} taxa, alpha {al:.2f})", got, want)
 
+    # 1k. RandomComposition: the generated density sums to 1 over the positive vectors, and the count
+    # agrees with stars and bars, binom(n - 1, k)
+    if "uniformComposition" in entries:
+        import itertools
+        code = displays(entries["uniformComposition"])["uniformComposition_density"]["py"]
+        for k_, n_ in ((0, 3), (1, 4), (2, 6), (3, 7)):
+            vecs = list(itertools.product(range(1, n_ + 1), repeat=k_ + 1))
+            F = {"Ncomp": lambda K, n: sum(1 for v in itertools.product(range(1, n + 1), repeat=K)
+                                           if sum(v) == n)}
+            mass = sum(ev(code, {"x": (lambda i, v=v: v[i]), "k": k_, "n": n_}, F) for v in vecs)
+            compare(f"uniformComposition k+1={k_ + 1}, n={n_}: total probability", mass, 1.0)
+            compare(f"uniformComposition k+1={k_ + 1}, n={n_}: count = binom(n-1, k)",
+                    F["Ncomp"](k_ + 1, n_), math.comb(n_ - 1, k_))
+
+    # 1l. ExponentialMarkovChain: the generated density against the product by hand, and in two
+    # dimensions mass 1 and E[x_1] = E[x_0] = m, with x_1 = x_0 s for the inner integral
+    if "exponentialMarkovChain" in entries:
+        ds = displays(entries["exponentialMarkovChain"])
+        rb = random.Random(23)
+
+        def chain(m, xs):
+            def prev(i):
+                if i == 0:
+                    return ev(ds["exponentialMarkovChain_prev_zero"]["py"], {"m": m}, {})
+                return ev(ds["exponentialMarkovChain_prev_succ"]["py"],
+                          {"x": lambda j: xs[j], "i": i - 1}, {})
+            return ev(ds["exponentialMarkovChain_density"]["py"],
+                      {"x": lambda j: xs[j], "k": len(xs), "m": m}, {"prev": prev})
+        m_ = 1.7
+        xs = [rb.uniform(0.1, 4.0) for _ in range(5)]
+        want, p_ = 0.0, m_
+        for v in xs:
+            want += -math.log(p_) - v / p_
+            p_ = v
+        compare("exponentialMarkovChain 5 values: log density by hand", math.log(chain(m_, xs)), want)
+        nodes = [(-math.sqrt(3 / 5), 5 / 9), (0.0, 8 / 9), (math.sqrt(3 / 5), 5 / 9)]
+        panels = 400
+        pts = [((i + 0.5 + z / 2) / panels, w / panels / 2) for i in range(panels) for z, w in nodes]
+        pts = [(t / (1 - t), w / (1 - t) ** 2) for t, w in pts]
+        mass = mean1 = 0.0
+        for a, wa in pts:  # x_1 = x_0 s, so the inner integral has the scale 1 whatever x_0
+            for s_, ws in pts:
+                b = a * s_
+                f = chain(m_, [a, b]) * wa * ws * a
+                mass += f
+                mean1 += b * f
+        compare("exponentialMarkovChain 2 values: total probability", mass, 1.0)
+        compare("exponentialMarkovChain 2 values: E[x_1] = m", mean1, m_)
+
     # 1h. Dirichlet with three entries: mass 1 and the means alpha_i / sum alpha on the triangle
     # q_0 = u, q_1 = (1 - u) v, Jacobian 1 - u
     if "dirichlet" in entries:

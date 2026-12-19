@@ -48,6 +48,8 @@ def unformalised : List (String × List String × String) := [
     "law level only (Substitution/SiteRateLaw.lean: discreteGammaInvLaw, and integrating it out of PhyloCTMC gives the +G+I mixture likelihood, lintegral_ratesLik_discreteGammaInv): its atoms depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
   ("phylospec.distributions.DiscreteGamma", ["shape", "numCategories"],
     "law level only (Substitution/DiscreteGamma.lean: gammaRates, isRateMixture_gammaRates): its atoms, the class means, depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
+  ("phylospec.distributions.WeightedDirichlet", [],
+    "not a density: the values satisfy ∑ weights_i x_i = mean · ∑ weights, a hyperplane that moves with weights and mean, so no fixed reference measure dominates every law; it is the image of Dirichlet(concentration) (Spec/Vector.lean) under x_i = mean · (∑ weights) p_i / weights_i"),
   ("phylospec.distributions", [], "not bound: outside PhyloSpec's primitive distributions and combinators (#5, all bound in Spec/Continuous.lean, Spec/Discrete.lean, Spec/Combinators.lean and Spec/Vector.lean); a further distribution is bound where Mathlib proves its normalisation")]
 
 /-- Tagged definitions whose display theorem is not proved yet, with the reason: the site shows
@@ -165,7 +167,11 @@ def argTypes (ty : Expr) (names : Array String) :
         match (← whnfR a).getAppFnArgs with
         | (``Subtype, #[b, p]) => pure (b, some (← ppStr p, ← constraintJson b p names))
         | _ => pure (a, none)
-      else pure (a, none)
+      else
+        -- a single argument: only a subtype written as such, not a named type (`PositiveReal`)
+        match a.consumeMData.getAppFnArgs with
+        | (``Subtype, #[b, p]) => pure (b, some (← ppStr p, ← constraintJson b p names))
+        | _ => pure (a, none)
     return (← (← splitProd base n).mapM ppStr, constraint.map (·.1), constraint.map (·.2))
 
 /-- The PhyloSpec paths of the leaves of the arguments, in order. -/

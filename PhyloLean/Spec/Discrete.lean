@@ -4,6 +4,7 @@ import Mathlib.Probability.Distributions.Poisson.Basic
 import Mathlib.Probability.Distributions.Binomial
 import Mathlib.Probability.Distributions.Geometric
 import Mathlib.Data.Nat.Choose.Multinomial
+import Mathlib.Data.Fin.Tuple.NatAntidiagonal
 
 /-!
 # The discrete distributions
@@ -32,6 +33,7 @@ CODEPhylo/phylospec#189). `Categorical(probabilities)` is on the positive intege
 | `categorical K` | `Categorical(probabilities)` with `K` categories |
 | `discreteUniform` | `DiscreteUniform(lower, upper)` |
 | `multinomialDist K` | `Multinomial(numTrials, numEvents = K, probabilities)`, the vector of counts |
+| `uniformComposition k` | `RandomComposition(total, numParts = k + 1)`, uniform on the compositions of `total` |
 -/
 
 open MeasureTheory ProbabilityTheory Set
@@ -391,5 +393,80 @@ theorem multinomialDist_density (K n : ℕ) (q : Fin K → ℝ) (hq : (∀ i, 0 
     rw [eq_div_iff hp, mul_comm]
     exact_mod_cast hs
   rw [e]
+
+
+/-! ### `RandomComposition` -/
+
+/-- The compositions of `n` into `K` parts: the vectors of `K` positive integers summing to `n`. -/
+noncomputable def compositionsOf (K n : ℕ) : Finset (Fin K → PositiveInteger) :=
+  (Finset.Nat.antidiagonalTuple K n).preimage (fun x i => (x i : ℕ))
+    (Function.Injective.injOn fun _ _ h => funext fun i => Subtype.ext (congrFun h i))
+
+theorem mem_compositionsOf {K n : ℕ} {x : Fin K → PositiveInteger} :
+    x ∈ compositionsOf K n ↔ ∑ i, (x i : ℕ) = n := by
+  rw [compositionsOf, Finset.mem_preimage, Finset.Nat.mem_antidiagonalTuple]
+
+/-- The number of compositions of `n` into `K` positive parts. -/
+noncomputable def numCompositions (K n : ℕ) : ℕ := (compositionsOf K n).card
+
+/-- **There is a composition of `n` into `k + 1` parts when `k + 1 ≤ n`**: `(1, …, 1, n - k)`. -/
+theorem numCompositions_pos {k n : ℕ} (h : k + 1 ≤ n) : 0 < numCompositions (k + 1) n := by
+  refine Finset.card_pos.2 ⟨fun i => if i = Fin.last k then ⟨n - k, by omega⟩ else ⟨1, one_pos⟩, ?_⟩
+  rw [mem_compositionsOf, Fin.sum_univ_castSucc]
+  simp only [Fin.castSucc_lt_last _ |>.ne, ite_false, ite_true, Finset.sum_const, Finset.card_univ,
+    Fintype.card_fin, smul_eq_mul, mul_one]
+  omega
+
+/-- The arguments of `RandomComposition` with `k + 1` parts: a total of at least `k + 1`. -/
+abbrev CompositionArgs (k : ℕ) : Type := {n : ℤ // (k : ℤ) + 1 ≤ n}
+
+/-- **PhyloSpec's `RandomComposition(total, numParts)`** with `numParts = k + 1`: the uniform law on
+the compositions of `total` into `k + 1` positive parts. -/
+@[phylospec "phylospec.distributions.RandomComposition" "total" "numParts"]
+noncomputable def uniformComposition (k : ℕ) :
+    PSDistribution {n : ℤ // (k : ℤ) + 1 ≤ n} (Fin (k + 1) → PositiveInteger) where
+  ref := Measure.count
+  dens a x := if x ∈ compositionsOf (k + 1) a.1.toNat
+    then ((numCompositions (k + 1) a.1.toNat : ℝ≥0∞))⁻¹ else 0
+  measurable_dens := measurable_from_prod_countable_left fun _ => measurable_of_countable _
+  dens_ne_top a x := by
+    have hpos := numCompositions_pos (k := k) (n := a.1.toNat) (by have := a.2; omega)
+    split_ifs
+    · exact ENNReal.inv_ne_top.2 (by exact_mod_cast hpos.ne')
+    · exact ENNReal.zero_ne_top
+  isProb a := ⟨by
+    have hpos := numCompositions_pos (k := k) (n := a.1.toNat) (by have := a.2; omega)
+    rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ, lintegral_count,
+      tsum_eq_sum (s := compositionsOf (k + 1) a.1.toNat)
+        (fun x hx => by simp only [hx, ite_false])]
+    rw [Finset.sum_ite_of_true (fun x hx => hx), Finset.sum_const, nsmul_eq_mul]
+    exact ENNReal.mul_inv_cancel (by exact_mod_cast hpos.ne') (ENNReal.natCast_ne_top _)⟩
+
+@[phylospec_law uniformComposition
+  r"The uniform law on the compositions of $n$ = `total` into $k + 1$ = `numParts` positive
+    integers, the vectors $(x_0, \dots, x_k)$ of positive integers with $\sum_i x_i = n$: each has
+    the probability $1 / N_{k+1}(n)$, $N_{k+1}(n)$ the number of compositions (`numCompositions`;
+    it is $\binom{n-1}{k}$ by stars and bars, which is not used here). Random: the vector; given:
+    $n$ and $k$, with $k + 1 \le n$ (PhyloSpec's constraint `numParts ≤ total`). PhyloSpec calls it
+    `RandomComposition`; renaming it `UniformComposition` is CODEPhylo/phylospec#213."
+  r"Counting measure on the vectors of $k + 1$ positive integers."
+  r"None: the density is $1 / N_{k+1}(n)$ on the $N_{k+1}(n)$ compositions, and $N_{k+1}(n) > 0$
+    (`numCompositions_pos`: $(1, \dots, 1, n - k)$ is one)."]
+theorem uniformComposition_law_singleton (k : ℕ) (a : CompositionArgs k)
+    (x : Fin (k + 1) → PositiveInteger) :
+    (uniformComposition k).law a {x}
+      = if ∑ i, (x i : ℕ) = a.1.toNat then ((numCompositions (k + 1) a.1.toNat : ℝ≥0∞))⁻¹ else 0 := by
+  rw [PSDistribution.law, withDensity_apply _ (measurableSet_singleton x), lintegral_singleton]
+  simp only [uniformComposition, Measure.count_singleton, mul_one, mem_compositionsOf]
+
+/-- **The density of `RandomComposition(n, k + 1)`**: `1 / N_{k+1}(n)` on the compositions. -/
+@[phylospec_display uniformComposition]
+theorem uniformComposition_density (k n : ℕ) (h : (k : ℤ) + 1 ≤ (n : ℤ))
+    (x : Fin (k + 1) → PositiveInteger) :
+    (uniformComposition k).dens ⟨(n : ℤ), h⟩ x
+      = if ∑ i, (x i : ℕ) = n then 1 / (numCompositions (k + 1) n : ℝ≥0∞) else 0 := by
+  show (if x ∈ compositionsOf (k + 1) (n : ℤ).toNat
+    then ((numCompositions (k + 1) (n : ℤ).toNat : ℝ≥0∞))⁻¹ else 0) = _
+  simp only [Int.toNat_natCast, mem_compositionsOf, one_div]
 
 end PhyloLean.Spec

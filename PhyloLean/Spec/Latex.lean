@@ -496,6 +496,8 @@ what each symbol is.
 | `branchRatesOf v K C` | `r_C`, the rate of the branch above the clade `C` |
 | `OrientedTimeTree.tips o` | `tips(o)`, the clade of `o` |
 | `bmCovOf v K o i j`, `bmMatOf v K o` | `C_o(i, j)`, the Brownian covariance of the tips `i` and `j` in `o`, and the matrix `C_o` |
+| `numCompositions K n` | `N_K(n)`, the number of compositions of `n` into `K` positive parts |
+| `chainPrev m x i` | `μ_i`, the mean of the value `i` of an exponential Markov chain: `m` for the first, else `x_{i-1}` |
 | `tipHeightOf o i` | `height(o, i)`, the height of the tip `i` of `o` |
 | `ouBaseOf α o i j`, `ouCovOf α o i j`, `ouMatOf α o` | `K_o(i, j)` and `V_o(i, j)`, the clade and the Ornstein-Uhlenbeck covariances of the tips `i` and `j` in `o`, and the matrix `V_o` |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
@@ -546,6 +548,8 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.ouMatOf, ⟨"V", "Vmat", #[.hide, .sub]⟩),
   (`PhyloLean.Spec.normalCDF, ⟨"\\Phi", "Phi", #[.sub, .sub, .arg]⟩),
   (`PhyloLean.Spec.numBranches, ⟨"2n - 2", "numBranches", #[.hide]⟩),
+  (`PhyloLean.Spec.numCompositions, ⟨"N", "Ncomp", #[.sub, .arg]⟩),
+  (`PhyloLean.Spec.chainPrev, ⟨"\\mu", "prev", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.OrientedTimeTree.tips, ⟨"\\mathrm{tips}", "tips", #[.arg]⟩),
   (`PhyloLean.transition, ⟨"P", "P", #[.hide, .arg, .sub, .sub]⟩),
   (`PhyloLean.OrientedTimeTree.leaf, ⟨"\\mathrm{leaf}", "leaf", #[.arg, .arg]⟩),
