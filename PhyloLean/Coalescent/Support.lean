@@ -21,6 +21,7 @@ factor of the density is zero.
 | `rankDens_tree_ne_zero`, `treeDens_tree_ne_zero` | **the density of the coalescent at such a tree is not zero** |
 | `SampledAt s t` | `t` is on all the tips, with distinct node heights, its tips sampled at the ages `s` |
 | `treeDens_ne_zero_of_sampledAt`, `popDens_ne_zero_of_sampledAt` | **for nonnegative ages `s`, the density with constant size, and with any population size, is not zero at every tree sampled at `s`** |
+| `ae_sampledAt_refMeasure` | **almost every tree of `refMeasure s` is sampled at `s`**, so those densities are positive almost everywhere (`ae_treeDens_ne_zero`, `ae_popDens_ne_zero`) |
 -/
 
 open MeasureTheory Finset
@@ -231,6 +232,55 @@ theorem popDens_ne_zero_of_sampledAt (f : SizeFun) {s : ι → ℝ} (hs : ∀ a,
     intro h
     exact hne (Subtype.ext (Option.some_inj.1 h).symm)
   · intro h; exact absurd (Finset.mem_univ _) h
+
+/-! ### Almost every tree of the reference measure -/
+
+/-- The trees sampled at `s` form a measurable set. -/
+theorem measurableSet_sampledAt (s : ι → ℝ) : MeasurableSet {t : TimeTree ι | SampledAt s t} := by
+  have e : {t : TimeTree ι | SampledAt s t}
+      = {t : TimeTree ι | t.tips = Finset.univ ∧ t.DistinctHeights}
+        ∩ ⋂ a, {t : TimeTree ι | t.toGen a a = s a} := by
+    ext t
+    simp only [SampledAt, Set.mem_setOf_eq, Set.mem_inter_iff, Set.mem_iInter, and_assoc]
+  rw [e]
+  exact TimeTree.measurableSet_distinctHeights.inter (MeasurableSet.iInter fun a =>
+    measurableSet_eq_fun (TimeTree.measurable_toGen_apply a a) measurable_const)
+
+/-- The tree rebuilt from valid heights is sampled at the ages it was rebuilt with. -/
+theorem sampledAt_treeOfHeights (s : ι → ℝ) (r : RankedTree ι)
+    {x : Fin (Fintype.card ι - 1) → ℝ} (hx : x ∈ validHeights s r) :
+    SampledAt s (treeOfHeights s r x) := by
+  obtain ⟨u, hd, hu, huG, -⟩ := rankedOfGen_eq_some_iff.1 hx.1
+  have hG : (treeOfHeights s r x).toGen = genOf s r x := toGen_treeOfGen ⟨u, hu, huG⟩
+  have hut : treeOfHeights s r x = u := by
+    unfold treeOfHeights
+    rw [← huG, treeOfGen_toGen u hu]
+  refine ⟨by rw [hut]; exact hu, by rw [hut]; exact hd, fun a => ?_⟩
+  rw [hG]
+  simp [genOf]
+
+/-- **Almost every tree of the reference measure `refMeasure s` is sampled at `s`**: on all the
+tips, with distinct node heights, the tips at the ages `s`. With the positivity theorems, the
+coalescent densities are positive `refMeasure s`-almost everywhere, so `SampledAt` describes
+their support up to a null set. -/
+theorem ae_sampledAt_refMeasure (s : ι → ℝ) : ∀ᵐ t ∂refMeasure s, SampledAt s t := by
+  unfold refMeasure
+  rw [Measure.ae_sum_iff]
+  intro r
+  rw [ae_map_iff (measurable_treeOfHeights s r.1).aemeasurable (measurableSet_sampledAt s),
+    ae_restrict_iff' (measurableSet_validHeights s r.1)]
+  exact Filter.Eventually.of_forall fun x hx => sampledAt_treeOfHeights s r.1 hx
+
+/-- The constant-size coalescent density is positive `refMeasure s`-almost everywhere. -/
+theorem ae_treeDens_ne_zero {θ : ℝ} (hθ : 0 < θ) {s : ι → ℝ} (hs : ∀ a, 0 ≤ s a) :
+    ∀ᵐ t ∂refMeasure s, treeDens θ s 0 t ≠ 0 :=
+  (ae_sampledAt_refMeasure s).mono fun _ h => treeDens_ne_zero_of_sampledAt hθ hs h
+
+/-- The coalescent density with the population size `f` is positive `refMeasure s`-almost
+everywhere. -/
+theorem ae_popDens_ne_zero (f : SizeFun) {s : ι → ℝ} (hs : ∀ a, 0 ≤ s a) :
+    ∀ᵐ t ∂refMeasure s, popDens f s 0 t ≠ 0 :=
+  (ae_sampledAt_refMeasure s).mono fun _ h => popDens_ne_zero_of_sampledAt f hs h
 
 end Tree
 

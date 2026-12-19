@@ -11,12 +11,12 @@ and the coordinates of the tree, and is proved. The formula shown on the site is
 statement of the display theorem by `Spec/Latex.lean`: nothing is written by hand, so the page
 cannot say something the library has not proved.
 
-**Shapes.** For a `PSDistribution` the statement is `D.dens a t = ENNReal.ofReal (…)` under the
-hypothesis `D.dens a t ≠ 0`: the formula holds where the density is not zero, and reads the tree
-through `rankHeights t.toGen (n - 1)`, its heights in order of rank (`x_0 < … < x_{n-2}`). The
-coalescents need no such hypothesis: their density is positive at every tree on all the taxa with
-distinct node heights sampled at the ages `s` (`SampledAt`, `Coalescent/Support.lean`), and their
-display theorems hold for every such tree. For a
+**Shapes.** For a `PSDistribution` the statement is `D.dens a t = ENNReal.ofReal (…)` at every
+tree on all the taxa with distinct node heights sampled at the ages `s` (`SampledAt`,
+`Coalescent/Support.lean`; `s = 0` for Yule), reading the tree through `rankHeights t.toGen (n -
+1)`, its heights in order of rank (`x_0 < … < x_{n-2}`). The density is positive at every such
+tree, and almost every tree of the reference measure is one (`ae_sampledAt_refMeasure`), so the
+formula describes the density almost everywhere. For a
 kernel conditioned on the root age, which has no density on a fixed reference measure, the
 statement is the law as a sum over the ranked trees of the image of
 `(volume.restrict {0 < y_0 < … < y_{n-3} < R}).withDensity (fun y => …)`, and the formula is the
@@ -258,22 +258,33 @@ variable [Nonempty ι]
 interior nodes in order of rank, `x_{n-2}` the root. -/
 @[phylospec_display yule]
 theorem yule_density (hn : 2 ≤ Fintype.card ι) (b : PositiveReal) (t : TimeTree ι)
-    (h : (yule hn).dens b t ≠ 0) :
+    (ht : SampledAt (fun _ => (0 : ℝ)) t) :
     (yule hn).dens b t = ENNReal.ofReal
       (2 ^ (Fintype.card ι - 1) / ((Fintype.card ι - 1)! : ℝ) *
         Real.exp (-(b * rankHeights t.toGen (Fintype.card ι - 1) ⟨Fintype.card ι - 2, by omega⟩)) *
         ∏ j, b * Real.exp (-(b * rankHeights t.toGen (Fintype.card ι - 1) j))) := by
-  change yuleTaxaDens b.1 t ≠ 0 at h
+  classical
   change yuleTaxaDens b.1 t = _
-  unfold yuleTaxaDens at h ⊢
-  obtain ⟨r, -, hr⟩ := rankTreeDens_of_ne_zero h
-  rw [hr] at h ⊢
+  obtain ⟨htu, hd, hst⟩ := ht
+  have hr : (t.toRanked hd).tips = Finset.univ := by rw [TimeTree.tips_toRanked]; exact htu
+  have he := rankedOfGen_eq t htu rfl hd
+  have hOK := histOK_tree t htu hd fun a => (hst a).ge
+  unfold yuleTaxaDens rankTreeDens
+  rw [Finset.sum_eq_single ⟨_, hr⟩]
+  rotate_left
+  · intro r _ hne
+    rw [if_neg]
+    rw [he]
+    intro h
+    exact hne (Subtype.ext (Option.some_inj.1 h).symm)
+  · intro h; exact absurd (Finset.mem_univ _) h
+  rw [if_pos he]
   set x := rankHeights t.toGen (Fintype.card ι - 1)
-  have hx : x ∈ posIncr (Fintype.card ι - 1) := by
-    by_contra hc
-    exact h (Set.indicator_of_notMem hc _)
+  have hx : x ∈ posIncr (Fintype.card ι - 1) :=
+    ⟨strictMono_rankHeights_toGen t htu hd, histOK_lt _ _ _ _ _ _ hOK⟩
   have hb := b.2
   unfold yuleTaxaG
+  beta_reduce
   rw [Set.indicator_of_mem hx, yuleConst_eq (by omega)]
   have htop : topHeight x = x ⟨Fintype.card ι - 2, by omega⟩ := by
     unfold topHeight; rw [dif_pos (by omega)]

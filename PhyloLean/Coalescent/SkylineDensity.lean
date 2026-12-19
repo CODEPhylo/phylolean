@@ -29,6 +29,7 @@ coalescence, and `histExp_eq_sum_intervals` applies to it.
 |---|---|
 | `histDensIdx_stepDens_eq` | along a history, constant sizes for each step give `∏ θ⁻¹ · exp(-histExp I)` for an `I` of slope `1/θ` over each wait |
 | `skyTreeDens_eq_intervals` | **the interval form** at every tree on all the tips with distinct heights sampled at `s ≥ 0` |
+| `skyTreeDens_ne_zero_of_sampledAt`, `ae_skyTreeDens_ne_zero` | the density is positive there, so `refMeasure s`-almost everywhere |
 -/
 
 open MeasureTheory Finset
@@ -285,5 +286,17 @@ theorem skyTreeDens_eq_intervals [Nonempty ι] {θ : ℕ → ℝ} (hθ : ∀ c, 
         · exact absurd (eventTime_lt s x h' (by omega)) (not_lt.2 (by rw [hpx]; exact hgt.le))
         · subst h'; exact absurd hpx hgt.ne
     exact skyIntensity_sub θ hxs.monotone c hlow (eventTime_lt s x (Nat.lt_succ_self i) him).le hup
+
+/-- The classic skyline's density is positive at every tree sampled at `s ≥ 0`. -/
+theorem skyTreeDens_ne_zero_of_sampledAt [Nonempty ι] {θ : ℕ → ℝ} (hθ : ∀ c, 0 < θ c) {s : ι → ℝ}
+    (hs : ∀ a, 0 ≤ s a) {t : TimeTree ι} (h : SampledAt s t) : skyTreeDens θ s 0 t ≠ 0 := by
+  rw [skyTreeDens_eq_intervals hθ hs h]
+  exact ENNReal.ofReal_ne_zero_iff.2 (mul_pos (Finset.prod_pos fun j _ => inv_pos.2 (hθ _))
+    (Real.exp_pos _))
+
+/-- The classic skyline's density is positive `refMeasure s`-almost everywhere. -/
+theorem ae_skyTreeDens_ne_zero [Nonempty ι] {θ : ℕ → ℝ} (hθ : ∀ c, 0 < θ c) {s : ι → ℝ}
+    (hs : ∀ a, 0 ≤ s a) : ∀ᵐ t ∂refMeasure s, skyTreeDens θ s 0 t ≠ 0 :=
+  (ae_sampledAt_refMeasure s).mono fun _ h => skyTreeDens_ne_zero_of_sampledAt hθ hs h
 
 end PhyloLean

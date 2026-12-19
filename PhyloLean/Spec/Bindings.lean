@@ -375,7 +375,8 @@ noncomputable def yule (hn : 2 ≤ Fintype.card ι) : PSDistribution PositiveRea
 @[phylospec_law yule
   r"$t$ is a time-tree on the $n \ge 2$ taxa, all at the present: a labelled ranked tree and the
     heights $0 < x_0 < \dots < x_{n-2}$ of its interior nodes in order of rank (`rankHeights`),
-    $x_{n-2}$ the root; the formula holds where the density is not zero. Random: the ranked tree and
+    $x_{n-2}$ the root; the formula holds at every such tree with distinct node heights, where the
+    density is positive (`SampledAt`, `Coalescent/Support.lean`). Random: the ranked tree and
     all the heights, the root included; given: $b$ and $n$. The constant in front is $n!/|\mathcal
     R_n|$ (`yuleTaxaG`, `yuleConst_eq`), where $|\mathcal R_n| = n!\,(n-1)!/2^{n-1}$ is the number
     of labelled ranked trees on $n$ taxa. The law is the root height with its marginal density
