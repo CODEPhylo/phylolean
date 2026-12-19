@@ -14,7 +14,9 @@ When `f` is a `PopFun` (the intensity diverges) it is the density of the coalesc
 `refMeasure s` (`treePrior_eq_withDensity_pop`). When the intensity stays bounded, as for an
 exponential size with a negative growth rate (`PopulationFunction.lean`), the lineages may never
 all coalesce, and `popDens f` is an **unnormalised** density: its total mass `popNorm f s t₀` is the
-probability that the coalescent completes, with `0 < popNorm ≤ 1` (`popNorm_pos`, `popNorm_le_one`).
+probability that the coalescent completes, with `0 < popNorm ≤ 1` (`popNorm_pos`, `popNorm_le_one`),
+and `< 1` with two or more tips (`popNorm_lt_one`): the divergence of the intensity is the condition
+for completion of Griffiths and Tavaré (1994, 1998).
 No defective law is used here: the meaning of the size is **the coalescent conditioned on
 completion**, `coalescentCond f s t₀ = (popNorm)⁻¹ • (refMeasure s).withDensity (popDens f s t₀)`, a
 probability measure; for a `PopFun` it is the coalescent itself (`coalescentCond_eq_treePrior`).
