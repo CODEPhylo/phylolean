@@ -154,6 +154,12 @@ def lean_show(c):
     return f"{term(c['lhs'])} {OP_SYM[op]} {term(c['rhs'])}"
 
 
+# the PhyloSpec type a Lean value type stands for, to instantiate a type parameter
+LEAN_PS = {"ℝ": "Real", "PositiveReal": "PositiveReal", "NonNegativeReal": "NonNegativeReal",
+           "Probability": "Probability", "ℕ": "NonNegativeInteger", "ℤ": "Integer",
+           "PositiveInteger": "PositiveInteger"}
+
+
 def vector_elem(ps_type):
     """`Vector<T>`: T, else None."""
     m = re.match(r"^Vector<(.+)>$", ps_type.strip())
@@ -219,16 +225,30 @@ def main(map_path, lib_path, json_out=None):
                     if not sub:
                         loose.append(f"{n}: no generator {t['component']}")
                         continue
-                    if not any(base(pt) in supertypes(base(h["generatedType"])) for _, h in sub):
+                    # a vector of generated values (`Vector<Distribution<T>>`, the components of a
+                    # `Mixture`): the generator's arguments are vectors, one entry per value
+                    ve = vector_elem(pt)
+                    gt = ve if ve is not None else pt
+                    arg_types = t["argumentTypes"]
+                    if ve is not None:
+                        arg_types = [fin_elem(a.replace("PhyloLean.Spec.", "")) if isinstance(a, str)
+                                     else a for a in arg_types]
+                        if any(a is None for a in arg_types):
+                            loose.append(f"{n}: the arguments of {t['component']} are not vectors")
+                            continue
+                    if not any(base(gt) in supertypes(base(h["generatedType"])) for _, h in sub):
                         loose.append(f"{n}: {t['component']} does not generate {pt}")
                         continue
-                    j, r = match(sub, t["arguments"], t["argumentTypes"], [], where, f"{prefix}{n}.")
+                    j, r = match(sub, t["arguments"], arg_types, [], where, f"{prefix}{n}.")
                     if j is None:
                         loose.append(f"{n}: {t['component'].split('.')[-1]} matches no overload: "
                                      + "; ".join(r))
                         continue
-                    inner.append((j, t, r, pt))
+                    inner.append((j, t, r, gt))
                     continue
+                if pt in (g.get("typeParameters") or []):
+                    # a type parameter (`lower: T` of `Truncated`): the PhyloSpec type of the Lean one
+                    pt = LEAN_PS.get(base(t.replace("PhyloLean.Spec.", "")), pt)
                 if not compatible(t, pt):
                     loose.append(f"{n}: {t} is not of the kind of {pt}")
                 leaves.append((prefix + n, t.replace("PhyloLean.Spec.", ""), pt))

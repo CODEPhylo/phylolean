@@ -47,13 +47,13 @@ def unformalised : List (String × List String × String) := [
   ("phylospec.distributions.sequence.PhyloCTMC", ["siteQMatrices", "siteRates", "branchRates", "rate"],
     "per-site Q-matrices are not formalised"),
   ("phylospec.distributions.continuous", [], "continuous trait models are not formalised"),
-  ("phylospec.distributions.clock", [],
-    "clock models are not formalised; the branch rates they generate are (phyloCTMCBranch, Substitution/BranchRates.lean)"),
+  ("phylospec.distributions.clock.StrictClock", [],
+    "not a density: every rate is clockRate, a point mass, which has no density on the product of the positive reals; constant branch rates are phyloCTMCBranch_const"),
   ("phylospec.distributions.siterates", [],
     "law level only (Substitution/SiteRateLaw.lean: discreteGammaInvLaw, and integrating it out of PhyloCTMC gives the +G+I mixture likelihood, lintegral_ratesLik_discreteGammaInv): its atoms depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
   ("phylospec.distributions.DiscreteGamma", ["shape", "numCategories"],
     "law level only (Substitution/DiscreteGamma.lean: gammaRates, isRateMixture_gammaRates): its atoms, the class means, depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
-  ("phylospec.distributions", [], "not bound yet (the distributions on one value are, in Spec/Continuous.lean and Spec/Discrete.lean; the vector distributions and the combinators are #5)")]
+  ("phylospec.distributions", [], "not bound yet (the distributions on one value are, in Spec/Continuous.lean and Spec/Discrete.lean, and the combinators in Spec/Combinators.lean; the vector distributions are #5)")]
 
 /-- Tagged definitions whose display theorem is not proved yet, with the reason: the site shows
 no formula for them. -/

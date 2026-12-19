@@ -516,6 +516,8 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.siteBranchSiteLik,
     ⟨"L", "L", #[.hide, .hide, .hide, .hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.branchRatesOf, ⟨"r", "r", #[.hide, .hide, .sub]⟩),
+  (`PhyloLean.Spec.normalCDF, ⟨"\\Phi", "Phi", #[.sub, .sub, .arg]⟩),
+  (`PhyloLean.Spec.numBranches, ⟨"2n - 2", "numBranches", #[.hide]⟩),
   (`PhyloLean.OrientedTimeTree.tips, ⟨"\\mathrm{tips}", "tips", #[.arg]⟩),
   (`PhyloLean.transition, ⟨"P", "P", #[.hide, .arg, .sub, .sub]⟩),
   (`PhyloLean.OrientedTimeTree.leaf, ⟨"\\mathrm{leaf}", "leaf", #[.arg, .arg]⟩),

@@ -425,6 +425,52 @@ def main(map_path, ref_path):
         compare("discreteUniform {a: -3, b: 4}: probability of 5",
                 ev(dens("discreteUniform"), {"a": -3, "b": 4, "z": 5}, {}), 0.0)
 
+    # 1f. the combinators: integrate to 1 with the known mean, and agree with their bases
+    if "normalMixture" in entries:
+        from statistics import NormalDist
+        dens = lambda b: displays(entries[b])[b + "_density"]["py"]
+        F = {"Phi": lambda mu, sd, x: NormalDist(mu, sd).cdf(x),
+             "numBranches": lambda: 2 * 4 - 2}
+        # Mixture of normals
+        mu, sd, w = [-1.0, 0.5, 2.0], [0.6, 1.1, 0.8], [0.2, 0.5, 0.3]
+        V = {"μ": lambda i: mu[i], "σ": lambda i: sd[i], "w": lambda i: w[i], "k": 3}
+        f = lambda x: ev(dens("normalMixture"), {**V, "x": x}, F)
+        compare("normalMixture: total probability", quad_real(f), 1.0)
+        compare("normalMixture: mean", quad_real(lambda x: x * f(x)), sum(a * b for a, b in zip(w, mu)))
+        compare("normalMixture at 0.3 against NormalDist",
+                f(0.3), sum(c * NormalDist(m_, s_).pdf(0.3) for m_, s_, c in zip(mu, sd, w)))
+        # Truncated normal on [a, b]: mass 1 and the textbook mean
+        m_, s_, a_, b_ = 0.4, 1.2, -0.5, 2.0
+        f = lambda x: ev(dens("truncatedNormal"), {"μ": m_, "σ": s_, "a": a_, "b": b_, "x": x}, F)
+        N = NormalDist()
+        al, be = (a_ - m_) / s_, (b_ - m_) / s_
+        compare("truncatedNormal: total probability", quad_open(f, a_, b_), 1.0)
+        compare("truncatedNormal: mean", quad_open(lambda x: x * f(x), a_, b_),
+                m_ + s_ * (N.pdf(al) - N.pdf(be)) / (N.cdf(be) - N.cdf(al)))
+        # Offset log-normal: mass 1 above the offset, mean offset + exp(μ + σ²/2)
+        m_, s_, c_ = 0.3, 0.5, 2.0
+        f = lambda x: ev(dens("offsetLogNormal"), {"μ": m_, "σ": s_, "c": c_, "x": x}, F)
+        compare("offsetLogNormal: total probability", quad_pos(lambda t: f(c_ + t)), 1.0)
+        compare("offsetLogNormal: mean", quad_pos(lambda t: (c_ + t) * f(c_ + t)),
+                c_ + math.exp(m_ + s_ ** 2 / 2))
+        # IID of log-normals: the product of the LogNormal binding's own density
+        xs = [0.7, 1.9, 1.2]
+        lone = lambda x: ev(dens("logNormal"), {"μ": 0.1, "σ": 0.6, "x": x}, F)
+        compare("iidLogNormal: the product of the logNormal densities",
+                ev(dens("iidLogNormal"), {"μ": 0.1, "σ": 0.6, "n": 3, "x": lambda i: xs[i]}, F),
+                math.prod(lone(x) for x in xs))
+        # RelaxedClock: each rate c X, X from LogNormal(mean = m, logSd = σ), on 2n - 2 = 6 branches
+        rs = [0.8, 1.3, 2.1, 0.5, 1.0, 1.7]
+        m_, s_, c_ = 1.0, 0.4, 1.5
+        lmean = lambda x: ev(dens("logNormalMean"), {"m": m_, "σ": s_, "x": x}, F)
+        compare("relaxedClock: the product of c⁻¹ f(r / c) for f the LogNormal(mean = m) density",
+                ev(dens("relaxedClock"), {"m": m_, "σ": s_, "c": c_, "t": None,
+                                          "r": lambda i: rs[i]}, F),
+                math.prod(lmean(r / c_) / c_ for r in rs))
+        g = lambda r: ev(dens("relaxedClock").replace('F["numBranches"]()', "1"),
+                         {"m": m_, "σ": s_, "c": c_, "t": None, "r": lambda i: r}, F)
+        compare("relaxedClock, one branch: mean rate c m", quad_pos(lambda r: r * g(r)), c_ * m_)
+
     # 2. dated tips: the coalescent bindings against the per-coalescence form
     rng = random.Random(19)
     pop = {
