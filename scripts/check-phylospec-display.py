@@ -204,6 +204,50 @@ def ctmc_rates_case(c, ds, rho):
     return math.log(ev(ds["phyloCTMCRates_density"]["py"], V, F))
 
 
+def ctmc_branch_case(c, ds, name, rates, sig):
+    """`PhyloCTMC` with branch rates (and site rates `sig`, or None): the generated likelihood, the
+    rate of position `i` given to the `i`-th clade by size and then colexicographically, and an
+    independent pruning with each branch of length rate x duration."""
+    mu = float(re.search(r"mu=([0-9.eE+-]+)", c["arguments"]["qMatrix"]).group(1))
+    pi = [float(v) for v in re.search(r"pi=\[([^\]]*)\]", c["arguments"]["qMatrix"]).group(1).split(",")]
+    seqs = dict(re.findall(r"\((\w+), (\w+)\)", c["arguments"]["alignment"]))
+    _, _, o = newick_heights(c["newick"])
+    S = range(4)
+    m = len(next(iter(seqs.values())))
+    x = lambda k, i: "ACGT".index(seqs[i][k])
+    P = lambda t, a, b: math.exp(-mu * t) * (a == b) + (1 - math.exp(-mu * t)) * pi[b]
+    height = lambda o: o[2] if o[0] == "leaf" else o[1]
+    tips = lambda o: frozenset([o[1]]) if o[0] == "leaf" else tips(o[2]) | tips(o[3])
+    clades = lambda o: {tips(o)} | (set() if o[0] == "leaf" else clades(o[2]) | clades(o[3]))
+    order = sorted(clades(o), key=lambda C: (len(C), sorted(C, reverse=True)))
+    pos = {C: i for i, C in enumerate(order)}
+    r = lambda C: rates[pos[C]] if pos[C] < len(rates) else 1.0
+    s_ = (lambda k: sig[k]) if sig else (lambda k: 1.0)
+    F = {"P": P, "height": height, "tips": tips, "r": r}
+
+    def L(k, o, z):
+        if o[0] == "leaf":
+            return ev(ds[name + "_leaf"]["py"], {"x": x, "k": k, "i": o[1], "z": z}, F)
+        return ev(ds[name + "_node"]["py"], {"S": S, "k": k, "u": o[1], "l": o[2], "r": o[3],
+                                              "z": z, "σ": s_}, F)
+
+    F["L"] = L
+    V = {"π": lambda z: pi[z], "S": S, "m": m, "o": o, "σ": s_}
+    got = math.log(ev(ds[name + "_density"]["py"], V, F))
+
+    def ref(k, o):  # by hand
+        if o[0] == "leaf":
+            return [1.0 if z == x(k, o[1]) else 0.0 for z in S]
+        out = [1.0] * 4
+        for ch in (o[2], o[3]):
+            t = s_(k) * r(tips(ch)) * (o[1] - height(ch))
+            pc = ref(k, ch)
+            out = [out[z] * sum(P(t, z, w) * pc[w] for w in S) for z in S]
+        return out
+    want = sum(math.log(sum(pi[z] * ref(k, o)[z] for z in S)) for k in range(m))
+    return got, want, len(order) - 1
+
+
 def one_site(c, k, scale):
     """The reference case `c` restricted to its site `k`, with the rate `mu` multiplied by `scale`."""
     mu = float(re.search(r"mu=([0-9.eE+-]+)", c["arguments"]["qMatrix"]).group(1))
@@ -286,6 +330,23 @@ def main(map_path, ref_path):
             want = sum(ctmc_case(one_site(c, k, rho[k]), dp) for k in range(m_))
             compare(f"phyloCTMCRates {c['tree']} (rates {', '.join(f'{r:.2f}' for r in rho)})",
                     ctmc_rates_case(c, dr, rho), want)
+
+    # 1c. branch rates (and site rates): the generated formulas against pruning by hand
+    if "phyloCTMCBranch" in entries:
+        rb = random.Random(11)
+        for name in ("phyloCTMCBranch", "phyloCTMCSiteBranch"):
+            ds = displays(entries[name])
+            for c in json.load(open(ref_path, encoding="utf-8")):
+                if c["binding"].split(".")[-1] != "phyloCTMC":
+                    continue
+                n = c["arguments"]["alignment"].count("(")
+                rates = [rb.uniform(0.1, 3.0) for _ in range(2 * n - 2)]
+                m_ = len(re.search(r"\(\w+, (\w+)\)", c["arguments"]["alignment"]).group(1))
+                sig = [rb.uniform(0.1, 2.5) for _ in range(m_)] if name.endswith("SiteBranch") else None
+                got, want, nb = ctmc_branch_case(c, ds, name, rates, sig)
+                assert nb == 2 * n - 2, "the branches are not the first 2n - 2 positions"
+                compare(f"{name} {c['tree']} ({nb} branch rates{', site rates' if sig else ''})",
+                        got, want)
 
     # 2. dated tips: the coalescent bindings against the per-coalescence form
     rng = random.Random(19)
