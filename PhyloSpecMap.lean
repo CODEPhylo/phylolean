@@ -40,7 +40,7 @@ def unformalised : List (String × List String × String) := [
   ("phylospec.distributions.tree.BirthDeath", ["birthRate", "deathRate", "samplingProbability", "taxa"],
     "without rootAge: the origin-conditioned prior exists (birthDeathOrigin) but PhyloSpec has no origin argument"),
   ("phylospec.distributions.tree.BirthDeath", ["diversificationRate", "turnover", "samplingProbability", "taxa"],
-    "without rootAge, as above"),
+    "without rootAge: the origin-conditioned prior exists in the birth and death rates (birthDeathOrigin), which this parameterisation maps onto, but PhyloSpec has no origin argument"),
   ("phylospec.functions.coalescent.compoundPopulationFunction", ["functions", "changeTimes"],
     "law level only (Spec/PopulationFunctions.lean: coalescentCond f s 0 for any SizeFun f, compound sizes included): a PSDistribution needs one measurable parameter space, and a vector of population functions of arbitrary shapes has none"),
   ("phylospec.distributions.clock.StrictClock", [],
@@ -51,6 +51,8 @@ def unformalised : List (String × List String × String) := [
     "law level only (Substitution/DiscreteGamma.lean: gammaRates, isRateMixture_gammaRates): its atoms, the class means, depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
   ("phylospec.distributions.WeightedDirichlet", [],
     "not a density: the values satisfy ∑ weights_i x_i = mean · ∑ weights, a hyperplane that moves with weights and mean, so no fixed reference measure dominates every law; it is the image of Dirichlet(concentration) (Spec/Vector.lean) under x_i = mean · (∑ weights) p_i / weights_i"),
+  ("phylospec.distributions.continuous.PhyloBM", ["tree", "branchRates", "siteRates"],
+    "without rootValues: Brownian motion has no stationary law to draw the root from, and a flat prior on the root value gives an improper law (integrating it out is the REML likelihood, which is not a probability law on the traits); PhyloSpec does not say what the default is"),
   ("phylospec.distributions", [], "not bound: outside PhyloSpec's primitive distributions and combinators (#5, all bound in Spec/Continuous.lean, Spec/Discrete.lean, Spec/Combinators.lean and Spec/Vector.lean); a further distribution is bound where Mathlib proves its normalisation")]
 
 /-- Deliberate narrowings: points that PhyloSpec's types admit but a binding's Lean domain

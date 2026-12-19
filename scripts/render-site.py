@@ -102,7 +102,8 @@ def main(map_path, check_path, out, commit, ref_path=None):
         row = {"namespace": g["namespace"], "name": g["name"], "signature": r["signature"],
                "description": g.get("description", ""), "generatedType": g.get("generatedType", ""),
                "arguments": g.get("arguments", []), "constraints": g.get("constraints", []),
-               "nested": r["nested"], "status": r["status"], "reason": r.get("reason"), "lean": []}
+               "nested": r["nested"], "status": r["status"], "reason": r.get("reason"),
+               "unformalisedForms": r.get("unformalisedForms", []), "lean": []}
         for x in r["lean"]:
             e = entries.get(x["lean"], {})
             row["lean"].append({

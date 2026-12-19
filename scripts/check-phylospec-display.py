@@ -680,7 +680,8 @@ def main(map_path, ref_path):
             compare(f"phyloBM {c['tree']} ({len(taxa)} taxa, {m_} sites)", got, want)
 
     # 1j. PhyloOU: the generated density (V_o from the clade covariance K_o and the tip heights,
-    # each by its recursion) against Gaussian pruning with the OU transitions
+    # each by its recursion) against Gaussian pruning with the OU transitions; with a stationary
+    # root, against pruning with the root integrated out, and V* against exp(-α d_ij) / (2α)
     if "phyloOU" in entries:
         ds = displays(entries["phyloOU"])
         rb = random.Random(17)
@@ -761,6 +762,29 @@ def main(map_path, ref_path):
                 lk, mk, vk = prune(k, o)
                 want += lk - 0.5 * math.log(2 * math.pi * vk) - (mk - root[k]) ** 2 / (2 * vk)
             compare(f"phyloOU {c['tree']} ({len(taxa)} taxa, alpha {al:.2f})", got, want)
+
+            # without rootValues: the root drawn from N(θ, v / (2α)), integrated against the
+            # pruned message N(m; root, var) of the whole tree
+            if "phyloOUStationary" in entries:
+                dst = displays(entries["phyloOUStationary"])
+                Vs = lambda o_, i, j: ev(dst["phyloOUStationary_cov"]["py"],
+                                         {"α": al, "o": o_, "i": i, "j": j}, F)
+                F["Vst"] = Vs
+                F["Vstmat"] = lambda o_: {a: {b: Vs(o_, a, b) for b in taxa} for a in taxa}
+                got = math.log(ev(dst["phyloOUStationary_density"]["py"], V, F))
+                want = 0.0
+                for k in range(m_):
+                    lk, mk, vk = prune(k, o)
+                    s2 = vk + var[k] / (2 * al)
+                    want += lk - 0.5 * math.log(2 * math.pi * s2) - (mk - opt[k]) ** 2 / (2 * s2)
+                compare(f"phyloOUStationary {c['tree']} ({len(taxa)} taxa, alpha {al:.2f})", got, want)
+                if all(abs(tipH(o, i)) < 1e-12 for i in taxa):  # tips at the present
+                    a_, b_ = taxa[0], taxa[1]
+                    mrca = lambda o_: (o_[1] if o_[0] == "node" and not ({a_, b_} <= tips(o_[2]) or
+                                       {a_, b_} <= tips(o_[3])) else
+                                       mrca(o_[2] if {a_, b_} <= tips(o_[2]) else o_[3]))
+                    compare(f"phyloOUStationary {c['tree']}: V*(i, j) = exp(-α d_ij) / (2α)",
+                            Vs(o, a_, b_), math.exp(-al * 2 * mrca(o)) / (2 * al))
 
     # 1k. RandomComposition: the generated density sums to 1 over the positive vectors, and the count
     # agrees with stars and bars, binom(n - 1, k)

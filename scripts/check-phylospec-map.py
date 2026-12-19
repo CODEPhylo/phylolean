@@ -408,6 +408,9 @@ def main(map_path, lib_path, json_out=None):
         findings += ns
         mapped.setdefault(i, []).append((e, omitted, notes))
 
+    def names_of(g):
+        return {a["name"] for a in g["arguments"]}
+
     def covering(g):
         """The unformalised entries for the overload's component, the closest arguments first."""
         names = {a["name"] for a in g["arguments"]}
@@ -428,7 +431,7 @@ def main(map_path, lib_path, json_out=None):
                          in zip(e["arguments"], e["argumentTypes"]) if isinstance(t, dict)]
                 note = "".join(f"; {x}" for x in inner)
                 if omitted:
-                    note += f"; fixes optional {', '.join(omitted)} at their defaults"
+                    note += f"; leaves out optional {', '.join(omitted)}"
                 note += "".join(f"; {n}" for n in notes)
                 con = "; constraint across arguments" if e.get("constraint") else ""
                 who = e["lean"].split(".")[-1] if e["status"] else f"in {e['lean'].split('.')[-1]}"
@@ -437,6 +440,12 @@ def main(map_path, lib_path, json_out=None):
                 r["status"] = "mapped"
                 r["lean"].append({"lean": e["lean"], "status": status, "note": note.lstrip("; "),
                                   "omitted": omitted})
+            # forms of a mapped overload that are not formalised (an optional argument left out)
+            r["unformalisedForms"] = [u for u in covering(g) if u["arguments"]
+                                      and u["component"] == full(g)
+                                      and set(u["arguments"]) <= names_of(g)]
+            for u in r["unformalisedForms"]:
+                print(f"{'':70} unformalised form: {u['reason']}")
         elif covering(g):
             print(f"{sig:70} unformalised: {covering(g)[0]['reason']}")
             r["status"], r["reason"] = "unformalised", covering(g)[0]["reason"]

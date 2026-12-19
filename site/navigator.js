@@ -150,7 +150,7 @@
   function leanArgType(l, name) {
     const i = l.arguments.indexOf(name);
     if (i < 0) return l.data.includes(name) ? '<span class="opt">data (fixed, not random)</span>'
-      : (l.omitted.includes(name) ? '<span class="opt">fixed at its default</span>' : '<span class="opt">—</span>');
+      : (l.omitted.includes(name) ? '<span class="opt">left out (see the law)</span>' : '<span class="opt">—</span>');
     const t = l.argumentTypes[i];
     if (t && typeof t === 'object') {
       const inner = t.arguments.map((a, j) => {
@@ -188,6 +188,9 @@
     let html = `<p class="sig">${esc(r.name)}(${esc(r.arguments.map(a => a.name).join(', '))})</p>
       <p class="ns">${esc(r.namespace)} · generates <code>${esc(r.generatedType)}</code></p>
       <p>${status}</p><p class="desc">${inline(r.description)}</p>`;
+    for (const u of (r.status === 'mapped' ? r.unformalisedForms || [] : [])) {
+      html += `<div class="msg reason"><b>Not formalised:</b> ${inline(u.reason)}</div>`;
+    }
     if (r.status !== 'mapped') {
       html += r.reason ? `<div class="msg reason">${inline(r.reason)}</div>` : '';
       html += `<div class="label">Arguments</div>${argTable(r, null)}`;

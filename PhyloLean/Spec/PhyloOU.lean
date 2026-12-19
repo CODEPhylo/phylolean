@@ -27,6 +27,20 @@ each site is `MultivariateNormal`'s (`lintegral_mvnPDF`).
 | `ouWeight_pos` | the weight of a branch of positive length is positive |
 | `posDef_ouCovMat` | `V` is positive definite for a tree with all of at least two taxa as tips |
 | `phyloOU_law`, `phyloOU_density` | the law, and the density at an oriented tree |
+| `posDef_ouStatCovMat` | the covariance with a stationary root is positive definite |
+| `phyloOUStationary_law`, `phyloOUStationary_density` | the same without `rootValues`, the root drawn from the stationary law |
+
+**Without `rootValues`** (`phyloOUStationary`) the root value at the site `k` is drawn from the
+stationary law of the process, `N(θ_k, v_k / (2α))`. The traits are then normal of mean `θ_k` and
+covariance `v_k V*`, with
+
+    V* i j = e^{α h_i} e^{α h_j} (K i j + e^{-2α H} / (2α)),
+
+the root's variance carried to the tips `i` and `j` damped by `e^{-α (H - h_i)}` and
+`e^{-α (H - h_j)}`. For tips at the height `0` with their most recent common ancestor at the height
+`a` this is the familiar `e^{-α d_{ij}} / (2α)`, `d_{ij} = 2a` the path length between them. `V*` is
+positive definite since `K` is and the added all-ones term is positive semi-definite
+(`posDef_add_const`).
 -/
 
 open MeasureTheory Matrix Finset
@@ -235,7 +249,7 @@ rootValues = x₀)` the traits have the density `∏_k N(x_k; μ_k, v_k V)`.** -
     positive length is positive, `ouWeight_pos`), so is $V$ (`posDef_ouCovMat`), and the density at
     each site is that of `MultivariateNormal`, which integrates to $1$ (`lintegral_mvnPDF`), as does
     the product over the sites (`lintegral_pi_prod_fintype`). PhyloSpec leaves `rootValues`
-    optional; this binding needs it."]
+    optional; without it the root is drawn from the stationary law (`phyloOUStationary`)."]
 theorem phyloOU_law (a : OUParams ι m) :
     (phyloOU m).law a
       = volume.withDensity fun x => ∏ k, ENNReal.ofReal
@@ -347,5 +361,229 @@ theorem phyloOU_tipHeight_node (u : ℝ) (l r : OrientedTimeTree ι) (i : ι) :
       = if i ∈ l.tips then tipHeightOf l i else if i ∈ r.tips then tipHeightOf r i else 0 := by
   simp only [tipHeightOf, OrientedTimeTree.toGen, and_self]
   by_cases hl : i ∈ l.tips <;> by_cases hr : i ∈ r.tips <;> simp [hl, hr]
+
+
+/-! ### `PhyloOU(tree, siteVariances, selectionStrength, siteOptima)`: a stationary root -/
+
+/-- Adding a nonnegative constant to every entry of a positive definite matrix keeps it positive
+definite: the quadratic form gains `c (∑ x_i)^2 ≥ 0`. -/
+theorem posDef_add_const {K : Matrix ι ι ℝ} (hK : K.PosDef) {c : ℝ} (hc : 0 ≤ c) :
+    Matrix.PosDef (fun i j => K i j + c : Matrix ι ι ℝ) := by
+  refine Matrix.PosDef.of_dotProduct_mulVec_pos ?_ fun x hx => ?_
+  · refine Matrix.IsHermitian.ext fun i j => ?_
+    have := hK.isHermitian.apply i j
+    simp only [star_trivial] at this ⊢
+    rw [this]
+  have hpos := (posDef_iff_dotProduct_mulVec.1 hK).2 hx
+  have e : star x ⬝ᵥ (Matrix.mulVec (fun i j => K i j + c : Matrix ι ι ℝ) x)
+      = star x ⬝ᵥ (K *ᵥ x) + c * (∑ i, x i) ^ 2 := by
+    simp only [star_trivial, dotProduct, mulVec, sq, Finset.sum_mul, Finset.mul_sum]
+    rw [← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun j _ => by ring
+  rw [e]
+  have : 0 ≤ c * (∑ i, x i) ^ 2 := mul_nonneg hc (sq_nonneg _)
+  linarith
+
+/-- **The Ornstein-Uhlenbeck covariance with a stationary root** (for the variance rate `1`):
+`V* i j = e^{α h_i} e^{α h_j} (K i j + e^{-2α H} / (2α))`, `H` the height of the root. -/
+noncomputable def ouStatCovMat (t : FullTree ι) (α : ℝ) : Matrix ι ι ℝ :=
+  fun i j => Real.exp (α * toGen t.1 i i) * Real.exp (α * toGen t.1 j j) *
+    (ouBaseMat t α i j + Real.exp (-(2 * α * height t.1)) / (2 * α))
+
+/-- **The covariance with a stationary root is positive definite** for a tree with at least two
+tips, all of the taxa, and a positive selection strength. -/
+theorem posDef_ouStatCovMat (t : FullTree ι) {α : ℝ} (hα : 0 < α) :
+    (ouStatCovMat t α).PosDef :=
+  posDef_scale (posDef_add_const
+    (TimeTree.posDef_cladeCov Fact.out (fun C _ _ h => ouWeight_pos hα C h) t.1 t.2)
+    (by positivity)) fun _ => (Real.exp_pos _).ne'
+
+theorem measurable_ouStatCovMat_entry {Φ : Type*} [MeasurableSpace Φ] {t : Φ → FullTree ι}
+    (ht : Measurable t) {α : Φ → ℝ} (hα : Measurable α) (i j : ι) :
+    Measurable fun φ => ouStatCovMat (t φ) (α φ) i j := by
+  have hT : Measurable fun φ => (t φ).1 := measurable_subtype_coe.comp ht
+  have he : ∀ a, Measurable fun φ => Real.exp (α φ * toGen (t φ).1 a a) := fun a =>
+    Real.measurable_exp.comp (hα.mul ((measurable_toGen_apply a a).comp hT))
+  have hV := measurable_ouCovMat_entry ht hα i j
+  have hH : Measurable fun φ => Real.exp (-(2 * α φ * height (t φ).1)) / (2 * α φ) :=
+    (Real.measurable_exp.comp ((measurable_const.mul hα).mul (measurable_height.comp hT)).neg).div
+      (measurable_const.mul hα)
+  -- `V*` is `V` plus the root's term
+  have heq : (fun φ => ouStatCovMat (t φ) (α φ) i j) = fun φ => ouCovMat (t φ) (α φ) i j +
+      Real.exp (α φ * toGen (t φ).1 i i) * Real.exp (α φ * toGen (t φ).1 j j) *
+        (Real.exp (-(2 * α φ * height (t φ).1)) / (2 * α φ)) :=
+    funext fun φ => by simp only [ouStatCovMat, ouCovMat]; ring
+  rw [heq]
+  exact hV.add (((he i).mul (he j)).mul hH)
+
+/-- The parameters without `rootValues`: the tree, the site variances, the selection strength and
+the site optima. -/
+abbrev OUStatParams (ι : Type*) [Fintype ι] [LinearOrder ι] (m : ℕ) : Type _ :=
+  FullTree ι × (Fin m → PositiveReal) × PositiveReal × (Fin m → ℝ)
+
+/-- The covariance of the traits at the site `k` with a stationary root: `siteVariances[k]` times
+`V*`. -/
+noncomputable def ouStatSiteCov (a : OUStatParams ι m) (k : Fin m) :
+    {S : Matrix ι ι ℝ // S.PosDef} :=
+  ⟨(a.2.1 k : ℝ) • ouStatCovMat a.1 a.2.2.1, (posDef_ouStatCovMat a.1 a.2.2.1.2).smul (a.2.1 k).2⟩
+
+theorem measurable_ouStatSiteCov (k : Fin m) :
+    Measurable fun a : OUStatParams ι m => ouStatSiteCov a k := by
+  refine Measurable.subtype_mk ?_
+  refine measurable_pi_iff.2 fun i => measurable_pi_iff.2 fun j => ?_
+  have hv : Measurable fun a : OUStatParams ι m => (a.2.1 k : ℝ) :=
+    measurable_subtype_coe.comp ((measurable_pi_apply k).comp (measurable_fst.comp measurable_snd))
+  have hα : Measurable fun a : OUStatParams ι m => (a.2.2.1 : ℝ) :=
+    measurable_subtype_coe.comp (measurable_fst.comp (measurable_snd.comp measurable_snd))
+  have hC := measurable_ouStatCovMat_entry (t := fun a : OUStatParams ι m => a.1) measurable_fst hα i j
+  exact hv.mul hC
+
+/-- The density of the traits at the site `k` with a stationary root: mean `θ_k` at every tip. -/
+noncomputable def ouStatSiteDens (a : OUStatParams ι m) (k : Fin m) (y : ι → ℝ) : ℝ≥0∞ :=
+  ENNReal.ofReal (mvnPDFReal (fun _ => a.2.2.2 k) (ouStatSiteCov a k).1 y)
+
+theorem measurable_ouStatSiteDens (k : Fin m) :
+    Measurable fun p : OUStatParams ι m × (ι → ℝ) => ouStatSiteDens p.1 k p.2 := by
+  have hθ : Measurable fun a : OUStatParams ι m => fun _ : ι => a.2.2.2 k :=
+    measurable_pi_iff.2 fun _ => (measurable_pi_apply k).comp
+      (measurable_snd.comp (measurable_snd.comp measurable_snd))
+  have hg : Measurable fun p : OUStatParams ι m × (ι → ℝ) =>
+      (((fun _ : ι => p.1.2.2.2 k), ouStatSiteCov p.1 k), p.2) :=
+    ((hθ.comp measurable_fst).prodMk ((measurable_ouStatSiteCov k).comp measurable_fst)).prodMk
+      measurable_snd
+  have hc : Measurable fun q : ((ι → ℝ) × {S : Matrix ι ι ℝ // S.PosDef}) × (ι → ℝ) =>
+      mvnPDFReal q.1.1 q.1.2.1 q.2 := continuous_mvnPDFReal.measurable
+  have h3 := ENNReal.measurable_ofReal.comp (hc.comp hg)
+  exact h3
+
+theorem measurable_ouStatSiteDens_right (a : OUStatParams ι m) (k : Fin m) :
+    Measurable (ouStatSiteDens a k) := by
+  have h : Measurable fun y : ι → ℝ => (a, y) := measurable_const.prodMk measurable_id
+  have h2 := (measurable_ouStatSiteDens k).comp h
+  exact h2
+
+theorem lintegral_phyloOUStationary (a : OUStatParams ι m) :
+    ∫⁻ x : Fin m → ι → ℝ, ∏ k, ouStatSiteDens a k (x k) = 1 := by
+  rw [show (volume : Measure (Fin m → ι → ℝ)) = Measure.pi fun _ => volume from rfl,
+    lintegral_pi_prod_fintype volume (fun k => ouStatSiteDens a k)
+      (measurable_ouStatSiteDens_right a)]
+  exact Finset.prod_eq_one fun k _ => lintegral_mvnPDF _ (ouStatSiteCov a k).2
+
+theorem measurable_phyloOUStationaryDens :
+    Measurable (Function.uncurry fun (a : OUStatParams ι m) (x : Fin m → ι → ℝ) =>
+      ∏ k, ouStatSiteDens a k (x k)) := by
+  have hk : ∀ k : Fin m, Measurable fun p : OUStatParams ι m × (Fin m → ι → ℝ) =>
+      ouStatSiteDens p.1 k (p.2 k) := fun k => by
+    have h : Measurable fun p : OUStatParams ι m × (Fin m → ι → ℝ) => (p.1, p.2 k) :=
+      measurable_fst.prodMk ((measurable_pi_apply k).comp measurable_snd)
+    have h2 := (measurable_ouStatSiteDens k).comp h
+    exact h2
+  have h3 := Finset.measurable_prod (s := Finset.univ)
+    (f := fun k (p : OUStatParams ι m × (Fin m → ι → ℝ)) => ouStatSiteDens p.1 k (p.2 k))
+    fun k _ => hk k
+  exact h3
+
+/-- **PhyloSpec's `PhyloOU(tree, siteVariances, selectionStrength, siteOptima)`**, `rootValues`
+left out, on `m` sites: the root value at each site drawn from the stationary law
+`N(θ_k, v_k / (2α))`, so the traits of the tips are normal, of mean `θ_k` and covariance the site
+variance times `ouStatCovMat`, the sites independent. -/
+@[phylospec "phylospec.distributions.continuous.PhyloOU"
+  "tree,siteVariances,selectionStrength,siteOptima" ""]
+noncomputable def phyloOUStationary (m : ℕ) :
+    PSDistribution (OUStatParams ι m) (Fin m → ι → ℝ) where
+  ref := volume
+  dens a x := ∏ k, ouStatSiteDens a k (x k)
+  measurable_dens := measurable_phyloOUStationaryDens
+  dens_ne_top _ _ := ENNReal.prod_ne_top fun _ _ => ENNReal.ofReal_ne_top
+  isProb a := ⟨by
+    rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ]
+    exact lintegral_phyloOUStationary a⟩
+
+/-- **Under `PhyloOU(tree = t, siteVariances = v, selectionStrength = α, siteOptima = θ)` the traits
+have the density `∏_k N(x_k; θ_k 1, v_k V*)`.** -/
+@[phylospec_law phyloOUStationary
+  r"The Ornstein-Uhlenbeck process on the tree as for `PhyloOU` with `rootValues`, but the trait at
+    the root at the site $k$ is drawn from the stationary law of the process,
+    $N(\theta_k, v_k / (2 \alpha))$, independently of the rest. The traits of the $n$ tips at the
+    site $k$ are then normal, of mean $\theta_k$ at every tip and covariance $v_k V^\star$ with
+    $V^\star_{i j} = e^{\alpha h_i} e^{\alpha h_j} (K_{i j} + e^{-2 \alpha H} / (2 \alpha))$, $K$
+    and $h$ as for `PhyloOU` and $H$ the height of the root (`ouStatCovMat`); for tips at the
+    present this is $e^{-\alpha d_{i j}} / (2 \alpha)$, $d_{i j}$ the path length between $i$ and
+    $j$. Random: the traits, $m$ vectors of $n$ reals; given: the tree, $v$ and $\alpha$, which are
+    positive, and $\theta$. The tree has at least two tips."
+  r"Lebesgue measure on $\mathbb{R}^{m \times n}$."
+  r"None: $K$ is positive definite (`TimeTree.posDef_cladeCov`), adding the constant
+    $e^{-2 \alpha H} / (2 \alpha) > 0$ to every entry keeps it so (`posDef_add_const`), so is
+    $V^\star$ (`posDef_ouStatCovMat`), and the density at each site is that of
+    `MultivariateNormal`, which integrates to $1$ (`lintegral_mvnPDF`), as does the product over the
+    sites."]
+theorem phyloOUStationary_law (a : OUStatParams ι m) :
+    (phyloOUStationary m).law a
+      = volume.withDensity fun x => ∏ k, ENNReal.ofReal
+          (mvnPDFReal (fun _ => a.2.2.2 k) ((a.2.1 k : ℝ) • ouStatCovMat a.1 a.2.2.1) (x k)) :=
+  rfl
+
+/-- `V*_o(i, j)`: the Ornstein-Uhlenbeck covariance of the tips `i` and `j` in `o` with a
+stationary root. -/
+noncomputable def ouStatCovOf (α : ℝ) (o : OrientedTimeTree ι) (i j : ι) : ℝ :=
+  Real.exp (α * tipHeightOf o i) * Real.exp (α * tipHeightOf o j) *
+    (ouBaseOf α o i j + Real.exp (-(2 * α * o.height)) / (2 * α))
+
+/-- `V*_o`: the matrix of `ouStatCovOf α o`. -/
+noncomputable def ouStatMatOf (α : ℝ) (o : OrientedTimeTree ι) : Matrix ι ι ℝ :=
+  fun i j => ouStatCovOf α o i j
+
+/-- **The density of `PhyloOU(tree, siteVariances, selectionStrength, siteOptima)`** with a
+stationary root, the tree given by an oriented tree `o`. -/
+@[phylospec_display phyloOUStationary]
+theorem phyloOUStationary_density (o : OrientedTimeTree ι) (ho : o.WellFormed)
+    (htips : (TimeTree.mk o ho).tips = Finset.univ) (v : Fin m → PositiveReal) (α : PositiveReal)
+    (θ : Fin m → ℝ) (x : Fin m → ι → ℝ) :
+    (phyloOUStationary (ι := ι) m).dens (⟨TimeTree.mk o ho, htips⟩, v, α, θ) x
+      = ∏ k, ENNReal.ofReal (Real.exp (-(∑ i, ∑ j,
+            (x k i - θ k) * invEntry (ouStatMatOf α o) i j * (x k j - θ k)) / (2 * v k))
+          / Real.sqrt ((2 * Real.pi * v k) ^ Fintype.card ι * (ouStatMatOf α o).det)) := by
+  show ∏ k, ouStatSiteDens _ k (x k) = _
+  refine Finset.prod_congr rfl fun k _ => ?_
+  have hC : ouStatCovMat ⟨TimeTree.mk o ho, htips⟩ (α : ℝ) = ouStatMatOf α o := rfl
+  have hpd : (ouStatMatOf α o).PosDef := hC ▸ posDef_ouStatCovMat _ α.2
+  have hs : (0 : ℝ) < v k := (v k).2
+  show ENNReal.ofReal (mvnPDFReal (fun _ => θ k)
+    ((v k : ℝ) • ouStatCovMat ⟨TimeTree.mk o ho, htips⟩ (α : ℝ)) (x k)) = _
+  set M := ouStatMatOf α o
+  set c : ℝ := (v k : ℝ) with hcdef
+  set μ : ι → ℝ := fun _ => θ k with hμ
+  have hμi : ∀ i, μ i = θ k := fun _ => rfl
+  have hinv : (c • M)⁻¹ = c⁻¹ • M⁻¹ := by
+    have hu : IsUnit M.det := isUnit_iff_ne_zero.2 hpd.det_pos.ne'
+    refine Matrix.inv_eq_left_inv ?_
+    simp [Matrix.nonsing_inv_mul _ hu, smul_smul, hs.ne']
+  have hq : ∑ i, ∑ j, (x k - μ) i * (c⁻¹ • M⁻¹) i j * (x k - μ) j
+      = (∑ i, ∑ j, (x k i - μ i) * invEntry M i j * (x k j - μ j)) / c := by
+    rw [Finset.sum_div]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [Finset.sum_div]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    simp only [Matrix.smul_apply, smul_eq_mul, invEntry, Pi.sub_apply]
+    rw [div_eq_mul_inv]
+    ring
+  have he : -((∑ i, ∑ j, (x k i - μ i) * invEntry M i j * (x k j - μ j)) / c) / 2
+      = -(∑ i, ∑ j, (x k i - μ i) * invEntry M i j * (x k j - μ j)) / (2 * c) := by
+    rw [neg_div, neg_div, div_div, mul_comm c 2]
+  have hd : (2 * Real.pi) ^ Fintype.card ι * (c ^ Fintype.card ι * M.det)
+      = (2 * Real.pi * c) ^ Fintype.card ι * M.det := by
+    rw [mul_pow]; ring
+  rw [hC, mvnPDFReal, quadForm, Matrix.det_smul, hinv, hq, he, hd]
+
+/-- **The covariance of two tips with a stationary root**: their clade covariance plus the root's
+variance `e^{-2α H} / (2α)`, rescaled by `e^{α h_i} e^{α h_j}`. -/
+@[phylospec_display phyloOUStationary]
+theorem phyloOUStationary_cov (α : ℝ) (o : OrientedTimeTree ι) (i j : ι) :
+    ouStatCovOf α o i j
+      = Real.exp (α * tipHeightOf o i) * Real.exp (α * tipHeightOf o j) *
+          (ouBaseOf α o i j + Real.exp (-(2 * α * o.height)) / (2 * α)) :=
+  rfl
 
 end PhyloLean.Spec

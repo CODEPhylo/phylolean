@@ -500,6 +500,7 @@ what each symbol is.
 | `chainPrev m x i` | `μ_i`, the mean of the value `i` of an exponential Markov chain: `m` for the first, else `x_{i-1}` |
 | `tipHeightOf o i` | `height(o, i)`, the height of the tip `i` of `o` |
 | `ouBaseOf α o i j`, `ouCovOf α o i j`, `ouMatOf α o` | `K_o(i, j)` and `V_o(i, j)`, the clade and the Ornstein-Uhlenbeck covariances of the tips `i` and `j` in `o`, and the matrix `V_o` |
+| `ouStatCovOf α o i j`, `ouStatMatOf α o` | `V*_o(i, j)`, the Ornstein-Uhlenbeck covariance with a stationary root, and its matrix |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
 | `siteTransition q k t a b`, `siteFreq q k z` | `P_{k,a,b}(t)`, the entry of `exp(t Q_k)` with the rate matrix of the site `k`, and `π_{k,z}`, its stationary frequency of `z` |
 | `siteQSiteLik q x k o z`, `siteQFullSiteLik q σ v μ K x k o z` | `L_k(o, z)` with a rate matrix per site (and the rates) |
@@ -546,6 +547,8 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.ouBaseOf, ⟨"K", "K", #[.hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.ouCovOf, ⟨"V", "V", #[.hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.ouMatOf, ⟨"V", "Vmat", #[.hide, .sub]⟩),
+  (`PhyloLean.Spec.ouStatCovOf, ⟨"V^{\\star}", "Vst", #[.hide, .sub, .arg, .arg]⟩),
+  (`PhyloLean.Spec.ouStatMatOf, ⟨"V^{\\star}", "Vstmat", #[.hide, .sub]⟩),
   (`PhyloLean.Spec.normalCDF, ⟨"\\Phi", "Phi", #[.sub, .sub, .arg]⟩),
   (`PhyloLean.Spec.numBranches, ⟨"2n - 2", "numBranches", #[.hide]⟩),
   (`PhyloLean.Spec.numCompositions, ⟨"N", "Ncomp", #[.sub, .arg]⟩),
