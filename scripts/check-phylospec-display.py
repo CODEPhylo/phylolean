@@ -180,6 +180,39 @@ def ctmc_case(c, ds):
     return math.log(ev(ds["phyloCTMC_density"]["py"], V, F))
 
 
+def ctmc_rates_case(c, ds, rho):
+    """`PhyloCTMC(tree, qMatrix, siteRates)` at the site rates `rho`: the generated likelihood, with
+    its own pruning recursion, where `P(t)` is the matrix of `Q = mu (Pi - I)` and the rate enters
+    only through the generated formula."""
+    mu = float(re.search(r"mu=([0-9.eE+-]+)", c["arguments"]["qMatrix"]).group(1))
+    pi = [float(v) for v in re.search(r"pi=\[([^\]]*)\]", c["arguments"]["qMatrix"]).group(1).split(",")]
+    seqs = dict(re.findall(r"\((\w+), (\w+)\)", c["arguments"]["alignment"]))
+    _, _, o = newick_heights(c["newick"])
+    S = range(4)
+    x = lambda k, i: "ACGT".index(seqs[i][k])
+    F = {"P": lambda t, a, b: math.exp(-mu * t) * (a == b) + (1 - math.exp(-mu * t)) * pi[b],
+         "height": lambda o: o[2] if o[0] == "leaf" else o[1]}
+
+    def L(k, o, z):
+        if o[0] == "leaf":
+            return ev(ds["phyloCTMCRates_leaf"]["py"], {"x": x, "k": k, "i": o[1], "z": z}, F)
+        return ev(ds["phyloCTMCRates_node"]["py"],
+                  {"S": S, "k": k, "u": o[1], "l": o[2], "r": o[3], "z": z, "ρ": lambda k: rho[k]}, F)
+
+    F["L"] = L
+    V = {"π": lambda z: pi[z], "S": S, "m": len(rho), "o": o, "ρ": lambda k: rho[k]}
+    return math.log(ev(ds["phyloCTMCRates_density"]["py"], V, F))
+
+
+def one_site(c, k, scale):
+    """The reference case `c` restricted to its site `k`, with the rate `mu` multiplied by `scale`."""
+    mu = float(re.search(r"mu=([0-9.eE+-]+)", c["arguments"]["qMatrix"]).group(1))
+    q = re.sub(r"mu=[0-9.eE+-]+", f"mu={mu * scale!r}", c["arguments"]["qMatrix"])
+    aln = re.sub(r"\((\w+), (\w+)\)", lambda g: f"({g.group(1)}, {g.group(2)[k]})",
+                 c["arguments"]["alignment"])
+    return {**c, "arguments": {**c["arguments"], "qMatrix": q, "alignment": aln}}
+
+
 def symbol(ds, name, var, V, F):
     """The symbol defined by the display theorem `name`, evaluated from its generated formula."""
     return lambda val: ev(ds[name]["py"], {**V, var: val}, F)
@@ -236,6 +269,23 @@ def main(map_path, ref_path):
             V["y"] = lambda j: x[j]
         args = ", ".join(f"{k}={v}" for k, v in c["arguments"].items())
         compare(f"{b} {c['tree']} ({args})", math.log(ev(d["py"], V, F)), c["logDensity"])
+
+    # 1b. site rates: the generated PhyloCTMC(tree, qMatrix, siteRates) against the generated
+    # PhyloCTMC(tree, qMatrix), checked above, one site at a time with mu multiplied by the rate
+    if "phyloCTMCRates" in entries:
+        dr, dp = displays(entries["phyloCTMCRates"]), displays(entries["phyloCTMC"])
+        rr = random.Random(7)
+        for c in json.load(open(ref_path, encoding="utf-8")):
+            if c["binding"].split(".")[-1] != "phyloCTMC":
+                continue
+            cols = list(zip(*re.findall(r"\(\w+, (\w+)\)", c["arguments"]["alignment"])))
+            m_ = len(cols)
+            # the rate 0 only at constant sites: elsewhere the likelihood is 0
+            rho = [0.0 if len(set(cols[k])) == 1 and rr.random() < 0.5 else rr.uniform(0.05, 3.0)
+                   for k in range(m_)]
+            want = sum(ctmc_case(one_site(c, k, rho[k]), dp) for k in range(m_))
+            compare(f"phyloCTMCRates {c['tree']} (rates {', '.join(f'{r:.2f}' for r in rho)})",
+                    ctmc_rates_case(c, dr, rho), want)
 
     # 2. dated tips: the coalescent bindings against the per-coalescence form
     rng = random.Random(19)

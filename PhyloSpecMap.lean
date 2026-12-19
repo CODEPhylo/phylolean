@@ -42,12 +42,14 @@ def unformalised : List (String × List String × String) := [
     "without rootAge, as above"),
   ("phylospec.functions.coalescent.compoundPopulationFunction", ["functions", "changeTimes"],
     "law level only (Spec/PopulationFunctions.lean: coalescentCond f s 0 for any SizeFun f, compound sizes included): a PSDistribution needs one measurable parameter space, and a vector of population functions of arbitrary shapes has none"),
-  ("phylospec.distributions.sequence.PhyloCTMC", ["siteRates", "branchRates", "rate"],
-    "site and branch rates are not formalised"),
-  ("phylospec.distributions.sequence.PhyloCTMC", ["siteQMatrices"], "per-site Q-matrices are not formalised"),
+  ("phylospec.distributions.sequence.PhyloCTMC", ["branchRates", "rate"],
+    "branch rates and the overall rate are not formalised; site rates are (phyloCTMCRates)"),
+  ("phylospec.distributions.sequence.PhyloCTMC", ["siteQMatrices", "siteRates", "branchRates", "rate"],
+    "per-site Q-matrices are not formalised"),
   ("phylospec.distributions.continuous", [], "continuous trait models are not formalised"),
   ("phylospec.distributions.clock", [], "clock models are not formalised"),
-  ("phylospec.distributions.siterates", [], "site-rate models are not formalised"),
+  ("phylospec.distributions.siterates", [],
+    "law level only (Substitution/SiteRateLaw.lean: discreteGammaInvLaw, and integrating it out of PhyloCTMC gives the +G+I mixture likelihood, lintegral_ratesLik_discreteGammaInv): its atoms depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
   ("phylospec.distributions", [], "the standard distributions (Normal, Gamma, ...) are Mathlib's; their bindings are not written yet")]
 
 /-- Tagged definitions whose display theorem is not proved yet, with the reason: the site shows

@@ -121,6 +121,7 @@ import PhyloLean.Spec.Distribution
 import PhyloLean.Spec.Latex
 import PhyloLean.Spec.LatexTest
 import PhyloLean.Spec.Model
+import PhyloLean.Spec.PhyloCTMCRates
 import PhyloLean.Spec.PopulationFunctions
 import PhyloLean.Substitution.Clock
 import PhyloLean.Substitution.DiscreteGamma
@@ -135,6 +136,7 @@ import PhyloLean.Substitution.PosteriorChain
 import PhyloLean.Substitution.RateMatrix
 import PhyloLean.Substitution.Reroot
 import PhyloLean.Substitution.Root
+import PhyloLean.Substitution.SiteRateLaw
 import PhyloLean.Substitution.SiteRates
 import PhyloLean.Substitution.Stationary
 import PhyloLean.Substitution.TreeChain

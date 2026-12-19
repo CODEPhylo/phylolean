@@ -475,6 +475,7 @@ what each symbol is.
 | `skyEpoch x u` | `c(u)`, the number of coalescences by `u` |
 | `skyGroup g j` | `h(j)`, the group of the coalescence `j` |
 | `siteLik Q x k o z` | `L_k(o, z)`, the partial likelihood at the site `k` of the tips of `o` given the state `z` at its root |
+| `rateSiteLik Q ρ x k o z` | `L_k(o, z)`, the same with the site `k` at the rate `ρ_k` |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
 | `OrientedTimeTree.leaf i a`, `.node u l r`, `.height o` | `leaf(i, a)`, `node(u, l, r)`, `height(o)` |
 | `bdsC1 λ μ ψ`, `bdsC2 λ μ ψ ρ` | `c_1`, `c_2`, the constants of the birth-death-sampling functions |
@@ -502,6 +503,7 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.skyEpoch, ⟨"c", "c", #[.hide, .arg]⟩),
   (`PhyloLean.Spec.skyGroup, ⟨"h", "h", #[.hide, .arg]⟩),
   (`PhyloLean.Spec.siteLik, ⟨"L", "L", #[.hide, .hide, .sub, .arg, .arg]⟩),
+  (`PhyloLean.Spec.rateSiteLik, ⟨"L", "L", #[.hide, .hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.transition, ⟨"P", "P", #[.hide, .arg, .sub, .sub]⟩),
   (`PhyloLean.OrientedTimeTree.leaf, ⟨"\\mathrm{leaf}", "leaf", #[.arg, .arg]⟩),
   (`PhyloLean.OrientedTimeTree.node, ⟨"\\mathrm{node}", "node", #[.arg, .arg, .arg]⟩),
