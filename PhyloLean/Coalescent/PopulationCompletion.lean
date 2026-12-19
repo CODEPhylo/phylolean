@@ -17,11 +17,13 @@ size `N₀ e^{-g u}` with `g < 0`, `I∞ = 1 / (|g| N₀)` and `Z = 1 - exp(-1 /
 |---|---|
 | `coalRate k j` | `C(k + 1 - j, 2)`, the rate of the coalescence of rank `j` among `k` from `k + 1` lineages |
 | `coalWaits k` | independent exponential waiting times with the rates `coalRate k j` |
+| `coalWaitsOf θ k` | the same with constant size `θ`: the rates `coalRate k j / θ` |
 | `incrHeights k τ e` | the partial sums `τ + e 0, τ + e 0 + e 1, ...` |
 
 | Theorem | Statement |
 |---|---|
-| `lintegral_contDens` | `(∏_j C_j) ∫ contDens 1 k τ x · g x dx = E[g(incrHeights k τ e)]` under `coalWaits k` |
+| `lintegral_contDensOf`, `lintegral_contDens` | `(∏_j C_j) ∫ contDens θ k τ x · g x dx = E[g(incrHeights k τ e)]` under `coalWaitsOf θ k` (`θ = 1`: `coalWaits k`) |
+| `card_rankedTrees_eq_prod_coalRate` | the number of ranked trees is `∏_j C(n - j, 2)` |
 | `treePrior_rankHeights_contemporaneous` | **with contemporaneous tips the heights in order of rank of the standard coalescent are `incrHeights` of `coalWaits`** |
 | `popNorm_eq_coalWaits` | **contemporaneous tips at the present: `Z = P(∑_j E_j < I∞)`** |
 | `intensityLim_eq_of_tendsto`, `intensityLim_exponential_of_neg` | `I∞` as a limit; `I∞ = 1 / (|g| N₀)` for `N₀ e^{-g u}`, `g < 0` |
@@ -69,6 +71,20 @@ noncomputable def coalWaits (k : ℕ) : Measure (Fin k → ℝ) :=
 instance (k : ℕ) : IsProbabilityMeasure (coalWaits k) := by
   unfold coalWaits; infer_instance
 
+/-- The law of the waiting times of the coalescent with `k + 1` contemporaneous lineages and
+constant size `θ`: independent exponential variables with the rates `C(k + 1 - j, 2) / θ`. -/
+noncomputable def coalWaitsOf (θ : ℝ) (k : ℕ) : Measure (Fin k → ℝ) :=
+  Measure.pi fun j => expMeasure (coalRate k j / θ)
+
+theorem isProbabilityMeasure_coalWaitsOf {θ : ℝ} (hθ : 0 < θ) (k : ℕ) :
+    IsProbabilityMeasure (coalWaitsOf θ k) := by
+  have : ∀ j, IsProbabilityMeasure (expMeasure (coalRate k j / θ)) := fun j =>
+    isProbabilityMeasure_expMeasure (div_pos (coalRate_pos k j) hθ)
+  unfold coalWaitsOf; infer_instance
+
+theorem coalWaitsOf_one (k : ℕ) : coalWaitsOf 1 k = coalWaits k := by
+  simp [coalWaitsOf, coalWaits]
+
 /-- The heights reached from `τ` by the increments `e`: `τ + e 0`, `τ + e 0 + e 1`, ... -/
 def incrHeights : (k : ℕ) → ℝ → (Fin k → ℝ) → Fin k → ℝ
   | 0, _, _ => Fin.elim0
@@ -112,8 +128,8 @@ theorem measurable_pi_fin_cons (k : ℕ) :
   · simp only [Fin.cons_succ]
     exact (measurable_pi_apply j).comp measurable_snd
 
-theorem measurable_contDens_param : ∀ k : ℕ,
-    Measurable fun p : ℝ × (Fin k → ℝ) => contDens 1 k p.1 p.2
+theorem measurable_contDens_param (θ : ℝ) : ∀ k : ℕ,
+    Measurable fun p : ℝ × (Fin k → ℝ) => contDens θ k p.1 p.2
   | 0 => measurable_const
   | k + 1 => by
     have ht : Measurable fun p : ℝ × (Fin (k + 1) → ℝ) => ((p.2 0, fun i : Fin k => p.2 i.succ) :
@@ -123,7 +139,7 @@ theorem measurable_contDens_param : ∀ k : ℕ,
     simp only [contDens]
     refine Measurable.mul (Measurable.ite (measurableSet_lt measurable_fst
       ((measurable_pi_apply 0).comp measurable_snd)) ?_ measurable_const)
-      ((measurable_contDens_param k).comp ht)
+      ((measurable_contDens_param θ k).comp ht)
     exact ENNReal.measurable_ofReal.comp (by fun_prop)
 
 /-- Integrating over the heights, the first apart from the others. -/
@@ -137,34 +153,42 @@ theorem lintegral_pi_fin_cons {j : ℕ} {F : ℝ × (Fin j → ℝ) → ℝ≥0�
   rfl
 
 /-- **The density of the heights with contemporaneous lineages is that of partial sums of
-independent exponential waiting times**: `contDens 1 k τ`, times the product of the rates
-`C(k + 1 - j, 2)`, integrates `g` as the law of `τ + e 0, τ + e 0 + e 1, ...` under `coalWaits k`. -/
-theorem lintegral_contDens : ∀ (k : ℕ) (τ : ℝ) {g : (Fin k → ℝ) → ℝ≥0∞}, Measurable g →
-    (∏ j, ENNReal.ofReal (coalRate k j)) * ∫⁻ x, contDens 1 k τ x * g x
-      = ∫⁻ e, g (incrHeights k τ e) ∂coalWaits k
+independent exponential waiting times**: `contDens θ k τ`, times the product of the numbers of
+pairs `C(k + 1 - j, 2)`, integrates `g` as the law of `τ + e 0, τ + e 0 + e 1, ...` under
+`coalWaitsOf θ k`. -/
+theorem lintegral_contDensOf {θ : ℝ} (hθ : 0 < θ) : ∀ (k : ℕ) (τ : ℝ)
+    {g : (Fin k → ℝ) → ℝ≥0∞}, Measurable g →
+    (∏ j, ENNReal.ofReal (coalRate k j)) * ∫⁻ x, contDens θ k τ x * g x
+      = ∫⁻ e, g (incrHeights k τ e) ∂coalWaitsOf θ k
   | 0, τ, g, hg => by
     have hc : ∀ x : Fin 0 → ℝ, g x = g Fin.elim0 := fun x => congrArg g (Subsingleton.elim _ _)
+    have := isProbabilityMeasure_coalWaitsOf hθ 0
     simp only [Finset.univ_eq_empty, Finset.prod_empty, one_mul, contDens, hc]
     rw [lintegral_const, lintegral_const, volume_pi, Measure.pi_of_empty]
     simp only [measure_univ]
   | k + 1, τ, g, hg => by
     have hC0 : 0 < coalRate (k + 1) 0 := coalRate_pos _ _
+    have hθC : 0 < coalRate (k + 1) 0 / θ := div_pos hC0 hθ
+    have := isProbabilityMeasure_coalWaitsOf hθ k
+    have := isProbabilityMeasure_coalWaitsOf hθ (k + 1)
+    have : IsProbabilityMeasure (expMeasure (coalRate (k + 1) 0 / θ)) :=
+      isProbabilityMeasure_expMeasure hθC
     have hcons := measurable_pi_fin_cons k
     -- the right side: the first waiting time apart from the others
     obtain ⟨K, hK⟩ : ∃ K : ℝ → ℝ≥0∞,
-        K = fun σ => ∫⁻ e', g (Fin.cons σ (incrHeights k σ e')) ∂coalWaits k := ⟨_, rfl⟩
+        K = fun σ => ∫⁻ e', g (Fin.cons σ (incrHeights k σ e')) ∂coalWaitsOf θ k := ⟨_, rfl⟩
     have hKm : Measurable K := by
       have : Measurable fun p : ℝ × (Fin k → ℝ) => g (Fin.cons p.1 (incrHeights k p.1 p.2)) :=
         hg.comp (hcons.comp (measurable_fst.prodMk (measurable_incrHeights k)))
       rw [hK]
       exact this.lintegral_prod_right'
-    have hR : ∫⁻ e, g (incrHeights (k + 1) τ e) ∂coalWaits (k + 1)
-        = ∫⁻ σ, exponentialPDF (coalRate (k + 1) 0) (σ - τ) * K σ := by
+    have hR : ∫⁻ e, g (incrHeights (k + 1) τ e) ∂coalWaitsOf θ (k + 1)
+        = ∫⁻ σ, exponentialPDF (coalRate (k + 1) 0 / θ) (σ - τ) * K σ := by
       have mp := measurePreserving_piFinSuccAbove
-        (fun j : Fin (k + 1) => expMeasure (coalRate (k + 1) j)) 0
+        (fun j : Fin (k + 1) => expMeasure (coalRate (k + 1) j / θ)) 0
       have e1 : (Measure.pi fun j : Fin k => expMeasure (coalRate (k + 1)
-          ((0 : Fin (k + 1)).succAbove j))) = coalWaits k := by
-        unfold coalWaits
+          ((0 : Fin (k + 1)).succAbove j) / θ)) = coalWaitsOf θ k := by
+        unfold coalWaitsOf
         refine congrArg Measure.pi (funext fun j => ?_)
         rw [Fin.succAbove_zero, coalRate_succ_succ]
       rw [e1] at mp
@@ -179,23 +203,23 @@ theorem lintegral_contDens : ∀ (k : ℕ) (τ : ℝ) {g : (Fin k → ℝ) → �
           = H (MeasurableEquiv.piFinSuccAbove (fun _ : Fin (k + 1) => ℝ) 0 e) := fun e => by
         rw [hHdef]; rfl
       simp_rw [hrw]
-      unfold coalWaits
+      unfold coalWaitsOf
       rw [mp.lintegral_comp hH, lintegral_prod _ hH.aemeasurable]
-      have hin : ∀ y, ∫⁻ e', H (y, e') ∂coalWaits k = K (τ + y) := fun y => by
+      have hin : ∀ y, ∫⁻ e', H (y, e') ∂coalWaitsOf θ k = K (τ + y) := fun y => by
         rw [hHdef, hK]
       simp_rw [hin]
-      have hpdf : Measurable (exponentialPDF (coalRate (k + 1) 0)) := by
+      have hpdf : Measurable (exponentialPDF (coalRate (k + 1) 0 / θ)) := by
         exact ENNReal.measurable_ofReal.comp (measurable_exponentialPDFReal _)
-      show ∫⁻ y, K (τ + y) ∂(volume.withDensity (exponentialPDF (coalRate (k + 1) 0))) = _
+      show ∫⁻ y, K (τ + y) ∂(volume.withDensity (exponentialPDF (coalRate (k + 1) 0 / θ))) = _
       rw [lintegral_withDensity_eq_lintegral_mul _ hpdf (g := fun y => K (τ + y))
         (hKm.comp (measurable_const_add τ))]
       rw [← lintegral_add_right_eq_self
-        (fun σ => exponentialPDF (coalRate (k + 1) 0) (σ - τ) * K σ) τ]
+        (fun σ => exponentialPDF (coalRate (k + 1) 0 / θ) (σ - τ) * K σ) τ]
       refine lintegral_congr fun y => ?_
       simp only [Pi.mul_apply, add_sub_cancel_right, add_comm τ y]
     -- the left side: the first height apart from the others
     obtain ⟨D, hDdef⟩ : ∃ D : ℝ → ℝ≥0∞, D = fun σ => if τ < σ then
-        ENNReal.ofReal (1⁻¹ * Real.exp (-((((k + 1 + 1).choose 2 : ℕ) : ℝ) * (σ - τ)) / 1))
+        ENNReal.ofReal (θ⁻¹ * Real.exp (-((((k + 1 + 1).choose 2 : ℕ) : ℝ) * (σ - τ)) / θ))
       else 0 := ⟨_, rfl⟩
     have hDm : Measurable D := by
       rw [hDdef]
@@ -203,13 +227,13 @@ theorem lintegral_contDens : ∀ (k : ℕ) (τ : ℝ) {g : (Fin k → ℝ) → �
         (ENNReal.measurable_ofReal.comp (by fun_prop)) measurable_const
     have hDt : ∀ σ, D σ ≠ ∞ := fun σ => by rw [hDdef]; dsimp only; split_ifs <;> simp
     obtain ⟨F, hFdef⟩ : ∃ F : ℝ × (Fin k → ℝ) → ℝ≥0∞,
-        F = fun p => D p.1 * (contDens 1 k p.1 p.2 * g (Fin.cons p.1 p.2)) := ⟨_, rfl⟩
+        F = fun p => D p.1 * (contDens θ k p.1 p.2 * g (Fin.cons p.1 p.2)) := ⟨_, rfl⟩
     have hF : Measurable F := by
       rw [hFdef]
-      exact (hDm.comp measurable_fst).mul ((measurable_contDens_param k).mul (hg.comp hcons))
-    have hL : ∫⁻ x, contDens 1 (k + 1) τ x * g x
-        = ∫⁻ σ, D σ * ∫⁻ x', contDens 1 k σ x' * g (Fin.cons σ x') := by
-      have hrw : ∀ x : Fin (k + 1) → ℝ, contDens 1 (k + 1) τ x * g x
+      exact (hDm.comp measurable_fst).mul ((measurable_contDens_param θ k).mul (hg.comp hcons))
+    have hL : ∫⁻ x, contDens θ (k + 1) τ x * g x
+        = ∫⁻ σ, D σ * ∫⁻ x', contDens θ k σ x' * g (Fin.cons σ x') := by
+      have hrw : ∀ x : Fin (k + 1) → ℝ, contDens θ (k + 1) τ x * g x
           = F (x 0, fun i => x i.succ) := by
         intro x
         rw [hFdef, hDdef]
@@ -230,7 +254,7 @@ theorem lintegral_contDens : ∀ (k : ℕ) (τ : ℝ) {g : (Fin k → ℝ) → �
     refine lintegral_congr_ae ?_
     filter_upwards [compl_mem_ae_iff.mpr (measure_singleton τ)] with σ hσ
     have hστ : σ ≠ τ := hσ
-    rw [mul_left_comm _ (D σ), lintegral_contDens k σ (g := fun x' => g (Fin.cons σ x'))
+    rw [mul_left_comm _ (D σ), lintegral_contDensOf hθ k σ (g := fun x' => g (Fin.cons σ x'))
       (hg.comp (hcons.comp (measurable_const.prodMk measurable_id))), hK, ← mul_assoc]
     congr 1
     rcases lt_or_gt_of_ne hστ with h | h
@@ -242,7 +266,16 @@ theorem lintegral_contDens : ∀ (k : ℕ) (τ : ℝ) {g : (Fin k → ℝ) → �
       rw [exponentialPDF_of_nonneg (by linarith), ← ENNReal.ofReal_mul hC0.le,
         coalRate_succ_zero]
       congr 1
-      simp
+      rw [show -((((k + 1 + 1).choose 2 : ℕ) : ℝ) / θ * (σ - τ))
+          = -((((k + 1 + 1).choose 2 : ℕ) : ℝ) * (σ - τ)) / θ by ring]
+      ring
+
+/-- `lintegral_contDensOf` at `θ = 1`. -/
+theorem lintegral_contDens (k : ℕ) (τ : ℝ) {g : (Fin k → ℝ) → ℝ≥0∞} (hg : Measurable g) :
+    (∏ j, ENNReal.ofReal (coalRate k j)) * ∫⁻ x, contDens 1 k τ x * g x
+      = ∫⁻ e, g (incrHeights k τ e) ∂coalWaits k := by
+  rw [← coalWaitsOf_one]
+  exact lintegral_contDensOf one_pos k τ hg
 
 theorem measurable_incrHeights_apply (k : ℕ) (τ : ℝ) : Measurable (incrHeights k τ) :=
   (measurable_incrHeights k).comp (measurable_const.prodMk measurable_id)
@@ -265,11 +298,11 @@ theorem ae_coalWaits_nonneg (k : ℕ) : ∀ᵐ e ∂coalWaits k, ∀ j, 0 ≤ e 
 
 /-- The density `contDens 1 k τ`, times the product of the rates, gives a set `B` of heights the
 probability that the partial sums of the waiting times are in `B`. -/
-theorem prod_coalRate_mul_setLIntegral_contDens (k : ℕ) (τ : ℝ) {B : Set (Fin k → ℝ)}
-    (hB : MeasurableSet B) :
-    (∏ j, ENNReal.ofReal (coalRate k j)) * ∫⁻ x in B, contDens 1 k τ x
-      = coalWaits k (incrHeights k τ ⁻¹' B) := by
-  have h := lintegral_contDens k τ (measurable_one.indicator hB)
+theorem prod_coalRate_mul_setLIntegral_contDensOf {θ : ℝ} (hθ : 0 < θ) (k : ℕ) (τ : ℝ)
+    {B : Set (Fin k → ℝ)} (hB : MeasurableSet B) :
+    (∏ j, ENNReal.ofReal (coalRate k j)) * ∫⁻ x in B, contDens θ k τ x
+      = coalWaitsOf θ k (incrHeights k τ ⁻¹' B) := by
+  have h := lintegral_contDensOf hθ k τ (measurable_one.indicator hB)
   rw [← lintegral_indicator_one ((measurable_incrHeights_apply k τ) hB)]
   convert h using 2
   · rw [← lintegral_indicator hB]
@@ -277,6 +310,13 @@ theorem prod_coalRate_mul_setLIntegral_contDens (k : ℕ) (τ : ℝ) {B : Set (F
     by_cases hx : x ∈ B <;> simp [hx]
   · funext e
     by_cases he : incrHeights k τ e ∈ B <;> simp [he]
+
+theorem prod_coalRate_mul_setLIntegral_contDens (k : ℕ) (τ : ℝ) {B : Set (Fin k → ℝ)}
+    (hB : MeasurableSet B) :
+    (∏ j, ENNReal.ofReal (coalRate k j)) * ∫⁻ x in B, contDens 1 k τ x
+      = coalWaits k (incrHeights k τ ⁻¹' B) := by
+  rw [← coalWaitsOf_one]
+  exact prod_coalRate_mul_setLIntegral_contDensOf one_pos k τ hB
 
 /-! ### Contemporaneous tips -/
 
@@ -323,6 +363,27 @@ theorem treePrior_rankHeights_mem_contemporaneous [Nonempty ι] (s : ι → ℝ)
       s t₀ s₀ hs r.1 r.2 hB
   rw [Finset.sum_congr rfl fun r _ => hr r, Finset.sum_const, nsmul_eq_mul, Finset.card_univ]
 
+/-- **The number of ranked trees is the product of the numbers of pairs**: `∏_j C(n - j, 2)`, read
+off the standard coalescent with every tip at `0`, whose heights have total mass `1`. -/
+theorem card_rankedTrees_eq_prod_coalRate [Nonempty ι] :
+    (Fintype.card (RankedTrees ι) : ℝ≥0∞)
+      = ∏ j, ENNReal.ofReal (coalRate (Fintype.card ι - 1) j) := by
+  have h1 := treePrior_rankHeights_mem_contemporaneous (fun _ : ι => (0 : ℝ)) 0 0 (fun _ => rfl)
+    MeasurableSet.univ
+  have h2 := prod_coalRate_mul_setLIntegral_contDens (Fintype.card ι - 1) (max 0 0)
+    MeasurableSet.univ
+  rw [show {t : TimeTree ι | rankHeights t.toGen (Fintype.card ι - 1) ∈ (Set.univ : Set _)}
+    = Set.univ from eq_univ_of_forall fun _ => mem_univ _, measure_univ] at h1
+  rw [preimage_univ, measure_univ] at h2
+  set I := ∫⁻ x in (Set.univ : Set (Fin (Fintype.card ι - 1) → ℝ)),
+    contDens 1 (Fintype.card ι - 1) (max 0 0) x
+  have hI0 : I ≠ 0 := fun h => by rw [h, mul_zero] at h1; exact one_ne_zero h1
+  have hP0 : (∏ j, ENNReal.ofReal (coalRate (Fintype.card ι - 1) j)) ≠ 0 :=
+    Finset.prod_ne_zero_iff.2 fun j _ => (ENNReal.ofReal_pos.2 (coalRate_pos _ j)).ne'
+  have hItop : I ≠ ∞ := fun h => by
+    rw [h, ENNReal.mul_top hP0] at h2; exact ENNReal.top_ne_one h2
+  exact (ENNReal.mul_left_inj hI0 hItop).1 (h1.symm.trans h2.symm)
+
 /-- **The heights of the standard coalescent with contemporaneous tips are partial sums of
 independent exponential waiting times.** With every tip sampled at `s₀`, the heights in order of
 rank are `τ + e 0, τ + e 0 + e 1, ...`, `τ = max t₀ s₀`, with `e` independent exponential
@@ -332,23 +393,7 @@ theorem treePrior_rankHeights_contemporaneous [Nonempty ι] (s : ι → ℝ) (t�
     treePrior stdRate s t₀ {t | rankHeights t.toGen (Fintype.card ι - 1) ∈ A}
       = coalWaits (Fintype.card ι - 1)
           (incrHeights (Fintype.card ι - 1) (max t₀ s₀) ⁻¹' A) := by
-  have h1 := treePrior_rankHeights_mem_contemporaneous s t₀ s₀ hs MeasurableSet.univ
-  have h2 := prod_coalRate_mul_setLIntegral_contDens (Fintype.card ι - 1) (max t₀ s₀)
-    MeasurableSet.univ
-  rw [show {t : TimeTree ι | rankHeights t.toGen (Fintype.card ι - 1) ∈ (Set.univ : Set _)}
-    = Set.univ from eq_univ_of_forall fun _ => mem_univ _, measure_univ] at h1
-  rw [preimage_univ, measure_univ] at h2
-  set I := ∫⁻ x in (Set.univ : Set (Fin (Fintype.card ι - 1) → ℝ)),
-    contDens 1 (Fintype.card ι - 1) (max t₀ s₀) x
-  have hI0 : I ≠ 0 := fun h => by rw [h, mul_zero] at h1; exact one_ne_zero h1
-  have hP0 : (∏ j, ENNReal.ofReal (coalRate (Fintype.card ι - 1) j)) ≠ 0 :=
-    Finset.prod_ne_zero_iff.2 fun j _ => (ENNReal.ofReal_pos.2 (coalRate_pos _ j)).ne'
-  have hItop : I ≠ ∞ := fun h => by
-    rw [h, ENNReal.mul_top hP0] at h2; exact ENNReal.top_ne_one h2
-  have hN : (Fintype.card (RankedTrees ι) : ℝ≥0∞)
-      = ∏ j, ENNReal.ofReal (coalRate (Fintype.card ι - 1) j) :=
-    (ENNReal.mul_left_inj hI0 hItop).1 (h1.symm.trans h2.symm)
-  rw [treePrior_rankHeights_mem_contemporaneous s t₀ s₀ hs hA, hN,
+  rw [treePrior_rankHeights_mem_contemporaneous s t₀ s₀ hs hA, card_rankedTrees_eq_prod_coalRate,
     prod_coalRate_mul_setLIntegral_contDens _ _ hA]
 
 /-! ### The probability of completion with contemporaneous tips -/
