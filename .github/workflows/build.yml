@@ -51,6 +51,11 @@ jobs:
       - name: FossilizedBirthDeath, the normaliser and the generated formulas
         run: python3 scripts/fbd_count_check.py phylolean-map.json
 
+      # The closed form of the pure-death transition probabilities (deathCoef), by the Lean
+      # recursion in exact arithmetic, against Tavaré's formula and conservation of probability
+      - name: Coalescent transition probabilities against Tavaré's closed form
+        run: python3 scripts/check-death-formula.py
+
       # PhyloSpec's library changes on its own schedule: report drift without failing the build
       - name: PhyloSpec mapping against PhyloSpec main
         continue-on-error: true

@@ -30,9 +30,18 @@ with the first coalescence; then the vector is carried forward by exchanging the
 **Cost.** With `n` tips there are at most `n` sampling times, and the vector has at most `n + 1`
 entries; each step multiplies it by the `(n + 1) × (n + 1)` lower-triangular matrix of the
 `P(k → j)` over the interval, so `O(n³)` arithmetic operations given those entries. The `P(k → j)`
-are the transition probabilities of a pure-death chain with distinct rates `C(k, 2)` (`k ≥ 2`), a
-hypoexponential law with a closed form as a sum of exponentials; this file defines them by the
-first coalescence and does not prove that closed form.
+are the transition probabilities of a pure-death chain with distinct rates `C(k, 2)` (`k ≥ 2`).
+
+**Their closed form** (`deathTrans_eq_deathFormula`): for `1 ≤ j ≤ k` and `t ≤ u`,
+`P(k → j over (t, u)) = Σ_{i ≤ k} a_{k,i} e^{-C(i,2)(u - t)}`, the coefficients by the recursion
+`a_{j,i} = [i = j]`, `a_{k,i} = C(k,2) / (C(k,2) - C(i,2)) · a_{k-1,i}` for `i < k` and
+`a_{k,k} = -Σ_{i<k} a_{k,i}` (`deathCoef`): `O(k)` operations per coefficient from the previous
+row. The proof is one integral, of the first coalescence against the closed form one lineage down
+(`integral_deathFormula`); the rates are distinct because `C(i,2) < C(k,2)` for `i < k`, `k ≥ 2`.
+With all the tips at the present, `Z = P(n → 1 over (0, I∞))` (`lineageRec_zero_eq_deathFormula`).
+`scripts/check-death-formula.py` checks, in exact arithmetic, that these coefficients are those of
+Tavaré's (1984) formula, `(2i-1)(-1)^{i-j} j_{(i-1)} k_{[i]} / (j! (i-j)! k_{(i)})`, which is not
+proved here.
 
 | Object | Meaning |
 |---|---|
@@ -40,6 +49,7 @@ first coalescence and does not prove that closed form.
 | `finalProb c t k` | the probability of completing by `c` from `k` lineages at `t`, with no tip to come |
 | `advance t u m v` | the vector `v` at `t`, carried to `u`, with `m` new tips at `u` |
 | `forwardZ c t v M` | **the forward computation of the probability of completion** |
+| `deathCoef j k i`, `deathFormula j k Δ` | the coefficients of the closed form, and the closed form `Σᵢ a_{k,i} e^{-C(i,2) Δ}` |
 
 | Theorem | Statement |
 |---|---|
@@ -50,6 +60,10 @@ first coalescence and does not prove that closed form.
 | `lineageRec_eq_tsum_deathTrans` | **the Markov decomposition at the next sampling time** |
 | `forwardZ_eq` | **`forwardZ c t v M = Σ_k v k · lineageRec c t k M`** |
 | `popNorm_eq_forwardZ` | **`Z = forwardZ I∞ 0 δ_{k₀} M₀`** |
+| `deathTrans_eq_zero_of_lt` | fewer than `j` lineages never reach `j` |
+| `integral_deathFormula` | one step of the closed form: the first coalescence integrated against the closed form one lineage down |
+| `deathTrans_eq_deathFormula` | **the transition probabilities in closed form, a nonnegative sum of exponentials** |
+| `lineageRec_zero_eq_deathFormula` | no tip to come: completing by `c` in closed form; all tips at the present: `Z = P(n → 1 over (0, I∞))` |
 -/
 
 open MeasureTheory Finset Set Filter
@@ -307,6 +321,173 @@ theorem forwardZ_eq (c : ℝ≥0∞) : ∀ (m : ℕ) (t : ℝ) (v : ℕ → ℝ�
       rw [lineageRec_eq_tsum_deathTrans c hM hc k t hnt, ← ENNReal.tsum_mul_left]
       exact tsum_congr fun j => mul_assoc _ _ _
     · exact tsum_congr fun k => by rw [lineageRec_past c hM hc k hM']
+
+/-! ### The closed form of the transition probabilities -/
+
+/-- The coefficients of the transition probabilities from `k` lineages to `j ≥ 1` as a sum of
+exponentials, `P(k → j over Δ) = Σᵢ a_{k,i} e^{-C(i,2) Δ}`: `a_{j,i} = [i = j]`, and for `k > j`,
+with `r = C(k, 2)`, `a_{k,i} = r / (r - C(i,2)) · a_{k-1,i}` for `i < k` and
+`a_{k,k} = -Σ_{i<k} a_{k,i}` (so that `P(k → j over 0) = 0`). -/
+noncomputable def deathCoef (j : ℕ) : ℕ → ℕ → ℝ
+  | 0, i => if j = 0 ∧ i = 0 then 1 else 0
+  | k + 1, i =>
+    if k + 1 < j then 0
+    else if k + 1 = j then (if i = j then 1 else 0)
+    else if i < k + 1 then
+      ((k + 1).choose 2 : ℝ) / (((k + 1).choose 2 : ℝ) - (i.choose 2 : ℝ)) * deathCoef j k i
+    else if i = k + 1 then
+      -∑ l ∈ Finset.range (k + 1),
+        ((k + 1).choose 2 : ℝ) / (((k + 1).choose 2 : ℝ) - (l.choose 2 : ℝ)) * deathCoef j k l
+    else 0
+
+/-- **The closed form of the transition probabilities**, a sum of exponentials:
+`Σ_{i ≤ k} a_{k,i} e^{-C(i,2) Δ}`. -/
+noncomputable def deathFormula (j k : ℕ) (Δ : ℝ) : ℝ :=
+  ∑ i ∈ Finset.range (k + 1), deathCoef j k i * Real.exp (-(i.choose 2 : ℝ) * Δ)
+
+theorem deathCoef_self {j : ℕ} (hj : 1 ≤ j) (i : ℕ) : deathCoef j j i = if i = j then 1 else 0 := by
+  obtain ⟨j, rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
+  rw [deathCoef, if_neg (lt_irrefl _), if_pos rfl]
+
+theorem deathCoef_succ {j k : ℕ} (hjk : j ≤ k) (i : ℕ) :
+    deathCoef j (k + 1) i =
+      if i < k + 1 then
+        ((k + 1).choose 2 : ℝ) / (((k + 1).choose 2 : ℝ) - (i.choose 2 : ℝ)) * deathCoef j k i
+      else if i = k + 1 then
+        -∑ l ∈ Finset.range (k + 1),
+          ((k + 1).choose 2 : ℝ) / (((k + 1).choose 2 : ℝ) - (l.choose 2 : ℝ)) * deathCoef j k l
+      else 0 := by
+  rw [deathCoef, if_neg (by omega), if_neg (by omega)]
+
+theorem deathFormula_self {j : ℕ} (hj : 1 ≤ j) (Δ : ℝ) :
+    deathFormula j j Δ = Real.exp (-(j.choose 2 : ℝ) * Δ) := by
+  unfold deathFormula
+  rw [Finset.sum_eq_single j (fun i _ hi => by rw [deathCoef_self hj, if_neg hi, zero_mul])
+    (fun h => absurd (Finset.mem_range.2 (Nat.lt_succ_self j)) h), deathCoef_self hj, if_pos rfl,
+    one_mul]
+
+theorem deathFormula_succ {j k : ℕ} (hjk : j ≤ k) (Δ : ℝ) :
+    deathFormula j (k + 1) Δ =
+      ∑ i ∈ Finset.range (k + 1),
+        ((k + 1).choose 2 : ℝ) / (((k + 1).choose 2 : ℝ) - (i.choose 2 : ℝ)) * deathCoef j k i
+          * (Real.exp (-(i.choose 2 : ℝ) * Δ) - Real.exp (-((k + 1).choose 2 : ℝ) * Δ)) := by
+  unfold deathFormula
+  rw [Finset.sum_range_succ, deathCoef_succ hjk, if_neg (lt_irrefl _), if_pos rfl,
+    Finset.sum_congr rfl fun i hi => by
+      rw [deathCoef_succ hjk, if_pos (Finset.mem_range.1 hi)]]
+  simp only [mul_sub, Finset.sum_sub_distrib, Finset.sum_mul, neg_mul]
+  ring
+
+/-- Fewer lineages than `j` never reach `j`. -/
+theorem deathTrans_eq_zero_of_lt : ∀ (k j : ℕ) (t u : ℝ), k < j → deathTrans k j t u = 0
+  | 0, j, t, u, h => by rw [deathTrans_zero, if_neg (by omega)]
+  | k + 1, j, t, u, h => by
+    rw [deathTrans_succ, if_neg (by omega), zero_add]
+    rw [setLIntegral_congr_fun measurableSet_Ioo (g := fun _ => 0) fun σ _ => by
+      rw [deathTrans_eq_zero_of_lt k j σ u (by omega), mul_zero]]
+    simp
+
+theorem choose_two_lt {i k : ℕ} (hi : i < k) (hk : 2 ≤ k) :
+    (i.choose 2 : ℝ) < (k.choose 2 : ℝ) := by
+  rw [Nat.cast_choose_two, Nat.cast_choose_two]
+  have hi' : (i : ℝ) + 1 ≤ k := by exact_mod_cast hi
+  have hk' : (2 : ℝ) ≤ k := by exact_mod_cast hk
+  have h0 : (0 : ℝ) ≤ i := Nat.cast_nonneg _
+  nlinarith
+
+/-- **One step of the closed form**: the first coalescence among `k + 1 > j` lineages at
+`σ ∈ (t, u)`, then the closed form from `k`, integrates to the closed form from `k + 1`. -/
+theorem integral_deathFormula {j k : ℕ} (hj : 1 ≤ j) (hjk : j ≤ k) (t u : ℝ) :
+    ∫ σ in t..u, ((k + 1).choose 2 : ℝ) * Real.exp (-((k + 1).choose 2 : ℝ) * (σ - t))
+        * deathFormula j k (u - σ)
+      = deathFormula j (k + 1) (u - t) := by
+  set r : ℝ := ((k + 1).choose 2 : ℝ)
+  have hr : ∀ i ∈ Finset.range (k + 1), r - (i.choose 2 : ℝ) ≠ 0 := fun i hi =>
+    (sub_pos.2 (choose_two_lt (Finset.mem_range.1 hi) (by omega))).ne'
+  set c : ℕ → ℝ := fun i => r / (r - (i.choose 2 : ℝ)) * deathCoef j k i
+  set E : ℕ → ℝ → ℝ := fun i σ => -r * (σ - t) + -(i.choose 2 : ℝ) * (u - σ)
+  have hint : ∀ σ, r * Real.exp (-r * (σ - t)) * deathFormula j k (u - σ)
+      = ∑ i ∈ Finset.range (k + 1), c i * (r - (i.choose 2 : ℝ)) * Real.exp (E i σ) := by
+    intro σ
+    unfold deathFormula
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun i hi => ?_
+    simp only [c, E, Real.exp_add]
+    field_simp [hr i hi]
+  have hderiv : ∀ σ ∈ uIcc t u, HasDerivAt
+      (fun σ => -∑ i ∈ Finset.range (k + 1), c i * Real.exp (E i σ))
+      (∑ i ∈ Finset.range (k + 1), c i * (r - (i.choose 2 : ℝ)) * Real.exp (E i σ)) σ := by
+    intro σ _
+    have h := (HasDerivAt.fun_sum (u := Finset.range (k + 1)) fun i _ =>
+      (((((hasDerivAt_id σ).sub_const t).const_mul (-r)).add
+        (((hasDerivAt_id σ).const_sub u).const_mul (-(i.choose 2 : ℝ)))).exp.const_mul (c i))).neg
+    refine h.congr_deriv ?_
+    rw [← Finset.sum_neg_distrib]
+    refine Finset.sum_congr rfl fun i _ => ?_
+    simp only [E, id, Pi.add_apply]
+    ring
+  have hcont : Continuous fun σ =>
+      ∑ i ∈ Finset.range (k + 1), c i * (r - (i.choose 2 : ℝ)) * Real.exp (E i σ) := by
+    simp only [E]; fun_prop
+  simp_rw [hint]
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv (hcont.intervalIntegrable t u),
+    deathFormula_succ hjk]
+  simp only [E, c, r, sub_self, mul_zero, add_zero, zero_add]
+  rw [neg_sub_neg, ← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  ring_nf
+
+/-- **The transition probabilities in closed form**: for `1 ≤ j ≤ k` and `t ≤ u`,
+`P(k → j over (t, u)) = Σ_{i ≤ k} a_{k,i} e^{-C(i,2)(u - t)}` (`deathFormula`), a nonnegative sum of
+exponentials. -/
+theorem deathTrans_eq_deathFormula {j : ℕ} (hj : 1 ≤ j) :
+    ∀ k, j ≤ k → (∀ Δ, 0 ≤ Δ → 0 ≤ deathFormula j k Δ) ∧
+      ∀ t u, t ≤ u → deathTrans k j t u = ENNReal.ofReal (deathFormula j k (u - t)) := by
+  intro k hk
+  induction k, hk using Nat.le_induction with
+  | base =>
+    refine ⟨fun Δ _ => by rw [deathFormula_self hj]; exact (Real.exp_pos _).le, fun t u _ => ?_⟩
+    obtain ⟨j', rfl⟩ : ∃ j', j = j' + 1 := ⟨j - 1, by omega⟩
+    rw [deathTrans_succ, if_pos rfl, deathFormula_self hj]
+    rw [setLIntegral_congr_fun measurableSet_Ioo (g := fun _ => 0) fun σ _ => by
+      rw [deathTrans_eq_zero_of_lt j' (j' + 1) σ u (by omega), mul_zero]]
+    simp
+  | succ k hjk ih =>
+    obtain ⟨hpos, heq⟩ := ih
+    set r : ℝ := ((k + 1).choose 2 : ℝ)
+    have hr : 0 ≤ r := Nat.cast_nonneg _
+    have hcont : ∀ t u : ℝ, Continuous fun σ =>
+        r * Real.exp (-r * (σ - t)) * deathFormula j k (u - σ) := fun t u => by
+      unfold deathFormula; fun_prop
+    have hnn : ∀ t u σ, σ ≤ u → 0 ≤ r * Real.exp (-r * (σ - t)) * deathFormula j k (u - σ) :=
+      fun t u σ hσ => mul_nonneg (mul_nonneg hr (Real.exp_pos _).le) (hpos _ (by linarith))
+    have hval : ∀ t u, t ≤ u →
+        deathTrans (k + 1) j t u = ENNReal.ofReal (deathFormula j (k + 1) (u - t)) := by
+      intro t u htu
+      rw [deathTrans_succ, if_neg (by omega), zero_add,
+        setLIntegral_congr_fun measurableSet_Ioo (g := fun σ =>
+          ENNReal.ofReal (r * Real.exp (-r * (σ - t)) * deathFormula j k (u - σ))) fun σ hσ => by
+            rw [heq σ u hσ.2.le, coalDensity, ← ENNReal.ofReal_mul
+              (mul_nonneg hr (Real.exp_pos _).le)],
+        ← ofReal_integral_eq_lintegral_ofReal
+          ((hcont t u).integrableOn_Icc.mono_set Ioo_subset_Icc_self)
+          ((ae_restrict_iff' measurableSet_Ioo).2 (Filter.Eventually.of_forall
+            fun σ hσ => hnn t u σ hσ.2.le)),
+        ← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le htu,
+        integral_deathFormula hj hjk]
+    refine ⟨fun Δ hΔ => ?_, hval⟩
+    have h := integral_deathFormula hj hjk 0 Δ
+    rw [sub_zero] at h
+    rw [← h]
+    exact intervalIntegral.integral_nonneg hΔ fun σ hσ => hnn 0 Δ σ hσ.2
+
+/-- **Completing by a finite horizon with no tip to come, in closed form**: from `k ≥ 1` lineages
+at `t ≥ 0`, `lineageRec c t k 0 = P(k → 1 over (t, c))`, a sum of exponentials. With all `n` tips
+at the present this is `Z = deathFormula 1 n I∞` (Tavaré 1984). -/
+theorem lineageRec_zero_eq_deathFormula {c : ℝ≥0∞} (hc : c ≠ ∞) {k : ℕ} (hk : 1 ≤ k) {t : ℝ}
+    (ht : 0 ≤ t) (htc : t ≤ c.toReal) :
+    lineageRec c t k 0 = ENNReal.ofReal (deathFormula 1 k (c.toReal - t)) := by
+  rw [lineageRec_zero_eq_deathTrans hc k t ht hk, ((deathTrans_eq_deathFormula le_rfl k hk).2 t _ htc)]
 
 section Popn
 
