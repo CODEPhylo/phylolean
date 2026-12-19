@@ -512,6 +512,7 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.skyGroup, ⟨"h", "h", #[.hide, .arg]⟩),
   (`PhyloLean.Spec.siteLik, ⟨"L", "L", #[.hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.rateSiteLik, ⟨"L", "L", #[.hide, .hide, .hide, .sub, .arg, .arg]⟩),
+  (`PhyloLean.Spec.uniformSiteLik, ⟨"L", "L", #[.hide, .hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.branchSiteLik, ⟨"L", "L", #[.hide, .hide, .hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.siteBranchSiteLik,
     ⟨"L", "L", #[.hide, .hide, .hide, .hide, .hide, .sub, .arg, .arg]⟩),

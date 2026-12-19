@@ -204,6 +204,30 @@ def ctmc_rates_case(c, ds, rho):
     return math.log(ev(ds["phyloCTMCRates_density"]["py"], V, F))
 
 
+def ctmc_rate_case(c, ds, rate):
+    """`PhyloCTMC(tree, qMatrix, rate)`: the generated likelihood with its own pruning recursion, the
+    rate entering only through the generated formula."""
+    mu = float(re.search(r"mu=([0-9.eE+-]+)", c["arguments"]["qMatrix"]).group(1))
+    pi = [float(v) for v in re.search(r"pi=\[([^\]]*)\]", c["arguments"]["qMatrix"]).group(1).split(",")]
+    seqs = dict(re.findall(r"\((\w+), (\w+)\)", c["arguments"]["alignment"]))
+    _, _, o = newick_heights(c["newick"])
+    S = range(4)
+    x = lambda k, i: "ACGT".index(seqs[i][k])
+    F = {"P": lambda t, a, b: math.exp(-mu * t) * (a == b) + (1 - math.exp(-mu * t)) * pi[b],
+         "height": lambda o: o[2] if o[0] == "leaf" else o[1]}
+
+    def L(k, o, z):
+        if o[0] == "leaf":
+            return ev(ds["phyloCTMCRate_leaf"]["py"], {"x": x, "k": k, "i": o[1], "z": z}, F)
+        return ev(ds["phyloCTMCRate_node"]["py"],
+                  {"S": S, "k": k, "u": o[1], "l": o[2], "r": o[3], "z": z, "μ": rate}, F)
+
+    F["L"] = L
+    m_ = len(next(iter(seqs.values())))
+    V = {"π": lambda z: pi[z], "S": S, "m": m_, "o": o, "μ": rate}
+    return math.log(ev(ds["phyloCTMCRate_density"]["py"], V, F))
+
+
 def ctmc_branch_case(c, ds, name, rates, sig):
     """`PhyloCTMC` with branch rates (and site rates `sig`, or None): the generated likelihood, the
     rate of position `i` given to the `i`-th clade by size and then colexicographically, and an
@@ -356,6 +380,18 @@ def main(map_path, ref_path):
             want = sum(ctmc_case(one_site(c, k, rho[k]), dp) for k in range(m_))
             compare(f"phyloCTMCRates {c['tree']} (rates {', '.join(f'{r:.2f}' for r in rho)})",
                     ctmc_rates_case(c, dr, rho), want)
+
+    # 1b'. the overall rate: the generated PhyloCTMC(tree, qMatrix, rate) against the generated
+    # PhyloCTMC(tree, qMatrix), one site at a time with mu multiplied by the rate
+    if "phyloCTMCRate" in entries:
+        dq, dp = displays(entries["phyloCTMCRate"]), displays(entries["phyloCTMC"])
+        for c in json.load(open(ref_path, encoding="utf-8")):
+            if c["binding"].split(".")[-1] != "phyloCTMC":
+                continue
+            m_ = len(re.findall(r"\(\w+, (\w+)\)", c["arguments"]["alignment"])[0])
+            for rate in (0.4, 1.0, 2.5):
+                want = sum(ctmc_case(one_site(c, k, rate), dp) for k in range(m_))
+                compare(f"phyloCTMCRate {c['tree']} (rate {rate})", ctmc_rate_case(c, dq, rate), want)
 
     # 1c. branch rates (and site rates): the generated formulas against pruning by hand
     if "phyloCTMCBranch" in entries:

@@ -42,8 +42,6 @@ def unformalised : List (String × List String × String) := [
     "without rootAge, as above"),
   ("phylospec.functions.coalescent.compoundPopulationFunction", ["functions", "changeTimes"],
     "law level only (Spec/PopulationFunctions.lean: coalescentCond f s 0 for any SizeFun f, compound sizes included): a PSDistribution needs one measurable parameter space, and a vector of population functions of arbitrary shapes has none"),
-  ("phylospec.distributions.sequence.PhyloCTMC", ["rate"],
-    "the overall rate is not formalised; site and branch rates are (phyloCTMCRates, phyloCTMCBranch, phyloCTMCSiteBranch)"),
   ("phylospec.distributions.sequence.PhyloCTMC", ["siteQMatrices", "siteRates", "branchRates", "rate"],
     "per-site Q-matrices are not formalised"),
   ("phylospec.distributions.continuous", [], "continuous trait models are not formalised"),
