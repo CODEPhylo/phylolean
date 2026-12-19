@@ -60,6 +60,7 @@ import PhyloLean.Coalescent.PopulationCompletion
 import PhyloLean.Coalescent.PopulationDensity
 import PhyloLean.Coalescent.PopulationFunction
 import PhyloLean.Coalescent.PopulationRecursion
+import PhyloLean.Coalescent.PopulationForward
 import PhyloLean.Coalescent.PopulationTimeChange
 import PhyloLean.Coalescent.Prior
 import PhyloLean.Coalescent.RankHeights

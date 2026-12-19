@@ -26,7 +26,8 @@ times, `P(t + E_k + ... + E_2 < c)` (`lineageRec_zero_eq_coalWaits`). The cost: 
 `n` sampling events, and between two of them the recursion is the pure-death chain of the number
 of lineages, so an engine propagates the vector of `P(k lineages)` between consecutive sampling
 times (one matrix exponential of the bidiagonal generator, or its closed form) and adds `m'`
-lineages at each.
+lineages at each; that forward computation is `forwardZ`, proved equal in
+`PopulationForward.lean` (`popNorm_eq_forwardZ`).
 
 **The proof** is first-step analysis on the construction of the coalescent from exponential
 clocks. A state `(𝒜, T, t₀)` is read as its number of present lineages (`presentCount`) and the
