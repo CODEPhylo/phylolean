@@ -52,7 +52,7 @@ with every height mapped by the inverse of `I` (`coalescentCond_eq_map`).
 | `treePrior_inter_heightsLe` | the trees in `A` with coalescences by `T`, under `Λ`, are the standard trees with coalescences by `Λ T` mapped into `A` |
 | `treePrior_truncate_inter_heightsLe` | the same for `f.truncate T`, with the tips at `I(s i)` and any inverse `ψ` of `I` |
 | `popNorm_eq` | **`popNorm f s 0 = treePrior stdRate (I ∘ s) 0 (heightsBelow I∞)`: `Z = P(T_MRCA < I∞)`** |
-| `popNorm_eq_one_of_intensityLim` | `I∞ = ∞ → Z = 1` |
+| `popNorm_eq_one_of_intensityLim` | `I∞ = ∞ → Z = 1` (the converse, for at least two tips: `popNorm_eq_one_iff`, `PopulationRecursion.lean`) |
 | `coalescentCond_apply_eq` | **`coalescentCond f s 0 A = P₁{t ∈ heightsBelow I∞, ψ(t) ∈ A} / P₁(heightsBelow I∞)`** |
 | `coalescentCond_eq_map` | **`coalescentCond f s 0 = Z⁻¹ • (P₁.restrict (heightsBelow I∞)).map (treeMapHeights I⁻¹)`** |
 -/

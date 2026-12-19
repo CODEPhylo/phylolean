@@ -42,6 +42,14 @@ the number of tips to come). The event is read on the matrix of coalescence heig
 entry off the diagonal is below `c`" (`offDiagBelow`), which is "every height in order of rank is
 below `c`" on time-trees (`treePrior_heightsBelow`).
 
+**The converse of `popNorm_eq_one_of_intensityLim`.** By induction on the recursion, it is at most
+`1`, and before a finite horizon it is less than `1`: once no tip is to come, the probability that
+the next coalescence is before `c` is at most `1 - e^{-C(k,2)(c - t)} < 1`; with tips to come,
+either the next sampling time is past `c` and the same bound holds, or the process reaches it
+with positive probability `e^{-C(k,2)(t' - t)}` and restarts from a state completing with
+probability `< 1`. So with at least two tips `Z = 1` exactly when `I∞ = ∞` (`popNorm_eq_one_iff`):
+the conditioning on completion matters exactly for the sizes whose intensity stays bounded.
+
 | Object | Meaning |
 |---|---|
 | `nextTime M` | the next sampling time: the smallest element of `M` |
@@ -58,11 +66,17 @@ below `c`" on time-trees (`treePrior_heightsBelow`).
 | `lineageRec_eq_one` | at most one lineage present or to come: `1` |
 | `lineageRec_eq_zero` | from a time past the horizon, with two lineages present or to come: `0` |
 | `lineageRec_zero_eq_coalWaits` | **no tip to come: `Z(t, k, ∅) = P(t + E_k + ... + E_2 < c)`** |
+| `setLIntegral_coalDensity_Ioo` | the first coalescence falls in `(t, u)` with probability `1 - e^{-C(k,2)(u - t)}` |
+| `lineageRec_le_one` | the recursion is at most `1` |
+| `lineageRec_lt_one` | **before a finite horizon `c < ∞`, with two lineages present or to come: `< 1`** |
 | `lintegral_step_stdRate` | the first coalescence of the standard coalescent, pair by pair, with its density |
 | `run_apply_of_mem` | the run keeps the heights recorded within a block |
 | `compStatement` | **first-step analysis: from any valid state, `P(heights below c) = [BlocksBelow] · lineageRec`** |
 | `prior_offDiagBelow`, `treePrior_stdRate_heightsBelow` | **the standard coalescent with tips at any ages `τ` completes before `c` with probability `lineageRec c 0 k₀ M₀`** |
 | `popNorm_eq_lineageRec` | **`Z = popNorm f s 0 = lineageRec I∞ 0 k₀ M₀` with the tips at `I(sᵢ)`** |
+| `popNorm_lt_one` | with at least two tips and `I∞ < ∞`: `Z < 1` |
+| `popNorm_eq_one_iff` | **with at least two tips: `Z = 1 ↔ I∞ = ∞`** |
+| `popNorm_eq_one_of_card_le_one` | with one tip: `Z = 1` |
 -/
 
 open MeasureTheory ProbabilityTheory Finset Set Filter Topology
@@ -329,6 +343,160 @@ theorem lineageRec_zero_eq_coalWaits (c : ℝ≥0∞) : ∀ (j : ℕ) (t : ℝ),
     split_ifs with h
     · rfl
     · exact (lineageRec_eq_zero c _ σ _ _ rfl (not_lt.1 h) (by simp) (by simp)).symm
+
+/-! ### At most one, and less than one before a finite horizon -/
+
+/-- The first coalescence among `k` lineages falls in `(t, u)` with probability
+`1 - e^{-C(k,2)(u - t)}`. -/
+theorem setLIntegral_coalDensity_Ioo (k : ℕ) {t u : ℝ} (h : t ≤ u) :
+    ∫⁻ σ in Ioo t u, coalDensity k t σ
+      = ENNReal.ofReal (1 - Real.exp (-(k.choose 2 : ℝ) * (u - t))) := by
+  set C : ℝ := (k.choose 2 : ℝ)
+  have hC : 0 ≤ C := Nat.cast_nonneg _
+  have hcont : Continuous fun σ : ℝ => C * Real.exp (-C * (σ - t)) := by fun_prop
+  unfold coalDensity
+  rw [← ofReal_integral_eq_lintegral_ofReal
+    ((hcont.integrableOn_Icc (a := t) (b := u)).mono_set Ioo_subset_Icc_self)
+    (Filter.Eventually.of_forall fun σ => by positivity)]
+  congr 1
+  rw [← integral_Ioc_eq_integral_Ioo, ← intervalIntegral.integral_of_le h,
+    intervalIntegral.integral_eq_sub_of_hasDerivAt (f := fun σ => -Real.exp (-C * (σ - t)))
+      (fun σ _ => ((((hasDerivAt_id σ).sub_const t).const_mul (-C)).exp.neg).congr_deriv
+        (by simp only [id]; ring))
+      (hcont.intervalIntegrable t u)]
+  simp
+  ring
+
+/-- `(1 - e) + e = 1` in `ℝ≥0∞`, for `e ∈ [0, 1]`. -/
+theorem ofReal_one_sub_add_ofReal {e : ℝ} (h0 : 0 ≤ e) (h1 : e ≤ 1) :
+    ENNReal.ofReal (1 - e) + ENNReal.ofReal e = 1 := by
+  rw [← ENNReal.ofReal_add (by linarith) h0, sub_add_cancel, ENNReal.ofReal_one]
+
+theorem exp_coal_le_one (k : ℕ) {t u : ℝ} (h : t ≤ u) :
+    Real.exp (-(k.choose 2 : ℝ) * (u - t)) ≤ 1 :=
+  Real.exp_le_one_iff.2 (by
+    have hC : (0 : ℝ) ≤ (k.choose 2 : ℝ) := Nat.cast_nonneg _
+    nlinarith [mul_nonneg hC (sub_nonneg.2 h)])
+
+/-- The part of the recursion in which the first coalescence falls in `(t, u)`, with what follows
+at most `1`, is at most `1 - e^{-C(k,2)(u - t)}`. -/
+theorem setLIntegral_coalDensity_mul_le (k : ℕ) {t u : ℝ} (h : t ≤ u) {g : ℝ → ℝ≥0∞}
+    (hg : ∀ σ ∈ Ioo t u, g σ ≤ 1) :
+    ∫⁻ σ in Ioo t u, coalDensity k t σ * g σ
+      ≤ ENNReal.ofReal (1 - Real.exp (-(k.choose 2 : ℝ) * (u - t))) :=
+  (setLIntegral_mono' measurableSet_Ioo fun σ hσ =>
+    mul_le_of_le_one_right' (hg σ hσ)).trans_eq (setLIntegral_coalDensity_Ioo k h)
+
+theorem ite_le_one {p : Prop} [Decidable p] {x : ℝ≥0∞} (hx : p → x ≤ 1) :
+    (if p then x else 0) ≤ 1 := by
+  split_ifs with h
+  exacts [hx h, zero_le_one]
+
+/-- **The recursion is a probability**: `lineageRec c t k M ≤ 1` when the tips to come are not
+before `t`. -/
+theorem lineageRec_le_one (c : ℝ≥0∞) : ∀ (m : ℕ) (t : ℝ) (k : ℕ) (M : Multiset ℝ),
+    Multiset.card M = m → (∀ x ∈ M, t ≤ x) → lineageRec c t k M ≤ 1 := by
+  intro m
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    intro t k
+    induction k using Nat.strong_induction_on generalizing t with
+    | _ k ihk =>
+      intro M hm hM
+      by_cases hM0 : M = 0
+      · subst hM0
+        by_cases hk : k ≤ 1
+        · rw [lineageRec_zero_of_le_one c t hk]
+        · obtain ⟨j, rfl⟩ : ∃ j, k = j + 2 := ⟨k - 2, by omega⟩
+          rw [lineageRec_zero_eq_coalWaits]
+          exact prob_le_one
+      have hnt : t ≤ nextTime M hM0 := hM _ (nextTime_mem hM0)
+      have hnext : lineageRec c (nextTime M hM0) (k + M.count (nextTime M hM0))
+          (M.filter (nextTime M hM0 < ·)) ≤ 1 :=
+        ih _ (hm ▸ card_filter_nextTime_lt hM0) _ _ _ rfl
+          (fun x hx => (filter_nextTime_mem hM0 hx).le)
+      by_cases hk : k ≤ 1
+      · rw [lineageRec_of_le_one c t hk hM0]
+        exact hnext
+      rw [lineageRec_of_two_le c t (by omega) hM0]
+      have hint := setLIntegral_coalDensity_mul_le k hnt (g := fun σ =>
+        if ENNReal.ofReal σ < c then lineageRec c σ (k - 1) M else 0) fun σ hσ =>
+          ite_le_one fun _ => ihk (k - 1) (by omega) σ M hm
+            fun x hx => (hσ.2.trans_le (nextTime_le hM0 hx)).le
+      have he0 := (Real.exp_pos (-(k.choose 2 : ℝ) * (nextTime M hM0 - t))).le
+      have he1 := exp_coal_le_one k hnt
+      split_ifs
+      · calc _ ≤ ENNReal.ofReal (1 - Real.exp (-(k.choose 2 : ℝ) * (nextTime M hM0 - t)))
+              + ENNReal.ofReal (Real.exp (-(k.choose 2 : ℝ) * (nextTime M hM0 - t))) * 1 :=
+              add_le_add hint (by gcongr)
+          _ = 1 := by rw [mul_one, ofReal_one_sub_add_ofReal he0 he1]
+      · rw [add_zero]
+        exact hint.trans (ENNReal.ofReal_le_one.2 (by linarith))
+
+/-- **Before a finite horizon, completion has probability less than `1`**: with `c < ∞` and at
+least two lineages present or to come, `lineageRec c t k M < 1`. The last coalescence has an
+exponential waiting time, which exceeds any finite horizon with positive probability. -/
+theorem lineageRec_lt_one {c : ℝ≥0∞} (hc : c ≠ ∞) : ∀ (m : ℕ) (t : ℝ) (k : ℕ) (M : Multiset ℝ),
+    Multiset.card M = m → (∀ x ∈ M, t ≤ x) → 2 ≤ k + Multiset.card M →
+    lineageRec c t k M < 1 := by
+  intro m
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    intro t k M hm hM h2
+    by_cases hM0 : M = 0
+    · subst hM0
+      have hk : 2 ≤ k := by simpa using h2
+      rw [lineageRec_zero c t hk]
+      set b := max t c.toReal
+      have hpt : ∀ σ ∈ Ioi t, coalDensity k t σ *
+          (if ENNReal.ofReal σ < c then lineageRec c σ (k - 1) 0 else 0)
+            ≤ (Ioc t b).indicator (coalDensity k t) σ := by
+        intro σ hσ
+        by_cases hσb : σ ≤ b
+        · rw [Set.indicator_of_mem (show σ ∈ Ioc t b from ⟨hσ, hσb⟩)]
+          exact mul_le_of_le_one_right' (ite_le_one fun _ =>
+            lineageRec_le_one c 0 σ _ 0 rfl (by simp))
+        · have : ¬ ENNReal.ofReal σ < c := by
+            rw [not_lt, ← ENNReal.ofReal_toReal hc]
+            exact ENNReal.ofReal_le_ofReal ((le_max_right _ _).trans (not_le.1 hσb).le)
+          rw [if_neg this, mul_zero]
+          exact zero_le
+      calc _ ≤ ∫⁻ σ in Ioi t, (Ioc t b).indicator (coalDensity k t) σ :=
+            setLIntegral_mono' measurableSet_Ioi hpt
+        _ = ∫⁻ σ in Ioc t b, coalDensity k t σ := by
+            rw [setLIntegral_indicator measurableSet_Ioc,
+              Set.inter_eq_left.2 Set.Ioc_subset_Ioi_self]
+        _ = ∫⁻ σ in Ioo t b, coalDensity k t σ := setLIntegral_congr Ioo_ae_eq_Ioc.symm
+        _ = _ := setLIntegral_coalDensity_Ioo k (le_max_left _ _)
+        _ < 1 := ENNReal.ofReal_lt_one.2 (by linarith [Real.exp_pos (-(k.choose 2 : ℝ) * (b - t))])
+    have hnt : t ≤ nextTime M hM0 := hM _ (nextTime_mem hM0)
+    have hcount := count_nextTime_add_card_filter hM0
+    have hnext : lineageRec c (nextTime M hM0) (k + M.count (nextTime M hM0))
+        (M.filter (nextTime M hM0 < ·)) < 1 :=
+      ih _ (hm ▸ card_filter_nextTime_lt hM0) _ _ _ rfl
+        (fun x hx => (filter_nextTime_mem hM0 hx).le) (by omega)
+    by_cases hk : k ≤ 1
+    · rw [lineageRec_of_le_one c t hk hM0]
+      exact hnext
+    rw [lineageRec_of_two_le c t (by omega) hM0]
+    have hint := setLIntegral_coalDensity_mul_le k hnt (g := fun σ =>
+      if ENNReal.ofReal σ < c then lineageRec c σ (k - 1) M else 0) fun σ hσ =>
+        ite_le_one fun _ => lineageRec_le_one c _ σ (k - 1) M rfl
+          fun x hx => (hσ.2.trans_le (nextTime_le hM0 hx)).le
+    have he0 := Real.exp_pos (-(k.choose 2 : ℝ) * (nextTime M hM0 - t))
+    have he1 := exp_coal_le_one k hnt
+    split_ifs
+    · calc _ ≤ ENNReal.ofReal (1 - Real.exp (-(k.choose 2 : ℝ) * (nextTime M hM0 - t)))
+            + ENNReal.ofReal (Real.exp (-(k.choose 2 : ℝ) * (nextTime M hM0 - t)))
+              * lineageRec c (nextTime M hM0) (k + M.count (nextTime M hM0))
+                (M.filter (nextTime M hM0 < ·)) := add_le_add_left hint _
+        _ < ENNReal.ofReal (1 - Real.exp (-(k.choose 2 : ℝ) * (nextTime M hM0 - t)))
+            + ENNReal.ofReal (Real.exp (-(k.choose 2 : ℝ) * (nextTime M hM0 - t))) * 1 :=
+            ENNReal.add_lt_add_left ENNReal.ofReal_ne_top
+              (ENNReal.mul_right_strictMono (ENNReal.ofReal_pos.2 he0).ne' ENNReal.ofReal_ne_top hnext)
+        _ = 1 := by rw [mul_one, ofReal_one_sub_add_ofReal he0.le he1]
+    · rw [add_zero]
+      exact hint.trans_lt (ENNReal.ofReal_lt_one.2 (by linarith))
 
 /-! ### The states of the coalescent, read as numbers of lineages -/
 
@@ -1082,6 +1250,40 @@ theorem popNorm_eq_lineageRec [Nonempty ι] (f : SizeFun) (s : ι → ℝ) :
           ((Finset.univ.filter fun i => 0 < f.intensity (s i)).val.map (f.intensity ∘ s)) := by
   rw [popNorm_eq, treePrior_stdRate_heightsBelow]
   rfl
+
+/-- The tips present at time `0` and the tips to come are all the tips. -/
+theorem card_present_add_card_toCome [Nonempty ι] (f : SizeFun) (s : ι → ℝ) :
+    (Finset.univ.filter fun i => f.intensity (s i) ≤ 0).card
+      + Multiset.card ((Finset.univ.filter fun i => 0 < f.intensity (s i)).val.map
+          (f.intensity ∘ s)) = Fintype.card ι := by
+  rw [Multiset.card_map, Finset.card_val, ← Finset.card_univ]
+  have h := Finset.card_filter_add_card_filter_not (s := Finset.univ)
+    (fun i => f.intensity (s i) ≤ 0)
+  simpa only [not_le] using h
+
+/-- **Before a finite limit of the intensity, completion has probability less than `1`**: with at
+least two tips and `I∞ < ∞`, `Z < 1`. -/
+theorem popNorm_lt_one [Nonempty ι] (f : SizeFun) (s : ι → ℝ) (hι : 2 ≤ Fintype.card ι)
+    (hI : f.intensityLim ≠ ∞) : popNorm f s 0 < 1 := by
+  rw [popNorm_eq_lineageRec]
+  refine lineageRec_lt_one hI _ 0 _ _ rfl ?_ (by rw [card_present_add_card_toCome]; exact hι)
+  intro x hx
+  obtain ⟨i, hi, rfl⟩ := Multiset.mem_map.1 hx
+  have hi' : 0 < f.intensity (s i) := by simpa using hi
+  exact hi'.le
+
+/-- **The coalescent with a population size needs no conditioning exactly when the intensity
+diverges**: with at least two tips, `Z = 1 ↔ I∞ = ∞`. -/
+theorem popNorm_eq_one_iff [Nonempty ι] (f : SizeFun) (s : ι → ℝ) (hι : 2 ≤ Fintype.card ι) :
+    popNorm f s 0 = 1 ↔ f.intensityLim = ∞ :=
+  ⟨fun h => by_contra fun hI => (popNorm_lt_one f s hι hI).ne h,
+    popNorm_eq_one_of_intensityLim f s⟩
+
+/-- With one tip, `Z = 1`: there is nothing to coalesce. -/
+theorem popNorm_eq_one_of_card_le_one [Nonempty ι] (f : SizeFun) (s : ι → ℝ)
+    (hι : Fintype.card ι ≤ 1) : popNorm f s 0 = 1 := by
+  rw [popNorm_eq_lineageRec]
+  exact lineageRec_eq_one _ _ (by rw [card_present_add_card_toCome]; exact hι)
 
 end States
 

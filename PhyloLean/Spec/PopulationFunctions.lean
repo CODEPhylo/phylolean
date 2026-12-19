@@ -198,8 +198,8 @@ noncomputable def exponentialCoalescent (s : ι → NonNegativeReal) :
   r"$Z$ (`popNorm`) is the integral over the reference measure of the density without the factor
     $1/Z$: the probability that the coalescent with the size $N$ completes, $0 < Z \le 1$
     (`popNorm_pos`, `popNorm_le_one`). The law is the coalescent conditioned on completion
-    (`coalescentCond`). $Z = 1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$
-    (`popNorm_eq_one_of_intensityLim`). In general $Z$ has no closed form: it is
+    (`coalescentCond`). With at least two tips, $Z = 1$ exactly when $I_\infty =
+    \lim_{t\to\infty} I(t) = \infty$ (`popNorm_eq_one_iff`). In general $Z$ has no closed form: it is
     $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard coalescent with the tips at the ages
     $I(s_a)$ (`popNorm_eq`), and with every tip at the present $Z = P(E_1 + \dots + E_{n-1} <
     I_\infty)$, the $E_j$ independent exponential with the rates $\binom{n-j+1}{2}$
@@ -272,8 +272,8 @@ noncomputable def exponentialAsymCoalescent (s : ι → NonNegativeReal) :
   r"$Z$ (`popNorm`) is the integral over the reference measure of the density without the factor
     $1/Z$: the probability that the coalescent with the size $N$ completes, $0 < Z \le 1$
     (`popNorm_pos`, `popNorm_le_one`). The law is the coalescent conditioned on completion
-    (`coalescentCond`). $Z = 1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$
-    (`popNorm_eq_one_of_intensityLim`). In general $Z$ has no closed form: it is
+    (`coalescentCond`). With at least two tips, $Z = 1$ exactly when $I_\infty =
+    \lim_{t\to\infty} I(t) = \infty$ (`popNorm_eq_one_iff`). In general $Z$ has no closed form: it is
     $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard coalescent with the tips at the ages
     $I(s_a)$ (`popNorm_eq`), and with every tip at the present $Z = P(E_1 + \dots + E_{n-1} <
     I_\infty)$, the $E_j$ independent exponential with the rates $\binom{n-j+1}{2}$
@@ -390,8 +390,8 @@ noncomputable def expansionCoalescent (s : ι → NonNegativeReal) :
   r"$Z$ (`popNorm`) is the integral over the reference measure of the density without the factor
     $1/Z$: the probability that the coalescent with the size $N$ completes, $0 < Z \le 1$
     (`popNorm_pos`, `popNorm_le_one`). The law is the coalescent conditioned on completion
-    (`coalescentCond`). $Z = 1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$
-    (`popNorm_eq_one_of_intensityLim`). In general $Z$ has no closed form: it is
+    (`coalescentCond`). With at least two tips, $Z = 1$ exactly when $I_\infty =
+    \lim_{t\to\infty} I(t) = \infty$ (`popNorm_eq_one_iff`). In general $Z$ has no closed form: it is
     $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard coalescent with the tips at the ages
     $I(s_a)$ (`popNorm_eq`), and with every tip at the present $Z = P(E_1 + \dots + E_{n-1} <
     I_\infty)$, the $E_j$ independent exponential with the rates $\binom{n-j+1}{2}$
@@ -467,8 +467,8 @@ noncomputable def expansionAsymCoalescent (s : ι → NonNegativeReal) :
   r"$Z$ (`popNorm`) is the integral over the reference measure of the density without the factor
     $1/Z$: the probability that the coalescent with the size $N$ completes, $0 < Z \le 1$
     (`popNorm_pos`, `popNorm_le_one`). The law is the coalescent conditioned on completion
-    (`coalescentCond`). $Z = 1$ when $I_\infty = \lim_{t\to\infty} I(t) = \infty$
-    (`popNorm_eq_one_of_intensityLim`). In general $Z$ has no closed form: it is
+    (`coalescentCond`). With at least two tips, $Z = 1$ exactly when $I_\infty =
+    \lim_{t\to\infty} I(t) = \infty$ (`popNorm_eq_one_iff`). In general $Z$ has no closed form: it is
     $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard coalescent with the tips at the ages
     $I(s_a)$ (`popNorm_eq`), and with every tip at the present $Z = P(E_1 + \dots + E_{n-1} <
     I_\infty)$, the $E_j$ independent exponential with the rates $\binom{n-j+1}{2}$
