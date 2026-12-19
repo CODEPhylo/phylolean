@@ -403,6 +403,28 @@ def main(map_path, ref_path):
             compare(f"normal pdf at {x} against NormalDist",
                     ev(dens("normal"), {"μ": 0.7, "σ": 1.3, "x": x}, {}), nd.pdf(x))
 
+    # 1e. the discrete distributions: the generated probabilities sum to 1 and have the known mean
+    if "poisson" in entries:
+        dens = lambda b: displays(entries[b])[b + "_density"]["py"]
+        q = [0.1, 0.25, 0.4, 0.25]
+        cases = [
+            ("poisson", {"r": 2.3}, "k", range(0, 120), 2.3),
+            ("binomialDist", {"n": 9, "p": 0.35}, "k", range(0, 10), 9 * 0.35),
+            ("geometric", {"p": 0.3}, "k", range(0, 400), 0.7 / 0.3),
+            ("bernoulli", {"p": 0.62}, "b", [False, True], 0.62),
+            ("categorical", {"q": lambda i: q[i]}, "n", range(1, 5),
+             sum((i + 1) * w for i, w in enumerate(q))),
+            ("discreteUniform", {"a": -3, "b": 4}, "z", range(-3, 5), 0.5),
+        ]
+        for b, V, var, support, mean in cases:
+            pm = [ev(dens(b), {**V, var: v}, {}) for v in support]
+            shown = {k: v for k, v in V.items() if not callable(v)} or {"q": q}
+            compare(f"{b} {shown}: total probability", sum(pm), 1.0)
+            compare(f"{b} {shown}: mean", sum(float(v) * w for v, w in zip(support, pm)), mean)
+        # outside the support the generated formula is 0 where it is defined there
+        compare("discreteUniform {a: -3, b: 4}: probability of 5",
+                ev(dens("discreteUniform"), {"a": -3, "b": 4, "z": 5}, {}), 0.0)
+
     # 2. dated tips: the coalescent bindings against the per-coalescence form
     rng = random.Random(19)
     pop = {

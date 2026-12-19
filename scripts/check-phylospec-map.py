@@ -43,6 +43,7 @@ LEAN_IN = {
     "FullTree": {"Tree"},
     "TimeTree": {"Tree"},
     "QMatrix": {"QMatrix"},
+    "Simplex": {"Simplex"},
 }
 
 # The numeric Lean types, as sets of reals.
@@ -55,6 +56,8 @@ LEAN_DOM = {
     "Turnover": lambda x: 0 <= x < 1,
     "PosTurnover": lambda x: 0 < x < 1,
     "PositiveInteger": lambda x: float(x).is_integer() and x > 0,
+    "ℕ": lambda x: float(x).is_integer() and x >= 0,
+    "ℤ": lambda x: float(x).is_integer(),
 }
 
 # The numeric PhyloSpec types, as sets of reals; a type that extends one of these (Rate, Age, ...)

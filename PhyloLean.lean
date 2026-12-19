@@ -116,6 +116,7 @@ import PhyloLean.Probability.MetropolisHastings
 import PhyloLean.Spec.Attr
 import PhyloLean.Spec.Bindings
 import PhyloLean.Spec.ClassicSkyline
+import PhyloLean.Spec.Discrete
 import PhyloLean.Spec.Display
 import PhyloLean.Spec.Continuous
 import PhyloLean.Spec.Distribution

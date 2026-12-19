@@ -22,7 +22,7 @@ Only Lean is imported (Mathlib's constants are named, not referenced), so the ex
 | `a / b`, `a⁻¹` | `\frac{a}{b}`, `\frac{1}{a}` |
 | `a ^ b` | `a^{b}`, the base parenthesised unless it is a symbol or an application `f(x)` |
 | `Real.exp`, `Real.log`, `Real.sqrt`, `abs` | `\exp(…)`, `\log(…)`, `\sqrt{…}`, `|…|` |
-| `Real.Gamma`, `Real.pi` | `\Gamma(…)`, `\pi` |
+| `Real.Gamma`, `Real.pi`, `true`, `false` | `\Gamma(…)`, `\pi`, `\mathrm{true}`, `\mathrm{false}` |
 | `max a 0`; `max a b`, `min a b` | `(a)^{+}`; `\max(a, b)`, `\min(a, b)` |
 | `Nat.choose n k`, `Nat.factorial n` | `\binom{n}{k}`, `n!` |
 | `∑ j ∈ s, f j`, `∏ j ∈ s, f j` | `\sum`/`\prod` with the binder's name and **explicit bounds**: `Finset.univ` on `Fin n` and `Finset.range n` are `j = 0, …, n - 1`; `Finset.Icc a b` is `j = a, …, b`; `Finset.Ico a b` is `j = a, …, b - 1`; `Finset.Iic b` is `j = 0, …, b`; `Finset.univ` on a type variable `α` is `j ∈ α`. The body is parenthesised when it is a sum or a negation |
@@ -346,6 +346,8 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
   | `Real.log, #[x] => fnCall "\\log" "math.log" x
   | `Real.Gamma, #[x] => fnCall "\\Gamma" "math.gamma" x
   | `Real.pi, #[] => return { tex := "\\pi", py := "math.pi", prec := 100 }
+  | `Bool.true, #[] => return { tex := "\\mathrm{true}", py := "True", prec := 100 }
+  | `Bool.false, #[] => return { tex := "\\mathrm{false}", py := "False", prec := 100 }
   | `Real.sqrt, #[x] =>
     let x ← go cfg x
     return { tex := "\\sqrt{" ++ x.tex ++ "}", py := "math.sqrt(" ++ x.py ++ ")", prec := 100 }
