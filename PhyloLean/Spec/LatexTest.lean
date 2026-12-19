@@ -86,6 +86,18 @@ set_option linter.unusedVariables false
 #guard_msgs in
 #display_py ∀ (m : ℕ) (τ : ℕ → ℝ) (p : ℝ), p = ∑ i ∈ Finset.range m, (τ (i + 1) - τ i)
 
+-- Counts: a filtered set's cardinality, over `Fin n` and with an `Iic` sum in the condition.
+/-- info: c = \#\left\{j : x_{j} \le u\right\} + \#\left\{i : \sum_{l = 0}^{i} g_{l} \le m\right\} -/
+#guard_msgs in
+#display ∀ (n m c : ℕ) (x : Fin n → ℝ) (u : ℝ) (g : Fin n → ℕ),
+  c = (Finset.univ.filter fun j => x j ≤ u).card +
+    (Finset.univ.filter fun i => ∑ l ∈ Finset.Iic i, g l ≤ m).card
+
+/-- info: sum(1 for _j in range(0, V["n"]) if (lambda V: (V["x"](V["j"]) <= V["u"]))({**V, "j": _j})) -/
+#guard_msgs in
+#display_py ∀ (n c : ℕ) (x : Fin n → ℝ) (u : ℝ),
+  c = (Finset.univ.filter fun j => x j ≤ u).card
+
 -- A head symbol that is not in the table is an error.
 /-- error: phylospec display: no notation for the head symbol Real.sin (in Real.sin u) -/
 #guard_msgs in

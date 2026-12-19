@@ -1,4 +1,5 @@
 import PhyloLean.Spec.PopulationFunctions
+import PhyloLean.Spec.ClassicSkyline
 import PhyloLean.Exec.DensityCorrect
 import PhyloLean.Coalescent.Support
 
@@ -21,7 +22,9 @@ kernel conditioned on the root age, which has no density on a fixed reference me
 statement is the law as a sum over the ranked trees of the image of
 `(volume.restrict {0 < y_0 < … < y_{n-3} < R}).withDensity (fun y => …)`, and the formula is the
 density under the `withDensity`. A function that a density names (`F`, `N`, `I`, `L`) has its own
-display theorems, `F(t) = …`.
+display theorems, `F(t) = …`, and so do the counts that the coalescent densities name: `k_i`
+(`intervalLineages_display`, shared by every coalescent binding: one theorem may name several
+bindings), `e(u)`, `c(u)`, `N_j` and `h(j)`.
 
 | Binding | Display theorems | Density |
 |---|---|---|
@@ -820,6 +823,51 @@ theorem phyloCTMC_node {m : ℕ} (Q : S → S → ℝ) (x : Fin m → ι → S) 
         (∑ z', transition (Q : Matrix S S ℝ) (u - r.height) z z' * siteLik Q x k r z') := rfl
 
 end CTMC
+
+/-! ### The symbols of the coalescent densities -/
+
+/-- `k_i`, the number of lineages in `(τ_i, τ_{i+1})`: the tips sampled by `τ_i` less the
+coalescences by `τ_i`. -/
+@[phylospec_display coalescent constantCoalescent exponentialCoalescent exponentialAsymCoalescent
+  logisticCoalescent expansionCoalescent expansionAsymCoalescent skylineCoalescent
+  classicSkylineCoalescent]
+theorem intervalLineages_display (s : ι → NonNegativeReal) (t : TimeTree ι) (i : ℕ) :
+    intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i
+      = #{a | (s a : ℝ) ≤ eventTime (fun a => (s a : ℝ))
+            (rankHeights t.toGen (Fintype.card ι - 1)) i}
+        - #{j | rankHeights t.toGen (Fintype.card ι - 1) j ≤ eventTime (fun a => (s a : ℝ))
+            (rankHeights t.toGen (Fintype.card ι - 1)) i} := rfl
+
+/-- `e(u)`, the epoch of the age `u` in `SkylineCoalescent(populationSizes, changeTimes)`: the
+number of change times by `u`. -/
+@[phylospec_display skylineCoalescent]
+theorem skylineCoalescent_e (k : ℕ) (c : Fin k → PositiveReal) (u : ℝ) :
+    (epoch (fun i => (c i : ℝ)) u : ℕ) = #{i | (c i : ℝ) ≤ u} := rfl
+
+/-- `c(u)`, the number of coalescences by the age `u`, in the classic skyline. -/
+@[phylospec_display classicSkylineCoalescent]
+theorem classicSkylineCoalescent_c (t : TimeTree ι) (u : ℝ) :
+    skyEpoch (rankHeights t.toGen (Fintype.card ι - 1)) u
+      = #{j | rankHeights t.toGen (Fintype.card ι - 1) j ≤ u} := rfl
+
+/-- `N_j = θ_{h(j)}`, the size at the coalescence `j` of the classic skyline: the size of its group,
+for each of the `n - 1` coalescences. -/
+@[phylospec_display classicSkylineCoalescent]
+theorem classicSkylineCoalescent_N {K : ℕ} (θ : Fin K → PositiveReal) (g : Fin K → PositiveInteger)
+    (hg : ∑ i, (g i : ℕ) = Fintype.card ι - 1) (j : ℕ) (hj : j < Fintype.card ι - 1) :
+    skySize (θ, g) j = θ ⟨skyGroup g j, skyGroup_lt hg hj⟩ := by
+  unfold skySize
+  rw [dif_pos (skyGroup_lt hg hj)]
+
+/-- `h(j)`, the group of the coalescence `j` in the classic skyline: the number of groups whose
+coalescences all come before it. -/
+@[phylospec_display classicSkylineCoalescent]
+theorem classicSkylineCoalescent_h {K : ℕ} (g : Fin K → PositiveInteger) (j : ℕ) :
+    skyGroup g j = #{i | ∑ l ∈ Finset.Iic i, (g l : ℕ) ≤ j} := by
+  unfold skyGroup
+  congr 1
+  refine Finset.filter_congr fun i _ => ?_
+  rw [show Finset.univ.filter (· ≤ i) = Finset.Iic i by ext; simp]
 
 end Spec
 

@@ -55,6 +55,28 @@ theorem measurable_skySize (K c : ℕ) :
   · simp only [h, dite_false]
     exact measurable_const
 
+/-- Each of the `n - 1` coalescences is in one of the `K` groups. -/
+theorem skyGroup_lt {K n : ℕ} {g : Fin K → PositiveInteger} (hg : ∑ i, (g i : ℕ) = n - 1)
+    {j : ℕ} (hj : j < n - 1) : skyGroup g j < K := by
+  unfold skyGroup
+  refine lt_of_le_of_ne ((Finset.card_filter_le _ _).trans_eq (Finset.card_fin K)) fun h => ?_
+  have hK : 0 < K := by
+    rcases Nat.eq_zero_or_pos K with rfl | hK
+    · simp at hg; omega
+    · exact hK
+  have hlast : ∑ h ∈ Finset.univ.filter (· ≤ (⟨K - 1, by omega⟩ : Fin K)), (g h : ℕ) ≤ j := by
+    by_contra hc
+    have hlt := Finset.card_lt_card ((Finset.filter_ssubset (s := Finset.univ)
+      (p := fun i : Fin K => ∑ h ∈ Finset.univ.filter (· ≤ i), (g h : ℕ) ≤ j)).2
+      ⟨(⟨K - 1, by omega⟩ : Fin K), Finset.mem_univ _, hc⟩)
+    rw [Finset.card_fin] at hlt
+    omega
+  have e : Finset.univ.filter (· ≤ (⟨K - 1, by omega⟩ : Fin K)) = Finset.univ := by
+    ext i; simp only [Finset.mem_filter, Finset.mem_univ, true_and, iff_true]
+    exact Fin.le_def.2 (by have := i.2; simp only; omega)
+  rw [e, hg] at hlast
+  omega
+
 /-- The arguments of the classic skyline with `K` groups on `n` taxa: the sizes and the group sizes,
 which sum to the number of coalescences. -/
 abbrev ClassicSkylineArgs (n K : ℕ) : Type :=

@@ -198,9 +198,10 @@ initialize phylospecDisplayExt : SimplePersistentEnvExtension PSDisplay (Array P
     addImportedFn := fun as => as.foldl (· ++ ·) #[]
   }
 
-/-- `@[phylospec_display binding]` on a theorem stating the density of `binding` in textbook
-form. -/
-syntax (name := phylospecDisplayAttr) "phylospec_display " ident : attr
+/-- `@[phylospec_display binding …]` on a theorem stating the density of `binding` in textbook
+form, or the definition of a symbol that its density names; a symbol shared by several bindings
+(`k_i`, the lineages in an interval) names them all. -/
+syntax (name := phylospecDisplayAttr) "phylospec_display" (ppSpace ident)+ : attr
 
 initialize registerBuiltinAttribute {
   name := `phylospecDisplayAttr
@@ -208,14 +209,15 @@ initialize registerBuiltinAttribute {
   applicationTime := .afterTypeChecking
   add := fun thm stx _kind => do
     match stx with
-    | `(attr| phylospec_display $b:ident) =>
+    | `(attr| phylospec_display $bs:ident*) =>
       let env ← getEnv
       unless (env.find? thm).any (fun c => c matches .thmInfo _) do
         throwError "@[phylospec_display]: {thm} is not a theorem"
-      let binding ← Elab.realizeGlobalConstNoOverloadWithInfo b
-      unless (phylospecExt.getState env).any (·.decl == binding) do
-        throwError "@[phylospec_display]: {binding} is not tagged @[phylospec]"
-      modifyEnv fun env => phylospecDisplayExt.addEntry env { thm, binding }
+      for b in bs do
+        let binding ← Elab.realizeGlobalConstNoOverloadWithInfo b
+        unless (phylospecExt.getState (← getEnv)).any (·.decl == binding) do
+          throwError "@[phylospec_display]: {binding} is not tagged @[phylospec]"
+        modifyEnv fun env => phylospecDisplayExt.addEntry env { thm, binding }
     | _ => Lean.Elab.throwUnsupportedSyntax
 }
 

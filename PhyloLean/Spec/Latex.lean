@@ -24,7 +24,8 @@ Only Lean is imported (Mathlib's constants are named, not referenced), so the ex
 | `Real.exp`, `Real.log`, `Real.sqrt`, `abs` | `\exp(…)`, `\log(…)`, `\sqrt{…}`, `|…|` |
 | `max a 0`; `max a b`, `min a b` | `(a)^{+}`; `\max(a, b)`, `\min(a, b)` |
 | `Nat.choose n k`, `Nat.factorial n` | `\binom{n}{k}`, `n!` |
-| `∑ j ∈ s, f j`, `∏ j ∈ s, f j` | `\sum`/`\prod` with the binder's name and **explicit bounds**: `Finset.univ` on `Fin n` and `Finset.range n` are `j = 0, …, n - 1`; `Finset.Icc a b` is `j = a, …, b`; `Finset.Ico a b` is `j = a, …, b - 1`; `Finset.univ` on a type variable `α` is `j ∈ α`. The body is parenthesised when it is a sum or a negation |
+| `∑ j ∈ s, f j`, `∏ j ∈ s, f j` | `\sum`/`\prod` with the binder's name and **explicit bounds**: `Finset.univ` on `Fin n` and `Finset.range n` are `j = 0, …, n - 1`; `Finset.Icc a b` is `j = a, …, b`; `Finset.Ico a b` is `j = a, …, b - 1`; `Finset.Iic b` is `j = 0, …, b`; `Finset.univ` on a type variable `α` is `j ∈ α`. The body is parenthesised when it is a sum or a negation |
+| `#{a ∈ s \| P a}` (`Finset.card` of `Finset.filter`) | `\#\{a : P\}`, the domain `s` read as the bounds of a sum |
 | `∫ u in a..b, f u` | `\int_{a}^{b} f \, du` |
 | `if c then a else b` | `cases`; `c` built from `<`, `≤`, `=`, `≠`, `∧`, `∨`, `¬` |
 | `a = b` (the statement) | `a = b` |
@@ -219,6 +220,9 @@ partial def rangeOut (cfg : Config) (s : Expr) (j : Out) : MetaM (String × Stri
     let b' ← go cfg b
     return fromTo (← go cfg a) b' ("(" ++ b'.py ++ " + 1)")
   | (`Finset.Ico, #[_, _, _, a, b]) => return fromTo (← go cfg a) (← predOut cfg b) (← go cfg b).py
+  | (`Finset.Iic, args) =>
+    let b' ← go cfg args.back!
+    return fromTo (num 0) b' ("(" ++ b'.py ++ " + 1)")
   | _ => throwError "phylospec display: a sum or product over {s}"
 
 partial def bigOp (cfg : Config) (tex py : String) (s f : Expr) : MetaM Out := do
@@ -370,6 +374,21 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
     return {
       tex := (if tight n then n else n.paren).tex ++ "!",
       py := "math.factorial(" ++ n.py ++ ")", prec := 95 }
+  | `Finset.card, #[_, s] =>
+    let (`Finset.filter, #[_, p, _, dom]) := s.consumeMData.getAppFnArgs
+      | throwError "phylospec display: the cardinality of {s}, not a filtered set"
+    let p ← whnfR p
+    unless p.isLambda do throwError "phylospec display: the condition of a filter is not a fun: {p}"
+    lambdaBoundedTelescope p 1 fun as body => do
+      let a ← go cfg as[0]!
+      let (_, _, pyRange) ← rangeOut cfg dom a
+      let c ← propOut cfg body
+      let an := (← as[0]!.fvarId!.getUserName).eraseMacroScopes.toString
+      return {
+        tex := "\\#\\left\\{" ++ a.tex ++ " : " ++ c.tex ++ "\\right\\}",
+        py := "sum(1 for _j in " ++ pyRange ++ " if (lambda V: " ++ c.py ++ ")({**V, " ++
+          pyStr an ++ ": _j}))",
+        prec := 100 }
   | `Finset.sum, #[_, _, _, s, f] => bigOp cfg "\\sum" "sum" s f
   | `Finset.prod, #[_, _, _, s, f] => bigOp cfg "\\prod" "math.prod" s f
   | `intervalIntegral, #[_, _, _, f, a, b, μ] =>
@@ -454,6 +473,7 @@ what each symbol is.
 | `epoch c u` | `e(u)`, the number of change times `c_i ≤ u` |
 | `skySize a j` | `N_j`, the population size at the coalescence `j` of the classic skyline: the size of its group |
 | `skyEpoch x u` | `c(u)`, the number of coalescences by `u` |
+| `skyGroup g j` | `h(j)`, the group of the coalescence `j` |
 | `siteLik Q x k o z` | `L_k(o, z)`, the partial likelihood at the site `k` of the tips of `o` given the state `z` at its root |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
 | `OrientedTimeTree.leaf i a`, `.node u l r`, `.height o` | `leaf(i, a)`, `node(u, l, r)`, `height(o)` |
@@ -480,6 +500,7 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.epoch, ⟨"e", "e", #[.hide, .arg]⟩),
   (`PhyloLean.Spec.skySize, ⟨"N", "Nsky", #[.hide, .sub]⟩),
   (`PhyloLean.skyEpoch, ⟨"c", "c", #[.hide, .arg]⟩),
+  (`PhyloLean.Spec.skyGroup, ⟨"h", "h", #[.hide, .arg]⟩),
   (`PhyloLean.Spec.siteLik, ⟨"L", "L", #[.hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.transition, ⟨"P", "P", #[.hide, .arg, .sub, .sub]⟩),
   (`PhyloLean.OrientedTimeTree.leaf, ⟨"\\mathrm{leaf}", "leaf", #[.arg, .arg]⟩),

@@ -180,6 +180,11 @@ def ctmc_case(c, ds):
     return math.log(ev(ds["phyloCTMC_density"]["py"], V, F))
 
 
+def symbol(ds, name, var, V, F):
+    """The symbol defined by the display theorem `name`, evaluated from its generated formula."""
+    return lambda val: ev(ds[name]["py"], {**V, var: val}, F)
+
+
 def displays(entry):
     return {d["theorem"].split(".")[-1]: d for d in entry["law"]["display"]}
 
@@ -220,6 +225,9 @@ def main(map_path, ref_path):
         F = {"integral": integral, "x": lambda j: x[j]}
         tau, mm, k = events(ages, x)
         F.update(tau=tau, m=lambda: mm, k=k)
+        if "intervalLineages_display" in ds:  # k from its generated definition
+            F["k"] = symbol(ds, "intervalLineages_display", "i",
+                            {**V, "s": lambda a: ages[a], "ι": range(n)}, F)
         if b + "_F" in ds:
             F["F"] = lambda t: ev(ds[b + "_F"]["py"], {**V, "t": t}, F)
             F["dF"] = lambda t: ev(ds[b + "_F'"]["py"], {**V, "t": t}, F)
@@ -251,8 +259,10 @@ def main(map_path, ref_path):
             if trial == 2:
                 s = [0.0] * n
             V = dict(params, n=n)
-            F = {"integral": integral, "Z": lambda: 1.0,
-                 "e": lambda u: sum(1 for ci in change if ci <= u)}
+            F = {"integral": integral, "Z": lambda: 1.0}
+            if b == "skylineCoalescent":  # e from its generated definition
+                F["e"] = symbol(ds, "skylineCoalescent_e", "u",
+                                {"k": len(change), "c": lambda i: change[i]}, F)
             if b == "coalescent":
                 N = lambda u: params["θ"]
                 I = lambda u: u / params["θ"]
@@ -273,8 +283,10 @@ def main(map_path, ref_path):
                 blocks = [h for p, h in enumerate(blocks) if p not in (i, j)] + [sigma]
                 t0 = sigma
                 x.append(sigma)
-            tau, mm, k = events(s, x)
-            F.update(x=lambda j: x[j], tau=tau, m=lambda: mm, k=k)
+            tau, mm, _ = events(s, x)
+            F.update(x=lambda j: x[j], tau=tau, m=lambda: mm)
+            F["k"] = symbol(ds, "intervalLineages_display", "i",
+                            {**V, "s": lambda a: s[a], "ι": range(n)}, F)
             got = math.log(ev(ds[b + "_density"]["py"], V, F))
             dated = sum(1 for a in s if a > 0)
             compare(f"{b} n={n}, {dated} dated tips, m={mm} intervals", got, logref)
@@ -302,10 +314,17 @@ def main(map_path, ref_path):
             blocks = [h for p, h in enumerate(blocks) if p not in (i, j)] + [sigma]
             t0 = sigma
             x.append(sigma)
-        tau, mm, k = events(s, x)
-        F = {"x": lambda j: x[j], "tau": tau, "m": lambda: mm, "k": k, "Nsky": size,
-             "c": lambda u: sum(1 for xj in x if xj <= u)}
-        got = math.log(ev(ds["classicSkylineCoalescent_density"]["py"], {"n": n}, F))
+        tau, mm, _ = events(s, x)
+        V = {"n": n}
+        F = {"x": lambda j: x[j], "tau": tau, "m": lambda: mm}
+        # every symbol from its generated definition; `size` is only the reference
+        F["k"] = symbol(ds, "intervalLineages_display", "i",
+                        {**V, "s": lambda a: s[a], "ι": range(n)}, F)
+        F["c"] = symbol(ds, "classicSkylineCoalescent_c", "u", V, F)
+        F["h"] = symbol(ds, "classicSkylineCoalescent_h", "j", {"K": K, "g": lambda l: g[l]}, F)
+        F["Nsky"] = symbol(ds, "classicSkylineCoalescent_N", "j",
+                           {"θ": lambda h: theta[h]}, F)
+        got = math.log(ev(ds["classicSkylineCoalescent_density"]["py"], V, F))
         dated = sum(1 for a in s if a > 0)
         compare(f"classicSkylineCoalescent n={n}, groups {g}, {dated} dated tips", got, logref)
 
