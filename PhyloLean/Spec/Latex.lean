@@ -527,6 +527,7 @@ what each symbol is.
 | `revQ R π i j`, `revBeta R π` | `Q_{ij}`, the reversible rate matrix scaled to mean rate `1`, and `β`, the mean rate it is divided by |
 | `hkyExch κ i j`, `gtrExch … i j` | `s_{ij}`, the exchangeabilities of HKY (and K80) and of GTR |
 | `mkQ r i j` | `Q_{ij}`, the Mk rate matrix |
+| `gyExch κ ω i j`, `codonDiff i j`, `codonTs i j`, `aminoAcid i` | `s_{ij}`, the GY94 exchangeabilities; `d(i, j)` and `ts(i, j)`, the positions at which the codons differ and differ by a transition; `aa(i)`, the amino acid of the codon; `ns(i, j)`, `1` if the amino acids differ (`codonNs`) |
 | `ouStatCovOf α o i j`, `ouStatMatOf α o` | `V*_o(i, j)`, the Ornstein-Uhlenbeck covariance with a stationary root, and its matrix |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
 | `siteTransition q k t a b`, `siteFreq q k z` | `P_{k,a,b}(t)`, the entry of `exp(t Q_k)` with the rate matrix of the site `k`, and `π_{k,z}`, its stationary frequency of `z` |
@@ -581,6 +582,11 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.hkyExch, ⟨"s", "s", #[.hide, .sub, .sub]⟩),
   (`PhyloLean.Spec.gtrExch, ⟨"s", "s", #[.hide, .hide, .hide, .hide, .hide, .hide, .sub, .sub]⟩),
   (`PhyloLean.Spec.mkQ, ⟨"Q", "Q", #[.hide, .sub, .sub]⟩),
+  (`PhyloLean.Spec.gyExch, ⟨"s", "s", #[.hide, .hide, .sub, .sub]⟩),
+  (`PhyloLean.Spec.codonDiff, ⟨"d", "d", #[.arg, .arg]⟩),
+  (`PhyloLean.Spec.codonTs, ⟨"\\mathrm{ts}", "ts", #[.arg, .arg]⟩),
+  (`PhyloLean.Spec.aminoAcid, ⟨"\\mathrm{aa}", "aa", #[.arg]⟩),
+  (`PhyloLean.Spec.codonNs, ⟨"\\mathrm{ns}", "ns", #[.arg, .arg]⟩),
   (`PhyloLean.Spec.normalCDF, ⟨"\\Phi", "Phi", #[.sub, .sub, .arg]⟩),
   (`PhyloLean.Spec.numBranches, ⟨"2n - 2", "numBranches", #[.hide]⟩),
   (`PhyloLean.Spec.numCompositions, ⟨"N", "Ncomp", #[.sub, .arg]⟩),

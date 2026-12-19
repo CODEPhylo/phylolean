@@ -27,6 +27,7 @@ Exit code 1 on a disagreement or if a formula cannot be evaluated.
 """
 import json
 import math
+import os
 import random
 import re
 import sys
@@ -901,6 +902,54 @@ def main(map_path, ref_path):
             compare_q(f"mk K={K} rate {rate}", lambda i, j, K=K, rate=rate: ev(
                 d["phyloCTMCMk_q"]["py"], {"r": rate, "K": K, "i": i, "j": j}, {}), want)
             compare(f"mk K={K} rate {rate}: mean rate", sum(-want[i][i] / K for i in range(K)), rate)
+
+    # 1n. GY94: the genetic code of Spec/Codon.lean against NCBI's standard table (transl_table 1,
+    # written in TCAG order), and the generated Q-matrix against the construction of PhyloSpec's
+    # BEAST X test (inMemoryGY94MatchesDefinition): codons differing at one position exchange at
+    # pi_j, times kappa for a transition and omega for a change of amino acid, scaled to mean rate 1
+    if "phyloCTMCGY94" in entries:
+        import itertools
+        import functools
+        ncbi = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
+        aa_of = {"".join(t): a for t, a in zip(itertools.product("TCAG", repeat=3), ncbi)}
+        lean_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "PhyloLean",
+                                     "Spec", "Codon.lean"), encoding="utf-8").read()
+        lean_code = re.search(r'"([A-Z*]{64})"\.toList', lean_src).group(1)
+        triplets = ["".join(t) for t in itertools.product("ACGT", repeat=3)]
+        compare("gy94: Lean's universal code agrees with NCBI's table at every codon",
+                sum(lean_code[c] == aa_of[t] for c, t in enumerate(triplets)), 64)
+        sense = [t for t in triplets if aa_of[t] != "*"]
+        compare("gy94: 61 sense codons", len(sense), 61)
+        ts_pairs = {("A", "G"), ("G", "A"), ("C", "T"), ("T", "C")}
+        d = displays(entries["phyloCTMCGY94"])
+        rg = random.Random(31)
+        w = [rg.uniform(0.2, 2.0) for _ in range(61)]
+        pi = [x / sum(w) for x in w]
+        for kappa, omega in ((2.5, 0.4), (1.2, 3.0)):
+            # the reference: BEAST X's test, from the NCBI table
+            q = [[0.0] * 61 for _ in range(61)]
+            for i, a in enumerate(sense):
+                for j, b in enumerate(sense):
+                    diff = [p for p in range(3) if a[p] != b[p]]
+                    if len(diff) == 1:
+                        q[i][j] = pi[j] * (kappa if (a[diff[0]], b[diff[0]]) in ts_pairs else 1.0) \
+                            * (1.0 if aa_of[a] == aa_of[b] else omega)
+            mean = 0.0
+            for i in range(61):
+                q[i][i] = -sum(q[i][j] for j in range(61) if j != i)
+                mean -= pi[i] * q[i][i]
+            want = [[v / mean for v in row] for row in q]
+            # the generated formulas, with d, ts and aa read off the codons of Lean's table
+            cod = [t for c, t in enumerate(triplets) if lean_code[c] != "*"]
+            F = {"d": lambda i, j: sum(cod[i][p] != cod[j][p] for p in range(3)),
+                 "ts": lambda i, j: sum((cod[i][p], cod[j][p]) in ts_pairs for p in range(3)),
+                 "aa": lambda i: lean_code[triplets.index(cod[i])]}
+            V = {"κ": kappa, "ω": omega, "π": lambda k: pi[k]}
+            F["ns"] = functools.lru_cache(None)(lambda i, j: ev(d["phyloCTMCGY94_ns"]["py"], dict(V, i=i, j=j), F))
+            F["s"] = functools.lru_cache(None)(lambda i, j: ev(d["phyloCTMCGY94_exch"]["py"], dict(V, i=i, j=j), F))
+            F["beta"] = functools.lru_cache(None)(lambda: ev(d["phyloCTMCGY94_beta"]["py"], V, F))
+            compare_q(f"gy94 kappa {kappa} omega {omega}",
+                      lambda i, j: ev(d["phyloCTMCGY94_q"]["py"], dict(V, i=i, j=j), F), want)
 
     # 1h. Dirichlet with three entries: mass 1 and the means alpha_i / sum alpha on the triangle
     # q_0 = u, q_1 = (1 - u) v, Jacobian 1 - u
