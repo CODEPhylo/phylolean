@@ -40,22 +40,46 @@ Mathlib's Beta integral.
 open MeasureTheory ProbabilityTheory Matrix Set
 open scoped ENNReal MatrixOrder Matrix.Norms.L2Operator
 
+set_option linter.unusedSectionVars false
+
 namespace PhyloLean.Spec
 
-variable {n : ℕ}
+variable {n : ℕ} {τ : Type*} [Fintype τ] [DecidableEq τ]
+
+/-- **The integral of a product of functions of the coordinates is the product of the integrals**,
+for any finite index (`lintegral_pi_prod` for `Fin m`, transported along `Fintype.equivFin`). -/
+theorem lintegral_pi_prod_fintype {X : Type*} [MeasurableSpace X] (μ : Measure X) [SigmaFinite μ]
+    (f : τ → X → ℝ≥0∞) (hf : ∀ i, Measurable (f i)) :
+    ∫⁻ x, ∏ i, f i (x i) ∂Measure.pi (fun _ : τ => μ) = ∏ i, ∫⁻ y, f i y ∂μ := by
+  set e := Fintype.equivFin τ
+  have hmp := measurePreserving_piCongrLeft (fun _ : τ => μ) e.symm
+  have hF : Measurable fun x : τ → X => ∏ i, f i (x i) :=
+    Finset.measurable_prod (f := fun i (x : τ → X) => f i (x i)) _
+      fun i _ => (hf i).comp (measurable_pi_apply i)
+  rw [← hmp.lintegral_comp hF]
+  have h : ∀ y : Fin (Fintype.card τ) → X,
+      ∏ i, f i ((MeasurableEquiv.piCongrLeft (fun _ : τ => X) e.symm) y i)
+        = ∏ j, f (e.symm j) (y j) := fun y => by
+    refine Fintype.prod_equiv e _ _ fun i => ?_
+    have := MeasurableEquiv.piCongrLeft_apply_apply (e := e.symm) (β := fun _ : τ => X) y (e i)
+    simp only [Equiv.symm_apply_apply] at this
+    rw [this, Equiv.symm_apply_apply]
+  simp_rw [h]
+  rw [lintegral_pi_prod μ _ (fun j => f (e.symm j)) fun j => hf _]
+  exact Fintype.prod_equiv e.symm _ _ fun j => rfl
 
 
 /-- The quadratic form `yᵀ M y`. -/
-noncomputable def quadForm (M : Matrix (Fin n) (Fin n) ℝ) (y : Fin n → ℝ) : ℝ :=
+noncomputable def quadForm (M : Matrix τ τ ℝ) (y : τ → ℝ) : ℝ :=
   ∑ i, ∑ j, y i * M i j * y j
 
-theorem quadForm_eq (M : Matrix (Fin n) (Fin n) ℝ) (y : Fin n → ℝ) :
+theorem quadForm_eq (M : Matrix τ τ ℝ) (y : τ → ℝ) :
     quadForm M y = y ⬝ᵥ (M *ᵥ y) := by
   simp only [quadForm, dotProduct, mulVec, Finset.mul_sum]
   refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
 
 /-- The square root `A` of a positive definite `S`: `A * A = S`, `Aᵀ = A`, `det A = √(det S)`. -/
-theorem sqrt_facts {S : Matrix (Fin n) (Fin n) ℝ} (hS : S.PosDef) :
+theorem sqrt_facts {S : Matrix τ τ ℝ} (hS : S.PosDef) :
     CFC.sqrt S * CFC.sqrt S = S ∧ (CFC.sqrt S)ᵀ = CFC.sqrt S ∧
       (CFC.sqrt S).det = Real.sqrt S.det := by
   refine ⟨?_, ?_, ?_⟩
@@ -65,7 +89,7 @@ theorem sqrt_facts {S : Matrix (Fin n) (Fin n) ℝ} (hS : S.PosDef) :
     exact h
   · rw [hS.posSemidef.det_sqrt, RCLike.sqrt_of_nonneg hS.posSemidef.det_nonneg]; simp
 
-theorem quadForm_sqrt {S : Matrix (Fin n) (Fin n) ℝ} (hS : S.PosDef) (z : Fin n → ℝ) :
+theorem quadForm_sqrt {S : Matrix τ τ ℝ} (hS : S.PosDef) (z : τ → ℝ) :
     quadForm S⁻¹ (CFC.sqrt S *ᵥ z) = ∑ i, z i ^ 2 := by
   obtain ⟨h1, h2, h3⟩ := sqrt_facts hS
   set A := CFC.sqrt S
@@ -78,14 +102,14 @@ theorem quadForm_sqrt {S : Matrix (Fin n) (Fin n) ℝ} (hS : S.PosDef) (z : Fin 
     ← Matrix.mul_assoc, hI, one_mulVec]
   simp [dotProduct, sq]
 
-theorem continuous_quadForm (M : Matrix (Fin n) (Fin n) ℝ) : Continuous (quadForm M) := by
+theorem continuous_quadForm (M : Matrix τ τ ℝ) : Continuous (quadForm M) := by
   unfold quadForm; fun_prop
 
 /-- The density of the normal law of mean `μ` and covariance `S` on `ℝⁿ`. -/
-noncomputable def mvnPDFReal (μ : Fin n → ℝ) (S : Matrix (Fin n) (Fin n) ℝ) (x : Fin n → ℝ) : ℝ :=
-  Real.exp (-quadForm S⁻¹ (x - μ) / 2) / Real.sqrt ((2 * Real.pi) ^ n * S.det)
+noncomputable def mvnPDFReal (μ : τ → ℝ) (S : Matrix τ τ ℝ) (x : τ → ℝ) : ℝ :=
+  Real.exp (-quadForm S⁻¹ (x - μ) / 2) / Real.sqrt ((2 * Real.pi) ^ Fintype.card τ * S.det)
 
-theorem lintegral_mvnPDF (μ : Fin n → ℝ) {S : Matrix (Fin n) (Fin n) ℝ} (hS : S.PosDef) :
+theorem lintegral_mvnPDF (μ : τ → ℝ) {S : Matrix τ τ ℝ} (hS : S.PosDef) :
     ∫⁻ x, ENNReal.ofReal (mvnPDFReal μ S x) = 1 := by
   obtain ⟨h1, h2, h3⟩ := sqrt_facts hS
   set A := CFC.sqrt S
@@ -94,8 +118,8 @@ theorem lintegral_mvnPDF (μ : Fin n → ℝ) {S : Matrix (Fin n) (Fin n) ℝ} (
   -- translate by μ
   rw [← lintegral_add_right_eq_self _ μ]
   simp only [mvnPDFReal, add_sub_cancel_right]
-  set g : (Fin n → ℝ) → ℝ≥0∞ := fun y =>
-    ENNReal.ofReal (Real.exp (-quadForm S⁻¹ y / 2) / Real.sqrt ((2 * Real.pi) ^ n * S.det))
+  set g : (τ → ℝ) → ℝ≥0∞ := fun y =>
+    ENNReal.ofReal (Real.exp (-quadForm S⁻¹ y / 2) / Real.sqrt ((2 * Real.pi) ^ Fintype.card τ * S.det))
   have hg : Measurable g := (ENNReal.continuous_ofReal.comp ((((continuous_quadForm _).neg.div_const
     _).rexp).div_const _)).measurable
   show ∫⁻ y, g y = 1
@@ -103,7 +127,7 @@ theorem lintegral_mvnPDF (μ : Fin n → ℝ) {S : Matrix (Fin n) (Fin n) ℝ} (
   set L := Matrix.toLin' A
   have hL : LinearMap.det L ≠ 0 := by rw [LinearMap.det_toLin']; exact hdA.ne'
   have hmap := MeasureTheory.Measure.map_linearMap_addHaar_eq_smul_addHaar
-    (volume : Measure (Fin n → ℝ)) hL
+    (volume : Measure (τ → ℝ)) hL
   have hLm : Measurable L := (LinearMap.continuous_of_finiteDimensional L).measurable
   have hcv : ∫⁻ z, g (L z) = ENNReal.ofReal |(LinearMap.det L)⁻¹| * ∫⁻ y, g y := by
     rw [← lintegral_map hg hLm, hmap, lintegral_smul_measure, smul_eq_mul]
@@ -113,23 +137,23 @@ theorem lintegral_mvnPDF (μ : Fin n → ℝ) {S : Matrix (Fin n) (Fin n) ℝ} (
       one_mul]
   rw [hy, ← lintegral_const_mul (ENNReal.ofReal A.det) (f := fun z => g (L z)) (hg.comp hLm)]
   -- the integrand is the product of standard normal densities
-  have he : ∀ z : Fin n → ℝ, ENNReal.ofReal A.det * g (L z)
+  have he : ∀ z : τ → ℝ, ENNReal.ofReal A.det * g (L z)
       = ∏ i, gaussianPDF 0 1 (z i) := fun z => by
     have hq : quadForm S⁻¹ (A *ᵥ z) = ∑ i, z i ^ 2 := quadForm_sqrt hS z
-    have hsq : Real.sqrt ((2 * Real.pi) ^ n) = Real.sqrt (2 * Real.pi) ^ n := by
+    have hsq : Real.sqrt ((2 * Real.pi) ^ Fintype.card τ) = Real.sqrt (2 * Real.pi) ^ Fintype.card τ := by
       rw [Real.sqrt_eq_iff_mul_self_eq_of_pos (by positivity), ← mul_pow,
         Real.mul_self_sqrt (by positivity)]
     simp only [g, L, Matrix.toLin'_apply, gaussianPDF, gaussianPDFReal]
     rw [← ENNReal.ofReal_mul hdA.le, ← ENNReal.ofReal_prod_of_nonneg fun i _ => by positivity]
     congr 1
-    rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ, Fintype.card_fin,
+    rw [Finset.prod_mul_distrib, Finset.prod_const, Finset.card_univ,
       ← Real.exp_sum, Real.sqrt_mul (by positivity), hsq, hq, ← h3]
     simp only [NNReal.coe_one, mul_one, sub_zero, inv_pow]
     rw [← Finset.sum_div, Finset.sum_neg_distrib]
     field_simp
   simp_rw [he]
-  rw [show (volume : Measure (Fin n → ℝ)) = Measure.pi fun _ => volume from rfl,
-    lintegral_pi_prod volume n (fun _ => gaussianPDF 0 1) fun _ =>
+  rw [show (volume : Measure (τ → ℝ)) = Measure.pi fun _ => volume from rfl,
+    lintegral_pi_prod_fintype volume (fun _ => gaussianPDF 0 1) fun _ =>
       measurable_gaussianPDF 0 1]
   simp [lintegral_gaussianPDF_eq_one 0 one_ne_zero]
 
@@ -137,10 +161,10 @@ theorem lintegral_mvnPDF (μ : Fin n → ℝ) {S : Matrix (Fin n) (Fin n) ℝ} (
 abbrev CovMatrix (n : ℕ) : Type := {S : Matrix (Fin n) (Fin n) ℝ // S.PosDef}
 
 /-- The entry `(i, j)` of the inverse of `M`. -/
-noncomputable def invEntry (M : Matrix (Fin n) (Fin n) ℝ) (i j : Fin n) : ℝ := M⁻¹ i j
+noncomputable def invEntry (M : Matrix τ τ ℝ) (i j : τ) : ℝ := M⁻¹ i j
 
-theorem continuous_inv_cov : Continuous fun S : CovMatrix n => (S.1 : Matrix (Fin n) (Fin n) ℝ)⁻¹ := by
-  have h : (fun S : CovMatrix n => (S.1 : Matrix (Fin n) (Fin n) ℝ)⁻¹)
+theorem continuous_inv_cov : Continuous fun S : {S : Matrix τ τ ℝ // S.PosDef} => (S.1 : Matrix τ τ ℝ)⁻¹ := by
+  have h : (fun S : {S : Matrix τ τ ℝ // S.PosDef} => (S.1 : Matrix τ τ ℝ)⁻¹)
       = fun S => (S.1.det)⁻¹ • S.1.adjugate := by
     funext S
     rw [Matrix.inv_def, Ring.inverse_eq_inv']
@@ -149,19 +173,19 @@ theorem continuous_inv_cov : Continuous fun S : CovMatrix n => (S.1 : Matrix (Fi
     continuous_subtype_val.matrix_adjugate
 
 theorem continuous_mvnPDFReal :
-    Continuous fun p : ((Fin n → ℝ) × CovMatrix n) × (Fin n → ℝ) =>
+    Continuous fun p : ((τ → ℝ) × {S : Matrix τ τ ℝ // S.PosDef}) × (τ → ℝ) =>
       mvnPDFReal p.1.1 p.1.2.1 p.2 := by
-  have hM : Continuous fun p : ((Fin n → ℝ) × CovMatrix n) × (Fin n → ℝ) =>
-      (p.1.2.1 : Matrix (Fin n) (Fin n) ℝ)⁻¹ := continuous_inv_cov.comp (continuous_snd.comp continuous_fst)
-  have hy : Continuous fun p : ((Fin n → ℝ) × CovMatrix n) × (Fin n → ℝ) => p.2 - p.1.1 :=
+  have hM : Continuous fun p : ((τ → ℝ) × {S : Matrix τ τ ℝ // S.PosDef}) × (τ → ℝ) =>
+      (p.1.2.1 : Matrix τ τ ℝ)⁻¹ := continuous_inv_cov.comp (continuous_snd.comp continuous_fst)
+  have hy : Continuous fun p : ((τ → ℝ) × {S : Matrix τ τ ℝ // S.PosDef}) × (τ → ℝ) => p.2 - p.1.1 :=
     continuous_snd.sub (continuous_fst.comp continuous_fst)
-  have hq : Continuous fun p : ((Fin n → ℝ) × CovMatrix n) × (Fin n → ℝ) =>
-      quadForm (p.1.2.1 : Matrix (Fin n) (Fin n) ℝ)⁻¹ (p.2 - p.1.1) := by
+  have hq : Continuous fun p : ((τ → ℝ) × {S : Matrix τ τ ℝ // S.PosDef}) × (τ → ℝ) =>
+      quadForm (p.1.2.1 : Matrix τ τ ℝ)⁻¹ (p.2 - p.1.1) := by
     unfold quadForm
     refine continuous_finsetSum _ fun i _ => continuous_finsetSum _ fun j _ => ?_
     exact (((continuous_apply i).comp hy).mul (hM.matrix_elem i j)).mul ((continuous_apply j).comp hy)
-  have hd : Continuous fun p : ((Fin n → ℝ) × CovMatrix n) × (Fin n → ℝ) =>
-      Real.sqrt ((2 * Real.pi) ^ n * (p.1.2.1 : Matrix (Fin n) (Fin n) ℝ).det) :=
+  have hd : Continuous fun p : ((τ → ℝ) × {S : Matrix τ τ ℝ // S.PosDef}) × (τ → ℝ) =>
+      Real.sqrt ((2 * Real.pi) ^ Fintype.card τ * (p.1.2.1 : Matrix τ τ ℝ).det) :=
     (continuous_const.mul ((continuous_subtype_val.comp (continuous_snd.comp continuous_fst)).matrix_det)).sqrt
   unfold mvnPDFReal
   exact ((hq.neg.div_const _).rexp).div hd fun p => (Real.sqrt_pos.2 (mul_pos (by positivity)
@@ -201,6 +225,7 @@ theorem multivariateNormal_density (μ : Fin n → ℝ) («Σ» : Matrix (Fin n)
       = ENNReal.ofReal (Real.exp (-(∑ i, ∑ j, (x i - μ i) * invEntry «Σ» i j * (x j - μ j)) / 2)
           / Real.sqrt ((2 * Real.pi) ^ n * «Σ».det)) := by
   show ENNReal.ofReal (mvnPDFReal μ «Σ» x) = _
+  rw [mvnPDFReal, Fintype.card_fin]
   rfl
 
 

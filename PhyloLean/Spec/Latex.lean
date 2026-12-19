@@ -29,7 +29,7 @@ Only Lean is imported (Mathlib's constants are named, not referenced), so the ex
 | `∑ j ∈ s, f j`, `∏ j ∈ s, f j` | `\sum`/`\prod` with the binder's name and **explicit bounds**: `Finset.univ` on `Fin n` and `Finset.range n` are `j = 0, …, n - 1`; `Finset.Icc a b` is `j = a, …, b`; `Finset.Ico a b` is `j = a, …, b - 1`; `Finset.Iic b` is `j = 0, …, b`; `Finset.univ` on a type variable `α` is `j ∈ α`. The body is parenthesised when it is a sum or a negation |
 | `#{a ∈ s \| P a}` (`Finset.card` of `Finset.filter`) | `\#\{a : P\}`, the domain `s` read as the bounds of a sum |
 | `∫ u in a..b, f u` | `\int_{a}^{b} f \, du` |
-| `if c then a else b` | `cases`; `c` built from `<`, `≤`, `=`, `≠`, `∧`, `∨`, `¬` |
+| `if c then a else b` | `cases`; `c` built from `<`, `≤`, `=`, `≠`, `∈`, `∧`, `∨`, `¬` |
 | `a = b` (the statement) | `a = b` |
 | casts and coercions: `Nat.cast`, `Int.cast`, `ENNReal.ofReal`, `Real.toNNReal`, `NNReal.toReal`, `ENNReal.ofNNReal`, `Subtype.val`, `Subtype.mk`, `Fin.val`, `Fin.castSucc`; `TimeTree.mk o _`, the time-tree of an oriented tree `o` | dropped |
 | `Fin.mk a _`, `Fin.succ i`, `Fin.last n` | `a`, `i + 1`, `n` |
@@ -262,6 +262,7 @@ partial def propOut (cfg : Config) (e : Expr) : MetaM Out := do
   | (`GE.ge, #[_, _, a, b]) => rel "\\ge" ">=" a b
   | (`Eq, #[_, a, b]) => rel "=" "==" a b
   | (`Ne, #[_, a, b]) => rel "\\ne" "!=" a b
+  | (`Membership.mem, #[_, _, _, c, a]) => rel "\\in" "in" a c
   | (`And, #[p, q]) => conn "\\text{ and }" "and" p q
   | (`Or, #[p, q]) => conn "\\text{ or }" "or" p q
   | (`Not, #[p]) =>
@@ -352,7 +353,7 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
   | `Matrix.det, #[_, _, _, _, _, M] =>
     let M ← go cfg M
     return { tex := "\\det " ++ M.tex, py := "F[\"det\"](" ++ M.py ++ ")", prec := 100 }
-  | `PhyloLean.Spec.invEntry, #[_, M, i, j] =>
+  | `PhyloLean.Spec.invEntry, #[_, _, _, M, i, j] =>
     let M ← go cfg M
     let i ← go cfg i
     let j ← go cfg j
@@ -494,6 +495,7 @@ what each symbol is.
 | `branchSiteLik Q v K x k o z`, `siteBranchSiteLik Q σ v K x k o z` | `L_k(o, z)` with branch rates (and site rates) |
 | `branchRatesOf v K C` | `r_C`, the rate of the branch above the clade `C` |
 | `OrientedTimeTree.tips o` | `tips(o)`, the clade of `o` |
+| `bmCovOf v K o i j`, `bmMatOf v K o` | `C_o(i, j)`, the Brownian covariance of the tips `i` and `j` in `o`, and the matrix `C_o` |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
 | `OrientedTimeTree.leaf i a`, `.node u l r`, `.height o` | `leaf(i, a)`, `node(u, l, r)`, `height(o)` |
 | `bdsC1 λ μ ψ`, `bdsC2 λ μ ψ ρ` | `c_1`, `c_2`, the constants of the birth-death-sampling functions |
@@ -527,6 +529,8 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.siteBranchSiteLik,
     ⟨"L", "L", #[.hide, .hide, .hide, .hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.branchRatesOf, ⟨"r", "r", #[.hide, .hide, .sub]⟩),
+  (`PhyloLean.Spec.bmCovOf, ⟨"C", "C", #[.hide, .hide, .sub, .arg, .arg]⟩),
+  (`PhyloLean.Spec.bmMatOf, ⟨"C", "Cmat", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.Spec.normalCDF, ⟨"\\Phi", "Phi", #[.sub, .sub, .arg]⟩),
   (`PhyloLean.Spec.numBranches, ⟨"2n - 2", "numBranches", #[.hide]⟩),
   (`PhyloLean.OrientedTimeTree.tips, ⟨"\\mathrm{tips}", "tips", #[.arg]⟩),
