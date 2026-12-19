@@ -31,7 +31,9 @@ hold a zero or a negative entry. A containment that fails only between test poin
 
 Further findings, not failures: UNCHECKED (a constraint outside the grammar either side
 understands, e.g. one over the data), ABSENT (a PhyloSpec constraint naming an argument the mapped
-overload omits, or a data argument). Exit status 1 on any failure.
+overload omits, or a data argument), ACCEPTED (a NARROWER point that the map's `accepted` list
+excludes on purpose, with the reason). An `accepted` entry that matches no NARROWER finding is a
+failure (STALE), so the list cannot outlive the narrowing it excuses. Exit status 1 on any failure.
 """
 import itertools
 import json
@@ -170,6 +172,9 @@ def vector_elem(ps_type):
 def main(map_path, lib_path, json_out=None):
     m = json.load(open(map_path))
     lib = json.load(open(lib_path))["componentLibrary"]
+    # deliberate narrowings (PhyloSpecMap.lean's `accepted`): reported as findings, not failures
+    accepted = {(x["lean"], x["atom"]): x["reason"] for x in m.get("accepted", [])}
+    used = set()
     parent = {t["name"]: base(t["extends"]) for t in lib["types"] if t.get("extends")}
 
     def supertypes(t):
@@ -369,15 +374,23 @@ def main(map_path, lib_path, json_out=None):
                     if d not in wider and not f(x):
                         wider[d] = x
         pt_show = lambda x: "{" + ", ".join(f"{k} = {show(v)}" for k, v in x.items()) + "}"
+        short = e["lean"].split(".")[-1]
         for d, x in narrower.items():
-            fails.append(f"NARROWER {who}: the Lean domain requires {d}, excluding the "
-                         f"PhyloSpec-valid point {pt_show(x)}")
+            msg = f"{who}: the Lean domain requires {d}, excluding the PhyloSpec-valid point {pt_show(x)}"
+            if (short, d) in accepted:
+                used.add((short, d))
+                finds.append(f"ACCEPTED {msg}; {accepted[(short, d)]}")
+            else:
+                fails.append(f"NARROWER {msg}")
         for d, x in wider.items():
             finds.append(f"WIDER {who}: PhyloSpec requires {d}; the Lean domain also contains "
                          f"{pt_show(x)}")
         notes = []
-        if narrower:
-            notes.append(f"{len(narrower)} NARROWER")
+        na = sum(1 for d in narrower if (short, d) in accepted)
+        if len(narrower) > na:
+            notes.append(f"{len(narrower) - na} NARROWER")
+        if na:
+            notes.append(f"{na} accepted narrowing{'s' if na > 1 else ''}")
         if wider:
             notes.append(f"{len(wider)} WIDER")
         return notes, fails, finds
@@ -433,6 +446,10 @@ def main(map_path, lib_path, json_out=None):
             failures.append(f"{full(g)} {sig} is neither mapped nor listed as unformalised")
 
     print("Domains compared by boundary testing of constraint containment, not by proof.\n")
+    for (short, d) in accepted:
+        if (short, d) not in used:
+            failures.append(f"STALE accepted narrowing ({short}, {d}) matches no NARROWER finding: "
+                            "remove it from `accepted` in PhyloSpecMap.lean or correct its key")
     print(f"{'PhyloSpec overload':70} status")
     for i, g in enumerate(gens):
         if g["namespace"].startswith("phylospec.distributions"):

@@ -172,7 +172,7 @@
   }
 
   function msgs(list, cls, label) {
-    return list.map(s => `<div class="msg ${cls}"><b>${label}</b>${inline(s.replace(/^(\w+) PhyloLean\.\S+: /, '$1: '))}</div>`).join('');
+    return list.map(s => `<div class="msg ${cls}"><b>${label}</b>${inline(s.replace(/^(\w+ )?PhyloLean\.\S+: /, (m, w) => w ? w.trim() + ': ' : ''))}</div>`).join('');
   }
 
   function renderDetail() {
@@ -202,7 +202,7 @@
         <div class="label">Arguments</div>${argTable(r, l)}
         ${l.constraint ? `<div class="label">Constraint across the arguments</div><code>${esc(l.constraint)}</code>` : ''}
         ${l.failures.length || l.findings.length ? `<div class="label">Domain comparison</div>` : ''}
-        ${msgs(l.failures, 'fail', 'Failure')}${msgs(l.findings, 'find', 'Finding')}
+        ${msgs(l.failures, 'fail', 'Failure')}${msgs(l.findings.filter(f => !f.startsWith('ACCEPTED ')), 'find', 'Finding')}${msgs(l.findings.filter(f => f.startsWith('ACCEPTED ')).map(f => f.replace(/^ACCEPTED (PhyloLean\.\S+: )/, '$1')), 'find', 'Accepted narrowing')}
         <details class="type"><summary>Full Lean type</summary><pre>${esc(l.leanType)}</pre></details>
       </div>`;
     }

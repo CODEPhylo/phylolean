@@ -21,7 +21,8 @@ Loads the environment of the built library and writes, for each definition tagge
 | `law` | the theorem stating its law (`@[phylospec_law]`): `theorem`, its `statement`, `module` and `line`, the constant of the definition that the statement mentions (`mentions`), the prose (`where`, `reference`, `normaliser`), the source of the Lean names quoted in the prose (`names`), and `display`: for each display theorem (`@[phylospec_display]`) its `theorem`, `statement`, `module`, `line`, and the formula **generated from the statement** by the printer of `PhyloLean/Spec/Latex.lean`: `latex`, the same term as a Python expression (`py`), and `kind` (`equation`: the statement `lhs = rhs`; `density`: the function under the `withDensity` of its right side) |
 
 and the distribution overloads of PhyloSpec that phylolean does not formalise, with the reason
-(`unformalised`). `scripts/check-phylospec-map.py` checks the result against PhyloSpec's
+(`unformalised`), and the deliberate narrowings of PhyloSpec's domains, with the reason (`accepted`).
+`scripts/check-phylospec-map.py` checks the result against PhyloSpec's
 `phylospec-core-component-library.json`. Default output: `phylolean-map.json`.
 
 It fails (exit code 1) if a tagged definition has no law theorem, or more than one, or if the
@@ -51,6 +52,60 @@ def unformalised : List (String × List String × String) := [
   ("phylospec.distributions.WeightedDirichlet", [],
     "not a density: the values satisfy ∑ weights_i x_i = mean · ∑ weights, a hyperplane that moves with weights and mean, so no fixed reference measure dominates every law; it is the image of Dirichlet(concentration) (Spec/Vector.lean) under x_i = mean · (∑ weights) p_i / weights_i"),
   ("phylospec.distributions", [], "not bound: outside PhyloSpec's primitive distributions and combinators (#5, all bound in Spec/Continuous.lean, Spec/Discrete.lean, Spec/Combinators.lean and Spec/Vector.lean); a further distribution is bound where Mathlib proves its normalisation")]
+
+/-- Deliberate narrowings: points that PhyloSpec's types admit but a binding's Lean domain
+excludes, each with its reason. `scripts/check-phylospec-map.py` reports a NARROWER finding listed
+here as ACCEPTED, not as a failure, and fails on an entry that no longer matches a finding. Keys:
+the definition's short name and the excluded atom exactly as the checker prints it. -/
+def accepted : List (String × String × String) := [
+  ("bernoulli", "p : Probability",
+    "a probability outside [0, 1] is no distribution; PhyloSpec types p as Real where it means Probability"),
+  ("geometric", "p : PosProbability",
+    "p = 0 never succeeds, so the number of failures is infinite with probability 1 and there is no law on the naturals"),
+  ("dirichlet", "len concentration = k + 1 for some natural numbers (from the Lean types)",
+    "a Dirichlet on an empty vector has no simplex to live on"),
+  ("dirichlet", "concentration : Fin (k + 1) → PositiveReal",
+    "a concentration ≤ 0 makes the Dirichlet normaliser diverge; PhyloSpec types concentration as Vector<Real> where it means Vector<PositiveReal>"),
+  ("uniform", "lower < upper (Lean constraint)",
+    "lower = upper is a point mass, which has no density against Lebesgue measure; PhyloSpec allows equality (lessThanOrEqual)"),
+  ("truncatedNormal", "lower < upper (Lean constraint)",
+    "lower = upper truncates to a point, which has no density against Lebesgue measure"),
+  ("phyloCTMCBranch", "branchRates : Fin (numBranches ι) → PositiveReal",
+    "a negative rate gives a transition matrix that is not stochastic; a zero rate gives a well-defined law (P = I on that branch), excluded only because the rescaled tree must have positive branch lengths. PhyloSpec types branchRates as Vector<Real>, while its generators of branch rates (StrictClock, RelaxedClock) produce Vector<PositiveReal>"),
+  ("phyloCTMCSiteBranch", "branchRates : Fin (numBranches ι) → PositiveReal",
+    "a negative rate gives a transition matrix that is not stochastic; a zero rate gives a well-defined law (P = I on that branch), excluded only because the rescaled tree must have positive branch lengths. PhyloSpec types branchRates as Vector<Real>, while its generators of branch rates (StrictClock, RelaxedClock) produce Vector<PositiveReal>"),
+  ("phyloCTMCSiteQFull", "branchRates : Fin (numBranches ι) → PositiveReal",
+    "a negative rate gives a transition matrix that is not stochastic; a zero rate gives a well-defined law (P = I on that branch), excluded only because the rescaled tree must have positive branch lengths. PhyloSpec types branchRates as Vector<Real>, while its generators of branch rates (StrictClock, RelaxedClock) produce Vector<PositiveReal>"),
+  ("phyloCTMCRates", "siteRates : Fin m → NonNegativeReal",
+    "a negative site rate gives a transition matrix exp(rQt) that is not stochastic; zero is allowed (an invariant site). PhyloSpec types siteRates as Vector<Real>"),
+  ("phyloCTMCSiteBranch", "siteRates : Fin m → NonNegativeReal",
+    "a negative site rate gives a transition matrix exp(rQt) that is not stochastic; zero is allowed (an invariant site). PhyloSpec types siteRates as Vector<Real>"),
+  ("phyloCTMCSiteQFull", "siteRates : Fin m → NonNegativeReal",
+    "a negative site rate gives a transition matrix exp(rQt) that is not stochastic; zero is allowed (an invariant site). PhyloSpec types siteRates as Vector<Real>"),
+  ("yuleRootAge", "rootAge : PositiveReal",
+    "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
+  ("birthDeathRootAge", "rootAge : PositiveReal",
+    "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
+  ("birthDeathRootAgeDivTurnover", "rootAge : PositiveReal",
+    "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
+  ("fossilizedBirthDeath", "rootAge : PositiveReal",
+    "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
+  ("fossilizedBirthDeathDivTurnover", "rootAge : PositiveReal",
+    "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
+  ("birthDeathRootAge", "samplingProbability : PosProbability",
+    "samplingProbability = 0 samples no tips, so conditioning on the sampled tree is conditioning on an event of probability 0 (CODEPhylo/phylospec#206)"),
+  ("birthDeathRootAgeDivTurnover", "samplingProbability : PosProbability",
+    "samplingProbability = 0 samples no tips, so conditioning on the sampled tree is conditioning on an event of probability 0 (CODEPhylo/phylospec#206)"),
+  ("birthDeathRootAgeDivTurnover", "turnover : Turnover",
+    "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),
+  ("fossilizedBirthDeathDivTurnover", "turnover : PosTurnover",
+    "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),
+  ("exponentialAsymCoalescent", "(0 ≤ populationSize.growthRate ∨ populationSize.ancestralPopulationSize ≤ populationSize.populationSize) (Lean constraint)",
+    "g < 0 with an ancestral size above the present size is the founder case, in which the size reaches zero in the past; it is a proper coalescent but deliberately not bound: with an ancestral size, BEAST X's Expansion has g ≥ 0 (CODEPhylo/phylospec#205)"),
+  ("skylineCoalescent", "len populationSizes = k + 1, len changeTimes = k for some natural numbers (from the Lean types)",
+    "a skyline needs at least one population size; PhyloSpec's overload does not yet tie #populationSizes to #changeTimes + 1 (CODEPhylo/phylospec#210)"),
+  ("skylineCoalescent", "StrictMono changeTimes (Lean constraint)",
+    "equal or decreasing change times give epochs of zero or negative length; equal times would give a well-defined law (the zero-length epoch drops out) and could be admitted by a proof that it does (CODEPhylo/phylospec#210)")]
 
 /-- Tagged definitions whose display theorem is not proved yet, with the reason: the site shows
 no formula for them. -/
@@ -341,9 +396,11 @@ unsafe def main (args : List String) : IO UInt32 := do
   let js ← match ← (entries.mapM (entryJson env laws displays)).toBaseIO with
     | .ok js => pure js
     | .error err => IO.eprintln s!"phylospec-map: {err}"; return 1
+  let ac := accepted.map fun (d, a, r) =>
+    Json.mkObj [("lean", d), ("atom", a), ("reason", r)]
   let un := unformalised.map fun (c, a, r) =>
     Json.mkObj [("component", c), ("arguments", toJson a), ("reason", r)]
   IO.FS.writeFile out ((Json.mkObj [("library", "phylolean"), ("entries", Json.arr js),
-    ("unformalised", Json.arr un.toArray)]).pretty ++ "\n")
+    ("unformalised", Json.arr un.toArray), ("accepted", Json.arr ac.toArray)]).pretty ++ "\n")
   IO.println s!"wrote {js.size} entries to {out}"
   return 0
