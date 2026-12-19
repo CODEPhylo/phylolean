@@ -209,6 +209,15 @@ def constraintJson (base p : Expr) (names : Array String) : MetaM Json :=
     | some j => return j
     | none => return Json.mkObj [("unparsed", ← ppStr p)]
 
+/-- The named value types: a single argument of one of these is exported as that type, not as a
+constraint on its base. They are the subtypes among the types `scripts/check-phylospec-map.py` knows by name (`LEAN_DOM`
+and `LEAN_IN`; `TimeTree` is a quotient, so never unfolded to a subtype); a new one belongs in both. -/
+def valueTypes : List Name :=
+  [`PhyloLean.Spec.PositiveReal, `PhyloLean.Spec.NonNegativeReal, `PhyloLean.Spec.Probability,
+   `PhyloLean.Spec.PosProbability, `PhyloLean.Spec.Turnover, `PhyloLean.Spec.PosTurnover,
+   `PhyloLean.Spec.PositiveInteger, `PhyloLean.Spec.Simplex, `PhyloLean.Spec.CovMatrix,
+   `PhyloLean.Spec.FullTree, `PhyloLean.Spec.QMatrix]
+
 /-- The argument types of a binding, and a constraint across them, as a string and as data. -/
 def argTypes (ty : Expr) (names : Array String) :
     MetaM (Array String × Option String × Option Json) :=
@@ -225,10 +234,13 @@ def argTypes (ty : Expr) (names : Array String) :
         | (``Subtype, #[b, p]) => pure (b, some (← ppStr p, ← constraintJson b p names))
         | _ => pure (a, none)
       else
-        -- a single argument: only a subtype written as such, not a named type (`PositiveReal`)
-        match a.consumeMData.getAppFnArgs with
-        | (``Subtype, #[b, p]) => pure (b, some (← ppStr p, ← constraintJson b p names))
-        | _ => pure (a, none)
+        -- a single argument: a named value type (`PositiveReal`, `Simplex`) is kept as the type;
+        -- any other subtype, written inline or through an abbreviation (`CompositionArgs k`), is
+        -- unfolded and its predicate read as the constraint
+        if a.consumeMData.getAppFn.constName?.any (valueTypes.contains ·) then pure (a, none)
+        else match (← whnfR a).getAppFnArgs with
+          | (``Subtype, #[b, p]) => pure (b, some (← ppStr p, ← constraintJson b p names))
+          | _ => pure (a, none)
     return (← (← splitProd base n).mapM ppStr, constraint.map (·.1), constraint.map (·.2))
 
 /-- The PhyloSpec paths of the leaves of the arguments, in order. -/

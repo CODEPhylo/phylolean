@@ -787,19 +787,15 @@ def main(map_path, ref_path):
                     compare(f"phyloOUStationary {c['tree']}: V*(i, j) = exp(-α d_ij) / (2α)",
                             Vs(o, a_, b_), math.exp(-al * 2 * mrca(o)) / (2 * al))
 
-    # 1k. RandomComposition: the generated density sums to 1 over the positive vectors, and the count
-    # agrees with stars and bars, binom(n - 1, k)
+    # 1k. RandomComposition: the generated density, 1 / binom(n - 1, k) on the compositions (Lean
+    # proves the count, numCompositions_eq_choose), sums to 1 over the positive vectors
     if "uniformComposition" in entries:
         import itertools
         code = displays(entries["uniformComposition"])["uniformComposition_density"]["py"]
         for k_, n_ in ((0, 3), (1, 4), (2, 6), (3, 7)):
             vecs = list(itertools.product(range(1, n_ + 1), repeat=k_ + 1))
-            F = {"Ncomp": lambda K, n: sum(1 for v in itertools.product(range(1, n + 1), repeat=K)
-                                           if sum(v) == n)}
-            mass = sum(ev(code, {"x": (lambda i, v=v: v[i]), "k": k_, "n": n_}, F) for v in vecs)
+            mass = sum(ev(code, {"x": (lambda i, v=v: v[i]), "k": k_, "n": n_}, {}) for v in vecs)
             compare(f"uniformComposition k+1={k_ + 1}, n={n_}: total probability", mass, 1.0)
-            compare(f"uniformComposition k+1={k_ + 1}, n={n_}: count = binom(n-1, k)",
-                    F["Ncomp"](k_ + 1, n_), math.comb(n_ - 1, k_))
 
     # 1l. ExponentialMarkovChain: the generated density against the product by hand, and in two
     # dimensions mass 1 and E[x_1] = E[x_0] = m, with x_1 = x_0 s for the inner integral
