@@ -365,7 +365,7 @@ noncomputable def multinomialDist (K : ℕ) : PSDistribution (ℕ × Simplex K) 
 @[phylospec_law multinomialDist
   r"Multinomial: the counts $k_1, \dots, k_K$ of $K$ (`numEvents`) events in $n$ (`numTrials`)
     independent trials, each the event $i$ with probability $q_i$ ($q$ = `probabilities`, a point
-    of the simplex). The value is the vector of counts (PhyloSpec types it `NonNegativeInteger`).
+    of the simplex). The value is the vector of counts (PhyloSpec types it `NonNegativeInteger`, CODEPhylo/phylospec#212).
     Random: the counts; given: $n$ and $q$; data: $K$."
   r"Counting measure on the count vectors $\{0, 1, 2, \dots\}^K$; the density is $0$ unless the
     counts sum to $n$."
