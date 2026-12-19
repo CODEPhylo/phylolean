@@ -457,6 +457,16 @@ def main(map_path, ref_path):
             shown = {k: v for k, v in V.items() if not callable(v)} or {"q": q}
             compare(f"{b} {shown}: total probability", sum(pm), 1.0)
             compare(f"{b} {shown}: mean", sum(float(v) * w for v, w in zip(support, pm)), mean)
+        # Multinomial: over the count vectors summing to n, total 1 and mean n q_i
+        import itertools
+        qm, n_ = [0.2, 0.5, 0.3], 5
+        vecs = [v for v in itertools.product(range(n_ + 1), repeat=3) if sum(v) == n_]
+        pm = [ev(dens("multinomialDist"), {"n": n_, "K": 3, "q": lambda i: qm[i],
+                                           "k": lambda i, v=v: v[i]}, {}) for v in vecs]
+        compare(f"multinomialDist n={n_} q={qm}: total probability", sum(pm), 1.0)
+        for i in range(3):
+            compare(f"multinomialDist n={n_} q={qm}: mean count {i}",
+                    sum(v[i] * w for v, w in zip(vecs, pm)), n_ * qm[i])
         # outside the support the generated formula is 0 where it is defined there
         compare("discreteUniform {a: -3, b: 4}: probability of 5",
                 ev(dens("discreteUniform"), {"a": -3, "b": 4, "z": 5}, {}), 0.0)

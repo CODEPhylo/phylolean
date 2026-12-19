@@ -3,11 +3,13 @@ import PhyloLean.Spec.Bindings
 import Mathlib.Probability.Distributions.Poisson.Basic
 import Mathlib.Probability.Distributions.Binomial
 import Mathlib.Probability.Distributions.Geometric
+import Mathlib.Data.Nat.Choose.Multinomial
 
 /-!
 # The discrete distributions
 
-PhyloSpec's `Poisson`, `Binomial`, `Geometric`, `Bernoulli`, `Categorical` and `DiscreteUniform`, as
+PhyloSpec's `Poisson`, `Binomial`, `Geometric`, `Bernoulli`, `Categorical`, `DiscreteUniform` and
+`Multinomial`, as
 `PSDistribution`s on counting measure. For `Poisson`, `Binomial` and `Geometric` the density at `k`
 is the mass Mathlib's law (`poissonMeasure`, `binomial`, `geometricMeasure`) gives to `{k}`, so the
 law is Mathlib's (`count_withDensity_singleton`: on a countable space, counting measure with the
@@ -29,6 +31,7 @@ CODEPhylo/phylospec#189). `Categorical(probabilities)` is on the positive intege
 | `bernoulli` | `Bernoulli(p)` |
 | `categorical K` | `Categorical(probabilities)` with `K` categories |
 | `discreteUniform` | `DiscreteUniform(lower, upper)` |
+| `multinomialDist K` | `Multinomial(numTrials, numEvents = K, probabilities)`, the vector of counts |
 -/
 
 open MeasureTheory ProbabilityTheory Set
@@ -310,5 +313,83 @@ theorem discreteUniform_law_singleton (a : DiscreteUniformArgs) (z : ℤ) :
 theorem discreteUniform_density (a b : ℤ) (h : a ≤ b) (z : ℤ) :
     discreteUniform.dens ⟨(a, b), h⟩ z
       = ENNReal.ofReal (if a ≤ z ∧ z ≤ b then 1 / ((b - a + 1 : ℤ) : ℝ) else 0) := rfl
+
+
+/-! ### Multinomial -/
+
+/-- The probability of the counts `k` (of the `K` events) in `n` trials with the event
+probabilities `q`: the multinomial coefficient times `∏ q_i ^ k_i` if the counts sum to `n`, else
+`0`. -/
+noncomputable def multinomialProb {K : ℕ} (n : ℕ) (q : Fin K → ℝ) (k : Fin K → ℕ) : ℝ :=
+  if ∑ i, k i = n then (Nat.multinomial Finset.univ k : ℝ) * ∏ i, q i ^ k i else 0
+
+/-- **PhyloSpec's `Multinomial(numTrials, numEvents, probabilities)`** with `K` = `numEvents`
+events: the counts of the events in `numTrials` independent trials. -/
+@[phylospec "phylospec.distributions.Multinomial" "numTrials,probabilities" "numEvents"]
+noncomputable def multinomialDist (K : ℕ) : PSDistribution (ℕ × Simplex K) (Fin K → ℕ) where
+  ref := Measure.count
+  dens a k := ENNReal.ofReal (multinomialProb a.1 a.2.1 k)
+  measurable_dens := by
+    refine measurable_from_prod_countable_left fun k => ?_
+    show Measurable fun a : ℕ × Simplex K => ENNReal.ofReal (multinomialProb a.1 a.2.1 k)
+    have h : Measurable fun z : Simplex K × ℕ => ENNReal.ofReal (multinomialProb z.2 z.1.1 k) :=
+      measurable_from_prod_countable_left fun n => by
+        show Measurable fun q : Simplex K => ENNReal.ofReal (multinomialProb n q.1 k)
+        unfold multinomialProb
+        split_ifs
+        · have hq : Measurable fun q : Simplex K => ∏ i, q.1 i ^ k i :=
+            Finset.measurable_prod (f := fun i (q : Simplex K) => q.1 i ^ k i) Finset.univ
+              fun i _ => ((measurable_pi_apply i).comp measurable_subtype_coe).pow_const _
+          exact ENNReal.measurable_ofReal.comp (measurable_const.mul hq)
+        · exact measurable_const
+    exact h.comp measurable_swap
+  dens_ne_top _ _ := ENNReal.ofReal_ne_top
+  isProb a := ⟨by
+    rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ, lintegral_count,
+      tsum_eq_sum (s := Finset.univ.piAntidiag a.1)]
+    · have hnn : ∀ k ∈ Finset.univ.piAntidiag a.1, 0 ≤ multinomialProb a.1 a.2.1 k := fun k _ => by
+        unfold multinomialProb
+        split_ifs
+        · exact mul_nonneg (Nat.cast_nonneg _) (Finset.prod_nonneg fun i _ => pow_nonneg (a.2.2.1 i) _)
+        · exact le_rfl
+      rw [← ENNReal.ofReal_sum_of_nonneg hnn]
+      have e : ∑ k ∈ Finset.univ.piAntidiag a.1, multinomialProb a.1 a.2.1 k
+          = (∑ i, a.2.1 i) ^ a.1 := by
+        rw [Finset.sum_pow_eq_sum_piAntidiag]
+        refine Finset.sum_congr rfl fun k hk => ?_
+        rw [multinomialProb, ite_eq_left (by simpa using (Finset.mem_piAntidiag.1 hk).1)]
+      rw [e, a.2.2.2, one_pow, ENNReal.ofReal_one]
+    · intro k hk
+      rw [multinomialProb, ite_eq_right fun h => hk (by simp [h]), ENNReal.ofReal_zero]⟩
+
+@[phylospec_law multinomialDist
+  r"Multinomial: the counts $k_1, \dots, k_K$ of $K$ (`numEvents`) events in $n$ (`numTrials`)
+    independent trials, each the event $i$ with probability $q_i$ ($q$ = `probabilities`, a point
+    of the simplex). The value is the vector of counts (PhyloSpec types it `NonNegativeInteger`).
+    Random: the counts; given: $n$ and $q$; data: $K$."
+  r"Counting measure on the count vectors $\{0, 1, 2, \dots\}^K$; the density is $0$ unless the
+    counts sum to $n$."
+  r"None: the multinomial theorem, $(q_1 + \dots + q_K)^n = 1$ (`Finset.sum_pow_eq_sum_piAntidiag`)."]
+theorem multinomialDist_law_singleton (K : ℕ) (a : ℕ × Simplex K) (k : Fin K → ℕ) :
+    (multinomialDist K).law a {k} = ENNReal.ofReal (multinomialProb a.1 a.2.1 k) := by
+  rw [PSDistribution.law, withDensity_apply _ (measurableSet_singleton k), lintegral_singleton]
+  simp only [multinomialDist, Measure.count_singleton, mul_one]
+
+/-- **The probability of the counts `k` summing to `n`**: `n! / (k_1! ⋯ k_K!) · ∏ q_i ^ k_i`. -/
+@[phylospec_display multinomialDist]
+theorem multinomialDist_density (K n : ℕ) (q : Fin K → ℝ) (hq : (∀ i, 0 ≤ q i) ∧ ∑ i, q i = 1)
+    (k : Fin K → ℕ) (hk : ∑ i, k i = n) :
+    (multinomialDist K).dens (n, ⟨q, hq⟩) k
+      = ENNReal.ofReal ((n.factorial / ∏ i, ((k i).factorial : ℝ)) * ∏ i, q i ^ k i) := by
+  show ENNReal.ofReal (multinomialProb n q k) = _
+  rw [multinomialProb, ite_eq_left hk]
+  have hs := Nat.multinomial_spec Finset.univ k
+  rw [hk] at hs
+  have hp : (∏ i, ((k i).factorial : ℝ)) ≠ 0 :=
+    Finset.prod_ne_zero_iff.2 fun i _ => Nat.cast_ne_zero.2 (Nat.factorial_ne_zero _)
+  have e : (Nat.multinomial Finset.univ k : ℝ) = n.factorial / ∏ i, ((k i).factorial : ℝ) := by
+    rw [eq_div_iff hp, mul_comm]
+    exact_mod_cast hs
+  rw [e]
 
 end PhyloLean.Spec
