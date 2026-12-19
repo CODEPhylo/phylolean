@@ -18,7 +18,7 @@ Loads the environment of the built library and writes, for each definition tagge
 | `constraintData` | the same constraint as data over the arguments' PhyloSpec paths (grammar below), or `{unparsed}` |
 | `status` | `proved` if the definition and everything it uses have no `sorry`, `stated` otherwise |
 | `doc`, `module`, `line` | the definition's docstring, its module and the line of its declaration |
-| `law` | the theorem stating its law (`@[phylospec_law]`): `theorem`, its `statement`, `module` and `line`, the constant of the definition that the statement mentions (`mentions`), the prose (`where`, `reference`, `normaliser`), the source of the Lean names quoted in the prose (`names`), and `display`: for each display theorem (`@[phylospec_display]`) its `theorem`, `statement`, `module`, `line`, and the formula **generated from the statement** by the printer of `PhyloLean/Spec/Latex.lean`: `latex`, the same term as a Python expression (`py`), and `kind` (`equation`: the statement `lhs = rhs`; `density`: the function under the `withDensity` of its right side) |
+| `law` | the theorem stating its law (`@[phylospec_law]`): `theorem`, its `statement`, `module` and `line`, the constant of the definition that the statement mentions (`mentions`), the prose (`where`, `reference`, `normaliser`), the source of the Lean names quoted in the prose (`names`), and `display`: for each display theorem (`@[phylospec_display]`) its `theorem`, `statement`, `module`, `line`, and the formula **generated from the statement** by the printer of `PhyloLean/Spec/Latex.lean`: `latex`, the same term as a Python expression (`py`), `kind` (`equation`: the statement `lhs = rhs`; `density`: the function under the `withDensity` of its right side, as `p(y) = …`; `measure` or `set`: an equation of measures or of sets, with `py` empty), and for a density `measure`, the law around it: the sums, images and restrictions of the right side, with the density as `p(y)` |
 
 and the distribution overloads of PhyloSpec that phylolean does not formalise, with the reason
 (`unformalised`), and the deliberate narrowings of PhyloSpec's domains, with the reason (`accepted`).
@@ -352,7 +352,8 @@ def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw)
         let src ← declSource env d.thm
         return Json.mkObj [("theorem", d.thm.toString), ("statement", stmt),
           ("module", src.getObjValD "module"), ("line", src.getObjValD "line"),
-          ("latex", disp.latex), ("py", disp.py), ("kind", disp.kind)]).toIO ctx { env }
+          ("latex", disp.latex), ("py", disp.py), ("kind", disp.kind),
+          ("measure", disp.measure)]).toIO ctx { env }
     dj := dj.push j
   let some m := mentions | throw <| IO.userError (s!"the law theorem {l.thm} of {e.decl} " ++
     s!"mentions neither {e.decl} nor a constant it unfolds to")

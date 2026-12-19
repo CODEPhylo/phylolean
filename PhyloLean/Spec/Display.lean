@@ -484,6 +484,34 @@ by a display theorem below. -/
 /-- **The age coordinate `x_i` of the taxon `i`**, the first block of the coordinates `z`. -/
 def fbdTipAge (z : (ι → ℝ) × (Fin (Fintype.card ι - 2) → ℝ)) (i : ι) : ℝ := z.1 i
 
+/-- **The heights fit the ranked tree**: with the root at `R`, the heights `y` (the second block of
+`z`) are those of a time-tree with the ranked tree `τ`, the sampled ancestors `A` and the sampling
+ages `d_i` (`validHeights`, `saTimes`). -/
+def fbdValid (τ : RankedTree ι) (A : Finset ι) (z : (ι → ℝ) × (Fin (Fintype.card ι - 2) → ℝ))
+    (R : ℝ) : Prop :=
+  rootHeights R z.2 ∈ validHeights (saTimes (saSubstRoot τ A z.1 z.2) A) τ
+
+/-- **The domain of the FBD density** for the ancestors `A` and the ranked tree `τ`: the sampling
+ages in `[0, R]`, heights that fit `τ`, and `0 < y_0 < ⋯ < y_{n-3} < R`. -/
+@[phylospec_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover]
+theorem fossilizedBirthDeath_D (R : ℝ) (A : Finset ι) (τ : RankedTree ι) :
+    fbdSupport R A τ = {z | (∀ i, 0 ≤ fbdAge τ A z i ∧ fbdAge τ A z i ≤ R) ∧ fbdValid τ A z R ∧
+      rootHeights R z.2 ∈ posIncr (Fintype.card ι - 1)} := by
+  ext z
+  simp only [fbdSupport, fbdValid, fbdAge, Set.mem_setOf_eq, Set.mem_pi, Set.mem_univ,
+    Set.mem_Icc, true_implies]
+
+/-- **The reference measure of the sampling age of a taxon**: a point mass for a sampled ancestor
+(its age is the height of its vertex), and `δ_0 + Leb` on `(0, ∞)` for a tip. -/
+@[phylospec_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover]
+theorem fossilizedBirthDeath_nu (A : Finset ι) (i : ι) :
+    saTipRef A i = if i ∈ A then Measure.dirac 0 else bdsTipRef := rfl
+
+/-- The reference measure of the sampling age of a tip: a point mass at the present and Lebesgue
+measure on the past. -/
+@[phylospec_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover]
+theorem fossilizedBirthDeath_nutip : bdsTipRef = Measure.dirac 0 + volume.restrict (Set.Ioi 0) := rfl
+
 /-- **`p₀` with its parameters as arguments**, `p₀(t; λ, μ, ψ, ρ)`: the generating function `G`
 is `p₀` at substituted parameters. -/
 noncomputable def bdsP0At (t lam mu psi rho : ℝ) : ℝ := bdsP0 lam mu psi rho t

@@ -70,10 +70,30 @@
     const ds = w.display || [];
     const dthm = d => d.source ? `<a href="${esc(d.source)}"><code>${esc(short(d.theorem))}</code></a>`
       : `<code>${esc(short(d.theorem))}</code>`;
+    // The symbols a measure line may use; their definitions are in PhyloLean/Spec/Latex.lean.
+    const legend = [
+      ['\\mathcal{R}_{n}', '\\mathcal{R}_n', 'the ranked trees on the n taxa'],
+      ['\\mathcal{T}_{', '\\mathcal{T}_r(y_0, \\dots, y_{n-3}, R)', 'the time-tree with ranked tree r, tips at the present and those node heights, the root at R'],
+      ['\\Phi_{', '\\Phi_{A,\\tau}(z)', 'the sampling ages and the sampled-ancestor tree with ancestors A and ranked tree τ, at the coordinates z = (x, y)'],
+      ['\\mathrm{fits}', '\\mathrm{fits}(\\tau, A)', 'τ carries the ancestors A below its root'],
+      ['\\mathrm{pr}_{2}', '\\mathrm{pr}_2', 'the tree, forgetting the sampling ages'],
+      ['\\mathrm{Leb}', '\\mathrm{Leb}', 'Lebesgue measure'],
+      ['_{*}', 'f_*', 'the image of a measure under f'],
+    ];
+    const legendFor = m => {
+      const xs = legend.filter(([k]) => m.includes(k)).map(([, sym, v]) => `${tex(sym, false)}: ${esc(v)}`);
+      return xs.length ? ` Symbols: ${xs.join('; ')}.` : '';
+    };
+    const caption = d => ({
+      density: 'The density p, generated',
+      measure: 'A reference measure, generated',
+      set: 'The domain, generated',
+    }[d.kind] || 'Generated');
     const formulas = ds.length
       ? ds.map(d => `<div class="formula">${tex(d.latex, true)}</div>
-          <p class="caveat">${d.kind === 'density' ? 'The density' : 'Generated'}${d.kind === 'density' ? ', generated' : ''}
-          from the statement of the theorem ${dthm(d)}, not written by hand.</p>
+          ${d.measure ? `<div class="formula">${tex(d.measure, true)}</div>` : ''}
+          <p class="caveat">${caption(d)}${d.measure ? ', with the law around it (the sums, images and restrictions of the statement)' : ''}
+          from the statement of the theorem ${dthm(d)}, not written by hand.${d.measure ? legendFor(d.measure) : ''}</p>
           <details class="type"><summary>The statement of <code>${esc(short(d.theorem))}</code></summary><pre>${esc(d.statement)}</pre></details>`).join('')
       : `<p class="caveat">No formula is shown: ${esc(w.displayPending || 'no display theorem')}. Formulas here are only
           generated from proved statements (<a href="https://github.com/CODEPhylo/phylolean/issues/19">#19</a>);

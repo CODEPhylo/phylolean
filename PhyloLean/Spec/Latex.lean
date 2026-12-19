@@ -271,13 +271,54 @@ partial def propOut (cfg : Config) (e : Expr) : MetaM Out := do
   | (`GE.ge, #[_, _, a, b]) => rel "\\ge" ">=" a b
   | (`Eq, #[_, a, b]) => rel "=" "==" a b
   | (`Ne, #[_, a, b]) => rel "\\ne" "!=" a b
-  | (`Membership.mem, #[_, _, _, c, a]) => rel "\\in" "in" a c
-  | (`And, #[p, q]) => conn "\\text{ and }" "and" p q
+  | (`Membership.mem, #[_, _, _, c, a]) =>
+    match c.consumeMData.getAppFnArgs, a.consumeMData.getAppFnArgs with
+    | (`PhyloLean.posIncr, _), (`PhyloLean.rootHeights, hs) =>
+      -- the heights `y`, then the root at `R`, positive and increasing
+      let R ← go cfg hs[hs.size - 2]!
+      let y ← go cfg hs.back!
+      return { tex := "0 < " ++ y.tex ++ "_{0} < \\cdots < " ++ y.tex ++ "_{n - 3} < " ++ R.tex,
+               py := "F[\"posIncrRoot\"](" ++ y.py ++ ", " ++ R.py ++ ")", prec := 0 }
+    | _, _ => rel "\\in" "in" a c
+  | (`And, #[p, q]) =>
+    -- `a < b ∧ b < c` (or `≤`) as the chain `a < b < c`
+    let cmp (e : Expr) : Option (String × Expr × Expr) := match e.consumeMData.getAppFnArgs with
+      | (`LT.lt, #[_, _, a, b]) => some ("<", a, b)
+      | (`LE.le, #[_, _, a, b]) => some ("\\le", a, b)
+      | _ => none
+    match cmp p, cmp q with
+    | some (r1, a, b), some (r2, b', c) =>
+      if b == b' then
+        let a ← go cfg a
+        let b ← go cfg b
+        let c ← go cfg c
+        return { tex := a.tex ++ " " ++ r1 ++ " " ++ b.tex ++ " " ++ r2 ++ " " ++ c.tex,
+                 py := "(" ++ a.py ++ " " ++ (if r1 == "<" then "<" else "<=") ++ " " ++ b.py ++
+                   " " ++ (if r2 == "<" then "<" else "<=") ++ " " ++ c.py ++ ")", prec := 0 }
+      else conn "\\text{ and }" "and" p q
+    | _, _ => conn "\\text{ and }" "and" p q
   | (`Or, #[p, q]) => conn "\\text{ or }" "or" p q
   | (`Not, #[p]) =>
     let p ← propOut cfg p
     return { tex := "\\text{not } " ++ p.paren.tex, py := "(not " ++ p.py ++ ")", prec := 0 }
-  | _ => throwError "phylospec display: no notation for the condition {e}"
+  | (`StrictMono, #[_, _, _, _, f]) =>
+    -- a vector of heights in increasing order: `y_0 < y_1 < ⋯`
+    let f ← go cfg f
+    return { tex := f.tex ++ "_{0} < " ++ f.tex ++ "_{1} < \\cdots",
+             py := "F[\"strictMono\"](" ++ f.py ++ ")", prec := 0 }
+  | _ =>
+    match e.consumeMData with
+    | .forallE n ty body _ =>
+      -- `∀ j, P j`: `P_j for all j`
+      withLocalDeclD n ty fun j => do
+        let b ← propOut cfg (body.instantiate1 j)
+        let jo ← go cfg j
+        return { tex := b.tex ++ " \\text{ for all } " ++ jo.tex,
+                 py := "F[\"forall\"](" ++ b.py ++ ")", prec := 0 }
+    | _ =>
+      -- a named predicate (`FitsAncestorsRoot τ A`)
+      if (e.getAppFn.constName?.any fun c => cfg.named.any (·.1 == c)) then return ← go cfg e
+      throwError "phylospec display: no notation for the condition {e}"
 
 /-- The printed form of a real-valued (or natural, or extended real) term. -/
 partial def go (cfg : Config) (e : Expr) : MetaM Out := do
@@ -490,6 +531,12 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
     let a ← go cfg a
     let b ← go cfg b
     return { tex := a.tex ++ ", " ++ b.tex, py := a.py ++ ", " ++ b.py, prec := 0 }
+  | `PhyloLean.rootHeights, args =>
+    -- the heights `y` below the root, then the root at `R`
+    let R ← go cfg args[args.size - 2]!
+    let y ← go cfg args.back!
+    return { tex := y.tex ++ "_{0}, \\dots, " ++ y.tex ++ "_{n - 3}, " ++ R.tex,
+             py := "F[\"rootHeights\"](" ++ R.py ++ ", " ++ y.py ++ ")", prec := 0 }
   | `Fintype.card, #[α, _] =>
     unless α.isFVar do throwError "phylospec display: the cardinality of {α}"
     -- the taxa `ι` number `n`; any other type variable (the states `S`) numbers `K`
@@ -531,6 +578,112 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
       else base ++ "\\left(" ++ inside ++ "\\right)"
     let py := "F[" ++ pyStr nt.py ++ "](" ++ ", ".intercalate (shown.map (·.py)).toList ++ ")"
     return { tex, py, prec := 100 }
+
+end
+
+/-- The set a bound variable of a sum of measures ranges over: the ranked trees `\\mathcal{R}_n`,
+the subsets of the taxa. -/
+def binderOut (cfg : Config) (x : Expr) : MetaM String := do
+  let xo ← go cfg x
+  let ty := (← instantiateMVars (← inferType x)).consumeMData
+  match ty.getAppFnArgs with
+  | (`PhyloLean.RankedTrees, _) => return xo.tex ++ " \\in \\mathcal{R}_{n}"
+  | (`Finset, _) => return xo.tex ++ " \\subseteq \\iota"
+  | _ => return xo.tex
+
+mutual
+
+/-- **A set**, in set-builder form: `{y | P y}` (`Set.ofPred`) as `\\{y : P\\}`, `Ioi a` as `(a, ∞)`, a named set
+by its notation. -/
+partial def setOut (cfg : Config) (e : Expr) : MetaM String := do
+  let e := (← instantiateMVars e).consumeMData
+  match e.getAppFnArgs with
+  | (`Set.ofPred, #[ty, p]) =>
+    let p ← whnfR p
+    unless p.isLambda do throwError "phylospec display: a set {e} not in set-builder form"
+    match ty.consumeMData.getAppFnArgs with
+    | (`Prod, #[α, β]) =>
+      -- a set of pairs `z = (x, y)`: the coordinates named `x` and `y`
+      withLocalDeclD `x α fun x => withLocalDeclD `y β fun y => do
+        let body ← Meta.transform (mkApp p (← mkAppM ``Prod.mk #[x, y])).headBeta
+          (post := fun e => return .done <| match e.getAppFnArgs with
+            | (`Prod.fst, #[_, _, q]) => match q.getAppFnArgs with
+              | (`Prod.mk, #[_, _, a, _]) => a
+              | _ => e
+            | (`Prod.snd, #[_, _, q]) => match q.getAppFnArgs with
+              | (`Prod.mk, #[_, _, _, b]) => b
+              | _ => e
+            | _ => e)
+        return "\\left\\{\\left(x, y\\right) : " ++ (← propOut cfg body).tex ++ "\\right\\}"
+    | _ =>
+      lambdaBoundedTelescope p 1 fun ys body => do
+        let y ← go cfg ys[0]!
+        let b ← propOut cfg body
+        return "\\left\\{" ++ y.tex ++ " : " ++ b.tex ++ "\\right\\}"
+  | (`Set.Ioi, #[_, _, a]) => return "\\left(" ++ (← go cfg a).tex ++ ", \\infty\\right)"
+  | _ => return (← go cfg e).tex
+
+/-- **A measure**, from the constructions the laws are stated with: sums (`Measure.sum`, finite sums,
+`if p then μ else 0` as `\\mathbf{1}[p] μ`), images (`Measure.map f μ` as `f_* μ`), densities
+(`μ.withDensity f` as `p(y) · μ`, `p` the density printed beside it), restrictions (`μ|_S`),
+Lebesgue measure, products, point masses and named measures. -/
+partial def measureOut (cfg : Config) (e : Expr) : MetaM String := do
+  let e := (← instantiateMVars e).consumeMData.headBeta
+  match e.getAppFnArgs with
+  | (`MeasureTheory.Measure.sum, #[_, _, _, f]) =>
+    let f ← whnfR f
+    unless f.isLambda do throwError "phylospec display: a sum of measures over {f}"
+    lambdaBoundedTelescope f 1 fun xs body => do
+      return "\\sum_{" ++ (← binderOut cfg xs[0]!) ++ "} " ++ (← measureOut cfg body)
+  | (`Finset.sum, #[_, _, _, _, f]) =>
+    let f ← whnfR f
+    unless f.isLambda do throwError "phylospec display: a sum of measures over {f}"
+    lambdaBoundedTelescope f 1 fun xs body => do
+      return "\\sum_{" ++ (← binderOut cfg xs[0]!) ++ "} " ++ (← measureOut cfg body)
+  | (`ite, #[_, p, _, a, b]) =>
+    let zero := match b.consumeMData.getAppFnArgs with
+      | (`OfNat.ofNat, #[_, n, _]) => natLit? n == some 0
+      | (`Zero.zero, _) => true
+      | _ => false
+    let pt := (← propOut cfg p).tex
+    if zero then return "\\mathbf{1}\\left[" ++ pt ++ "\\right] " ++ (← measureOut cfg a)
+    return "\\begin{cases} " ++ (← measureOut cfg a) ++ " & \\text{if } " ++ pt ++ " \\\\ " ++
+      (← measureOut cfg b) ++ " & \\text{otherwise} \\end{cases}"
+  | (`MeasureTheory.Measure.map, #[α, _, _, _, f, μ]) =>
+    let inner ← measureOut cfg μ
+    let fTex ← match f.consumeMData.getAppFnArgs with
+      | (`Prod.snd, _) => pure "\\mathrm{pr}_{2}"
+      | _ =>
+        let f' ← whnfR f
+        if f'.isLambda then
+          lambdaBoundedTelescope f' 1 fun ys body => do
+            return (← go cfg ys[0]!).tex ++ " \\mapsto " ++ (← go cfg body).tex
+        else
+          withLocalDeclD `z α fun z => do
+            return "z \\mapsto " ++ (← go cfg (mkApp f z)).tex
+    return "\\left(" ++ fTex ++ "\\right)_{*} \\left(" ++ inner ++ "\\right)"
+  | (`MeasureTheory.Measure.withDensity, #[_, _, μ, f]) =>
+    let f ← whnfR f
+    unless f.isLambda do throwError "phylospec display: the density under withDensity is not a fun"
+    lambdaBoundedTelescope f 1 fun ys _ => do
+      return "p\\left(" ++ (← go cfg ys[0]!).tex ++ "\\right) \\cdot " ++ (← measureOut cfg μ)
+  | (`MeasureTheory.Measure.restrict, #[_, _, μ, t]) =>
+    let m ← measureOut cfg μ
+    let atomic := μ.consumeMData.isAppOf `MeasureTheory.MeasureSpace.volume
+    return (if atomic then m else "\\left(" ++ m ++ "\\right)") ++ "\\big|_{" ++ (← setOut cfg t) ++ "}"
+  | (`MeasureTheory.Measure.prod, #[_, _, _, _, μ, ν]) =>
+    return "\\left(" ++ (← measureOut cfg μ) ++ "\\right) \\otimes " ++ (← measureOut cfg ν)
+  | (`MeasureTheory.Measure.pi, #[ι', _, _, _, μs]) =>
+    withLocalDeclD `i ι' fun i => do
+      return "\\bigotimes_{i \\in \\iota} " ++ (← measureOut cfg (mkApp μs i))
+  | (`MeasureTheory.Measure.dirac, #[_, _, a]) => return "\\delta_{" ++ (← go cfg a).tex ++ "}"
+  | (`HAdd.hAdd, #[_, _, _, _, a, b]) =>
+    return (← measureOut cfg a) ++ " + " ++ (← measureOut cfg b)
+  | (`MeasureTheory.MeasureSpace.volume, #[ty, _]) =>
+    match ty.consumeMData with
+    | .forallE _ (.app (.const `Fin _) k) _ _ => return "\\mathrm{Leb}^{" ++ (← go cfg k).tex ++ "}"
+    | _ => return "\\mathrm{Leb}"
+  | _ => return (← go cfg e).tex
 
 end
 
@@ -656,23 +809,34 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.fbdTipAge, ⟨"x", "x", #[.hide, .sub]⟩),
   (`PhyloLean.parentRank, ⟨"r", "r", #[.hide, .arg]⟩),
   (`PhyloLean.sampleCountPgf, ⟨"G", "G", #[.hide, .hide, .hide, .hide, .hide, .arg, .arg]⟩),
-  (`PhyloLean.Spec.bdsP0At, ⟨"p_0", "p0at", #[.arg, .param, .param, .param, .param]⟩)]
+  (`PhyloLean.Spec.bdsP0At, ⟨"p_0", "p0at", #[.arg, .param, .param, .param, .param]⟩),
+  (`PhyloLean.treeOfHeights, ⟨"\\mathcal{T}", "tree", #[.hide, .sub, .arg]⟩),
+  (`PhyloLean.saRootJointMap, ⟨"\\Phi", "Phi", #[.hide, .sub, .sub, .arg]⟩),
+  (`PhyloLean.FitsAncestorsRoot, ⟨"\\mathrm{fits}", "fits", #[.arg, .arg]⟩),
+  (`PhyloLean.saTipRef, ⟨"\\nu", "nu", #[.sub, .sub]⟩),
+  (`PhyloLean.bdsTipRef, ⟨"\\nu_{\\mathrm{tip}}", "nutip", #[]⟩),
+  (`PhyloLean.fbdSupport, ⟨"D", "D", #[.hide, .sub, .sub]⟩),
+  (`PhyloLean.Spec.fbdValid, ⟨"\\mathrm{valid}", "valid", #[.sub, .sub, .arg, .hide]⟩)]
 
 /-- A displayed statement: the formula in LaTeX, its right side (or the density) as a Python
 expression, and what was printed: `equation`, the statement `lhs = rhs` itself, or `density`, the
-function under the `withDensity` of its right side. -/
+function under the `withDensity` of its right side, as `p(y) = …`. For a density, `measure` is the
+law around it in LaTeX: the sums, images and restrictions of the right side, with the density as
+`p(y)`. -/
 structure Display where
   latex : String
   py : String
   kind : String
+  measure : String := ""
 
 /-- Print the statement of a display theorem. After its hypotheses it is an equation. If the right
-side has a `Measure.withDensity μ fun y => d`, the formula is `d`, the density; otherwise it is the
-equation, `lhs = rhs`. -/
+side has a `Measure.withDensity μ fun y => d`, the formula is `p(y) = d`, the density, and the right
+side is printed as a measure; an equation of measures or of sets is printed as such; otherwise it is
+the equation `lhs = rhs`. -/
 def display (cfg : Config) (type : Expr) : MetaM Display :=
   forallTelescope type fun _ body => do
     let body ← instantiateMVars body
-    let (`Eq, #[_, lhs, rhs]) := body.getAppFnArgs
+    let (`Eq, #[ty, lhs, rhs]) := body.getAppFnArgs
       | throwError "phylospec display: the statement is not an equation: {body}"
     let wd := rhs.find? fun e => e.isAppOfArity `MeasureTheory.Measure.withDensity 4
     match wd with
@@ -680,12 +844,23 @@ def display (cfg : Config) (type : Expr) : MetaM Display :=
       let f ← whnfR e.appArg!
       unless f.isLambda do
         throwError "phylospec display: the density under withDensity is not a fun: {f}"
-      lambdaBoundedTelescope f 1 fun _ d => do
+      let measure ← measureOut cfg rhs
+      lambdaBoundedTelescope f 1 fun ys d => do
+        let y ← go cfg ys[0]!
         let o ← go cfg d
-        return { latex := o.tex, py := o.py, kind := "density" }
+        return { latex := "p\\left(" ++ y.tex ++ "\\right) = " ++ o.tex, py := o.py,
+                 kind := "density", measure }
     | none =>
-      let l ← go cfg lhs
-      let r ← go cfg rhs
-      return { latex := l.tex ++ " = " ++ r.tex, py := r.py, kind := "equation" }
+      match ty.consumeMData.getAppFnArgs with
+      | (`MeasureTheory.Measure, _) =>
+        return { latex := (← measureOut cfg lhs) ++ " = " ++ (← measureOut cfg rhs), py := "",
+                 kind := "measure" }
+      | (`Set, _) =>
+        return { latex := (← setOut cfg lhs) ++ " = " ++ (← setOut cfg rhs), py := "",
+                 kind := "set" }
+      | _ =>
+        let l ← go cfg lhs
+        let r ← go cfg rhs
+        return { latex := l.tex ++ " = " ++ r.tex, py := r.py, kind := "equation" }
 
 end PhyloLean.Spec.Latex
