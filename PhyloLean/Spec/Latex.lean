@@ -28,6 +28,9 @@ Only Lean is imported (Mathlib's constants are named, not referenced), so the ex
 | `Nat.choose n k`, `Nat.factorial n` | `\binom{n}{k}`, `n!` |
 | `∑ j ∈ s, f j`, `∏ j ∈ s, f j` | `\sum`/`\prod` with the binder's name and **explicit bounds**: `Finset.univ` on `Fin n` and `Finset.range n` are `j = 0, …, n - 1`; `Finset.Icc a b` is `j = a, …, b`; `Finset.Ico a b` is `j = a, …, b - 1`; `Finset.Iic b` is `j = 0, …, b`; `Finset.univ` on a type variable `α` is `j ∈ α`. The body is parenthesised when it is a sum or a negation |
 | `#{a ∈ s \| P a}` (`Finset.card` of `Finset.filter`) | `\#\{a : P\}`, the domain `s` read as the bounds of a sum |
+| `#s`, `insert a s`, `s ∪ t`, `s.image f` | `\#s`, `\{a\} \cup s`, `s \cup t`, `\{f(k) : k ∈ s\}` (over a whole type, `\{s_a : a ∈ ι\}` or `\{x_j : j = 0, …, n - 2\}`) |
+| `(s.sort (· ≤ ·)).getD i d` | `\mathrm{sort}(s)_i`, the `i`-th smallest element |
+| `∫⁻ t, f t ∂μ` | `\int f(t) \, \mathrm{d}μ(t)`, not evaluated in Python |
 | `∫ u in a..b, f u` | `\int_{a}^{b} f \, du` |
 | `if c then a else b` | `cases`; `c` built from `<`, `≤`, `=`, `≠`, `∈`, `∧`, `∨`, `¬` |
 | `a = b` (the statement) | `a = b` |
@@ -415,7 +418,13 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
   | `abs, #[_, _, _, x] =>
     let x ← go cfg x
     return { tex := "\\left|" ++ x.tex ++ "\\right|", py := "abs(" ++ x.py ++ ")", prec := 100 }
-  | `Max.max, #[_, _, a, b] =>
+  | `Max.max, #[α, _, a, b] =>
+    if (← whnfR α).isAppOf `Finset then
+      -- the union of two finite sets (`∪` is `max` on `Finset`)
+      let a := (← go cfg a).atLeast 10
+      let b := (← go cfg b).atLeast 10
+      return { tex := a.tex ++ " \\cup " ++ b.tex, py := "(" ++ a.py ++ " | " ++ b.py ++ ")",
+               prec := 10 }
     let a ← go cfg a
     if natLit? b == some 0 then
       return { tex := a.paren.tex ++ "^{+}", py := "max(" ++ a.py ++ ", 0)", prec := 40 }
@@ -442,7 +451,9 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
       py := "math.factorial(" ++ n.py ++ ")", prec := 95 }
   | `Finset.card, #[_, s] =>
     let (`Finset.filter, #[_, p, _, dom]) := s.consumeMData.getAppFnArgs
-      | throwError "phylospec display: the cardinality of {s}, not a filtered set"
+      | -- the number of elements of a named set: `\#E`
+        let s ← go cfg s
+        return { tex := "\\#" ++ (s.atLeast 100).tex, py := "len(" ++ s.py ++ ")", prec := 100 }
     let p ← whnfR p
     unless p.isLambda do throwError "phylospec display: the condition of a filter is not a fun: {p}"
     lambdaBoundedTelescope p 1 fun as body => do
@@ -506,14 +517,60 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
         " & \\text{otherwise} \\end{cases}",
       py := "(" ++ a.py ++ " if " ++ pOut.py ++ " else " ++ b.py ++ ")", prec := 5 }
   | `Finset.image, #[α, _, _, f, t] =>
-    -- `s.image f`: the set `{f(x) : x ∈ s}`
-    withLocalDeclD `k α fun x => do
+    -- `s.image f`: the set `{f(k) : k ∈ s}`; over all of a type, `{s_a : a ∈ ι}` or
+    -- `{x_j : j = 0, …, n - 2}`, the bound variable named after the function's
+    let f := f.consumeMData
+    let isFin := (← whnfR α).isAppOf `Fin
+    let nm : Name := match f with
+      | .lam n _ _ _ => n
+      | _ => if t.consumeMData.isAppOf `Finset.univ && isFin then `j else `k
+    withLocalDeclD nm α fun x => do
       let fx ← go cfg (mkApp f x).headBeta
-      let t ← go cfg t
+      let xo ← go cfg x
+      let xn := nm.eraseMacroScopes.toString
+      let (dom, pyDom) ← if t.consumeMData.isAppOf `Finset.univ then do
+          let (lo, hi, py) ← rangeOut cfg t xo
+          pure ((if hi.isEmpty then lo else lo ++ ", \\dots, " ++ hi), py)
+        else do
+          let t ← go cfg t
+          pure (xo.tex ++ " \\in " ++ t.tex, t.py)
       return {
-        tex := "\\left\\{" ++ fx.tex ++ " : k \\in " ++ t.tex ++ "\\right\\}",
-        py := "{(lambda V: " ++ fx.py ++ ")({**V, \"k\": _x}) for _x in " ++ t.py ++ "}",
+        tex := "\\left\\{" ++ fx.tex ++ " : " ++ dom ++ "\\right\\}",
+        py := "{(lambda V: " ++ fx.py ++ ")({**V, " ++ pyStr xn ++ ": _x}) for _x in " ++ pyDom ++
+          "}",
         prec := 100 }
+  | `Insert.insert, #[_, _, _, a, t] =>
+    -- `insert a s`: `{a} ∪ s`
+    let a ← go cfg a
+    let t := (← go cfg t).atLeast 10
+    return { tex := "\\left\\{" ++ a.tex ++ "\\right\\} \\cup " ++ t.tex,
+             py := "({" ++ a.py ++ "} | " ++ t.py ++ ")", prec := 10 }
+  | `Union.union, #[_, _, a, b] =>
+    let a := (← go cfg a).atLeast 10
+    let b := (← go cfg b).atLeast 10
+    return { tex := a.tex ++ " \\cup " ++ b.tex, py := "(" ++ a.py ++ " | " ++ b.py ++ ")",
+             prec := 10 }
+  | `List.getD, #[_, l, i, d] =>
+    -- `(s.sort (· ≤ ·)).getD i d`: the `i`-th smallest element of `s`, counted from `0`
+    let (`Finset.sort, sargs) := l.consumeMData.getAppFnArgs
+      | throwError "phylospec display: an entry of the list {l}"
+    let t ← go cfg sargs[1]!
+    let i ← go cfg i
+    let d ← go cfg d
+    return { tex := "\\mathrm{sort}\\left(" ++ t.tex ++ "\\right)_{" ++ i.tex ++ "}",
+             py := "(sorted(" ++ t.py ++ ") + [" ++ d.py ++ "] * (" ++ i.py ++ " + 1))[" ++ i.py ++
+               "]", prec := 100 }
+  | `MeasureTheory.lintegral, #[_, _, μ, f] =>
+    -- `∫⁻ t, f t ∂μ`: `∫ f(t) dμ(t)`, not evaluated in Python
+    let f ← whnfR f
+    unless f.isLambda do throwError "phylospec display: the integrand is not a fun: {f}"
+    let m ← go cfg μ
+    lambdaBoundedTelescope f 1 fun ts body => do
+      let t ← go cfg ts[0]!
+      let b := (← go cfg body).atLeast 25 (closed := true)
+      return { tex := "\\int " ++ b.tex ++ " \\, \\mathrm{d}" ++ m.tex ++ "\\left(" ++ t.tex ++
+                 "\\right)",
+               py := "F[\"lintegral\"]()", prec := 25, opn := true }
   | `tsum, #[_, _, _, _, f, _] =>
     -- `∑' i, f i` over the naturals: `∑_{i=0}^∞`, and `F["tsum"]` in Python
     let f ← whnfR f
@@ -697,6 +754,8 @@ what each symbol is.
 | `bdF b d ρ t`, `bdF' b d ρ t` | `F(t)`, `F'(t)` |
 | `eventTime s x i` | `τ_i`, the `i`-th smallest of `0`, the sampling ages and the coalescence heights |
 | `eventCount s x` | `m`, the number of intervals between them |
+| `eventPoints s x` | `E`, the set of `0`, the sampling ages and the coalescence heights |
+| `refMeasure s` | `ν`, the reference measure on the time-trees with tips sampled at the ages `s` |
 | `intervalLineages s x i` | `k_i`, the number of lineages in `(τ_i, τ_{i+1})` |
 | `SizeFun.N f u`, `SizeFun.intensity f t` | `N(u)`, `I(t)` |
 | `popNorm f s 0` | `Z` |
@@ -742,6 +801,8 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.bdF', ⟨"F'", "dF", #[.hide, .hide, .hide, .arg]⟩),
   (`PhyloLean.eventTime, ⟨"\\tau", "tau", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.eventCount, ⟨"m", "m", #[.hide, .hide]⟩),
+  (`PhyloLean.eventPoints, ⟨"E", "E", #[.hide, .hide]⟩),
+  (`PhyloLean.refMeasure, ⟨"\\nu", "nu", #[.hide]⟩),
   (`PhyloLean.intervalLineages, ⟨"k", "k", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.SizeFun.N, ⟨"N", "N", #[.hide, .arg]⟩),
   (`PhyloLean.SizeFun.intensity, ⟨"I", "I", #[.hide, .arg]⟩),

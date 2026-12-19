@@ -24,7 +24,10 @@ statement is the law as a sum over the ranked trees of the image of
 density under the `withDensity`. A function that a density names (`F`, `N`, `I`, `L`) has its own
 display theorems, `F(t) = …`, and so do the counts that the coalescent densities name: `k_i`
 (`intervalLineages_display`, shared by every coalescent binding: one theorem may name several
-bindings), `e(u)`, `c(u)`, `N_j` and `h(j)`.
+bindings), the events `E`, their number of intervals `m` and the sorted events `τ_i`
+(`eventPoints_display`, `eventCount_display`, `eventTime_display`), `e(u)`, `c(u)`, `N_j` and
+`h(j)`. The normaliser `Z` of a coalescent with a population function is printed as the integral
+over the reference measure that defines it (`…_Z`, from `popNorm_eq_lintegral`).
 
 | Binding | Display theorems | Density |
 |---|---|---|
@@ -35,7 +38,7 @@ bindings), `e(u)`, `c(u)`, `N_j` and `h(j)`.
 | `fossilizedBirthDeath` | `fossilizedBirthDeath_density`, `_Z`, `_w`, `_p0`, `_g`, `_B`, `_B'`, `_c1`, `_c2` | `2^{n-1} g(R)²/(n! Z) ∏_i (ψ/2 or w(d_i)) ∏_j (1 or λ g(y_j))`, for each set of sampled ancestors and ranked tree |
 | `fossilizedBirthDeathDivTurnover` | the same nine | the same at `λ = r/(1 - ε)`, `μ = ελ` |
 | `coalescent` | `coalescent_density` | `θ^{-(n-1)} exp(-(1/θ) ∑_{i<m} C(k_i,2) (τ_{i+1} - τ_i))` |
-| the seven coalescents with a population function | `…_density`, `…_N`, `…_I` | `Z⁻¹ ∏_j N(x_j)⁻¹ exp(-∑_{i<m} C(k_i,2) (I(τ_{i+1}) - I(τ_i)))` |
+| the seven coalescents with a population function | `…_density`, `…_N`, `…_I`, `…_Z` | `Z⁻¹ ∏_j N(x_j)⁻¹ exp(-∑_{i<m} C(k_i,2) (I(τ_{i+1}) - I(τ_i)))` |
 | `phyloCTMC` | `phyloCTMC_density`, `_leaf`, `_node` | `∏_k ∑_z π_z L_k(o, z)`, with the pruning recursion for `L` |
 
 **The coalescent with dated tips.** The sum is over the `m` intervals between consecutive events
@@ -251,6 +254,20 @@ theorem popDens_eq_intervals [Nonempty ι] (f : SizeFun) {s : ι → ℝ} (hs : 
     histExp_eq_sum_intervals f.strictMono_intensity.monotone hs hL hOK]
 
 namespace Spec
+
+/-- **`Z` as an integral**: the probability that the coalescent with the size `f` completes is the
+integral of the interval form of the density over the reference measure, which agrees with
+`popDens` at almost every tree (`ae_sampledAt_refMeasure`). -/
+theorem popNorm_eq_lintegral [Nonempty ι] (f : SizeFun) {s : ι → ℝ} (hs : ∀ a, 0 ≤ s a) :
+    popNorm f s 0 = ∫⁻ t, ENNReal.ofReal
+      ((∏ j, (f.N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
+          ∑ i ∈ Finset.range (eventCount s (rankHeights t.toGen (Fintype.card ι - 1))),
+            ((intervalLineages s (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
+              (f.intensity (eventTime s (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
+                - f.intensity (eventTime s (rankHeights t.toGen (Fintype.card ι - 1)) i)))) ∂refMeasure s := by
+  refine lintegral_congr_ae ?_
+  filter_upwards [ae_sampledAt_refMeasure s] with t ht
+  exact popDens_eq_intervals f hs t (popDens_ne_zero_of_sampledAt f hs ht)
 
 variable [Nonempty ι]
 
@@ -882,6 +899,90 @@ theorem skylineCoalescent_I (k : ℕ) (θ : Fin (k + 1) → PositiveReal)
     (skylineSize ⟨(θ, c), hc⟩).intensity t = ∫ u in (0 : ℝ)..t, ((skylineSize ⟨(θ, c), hc⟩).N u)⁻¹ :=
   SizeFun.intensity_eq _ ht
 
+/-- `Z` for `constantCoalescent`: the probability that the coalescent completes, as an integral over the reference
+measure `ν` of the time-trees with tips sampled at the ages `s`. -/
+@[phylospec_display constantCoalescent]
+theorem constantCoalescent_Z (s : ι → NonNegativeReal) (θ : PositiveReal) :
+    popNorm (SizeFun.constant θ θ.2) (fun a => (s a : ℝ)) 0 = ∫⁻ t, ENNReal.ofReal
+      ((∏ j, ((SizeFun.constant θ θ.2).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
+          ∑ i ∈ Finset.range (eventCount (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))),
+            ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
+              ((SizeFun.constant θ θ.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
+                - (SizeFun.constant θ θ.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) ∂refMeasure (fun a => (s a : ℝ)) :=
+  popNorm_eq_lintegral _ fun a => (s a).2
+
+/-- `Z` for `exponentialCoalescent`: the probability that the coalescent completes, as an integral over the reference
+measure `ν` of the time-trees with tips sampled at the ages `s`. -/
+@[phylospec_display exponentialCoalescent]
+theorem exponentialCoalescent_Z (s : ι → NonNegativeReal) (N₀ : PositiveReal) (g : ℝ) :
+    popNorm (SizeFun.exponential N₀ g N₀.2) (fun a => (s a : ℝ)) 0 = ∫⁻ t, ENNReal.ofReal
+      ((∏ j, ((SizeFun.exponential N₀ g N₀.2).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
+          ∑ i ∈ Finset.range (eventCount (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))),
+            ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
+              ((SizeFun.exponential N₀ g N₀.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
+                - (SizeFun.exponential N₀ g N₀.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) ∂refMeasure (fun a => (s a : ℝ)) :=
+  popNorm_eq_lintegral _ fun a => (s a).2
+
+/-- `Z` for `exponentialAsymCoalescent`: the probability that the coalescent completes, as an integral over the reference
+measure `ν` of the time-trees with tips sampled at the ages `s`. -/
+@[phylospec_display exponentialAsymCoalescent]
+theorem exponentialAsymCoalescent_Z (s : ι → NonNegativeReal) (N₀ : PositiveReal) (g : ℝ) (N_A : PositiveReal) (hg : 0 ≤ g ∨ (N_A : ℝ) ≤ N₀) :
+    popNorm (SizeFun.exponentialAsym N₀ g N_A N₀.2 N_A.2 hg) (fun a => (s a : ℝ)) 0 = ∫⁻ t, ENNReal.ofReal
+      ((∏ j, ((SizeFun.exponentialAsym N₀ g N_A N₀.2 N_A.2 hg).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
+          ∑ i ∈ Finset.range (eventCount (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))),
+            ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
+              ((SizeFun.exponentialAsym N₀ g N_A N₀.2 N_A.2 hg).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
+                - (SizeFun.exponentialAsym N₀ g N_A N₀.2 N_A.2 hg).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) ∂refMeasure (fun a => (s a : ℝ)) :=
+  popNorm_eq_lintegral _ fun a => (s a).2
+
+/-- `Z` for `logisticCoalescent`: the probability that the coalescent completes, as an integral over the reference
+measure `ν` of the time-trees with tips sampled at the ages `s`. -/
+@[phylospec_display logisticCoalescent]
+theorem logisticCoalescent_Z (s : ι → NonNegativeReal) (t₅₀ : NonNegativeReal) (K : PositiveReal) (g : ℝ) :
+    popNorm (SizeFun.logistic t₅₀ K g K.2) (fun a => (s a : ℝ)) 0 = ∫⁻ t, ENNReal.ofReal
+      ((∏ j, ((SizeFun.logistic t₅₀ K g K.2).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
+          ∑ i ∈ Finset.range (eventCount (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))),
+            ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
+              ((SizeFun.logistic t₅₀ K g K.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
+                - (SizeFun.logistic t₅₀ K g K.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) ∂refMeasure (fun a => (s a : ℝ)) :=
+  popNorm_eq_lintegral _ fun a => (s a).2
+
+/-- `Z` for `expansionCoalescent`: the probability that the coalescent completes, as an integral over the reference
+measure `ν` of the time-trees with tips sampled at the ages `s`. -/
+@[phylospec_display expansionCoalescent]
+theorem expansionCoalescent_Z (s : ι → NonNegativeReal) (N_C : PositiveReal) (g : ℝ) (t_x : NonNegativeReal) :
+    popNorm (SizeFun.expansion N_C g t_x N_C.2) (fun a => (s a : ℝ)) 0 = ∫⁻ t, ENNReal.ofReal
+      ((∏ j, ((SizeFun.expansion N_C g t_x N_C.2).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
+          ∑ i ∈ Finset.range (eventCount (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))),
+            ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
+              ((SizeFun.expansion N_C g t_x N_C.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
+                - (SizeFun.expansion N_C g t_x N_C.2).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) ∂refMeasure (fun a => (s a : ℝ)) :=
+  popNorm_eq_lintegral _ fun a => (s a).2
+
+/-- `Z` for `expansionAsymCoalescent`: the probability that the coalescent completes, as an integral over the reference
+measure `ν` of the time-trees with tips sampled at the ages `s`. -/
+@[phylospec_display expansionAsymCoalescent]
+theorem expansionAsymCoalescent_Z (s : ι → NonNegativeReal) (N_C : PositiveReal) (g : ℝ) (t_x : NonNegativeReal) (N_A : PositiveReal) (hg : 0 ≤ g ∨ (N_A : ℝ) ≤ N_C) :
+    popNorm (SizeFun.expansionAsym N_C g t_x N_A N_C.2 N_A.2 hg) (fun a => (s a : ℝ)) 0 = ∫⁻ t, ENNReal.ofReal
+      ((∏ j, ((SizeFun.expansionAsym N_C g t_x N_A N_C.2 N_A.2 hg).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
+          ∑ i ∈ Finset.range (eventCount (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))),
+            ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
+              ((SizeFun.expansionAsym N_C g t_x N_A N_C.2 N_A.2 hg).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
+                - (SizeFun.expansionAsym N_C g t_x N_A N_C.2 N_A.2 hg).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) ∂refMeasure (fun a => (s a : ℝ)) :=
+  popNorm_eq_lintegral _ fun a => (s a).2
+
+/-- `Z` for `skylineCoalescent`: the probability that the coalescent completes, as an integral over the reference
+measure `ν` of the time-trees with tips sampled at the ages `s`. -/
+@[phylospec_display skylineCoalescent]
+theorem skylineCoalescent_Z (k : ℕ) (s : ι → NonNegativeReal) (θ : Fin (k + 1) → PositiveReal) (c : Fin k → PositiveReal) (hc : StrictMono fun i => (c i : ℝ)) :
+    popNorm (skylineSize ⟨(θ, c), hc⟩) (fun a => (s a : ℝ)) 0 = ∫⁻ t, ENNReal.ofReal
+      ((∏ j, ((skylineSize ⟨(θ, c), hc⟩).N (rankHeights t.toGen (Fintype.card ι - 1) j))⁻¹) * Real.exp (-
+          ∑ i ∈ Finset.range (eventCount (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))),
+            ((intervalLineages (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i).choose 2 : ℝ) *
+              ((skylineSize ⟨(θ, c), hc⟩).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) (i + 1))
+                - (skylineSize ⟨(θ, c), hc⟩).intensity (eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i)))) ∂refMeasure (fun a => (s a : ℝ)) :=
+  popNorm_eq_lintegral _ fun a => (s a).2
+
 end Pop
 
 /-! ### The phylogenetic CTMC -/
@@ -930,6 +1031,28 @@ theorem phyloCTMC_node {m : ℕ} (Q : S → S → ℝ) (x : Fin m → ι → S) 
 end CTMC
 
 /-! ### The symbols of the coalescent densities -/
+
+/-- `E`, the event points: `0`, the sampling ages and the coalescence heights. -/
+@[phylospec_display coalescent constantCoalescent exponentialCoalescent exponentialAsymCoalescent
+  logisticCoalescent expansionCoalescent expansionAsymCoalescent skylineCoalescent
+  classicSkylineCoalescent]
+theorem eventPoints_display (s : ι → NonNegativeReal) (t : TimeTree ι) :
+    eventPoints (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))
+      = insert 0 (Finset.univ.image (fun a => (s a : ℝ)) ∪ Finset.univ.image (rankHeights t.toGen (Fintype.card ι - 1))) := rfl
+
+/-- `m`, the number of intervals between consecutive events: one less than the number of events. -/
+@[phylospec_display coalescent constantCoalescent exponentialCoalescent exponentialAsymCoalescent
+  logisticCoalescent expansionCoalescent expansionAsymCoalescent skylineCoalescent
+  classicSkylineCoalescent]
+theorem eventCount_display (s : ι → NonNegativeReal) (t : TimeTree ι) :
+    eventCount (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) = #(eventPoints (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))) - 1 := rfl
+
+/-- `τ_i`, the `i`-th smallest event, counted from `τ_0 = 0`. -/
+@[phylospec_display coalescent constantCoalescent exponentialCoalescent exponentialAsymCoalescent
+  logisticCoalescent expansionCoalescent expansionAsymCoalescent skylineCoalescent
+  classicSkylineCoalescent]
+theorem eventTime_display (s : ι → NonNegativeReal) (t : TimeTree ι) (i : ℕ) :
+    eventTime (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1)) i = ((eventPoints (fun a => (s a : ℝ)) (rankHeights t.toGen (Fintype.card ι - 1))).sort (· ≤ ·)).getD i 0 := rfl
 
 /-- `k_i`, the number of lineages in `(τ_i, τ_{i+1})`: the tips sampled by `τ_i` less the
 coalescences by `τ_i`. -/

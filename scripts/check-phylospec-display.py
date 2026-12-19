@@ -10,9 +10,10 @@ displayed: the scope of each product and sum, their ranges, the parentheses.
 
 **A smoke test, not the guarantee.** The guarantee is that each formula is the statement of a
 proved theorem. What this adds is a check of the printer on these statements. The symbols the
-formulas name (`x_j`, `tau_i`, `k_i`, `m`, `e(u)`, `P(t)`) are computed here from their Lean
-definitions, rewritten in Python by hand; `F`, `F'`, `N`, `I` and the pruning recursion `L` are
-evaluated from their own generated lines.
+formulas name are evaluated from their own generated lines where they have one: `F`, `F'`, `N`,
+`I`, the pruning recursion `L`, and the coalescent's `E`, `m`, `tau_i`, `k_i`, `e(u)`; the values
+of `m` and `tau_i` are also checked against a hand-written Python version. `x_j` (the tree's
+coordinates) and `P(t)` are computed here by hand.
 
 1. **Reference cases** (`lake exe phylospec-ref`): the log of the generated density against
    `logDensity`, for the bindings that have cases and a display theorem. The coalescent cases
@@ -21,7 +22,8 @@ evaluated from their own generated lines.
    coalescent binding against the per-coalescence form the library defines the density by
    (`stepDens`, `popStepDens`): `prod_j N(x_j)^-1 exp(-sum_q (I(x_j) - I(start q))^+)` over the
    pairs `q` of lineages of the state before the `j`-th coalescence. The normaliser `Z` is set to
-   `1` on both sides.
+   `1` on both sides: its generated line is an integral over the reference measure of the trees,
+   which is not evaluated here.
 
 Exit code 1 on a disagreement or if a formula cannot be evaluated.
 """
@@ -308,6 +310,24 @@ def one_site(c, k, scale):
     return {**c, "arguments": {**c["arguments"], "qMatrix": q, "alignment": aln}}
 
 
+def coalescent_symbols(ds, V, ages, n, F, hand):
+    """E, m, tau and k from their generated lines (`eventPoints_display`, `eventCount_display`,
+    `eventTime_display`, `intervalLineages_display`), checked against the hand-written `events`.
+    Returns the number of disagreements."""
+    W = {**V, "s": lambda a: ages[a], "ι": range(n)}
+    bad = 0
+    if "eventTime_display" in ds:
+        F["E"] = lambda: ev(ds["eventPoints_display"]["py"], W, F)
+        F["m"] = lambda: ev(ds["eventCount_display"]["py"], W, F)
+        F["tau"] = symbol(ds, "eventTime_display", "i", W, F)
+        tau, mm = hand
+        if F["m"]() != mm or any(abs(F["tau"](i) - tau(i)) > TOL for i in range(mm + 1)):
+            print(f"BAD tau, m: generated m={F['m']()}, expected {mm}")
+            bad += 1
+    F["k"] = symbol(ds, "intervalLineages_display", "i", W, F)
+    return bad
+
+
 def symbol(ds, name, var, V, F):
     """The symbol defined by the display theorem `name`, evaluated from its generated formula."""
     return lambda val: ev(ds[name]["py"], {**V, var: val}, F)
@@ -353,9 +373,8 @@ def main(map_path, ref_path):
         F = {"integral": integral, "x": lambda j: x[j]}
         tau, mm, k = events(ages, x)
         F.update(tau=tau, m=lambda: mm, k=k)
-        if "intervalLineages_display" in ds:  # k from its generated definition
-            F["k"] = symbol(ds, "intervalLineages_display", "i",
-                            {**V, "s": lambda a: ages[a], "ι": range(n)}, F)
+        if "intervalLineages_display" in ds:  # E, m, tau, k from their generated definitions
+            bad += coalescent_symbols(ds, V, ages, n, F, (tau, mm))
         if b + "_F" in ds:
             F["F"] = lambda t: ev(ds[b + "_F"]["py"], {**V, "t": t}, F)
             F["dF"] = lambda t: ev(ds[b + "_F'"]["py"], {**V, "t": t}, F)
@@ -1081,8 +1100,7 @@ def main(map_path, ref_path):
                 x.append(sigma)
             tau, mm, _ = events(s, x)
             F.update(x=lambda j: x[j], tau=tau, m=lambda: mm)
-            F["k"] = symbol(ds, "intervalLineages_display", "i",
-                            {**V, "s": lambda a: s[a], "ι": range(n)}, F)
+            bad += coalescent_symbols(ds, V, s, n, F, (tau, mm))
             got = math.log(ev(ds[b + "_density"]["py"], V, F))
             dated = sum(1 for a in s if a > 0)
             compare(f"{b} n={n}, {dated} dated tips, m={mm} intervals", got, logref)
@@ -1114,8 +1132,7 @@ def main(map_path, ref_path):
         V = {"n": n}
         F = {"x": lambda j: x[j], "tau": tau, "m": lambda: mm}
         # every symbol from its generated definition; `size` is only the reference
-        F["k"] = symbol(ds, "intervalLineages_display", "i",
-                        {**V, "s": lambda a: s[a], "ι": range(n)}, F)
+        bad += coalescent_symbols(ds, V, s, n, F, (tau, mm))
         F["c"] = symbol(ds, "classicSkylineCoalescent_c", "u", V, F)
         F["h"] = symbol(ds, "classicSkylineCoalescent_h", "j", {"K": K, "g": lambda l: g[l]}, F)
         F["Nsky"] = symbol(ds, "classicSkylineCoalescent_N", "j",

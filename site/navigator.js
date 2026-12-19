@@ -79,6 +79,8 @@
       ['\\mathrm{pr}_{2}', '\\mathrm{pr}_2', 'the tree, forgetting the sampling ages'],
       ['\\mathrm{Leb}', '\\mathrm{Leb}', 'Lebesgue measure'],
       ['_{*}', 'f_*', 'the image of a measure under f'],
+      ['\\mathrm{sort}', '\\mathrm{sort}(E)_i', 'the i-th smallest element of E, counted from 0'],
+      ['\\mathrm{d}\\nu', '\\nu', 'the reference measure on the time-trees whose tips are sampled at the given ages (the sum over ranked trees of Lebesgue measure on the valid heights); inside the integral, x_j, τ_i, k_i and m are those of the tree t'],
     ];
     const legendFor = m => {
       const xs = legend.filter(([k]) => m.includes(k)).map(([, sym, v]) => `${tex(sym, false)}: ${esc(v)}`);
@@ -93,7 +95,7 @@
       ? ds.map(d => `<div class="formula">${tex(d.latex, true)}</div>
           ${d.measure ? `<div class="formula">${tex(d.measure, true)}</div>` : ''}
           <p class="caveat">${caption(d)}${d.measure ? ', with the law around it (the sums, images and restrictions of the statement)' : ''}
-          from the statement of the theorem ${dthm(d)}, not written by hand.${d.measure ? legendFor(d.measure) : ''}</p>
+          from the statement of the theorem ${dthm(d)}, not written by hand.${legendFor(d.measure || d.latex)}</p>
           <details class="type"><summary>The statement of <code>${esc(short(d.theorem))}</code></summary><pre>${esc(d.statement)}</pre></details>`).join('')
       : `<p class="caveat">No formula is shown: ${esc(w.displayPending || 'no display theorem')}. Formulas here are only
           generated from proved statements (<a href="https://github.com/CODEPhylo/phylolean/issues/19">#19</a>);
