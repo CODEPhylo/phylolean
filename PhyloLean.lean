@@ -117,6 +117,7 @@ import PhyloLean.Spec.Attr
 import PhyloLean.Spec.Bindings
 import PhyloLean.Spec.ClassicSkyline
 import PhyloLean.Spec.Display
+import PhyloLean.Spec.Continuous
 import PhyloLean.Spec.Distribution
 import PhyloLean.Spec.Latex
 import PhyloLean.Spec.LatexTest

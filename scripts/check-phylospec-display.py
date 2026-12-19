@@ -248,6 +248,32 @@ def ctmc_branch_case(c, ds, name, rates, sig):
     return got, want, len(order) - 1
 
 
+def quad(f, lo, hi, n=20000):
+    """Composite Simpson's rule on `[lo, hi]`."""
+    h = (hi - lo) / n
+    total = f(lo) + f(hi)
+    for i in range(1, n):
+        total += (4 if i % 2 else 2) * f(lo + i * h)
+    return total * h / 3
+
+
+def quad_open(f, lo, hi, n=4000):
+    """Gauss-Legendre with three points on each of `n` panels: never evaluates the end points."""
+    h = (hi - lo) / n
+    nodes = [(-math.sqrt(3 / 5), 5 / 9), (0.0, 8 / 9), (math.sqrt(3 / 5), 5 / 9)]
+    return sum(w * f(lo + (i + 0.5 + z / 2) * h) for i in range(n) for z, w in nodes) * h / 2
+
+
+def quad_pos(f):
+    """`∫_0^∞ f` by `x = t / (1 - t)`."""
+    return quad_open(lambda t: f(t / (1 - t)) / (1 - t) ** 2, 0.0, 1.0)
+
+
+def quad_real(f):
+    """`∫_ℝ f` by `x = tan θ`."""
+    return quad_open(lambda th: f(math.tan(th)) / math.cos(th) ** 2, -math.pi / 2, math.pi / 2)
+
+
 def one_site(c, k, scale):
     """The reference case `c` restricted to its site `k`, with the rate `mu` multiplied by `scale`."""
     mu = float(re.search(r"mu=([0-9.eE+-]+)", c["arguments"]["qMatrix"]).group(1))
@@ -347,6 +373,35 @@ def main(map_path, ref_path):
                 assert nb == 2 * n - 2, "the branches are not the first 2n - 2 positions"
                 compare(f"{name} {c['tree']} ({nb} branch rates{', site rates' if sig else ''})",
                         got, want)
+
+    # 1d. the continuous distributions: the generated density integrates to 1, and has the known
+    # mean (the median for Cauchy); Normal also against Python's NormalDist
+    if "normal" in entries:
+        import statistics
+        dens = lambda b: displays(entries[b])[b + "_density"]["py"]
+        cases = [
+            ("normal", {"μ": 0.7, "σ": 1.3}, quad_real, 0.7),
+            ("logNormal", {"μ": 0.2, "σ": 0.6}, quad_pos, math.exp(0.2 + 0.6 ** 2 / 2)),
+            ("logNormalMean", {"m": 2.5, "σ": 0.8}, quad_pos, 2.5),
+            ("gammaDist", {"α": 2.5, "β": 1.7}, quad_pos, 2.5 / 1.7),
+            ("exponential", {"r": 0.8}, quad_pos, 1 / 0.8),
+            ("betaDist", {"α": 2.2, "β": 3.5}, lambda f: quad(f, 0.0, 1.0), 2.2 / 5.7),
+            ("uniform", {"a": -1.0, "b": 2.5}, lambda f: quad(f, -1.0, 2.5), 0.75),
+        ]
+        for b, V, integ, mean in cases:
+            f = lambda x: ev(dens(b), {**V, "x": x}, {})
+            compare(f"{b} {V}: total mass", integ(f), 1.0)
+            compare(f"{b} {V}: mean", integ(lambda x: x * f(x)), mean)
+        V = {"x₀": 0.4, "γ": 1.9}
+        f = lambda x: ev(dens("cauchy"), {**V, "x": x}, {})
+        compare(f"cauchy {V}: total mass", quad_real(f), 1.0)
+        compare(f"cauchy {V}: mass below the location",
+                quad_open(lambda th: f(0.4 + math.tan(th)) / math.cos(th) ** 2, -math.pi / 2, 0.0),
+                0.5)
+        nd = statistics.NormalDist(0.7, 1.3)
+        for x in (-2.0, 0.0, 0.7, 3.1):
+            compare(f"normal pdf at {x} against NormalDist",
+                    ev(dens("normal"), {"μ": 0.7, "σ": 1.3, "x": x}, {}), nd.pdf(x))
 
     # 2. dated tips: the coalescent bindings against the per-coalescence form
     rng = random.Random(19)

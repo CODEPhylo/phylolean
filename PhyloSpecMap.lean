@@ -51,7 +51,9 @@ def unformalised : List (String × List String × String) := [
     "clock models are not formalised; the branch rates they generate are (phyloCTMCBranch, Substitution/BranchRates.lean)"),
   ("phylospec.distributions.siterates", [],
     "law level only (Substitution/SiteRateLaw.lean: discreteGammaInvLaw, and integrating it out of PhyloCTMC gives the +G+I mixture likelihood, lintegral_ratesLik_discreteGammaInv): its atoms depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
-  ("phylospec.distributions", [], "the standard distributions (Normal, Gamma, ...) are Mathlib's; their bindings are not written yet")]
+  ("phylospec.distributions.DiscreteGamma", ["shape", "numCategories"],
+    "law level only (Substitution/DiscreteGamma.lean: gammaRates, isRateMixture_gammaRates): its atoms, the class means, depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
+  ("phylospec.distributions", [], "not bound yet (the continuous distributions on one real are, in Spec/Continuous.lean; the discrete and vector distributions and the combinators are #5)")]
 
 /-- Tagged definitions whose display theorem is not proved yet, with the reason: the site shows
 no formula for them. -/
