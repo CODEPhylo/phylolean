@@ -545,6 +545,27 @@ def main(map_path, ref_path):
         compare("multivariateNormal 2-d: mean 1", m1, mu_[1])
         compare("multivariateNormal 2-d: covariance (0, 1)", c01, Sg[0][1])
 
+    # 1h. Dirichlet with three entries: mass 1 and the means alpha_i / sum alpha on the triangle
+    # q_0 = u, q_1 = (1 - u) v, Jacobian 1 - u
+    if "dirichlet" in entries:
+        code = compile(displays(entries["dirichlet"])["dirichlet_density"]["py"], "dir", "eval")
+        al = [2.0, 3.0, 4.0]
+        nodes = [(-math.sqrt(3 / 5), 5 / 9), (0.0, 8 / 9), (math.sqrt(3 / 5), 5 / 9)]
+        panels = 120
+        pts = [((i + 0.5 + z / 2) / panels, w / panels / 2) for i in range(panels) for z, w in nodes]
+        mass, means = 0.0, [0.0, 0.0, 0.0]
+        for u, wu in pts:
+            for v, wv in pts:
+                q = [u, (1 - u) * v, (1 - u) * (1 - v)]
+                V = {"α": lambda i: al[i], "q": lambda i, q=q: q[i], "k": 2}
+                f = eval(code, {"math": math, "V": V, "F": {}}) * (1 - u) * wu * wv
+                mass += f
+                for i in range(3):
+                    means[i] += q[i] * f
+        compare("dirichlet (2, 3, 4): total probability", mass, 1.0)
+        for i in range(3):
+            compare(f"dirichlet (2, 3, 4): mean {i}", means[i], al[i] / sum(al))
+
     # 2. dated tips: the coalescent bindings against the per-coalescence form
     rng = random.Random(19)
     pop = {

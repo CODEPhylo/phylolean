@@ -51,7 +51,7 @@ def unformalised : List (String × List String × String) := [
     "law level only (Substitution/SiteRateLaw.lean: discreteGammaInvLaw, and integrating it out of PhyloCTMC gives the +G+I mixture likelihood, lintegral_ratesLik_discreteGammaInv): its atoms depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
   ("phylospec.distributions.DiscreteGamma", ["shape", "numCategories"],
     "law level only (Substitution/DiscreteGamma.lean: gammaRates, isRateMixture_gammaRates): its atoms, the class means, depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
-  ("phylospec.distributions", [], "not bound yet (the distributions on one value are, in Spec/Continuous.lean and Spec/Discrete.lean, and the combinators in Spec/Combinators.lean; Dirichlet is #5)")]
+  ("phylospec.distributions", [], "not bound: outside PhyloSpec's primitive distributions and combinators (#5, all bound in Spec/Continuous.lean, Spec/Discrete.lean, Spec/Combinators.lean and Spec/Vector.lean); a further distribution is bound where Mathlib proves its normalisation")]
 
 /-- Tagged definitions whose display theorem is not proved yet, with the reason: the site shows
 no formula for them. -/

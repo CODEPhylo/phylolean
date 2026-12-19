@@ -1,11 +1,12 @@
-import PhyloLean.Spec.Continuous
+import PhyloLean.Spec.Discrete
+import Mathlib.Probability.Distributions.Beta
 import PhyloLean.Substitution.SiteRateLaw
 import Mathlib.Analysis.Matrix.Order
 import Mathlib.Analysis.Matrix.MeasurableSpace
 import Mathlib.MeasureTheory.Measure.Lebesgue.EqHaar
 
 /-!
-# The vector distributions: `MultivariateNormal`
+# The vector distributions: `MultivariateNormal` and `Dirichlet`
 
 PhyloSpec's `MultivariateNormal(mean, covariance)` on `ℝⁿ`, against Lebesgue measure, with the
 density
@@ -24,9 +25,19 @@ subspace); PhyloSpec allows any real matrix.
 | `quadForm_sqrt` | `(A z)ᵀ Σ⁻¹ (A z) = zᵀ z` for `A = √Σ` |
 | `lintegral_mvnPDF` | the density integrates to `1` |
 | `multivariateNormal_density` | the display theorem |
+| `lintegral_beta_scaled` | `∫₀^c t^{p-1} (c - t)^{q-1} dt = c^{p+q-1} B(p, q)` |
+| `lintegral_dirKernel` | the Dirichlet integral, by induction on the dimension |
+| `dirichlet_density` | the display theorem |
+
+`Dirichlet(concentration)` with `K = k + 1` entries is on the simplex (`Simplex (k + 1)`), against
+Lebesgue measure on the first `k` coordinates, the last being `1 - ∑` of them (`simplexRef`). Mathlib
+has no Dirichlet distribution; the normalisation is the Dirichlet integral `lintegral_dirKernel`,
+`∫_{y > 0, ∑ y < c} ∏ y_i^{a_i - 1} (c - ∑ y)^{b - 1} dy = c^{∑ a + b - 1} ∏ Γ(a_i) Γ(b) / Γ(∑ a + b)`,
+proved by splitting off one coordinate at a time (`measurePreserving_piFinSuccAbove`) and using
+Mathlib's Beta integral.
 -/
 
-open MeasureTheory ProbabilityTheory Matrix
+open MeasureTheory ProbabilityTheory Matrix Set
 open scoped ENNReal MatrixOrder Matrix.Norms.L2Operator
 
 namespace PhyloLean.Spec
@@ -191,5 +202,326 @@ theorem multivariateNormal_density (μ : Fin n → ℝ) («Σ» : Matrix (Fin n)
           / Real.sqrt ((2 * Real.pi) ^ n * «Σ».det)) := by
   show ENNReal.ofReal (mvnPDFReal μ «Σ» x) = _
   rfl
+
+
+/-! ### Dirichlet -/
+
+/-- **The Beta integral on `(0, c)`**: `∫₀^c t^{p-1} (c - t)^{q-1} dt = c^{p+q-1} B(p, q)`. -/
+theorem lintegral_beta_scaled {p q c : ℝ} (hp : 0 < p) (hq : 0 < q) (hc : 0 < c) :
+    ∫⁻ t, (Ioo 0 c).indicator (fun t => ENNReal.ofReal (t ^ (p - 1) * (c - t) ^ (q - 1))) t
+      = ENNReal.ofReal (c ^ (p + q - 1) * beta p q) := by
+  set f : ℝ → ℝ≥0∞ := (Ioo 0 c).indicator fun t => ENNReal.ofReal (t ^ (p - 1) * (c - t) ^ (q - 1))
+  have hf : Measurable f := Measurable.indicator (by fun_prop) measurableSet_Ioo
+  have hm : Measurable fun u : ℝ => c * u := measurable_const_mul c
+  have hsub : ∫⁻ u, f (c * u) = ENNReal.ofReal |c⁻¹| * ∫⁻ t, f t := by
+    rw [← lintegral_map hf hm, Real.map_volume_mul_left hc.ne', lintegral_smul_measure, smul_eq_mul]
+  have hB := beta_pos hp hq
+  have hfu : ∀ u, f (c * u) = ENNReal.ofReal (c ^ (p + q - 2) * beta p q) * betaPDF p q u := by
+    intro u
+    simp only [f, betaPDF, betaPDFReal]
+    by_cases hu : 0 < u ∧ u < 1
+    · have hcu : c * u ∈ Ioo 0 c := ⟨mul_pos hc hu.1, by nlinarith [hu.2]⟩
+      rw [indicator_of_mem hcu, ite_eq_left hu, ← ENNReal.ofReal_mul (by positivity)]
+      congr 1
+      rw [show c - c * u = c * (1 - u) by ring, Real.mul_rpow hc.le hu.1.le,
+        Real.mul_rpow hc.le (by linarith [hu.2]), show p + q - 2 = (p - 1) + (q - 1) by ring,
+        Real.rpow_add hc]
+      field_simp
+    · have hcu : c * u ∉ Ioo 0 c := fun h => hu ⟨pos_of_mul_pos_right h.1 hc.le,
+        by by_contra h'; push Not at h'; nlinarith [h.2]⟩
+      rw [indicator_of_notMem hcu, ite_eq_right hu, ENNReal.ofReal_zero, mul_zero]
+  simp_rw [hfu] at hsub
+  rw [lintegral_const_mul _ (f := betaPDF p q) (measurable_betaPDFReal p q).ennreal_ofReal, lintegral_betaPDF_eq_one hp hq,
+    mul_one, abs_inv, abs_of_pos hc] at hsub
+  have hci : ENNReal.ofReal c * ENNReal.ofReal c⁻¹ = 1 := by
+    rw [← ENNReal.ofReal_mul hc.le, mul_inv_cancel₀ hc.ne', ENNReal.ofReal_one]
+  calc ∫⁻ t, f t = ENNReal.ofReal c * (ENNReal.ofReal c⁻¹ * ∫⁻ t, f t) := by
+        rw [← mul_assoc, hci, one_mul]
+    _ = _ := by
+      rw [← hsub, ← ENNReal.ofReal_mul hc.le]
+      congr 1
+      rw [← mul_assoc, show p + q - 1 = 1 + (p + q - 2) by ring, Real.rpow_add hc, Real.rpow_one]
+
+/-- `{y : ℝᵏ | y_i > 0, ∑ y < c}`. -/
+def dirRegion (k : ℕ) (c : ℝ) : Set (Fin k → ℝ) := {y | (∀ i, 0 < y i) ∧ ∑ i, y i < c}
+
+/-- `∏ y_i^{a_i - 1} (c - ∑ y)^{b - 1}`. -/
+noncomputable def dirKernel {k : ℕ} (c : ℝ) (a : Fin k → ℝ) (b : ℝ) (y : Fin k → ℝ) : ℝ :=
+  (∏ i, y i ^ (a i - 1)) * (c - ∑ i, y i) ^ (b - 1)
+
+theorem measurableSet_dirRegion (k : ℕ) (c : ℝ) : MeasurableSet (dirRegion k c) := by
+  have : dirRegion k c = (⋂ i, {y : Fin k → ℝ | 0 < y i}) ∩ {y | ∑ i, y i < c} := by
+    ext y; simp [dirRegion]
+  rw [this]
+  have hs : Measurable fun y : Fin k → ℝ => ∑ i, y i :=
+    Finset.measurable_sum (f := fun i (y : Fin k → ℝ) => y i) _ fun i _ => measurable_pi_apply i
+  exact (MeasurableSet.iInter fun i => measurableSet_lt measurable_const (measurable_pi_apply i)).inter
+    (measurableSet_lt hs measurable_const)
+
+theorem measurable_dirKernel {k : ℕ} (c : ℝ) (a : Fin k → ℝ) (b : ℝ) :
+    Measurable (dirKernel c a b) := by
+  have hs : Measurable fun y : Fin k → ℝ => ∑ i, y i :=
+    Finset.measurable_sum (f := fun i (y : Fin k → ℝ) => y i) _ fun i _ => measurable_pi_apply i
+  have hp : Measurable fun y : Fin k → ℝ => ∏ i, y i ^ (a i - 1) :=
+    Finset.measurable_prod (f := fun i (y : Fin k → ℝ) => y i ^ (a i - 1)) _
+      fun i _ => (measurable_pi_apply i).pow_const _
+  exact hp.mul ((measurable_const.sub hs).pow_const _)
+
+/-- **The Dirichlet integral, scaled**: `∫_{y > 0, ∑ y < c} ∏ y_i^{a_i - 1} (c - ∑ y)^{b - 1} dy
+= c^{∑ a + b - 1} ∏ Γ(a_i) Γ(b) / Γ(∑ a + b)`. -/
+theorem lintegral_dirKernel : ∀ (k : ℕ) (a : Fin k → ℝ), (∀ i, 0 < a i) → ∀ {b c : ℝ}, 0 < b → 0 < c →
+    ∫⁻ y, (dirRegion k c).indicator (fun y => ENNReal.ofReal (dirKernel c a b y)) y
+      = ENNReal.ofReal (c ^ (∑ i, a i + b - 1)
+          * ((∏ i, Real.Gamma (a i)) * Real.Gamma b / Real.Gamma (∑ i, a i + b)))
+  | 0, a, _, b, c, hb, hc => by
+    have hr : dirRegion 0 c = univ := by ext y; simp [dirRegion, hc]
+    simp only [hr, indicator_univ, dirKernel, Finset.univ_eq_empty, Finset.prod_empty,
+      Finset.sum_empty, sub_zero, one_mul, zero_add]
+    rw [lintegral_const, show (volume : Measure (Fin 0 → ℝ)) = Measure.pi fun _ => volume from rfl,
+      Measure.pi_univ]
+    simp [div_self (Real.Gamma_pos_of_pos hb).ne']
+  | k + 1, a, ha, b, c, hb, hc => by
+    set g : (Fin (k + 1) → ℝ) → ℝ≥0∞ :=
+      (dirRegion (k + 1) c).indicator fun y => ENNReal.ofReal (dirKernel c a b y)
+    have hg : Measurable g := (ENNReal.measurable_ofReal.comp (measurable_dirKernel c a b)).indicator
+      (measurableSet_dirRegion _ _)
+    let e := MeasurableEquiv.piFinSuccAbove (fun _ : Fin (k + 1) => ℝ) 0
+    have hmp := measurePreserving_piFinSuccAbove (fun _ : Fin (k + 1) => (volume : Measure ℝ)) 0
+    rw [show (volume : Measure (Fin (k + 1) → ℝ)) = Measure.pi fun _ => volume from rfl,
+      ← (hmp.symm e).lintegral_comp hg,
+      lintegral_prod (fun z => g (e.symm z)) (hg.comp e.symm.measurable).aemeasurable]
+    set a' : Fin k → ℝ := fun i => a i.succ
+    have ha' : ∀ i, 0 < a' i := fun i => ha _
+    have hA' : 0 ≤ ∑ i, a' i := Finset.sum_nonneg fun i _ => (ha' i).le
+    set G' := (∏ i, Real.Gamma (a' i)) * Real.Gamma b / Real.Gamma (∑ i, a' i + b)
+    have hG' : 0 ≤ G' := div_nonneg (mul_nonneg (Finset.prod_nonneg fun i _ =>
+      (Real.Gamma_pos_of_pos (ha' i)).le) (Real.Gamma_pos_of_pos hb).le)
+      (Real.Gamma_pos_of_pos (by positivity)).le
+    set h : ℝ → (Fin k → ℝ) → ℝ≥0∞ := fun t =>
+      (dirRegion k (c - t)).indicator fun y => ENNReal.ofReal (dirKernel (c - t) a' b y)
+    have hpt : ∀ t (y' : Fin k → ℝ), g (e.symm (t, y'))
+        = (Ioo 0 c).indicator (fun t => ENNReal.ofReal (t ^ (a 0 - 1))) t * h t y' := by
+      intro t y'
+      have hy : e.symm (t, y') = Fin.cons t y' := by
+        simp [e, MeasurableEquiv.piFinSuccAbove_symm_apply]
+      have hs : ∑ i, (Fin.cons t y' : Fin (k + 1) → ℝ) i = t + ∑ i, y' i := Fin.sum_univ_succ _
+      have hmem : Fin.cons t y' ∈ dirRegion (k + 1) c ↔ t ∈ Ioo 0 c ∧ y' ∈ dirRegion k (c - t) := by
+        simp only [dirRegion, mem_ofPred_eq, hs, Fin.forall_fin_succ, Fin.cons_zero, Fin.cons_succ,
+          mem_Ioo]
+        constructor
+        · rintro ⟨⟨ht, hy'⟩, hsum⟩
+          have : 0 ≤ ∑ i, y' i := Finset.sum_nonneg fun i _ => (hy' i).le
+          exact ⟨⟨ht, by linarith⟩, hy', by linarith⟩
+        · rintro ⟨⟨ht, _⟩, hy', hsum⟩
+          exact ⟨⟨ht, hy'⟩, by linarith⟩
+      rw [hy]
+      by_cases hm : Fin.cons t y' ∈ dirRegion (k + 1) c
+      · obtain ⟨ht, hy'⟩ := hmem.1 hm
+        simp only [g, h, indicator_of_mem hm, indicator_of_mem ht, indicator_of_mem hy']
+        rw [← ENNReal.ofReal_mul (Real.rpow_nonneg ht.1.le _)]
+        congr 1
+        simp only [dirKernel, Fin.prod_univ_succ, Fin.cons_zero, Fin.cons_succ, hs, a']
+        rw [show c - (t + ∑ i, y' i) = c - t - ∑ i, y' i by ring]
+        ring
+      · simp only [g, indicator_of_notMem hm]
+        by_cases ht : t ∈ Ioo 0 c
+        · have hy' : y' ∉ dirRegion k (c - t) := fun hy' => hm (hmem.2 ⟨ht, hy'⟩)
+          simp [h, indicator_of_notMem hy']
+        · simp [indicator_of_notMem ht]
+    have hhm : ∀ t, Measurable (h t) := fun t =>
+      (ENNReal.measurable_ofReal.comp (measurable_dirKernel _ a' b)).indicator
+        (measurableSet_dirRegion _ _)
+    have hinner : ∀ t, ∫⁻ y', g (e.symm (t, y')) = ENNReal.ofReal G' *
+        (Ioo 0 c).indicator (fun t => ENNReal.ofReal (t ^ (a 0 - 1)
+          * (c - t) ^ ((∑ i, a' i + b) - 1))) t := by
+      intro t
+      simp_rw [hpt t]
+      rw [lintegral_const_mul _ (hhm t)]
+      by_cases ht : t ∈ Ioo 0 c
+      · rw [indicator_of_mem ht, indicator_of_mem ht,
+          lintegral_dirKernel k a' ha' hb (sub_pos.2 ht.2), ← ENNReal.ofReal_mul (Real.rpow_nonneg ht.1.le _),
+          ← ENNReal.ofReal_mul hG']
+        congr 1
+        ring
+      · rw [indicator_of_notMem ht, indicator_of_notMem ht, zero_mul, mul_zero]
+    rw [show (Measure.pi fun _ : Fin k => (volume : Measure ℝ)) = volume from rfl]
+    simp_rw [hinner]
+    have hm2 : Measurable ((Ioo 0 c).indicator (fun t : ℝ => ENNReal.ofReal (t ^ (a 0 - 1)
+        * (c - t) ^ ((∑ i, a' i + b) - 1)))) := Measurable.indicator (by fun_prop) measurableSet_Ioo
+    rw [lintegral_const_mul _ hm2, lintegral_beta_scaled (ha 0) (by positivity) hc,
+      ← ENNReal.ofReal_mul hG']
+    congr 1
+    rw [Fin.sum_univ_succ, Fin.prod_univ_succ]
+    simp only [a', G', beta]
+    have h1 := Real.Gamma_pos_of_pos (show 0 < ∑ i, a' i + b by positivity)
+    rw [show a 0 + (∑ i, a' i + b) - 1 = a 0 + ∑ i : Fin k, a i.succ + b - 1 by simp [a']; ring,
+      show a 0 + (∑ i, a' i + b) = a 0 + ∑ i : Fin k, a i.succ + b by simp [a']; ring]
+    simp only [a'] at h1
+    field_simp
+
+
+variable {k : ℕ}
+
+/-- The point `(y, 1 - ∑ y)` of the simplex for `y` in the closed corner, a fixed vertex
+elsewhere. -/
+noncomputable def simplexLift (y : Fin k → ℝ) : Simplex (k + 1) :=
+  if h : ((∀ i, 0 ≤ y i) ∧ ∑ i, y i ≤ 1) then
+    ⟨Fin.snoc y (1 - ∑ i, y i), fun i => by
+      refine Fin.lastCases ?_ (fun j => ?_) i
+      · simp only [Fin.snoc_last]; linarith [h.2]
+      · simp only [Fin.snoc_castSucc]; exact h.1 j, by
+      rw [Fin.sum_univ_castSucc]; simp⟩
+  else ⟨Fin.snoc 0 1, fun i => by
+      refine Fin.lastCases ?_ (fun j => ?_) i
+      · simp
+      · simp, by rw [Fin.sum_univ_castSucc]; simp⟩
+
+theorem measurable_simplexLift : Measurable (simplexLift (k := k)) := by
+  have hs : Measurable fun y : Fin k → ℝ => ∑ i, y i :=
+    Finset.measurable_sum (f := fun i (y : Fin k → ℝ) => y i) _ fun i _ => measurable_pi_apply i
+  have hS : MeasurableSet {y : Fin k → ℝ | (∀ i, 0 ≤ y i) ∧ ∑ i, y i ≤ 1} := by
+    have : {y : Fin k → ℝ | (∀ i, 0 ≤ y i) ∧ ∑ i, y i ≤ 1}
+        = (⋂ i, {y : Fin k → ℝ | 0 ≤ y i}) ∩ {y | ∑ i, y i ≤ 1} := by ext y; simp
+    rw [this]
+    exact (MeasurableSet.iInter fun i => measurableSet_le measurable_const (measurable_pi_apply i)).inter
+      (measurableSet_le hs measurable_const)
+  have hsnoc : Measurable fun y : Fin k → ℝ => (Fin.snoc y (1 - ∑ i, y i) : Fin (k + 1) → ℝ) := by
+    refine measurable_pi_iff.2 fun i => Fin.lastCases ?_ (fun j => ?_) i
+    · simp only [Fin.snoc_last]; exact measurable_const.sub hs
+    · simp only [Fin.snoc_castSucc]; exact measurable_pi_apply j
+  have hv : (fun y : Fin k → ℝ => ((simplexLift y).1 : Fin (k + 1) → ℝ)) = fun y : Fin k → ℝ =>
+      if (∀ i, 0 ≤ y i) ∧ ∑ i, y i ≤ 1 then (Fin.snoc y (1 - ∑ i, y i) : Fin (k + 1) → ℝ)
+      else (Fin.snoc (0 : Fin k → ℝ) 1 : Fin (k + 1) → ℝ) := by
+    funext y
+    unfold simplexLift
+    split_ifs <;> rfl
+  have hf : Measurable fun y : Fin k → ℝ => ((simplexLift y).1 : Fin (k + 1) → ℝ) := by
+    rw [hv]; exact Measurable.ite hS hsnoc measurable_const
+  exact hf.subtype_mk
+
+/-- The reference measure of `Dirichlet` on the simplex with `k + 1` entries: Lebesgue measure on
+the first `k` coordinates, the last being `1 - ∑` of them. -/
+noncomputable def simplexRef (k : ℕ) : Measure (Simplex (k + 1)) :=
+  (volume.restrict (dirRegion k 1)).map simplexLift
+
+instance : SFinite (simplexRef k) := by
+  unfold simplexRef; infer_instance
+
+/-- The Dirichlet density: `Γ(∑ α) / ∏ Γ(α_i) · ∏ q_i^{α_i - 1}` in the interior of the
+simplex, `0` on its boundary. -/
+noncomputable def dirichletPDFReal (α : Fin (k + 1) → ℝ) (q : Fin (k + 1) → ℝ) : ℝ :=
+  if ∀ i, 0 < q i then
+    Real.Gamma (∑ i, α i) / (∏ i, Real.Gamma (α i)) * ∏ i, q i ^ (α i - 1)
+  else 0
+
+theorem measurable_dirichletPDFReal :
+    Measurable fun p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1) =>
+      dirichletPDFReal (fun i => (p.1 i : ℝ)) p.2.1 := by
+  have hS : MeasurableSet {p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1) | ∀ i, 0 < p.2.1 i} := by
+    have : {p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1) | ∀ i, 0 < p.2.1 i}
+        = ⋂ i, {p | 0 < p.2.1 i} := by ext p; simp
+    rw [this]
+    exact MeasurableSet.iInter fun i => measurableSet_lt measurable_const
+      ((measurable_pi_apply i).comp (measurable_subtype_coe.comp measurable_snd))
+  have hα : ∀ i, Measurable fun p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1) => p.1 i :=
+    fun i => (measurable_pi_apply i).comp measurable_fst
+  have hsum : Measurable fun p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1) =>
+      (⟨∑ i, (p.1 i : ℝ), Finset.sum_pos (fun i _ => (p.1 i).2) Finset.univ_nonempty⟩ : PositiveReal) :=
+    (Finset.measurable_sum (f := fun i (p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1)) =>
+      (p.1 i : ℝ)) _ fun i _ => measurable_subtype_coe.comp (hα i)).subtype_mk
+  have hG : Measurable fun p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1) =>
+      Real.Gamma (∑ i, (p.1 i : ℝ)) := measurable_Gamma_pos hsum
+  have hP : Measurable fun p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1) =>
+      ∏ i, Real.Gamma (p.1 i : ℝ) :=
+    Finset.measurable_prod (f := fun i (p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1)) =>
+      Real.Gamma (p.1 i : ℝ)) _ fun i _ => measurable_Gamma_pos (hα i)
+  have hQ : Measurable fun p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1) =>
+      ∏ i, p.2.1 i ^ ((p.1 i : ℝ) - 1) :=
+    Finset.measurable_prod (f := fun i (p : (Fin (k + 1) → PositiveReal) × Simplex (k + 1)) =>
+      p.2.1 i ^ ((p.1 i : ℝ) - 1)) _ fun i _ =>
+      ((measurable_pi_apply i).comp (measurable_subtype_coe.comp measurable_snd)).pow
+        ((measurable_subtype_coe.comp (hα i)).sub_const 1)
+  unfold dirichletPDFReal
+  exact Measurable.ite hS ((hG.div hP).mul hQ) measurable_const
+
+/-- **PhyloSpec's `Dirichlet(concentration)`** on the simplex with `k + 1` entries, the
+concentrations positive. -/
+@[phylospec "phylospec.distributions.Dirichlet" "concentration" ""]
+noncomputable def dirichlet (k : ℕ) :
+    PSDistribution (Fin (k + 1) → PositiveReal) (Simplex (k + 1)) where
+  ref := simplexRef k
+  dens α q := ENNReal.ofReal (dirichletPDFReal (fun i => (α i : ℝ)) q.1)
+  measurable_dens := ENNReal.measurable_ofReal.comp measurable_dirichletPDFReal
+  dens_ne_top _ _ := ENNReal.ofReal_ne_top
+  isProb α := ⟨by
+    have hf : Measurable fun q : Simplex (k + 1) =>
+        ENNReal.ofReal (dirichletPDFReal (fun i => (α i : ℝ)) q.1) :=
+      (ENNReal.measurable_ofReal.comp measurable_dirichletPDFReal).comp
+        (measurable_const.prodMk measurable_id)
+    rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ, simplexRef,
+      lintegral_map hf measurable_simplexLift,
+      ← lintegral_indicator (measurableSet_dirRegion k 1)]
+    set a : Fin k → ℝ := fun i => (α i.castSucc : ℝ)
+    set b : ℝ := (α (Fin.last k) : ℝ)
+    have hb : 0 < b := (α (Fin.last k)).2
+    set C := Real.Gamma (∑ i, (α i : ℝ)) / ∏ i, Real.Gamma (α i : ℝ)
+    have hC : 0 ≤ C := div_nonneg (Real.Gamma_pos_of_pos (Finset.sum_pos (fun i _ => (α i).2)
+      Finset.univ_nonempty)).le (Finset.prod_nonneg fun i _ => (Real.Gamma_pos_of_pos (α i).2).le)
+    have e : ∀ y, (dirRegion k 1).indicator
+        (fun y => ENNReal.ofReal (dirichletPDFReal (fun i => (α i : ℝ)) (simplexLift y).1)) y
+        = ENNReal.ofReal C * (dirRegion k 1).indicator
+          (fun y => ENNReal.ofReal (dirKernel 1 a b y)) y := by
+      intro y
+      by_cases hy : y ∈ dirRegion k 1
+      · rw [indicator_of_mem hy, indicator_of_mem hy, ← ENNReal.ofReal_mul hC]
+        have hc : (∀ i, 0 ≤ y i) ∧ ∑ i, y i ≤ 1 := ⟨fun i => (hy.1 i).le, hy.2.le⟩
+        have hpos : ∀ i, 0 < (Fin.snoc y (1 - ∑ i, y i) : Fin (k + 1) → ℝ) i := fun i => by
+          refine Fin.lastCases ?_ (fun j => ?_) i
+          · simp only [Fin.snoc_last]; linarith [hy.2]
+          · simp only [Fin.snoc_castSucc]; exact hy.1 j
+        simp only [simplexLift, dite_eq_left hc, dirichletPDFReal, ite_eq_left hpos, dirKernel,
+          Fin.prod_univ_castSucc, Fin.snoc_castSucc, Fin.snoc_last, a, b, C]
+      · rw [indicator_of_notMem hy, indicator_of_notMem hy, mul_zero]
+    simp_rw [e]
+    rw [lintegral_const_mul _ (f := (dirRegion k 1).indicator fun y => ENNReal.ofReal (dirKernel 1 a b y))
+      ((ENNReal.measurable_ofReal.comp (measurable_dirKernel 1 a b)).indicator
+      (measurableSet_dirRegion k 1)), lintegral_dirKernel k a (fun i => (α _).2) hb one_pos,
+      ← ENNReal.ofReal_mul hC, Real.one_rpow, one_mul]
+    rw [show C * ((∏ i, Real.Gamma (a i)) * Real.Gamma b / Real.Gamma (∑ i, a i + b)) = 1 by
+      simp only [C, a, b]
+      rw [Fin.sum_univ_castSucc, Fin.prod_univ_castSucc]
+      have h1 := Real.Gamma_pos_of_pos (show 0 < ∑ i : Fin k, (α i.castSucc : ℝ) + α (Fin.last k) by
+        have := (α (Fin.last k)).2
+        have : 0 ≤ ∑ i : Fin k, (α i.castSucc : ℝ) := Finset.sum_nonneg fun i _ => (α _).2.le
+        linarith)
+      have h2 : ∏ i : Fin k, Real.Gamma (α i.castSucc : ℝ) ≠ 0 :=
+        Finset.prod_ne_zero_iff.2 fun i _ => (Real.Gamma_pos_of_pos (α _).2).ne'
+      have h3 := Real.Gamma_pos_of_pos (α (Fin.last k)).2
+      field_simp]
+    exact ENNReal.ofReal_one⟩
+
+@[phylospec_law dirichlet
+  r"Dirichlet on the simplex $\{q : q_i \ge 0, \sum_i q_i = 1\}$ with $K = k + 1$ entries (the
+    length of `concentration`), concentrations $\alpha_i > 0$: the density
+    $\Gamma(\sum_i \alpha_i) / \prod_i \Gamma(\alpha_i) \cdot \prod_i q_i^{\alpha_i - 1}$ in the
+    interior. Random: the point of the simplex; given: $\alpha$. PhyloSpec types the
+    concentrations `Real`; outside the positive reals there is no law."
+  r"Lebesgue measure on the first $k$ coordinates $(q_0, \dots, q_{k-1})$, the last being
+    $1 - \sum$ of them (`simplexRef`)."
+  r"None: the Dirichlet integral (`lintegral_dirKernel`: by induction on $k$, splitting off one
+    coordinate with the Beta integral)."]
+theorem dirichlet_law (α : Fin (k + 1) → PositiveReal) :
+    (dirichlet k).law α = (simplexRef k).withDensity fun q =>
+      ENNReal.ofReal (dirichletPDFReal (fun i => (α i : ℝ)) q.1) := rfl
+
+/-- **The density of `Dirichlet(α)`** in the interior of the simplex. -/
+@[phylospec_display dirichlet]
+theorem dirichlet_density (α : Fin (k + 1) → PositiveReal) (q : Fin (k + 1) → ℝ)
+    (hq : (∀ i, 0 ≤ q i) ∧ ∑ i, q i = 1) (hpos : ∀ i, 0 < q i) :
+    (dirichlet k).dens α ⟨q, hq⟩
+      = ENNReal.ofReal (Real.Gamma (∑ i, (α i : ℝ)) / (∏ i, Real.Gamma (α i : ℝ))
+          * ∏ i, q i ^ ((α i : ℝ) - 1)) := by
+  show ENNReal.ofReal (dirichletPDFReal _ q) = _
+  rw [dirichletPDFReal, ite_eq_left hpos]
 
 end PhyloLean.Spec
