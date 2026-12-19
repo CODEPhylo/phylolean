@@ -42,6 +42,9 @@ abbrev PositiveReal : Type := {x : ℝ // 0 < x}
 /-- PhyloSpec's `NonNegativeReal` (and the alias `Age`). -/
 abbrev NonNegativeReal : Type := {x : ℝ // 0 ≤ x}
 
+/-- PhyloSpec's `PositiveInteger`. -/
+abbrev PositiveInteger : Type := {n : ℕ // 0 < n}
+
 /-- PhyloSpec's `Probability`. -/
 abbrev Probability : Type := unitInterval
 

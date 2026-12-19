@@ -42,6 +42,7 @@ import PhyloLean.Coalescent.AttachRestart
 import PhyloLean.Coalescent.Consistency
 import PhyloLean.Coalescent.Density
 import PhyloLean.Coalescent.DensityTree
+import PhyloLean.Coalescent.GenDensity
 import PhyloLean.Coalescent.Genealogy
 import PhyloLean.Coalescent.History
 import PhyloLean.Coalescent.HistoryLaw
@@ -67,6 +68,8 @@ import PhyloLean.Coalescent.RankedLawPrior
 import PhyloLean.Coalescent.Restart
 import PhyloLean.Coalescent.SamplingConsistency
 import PhyloLean.Coalescent.Singletons
+import PhyloLean.Coalescent.Skyline
+import PhyloLean.Coalescent.SkylineDensity
 import PhyloLean.Coalescent.StepClock
 import PhyloLean.Coalescent.TreeDensity
 import PhyloLean.Coalescent.TreeLaw
@@ -110,6 +113,7 @@ import PhyloLean.Probability.MarkovMixing
 import PhyloLean.Probability.MetropolisHastings
 import PhyloLean.Spec.Attr
 import PhyloLean.Spec.Bindings
+import PhyloLean.Spec.ClassicSkyline
 import PhyloLean.Spec.Display
 import PhyloLean.Spec.Distribution
 import PhyloLean.Spec.Latex

@@ -54,6 +54,7 @@ LEAN_DOM = {
     "PosProbability": lambda x: 0 < x <= 1,
     "Turnover": lambda x: 0 <= x < 1,
     "PosTurnover": lambda x: 0 < x < 1,
+    "PositiveInteger": lambda x: float(x).is_integer() and x > 0,
 }
 
 # The numeric PhyloSpec types, as sets of reals; a type that extends one of these (Rate, Age, ...)

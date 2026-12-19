@@ -27,6 +27,10 @@ the tree:
 | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, `k + 1` epochs | `skylineCoalescent k s` | `SkylineArgs k`: increasing change times |
 | `Coalescent(compoundPopulationFunction(…))`, any `SizeFun` | `coalescentCond f s 0` | law level only |
 
+The classic skyline, `SkylineCoalescent(populationSizes, groupSizes, taxa)`, has epochs that end at
+coalescences, so no population function of time: it is `classicSkylineCoalescent`
+(`Spec/ClassicSkyline.lean`).
+
 **Argument types.** The growth rates are any real numbers: a negative rate is meaningful through
 the conditioning. The one exclusion is an ancestral size above the present one with a negative
 growth rate, `N_A > N₀`, `g < 0`: that size reaches `0` at a finite age

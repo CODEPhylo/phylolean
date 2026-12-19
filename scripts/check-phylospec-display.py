@@ -279,6 +279,36 @@ def main(map_path, ref_path):
             dated = sum(1 for a in s if a > 0)
             compare(f"{b} n={n}, {dated} dated tips, m={mm} intervals", got, logref)
 
+    # 3. the classic skyline: the size changes at the coalescences, by groups
+    ds = displays(entries["classicSkylineCoalescent"])
+    for trial in range(4):
+        n = rng.randint(3, 8)
+        s = [0.0] + [round(rng.uniform(0, 1.2), 3) if rng.random() < 0.7 else 0.0
+                     for _ in range(n - 1)]
+        if trial == 3:
+            s = [0.0] * n
+        K = rng.randint(1, n - 1)
+        cuts = sorted(rng.sample(range(1, n - 1), K - 1))
+        g = [b - a for a, b in zip([0] + cuts, cuts + [n - 1])]
+        theta = [round(rng.uniform(0.3, 2.0), 3) for _ in range(K)]
+        size = lambda c: theta[next(h for h in range(K) if sum(g[:h + 1]) > c)]
+        blocks, t0, x, logref = list(s), 0.0, [], 0.0
+        for c in range(n - 1):
+            i, j = rng.sample(range(len(blocks)), 2)
+            sigma = max(t0, blocks[i], blocks[j]) + rng.expovariate(1.5) + 1e-3
+            starts = [max(t0, blocks[p], blocks[q])
+                      for p in range(len(blocks)) for q in range(p + 1, len(blocks))]
+            logref += -math.log(size(c)) - sum(max(sigma - a, 0.0) for a in starts) / size(c)
+            blocks = [h for p, h in enumerate(blocks) if p not in (i, j)] + [sigma]
+            t0 = sigma
+            x.append(sigma)
+        tau, mm, k = events(s, x)
+        F = {"x": lambda j: x[j], "tau": tau, "m": lambda: mm, "k": k, "Nsky": size,
+             "c": lambda u: sum(1 for xj in x if xj <= u)}
+        got = math.log(ev(ds["classicSkylineCoalescent_density"]["py"], {"n": n}, F))
+        dated = sum(1 for a in s if a > 0)
+        compare(f"classicSkylineCoalescent n={n}, groups {g}, {dated} dated tips", got, logref)
+
     print(f"{count - bad} of {count} agree")
     return 1 if bad else 0
 

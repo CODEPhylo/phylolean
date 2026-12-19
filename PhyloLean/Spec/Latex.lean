@@ -452,6 +452,8 @@ what each symbol is.
 | `SizeFun.N f u`, `SizeFun.intensity f t` | `N(u)`, `I(t)` |
 | `popNorm f s 0` | `Z` |
 | `epoch c u` | `e(u)`, the number of change times `c_i ≤ u` |
+| `skySize a j` | `N_j`, the population size at the coalescence `j` of the classic skyline: the size of its group |
+| `skyEpoch x u` | `c(u)`, the number of coalescences by `u` |
 | `siteLik Q x k o z` | `L_k(o, z)`, the partial likelihood at the site `k` of the tips of `o` given the state `z` at its root |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
 | `OrientedTimeTree.leaf i a`, `.node u l r`, `.height o` | `leaf(i, a)`, `node(u, l, r)`, `height(o)` |
@@ -476,6 +478,8 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.SizeFun.intensity, ⟨"I", "I", #[.hide, .arg]⟩),
   (`PhyloLean.popNorm, ⟨"Z", "Z", #[.hide, .hide, .hide]⟩),
   (`PhyloLean.epoch, ⟨"e", "e", #[.hide, .arg]⟩),
+  (`PhyloLean.Spec.skySize, ⟨"N", "Nsky", #[.hide, .sub]⟩),
+  (`PhyloLean.skyEpoch, ⟨"c", "c", #[.hide, .arg]⟩),
   (`PhyloLean.Spec.siteLik, ⟨"L", "L", #[.hide, .hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.transition, ⟨"P", "P", #[.hide, .arg, .sub, .sub]⟩),
   (`PhyloLean.OrientedTimeTree.leaf, ⟨"\\mathrm{leaf}", "leaf", #[.arg, .arg]⟩),
