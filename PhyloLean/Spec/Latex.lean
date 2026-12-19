@@ -23,6 +23,7 @@ Only Lean is imported (Mathlib's constants are named, not referenced), so the ex
 | `a ^ b` | `a^{b}`, the base parenthesised unless it is a symbol or an application `f(x)` |
 | `Real.exp`, `Real.log`, `Real.sqrt`, `abs` | `\exp(…)`, `\log(…)`, `\sqrt{…}`, `|…|` |
 | `Real.Gamma`, `Real.pi`, `true`, `false` | `\Gamma(…)`, `\pi`, `\mathrm{true}`, `\mathrm{false}` |
+| `Matrix.det M`, `invEntry M i j` | `\det M`, `(M^{-1})_{i j}` |
 | `max a 0`; `max a b`, `min a b` | `(a)^{+}`; `\max(a, b)`, `\min(a, b)` |
 | `Nat.choose n k`, `Nat.factorial n` | `\binom{n}{k}`, `n!` |
 | `∑ j ∈ s, f j`, `∏ j ∈ s, f j` | `\sum`/`\prod` with the binder's name and **explicit bounds**: `Finset.univ` on `Fin n` and `Finset.range n` are `j = 0, …, n - 1`; `Finset.Icc a b` is `j = a, …, b`; `Finset.Ico a b` is `j = a, …, b - 1`; `Finset.Iic b` is `j = 0, …, b`; `Finset.univ` on a type variable `α` is `j ∈ α`. The body is parenthesised when it is a sum or a negation |
@@ -348,6 +349,15 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
   | `Real.pi, #[] => return { tex := "\\pi", py := "math.pi", prec := 100 }
   | `Bool.true, #[] => return { tex := "\\mathrm{true}", py := "True", prec := 100 }
   | `Bool.false, #[] => return { tex := "\\mathrm{false}", py := "False", prec := 100 }
+  | `Matrix.det, #[_, _, _, _, _, M] =>
+    let M ← go cfg M
+    return { tex := "\\det " ++ M.tex, py := "F[\"det\"](" ++ M.py ++ ")", prec := 100 }
+  | `PhyloLean.Spec.invEntry, #[_, M, i, j] =>
+    let M ← go cfg M
+    let i ← go cfg i
+    let j ← go cfg j
+    return { tex := "\\left(" ++ M.tex ++ "^{-1}\\right)_{" ++ i.tex ++ " " ++ j.tex ++ "}",
+             py := "F[\"inv\"](" ++ M.py ++ ")[" ++ i.py ++ "][" ++ j.py ++ "]", prec := 100 }
   | `Real.sqrt, #[x] =>
     let x ← go cfg x
     return { tex := "\\sqrt{" ++ x.tex ++ "}", py := "math.sqrt(" ++ x.py ++ ")", prec := 100 }

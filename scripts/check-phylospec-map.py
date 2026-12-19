@@ -44,6 +44,7 @@ LEAN_IN = {
     "TimeTree": {"Tree"},
     "QMatrix": {"QMatrix"},
     "Simplex": {"Simplex"},
+    "CovMatrix": {"Matrix"},
 }
 
 # The numeric Lean types, as sets of reals.

@@ -517,6 +517,34 @@ def main(map_path, ref_path):
                          {"m": m_, "σ": s_, "c": c_, "t": None, "r": lambda i: r}, F)
         compare("relaxedClock, one branch: mean rate c m", quad_pos(lambda r: r * g(r)), c_ * m_)
 
+    # 1g. MultivariateNormal in two dimensions: mass 1, the mean and the covariance, by a product
+    # Gauss rule on (-pi/2, pi/2)^2 after x = tan(theta)
+    if "multivariateNormal" in entries:
+        code = compile(displays(entries["multivariateNormal"])["multivariateNormal_density"]["py"],
+                       "mvn", "eval")
+        mu_, Sg = [0.5, -0.3], [[1.2, 0.4], [0.4, 0.8]]
+        det = Sg[0][0] * Sg[1][1] - Sg[0][1] * Sg[1][0]
+        inv = [[Sg[1][1] / det, -Sg[0][1] / det], [-Sg[1][0] / det, Sg[0][0] / det]]
+        F = {"det": lambda M: det, "inv": lambda M: inv}
+        nodes = [(-math.sqrt(3 / 5), 5 / 9), (0.0, 8 / 9), (math.sqrt(3 / 5), 5 / 9)]
+        panels, lo, hi = 150, -math.pi / 2, math.pi / 2
+        h = (hi - lo) / panels
+        pts = [(lo + (i + 0.5 + z / 2) * h, w * h / 2) for i in range(panels) for z, w in nodes]
+        pts = [(math.tan(t), w / math.cos(t) ** 2) for t, w in pts]
+        mass = m0 = m1 = c01 = 0.0
+        for x0, w0 in pts:
+            for x1, w1 in pts:
+                V = {"x": (lambda i, v=(x0, x1): v[i]), "μ": lambda i: mu_[i], "Σ": None, "n": 2}
+                f = eval(code, {"math": math, "V": V, "F": F}) * w0 * w1
+                mass += f
+                m0 += x0 * f
+                m1 += x1 * f
+                c01 += (x0 - mu_[0]) * (x1 - mu_[1]) * f
+        compare("multivariateNormal 2-d: total probability", mass, 1.0)
+        compare("multivariateNormal 2-d: mean 0", m0, mu_[0])
+        compare("multivariateNormal 2-d: mean 1", m1, mu_[1])
+        compare("multivariateNormal 2-d: covariance (0, 1)", c01, Sg[0][1])
+
     # 2. dated tips: the coalescent bindings against the per-coalescence form
     rng = random.Random(19)
     pop = {

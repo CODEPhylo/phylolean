@@ -118,6 +118,7 @@ import PhyloLean.Spec.Bindings
 import PhyloLean.Spec.ClassicSkyline
 import PhyloLean.Spec.Discrete
 import PhyloLean.Spec.Display
+import PhyloLean.Spec.Vector
 import PhyloLean.Spec.Combinators
 import PhyloLean.Spec.Continuous
 import PhyloLean.Spec.Distribution
