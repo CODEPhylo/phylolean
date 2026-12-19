@@ -13,8 +13,9 @@ positive constant on each `[0, T]`, continuous at all but countably many ages. B
 taken to be `N(0)`, which changes nothing for samples at ages `≥ 0`. A `PopFun` is a `SizeFun` whose
 intensity also diverges, `I(t) → ∞`: exactly what makes it an order isomorphism of `ℝ`
 (`PopFun.timeChange`), the time change of a coalescent in which every pair coalesces eventually.
-That the coalescent with a varying size completes exactly when the intensity diverges is the
-condition of Griffiths and Tavaré (1994, 1998); here it is `popNorm_popFun` and `popNorm_lt_one`.
+Griffiths and Tavaré (1994, p. 404) assume `Λ(∞) = ∞` so that the sample traces back to a common
+ancestor with probability one (here `popNorm_popFun`); the converse, that a bounded intensity leaves
+the coalescent incomplete with positive probability, is `popNorm_lt_one`.
 A `SizeFun` whose intensity stays bounded gives a coalescent that may never complete; its
 conditioning on completion is in `PopulationDensity.lean`.
 
