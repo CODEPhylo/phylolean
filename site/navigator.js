@@ -225,7 +225,7 @@
     const s = d.site;
     const nested = rows.filter(r => r.nested), nm = nested.filter(r => r.status === 'mapped').length;
     $('#meta').innerHTML = `${s.mappedOverloads} of ${s.distributionOverloads} distribution overloads formalised`
-      + (nested.length ? `, and ${nm} of ${nested.length} generators of nested arguments (population functions)` : '')
+      + (nested.length ? `, and ${nm} of ${nested.length} generators of nested arguments (population functions, Q-matrices and base distributions)` : '')
       + (s.phylospecVersion ? `, against PhyloSpec's core library ${esc(s.phylospecVersion)}` : '')
       + (s.commit ? `; built from <a href="https://github.com/CODEPhylo/phylolean/commit/${s.commit}">${s.commit.slice(0, 7)}</a>.` : '.');
     counts();

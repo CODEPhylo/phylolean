@@ -835,6 +835,73 @@ def main(map_path, ref_path):
         compare("exponentialMarkovChain 2 values: total probability", mass, 1.0)
         compare("exponentialMarkovChain 2 values: E[x_1] = m", mean1, m_)
 
+    # 1m. Substitution models: the generated Q-matrices against the reference construction of
+    # PhyloSpec's BEAST X tests (BeastXSubstitutionModelCoverageTest): exchangeabilities in the order
+    # AC, AG, AT, CG, CT, GT, q(i, j) = s(i, j) pi(j), scaled to one expected substitution per unit
+    # time; Mk with every rate off the diagonal rate / (K - 1)
+    def ref_reversible(exch, pi):
+        n = len(pi)
+        q = [[0.0] * n for _ in range(n)]
+        k = 0
+        for i in range(n):
+            for j in range(i + 1, n):
+                q[i][j], q[j][i] = exch[k] * pi[j], exch[k] * pi[i]
+                k += 1
+        mean = 0.0
+        for i in range(n):
+            q[i][i] = -sum(q[i][j] for j in range(n) if j != i)
+            mean -= pi[i] * q[i][i]
+        return [[v / mean for v in row] for row in q]
+
+    def compare_q(name, got, want):
+        compare(f"{name}: largest entry difference", max(abs(got(i, j) - want[i][j])
+                for i in range(len(want)) for j in range(len(want))), 0.0)
+
+    rq = random.Random(29)
+    simplex = lambda n: (lambda w: [x / sum(w) for x in w])([rq.uniform(0.2, 2.0) for _ in range(n)])
+    if "phyloCTMCJC69" in entries:
+        d = displays(entries["phyloCTMCJC69"])
+        compare_q("jc69", lambda i, j: ev(d["phyloCTMCJC69_q"]["py"], {"i": i, "j": j}, {}),
+                  ref_reversible([1.0] * 6, [0.25] * 4))
+    if "phyloCTMCK80" in entries:
+        d = displays(entries["phyloCTMCK80"])
+        for kappa in (0.7, 3.0):
+            s_ = lambda i, j, kappa=kappa: ev(d["phyloCTMCK80_exch"]["py"], {"κ": kappa, "i": i, "j": j}, {})
+            compare_q(f"k80 kappa {kappa}", lambda i, j, kappa=kappa, s_=s_: ev(
+                d["phyloCTMCK80_q"]["py"], {"κ": kappa, "i": i, "j": j}, {"s": s_}),
+                ref_reversible([1.0, kappa, 1.0, 1.0, kappa, 1.0], [0.25] * 4))
+    if "phyloCTMCF81" in entries:
+        d = displays(entries["phyloCTMCF81"])
+        pi = simplex(4)
+        compare_q("f81", lambda i, j: ev(d["phyloCTMCF81_q"]["py"], {"π": lambda k: pi[k], "i": i, "j": j}, {}),
+                  ref_reversible([1.0] * 6, pi))
+
+    def check_rev(name, key, V0, exch6):
+        d = displays(entries[key])
+        pi = simplex(4)
+        V = dict(V0, π=lambda k: pi[k])
+        s_ = lambda i, j: ev(d[f"{key}_exch"]["py"], dict(V, i=i, j=j), {})
+        beta = lambda: ev(d[f"{key}_beta"]["py"], V, {"s": s_})
+        compare_q(name, lambda i, j: ev(d[f"{key}_q"]["py"], dict(V, i=i, j=j), {"s": s_, "beta": beta}),
+                  ref_reversible(exch6, pi))
+    if "phyloCTMCHKY" in entries:
+        for kappa in (0.7, 3.0):
+            check_rev(f"hky kappa {kappa}", "phyloCTMCHKY", {"κ": kappa}, [1.0, kappa, 1.0, 1.0, kappa, 1.0])
+    if "phyloCTMCGTR" in entries:
+        r6 = [rq.uniform(0.2, 4.0) for _ in range(6)]
+        check_rev("gtr six rates", "phyloCTMCGTR",
+                  dict(zip(["rateAC", "rateAG", "rateAT", "rateCG", "rateCT", "rateGT"], r6)), r6)
+    if "phyloCTMCGTRRel" in entries:
+        r6 = simplex(6)
+        check_rev("gtr relative rates", "phyloCTMCGTRRel", {"r": lambda k: r6[k]}, r6)
+    if "phyloCTMCMk" in entries:
+        d = displays(entries["phyloCTMCMk"])
+        for K, rate in ((2, 1.0), (2, 2.0), (5, 0.3)):
+            want = [[-rate if i == j else rate / (K - 1) for j in range(K)] for i in range(K)]
+            compare_q(f"mk K={K} rate {rate}", lambda i, j, K=K, rate=rate: ev(
+                d["phyloCTMCMk_q"]["py"], {"r": rate, "K": K, "i": i, "j": j}, {}), want)
+            compare(f"mk K={K} rate {rate}: mean rate", sum(-want[i][i] / K for i in range(K)), rate)
+
     # 1h. Dirichlet with three entries: mass 1 and the means alpha_i / sum alpha on the triangle
     # q_0 = u, q_1 = (1 - u) v, Jacobian 1 - u
     if "dirichlet" in entries:

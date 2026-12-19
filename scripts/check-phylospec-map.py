@@ -303,6 +303,13 @@ def main(map_path, lib_path, json_out=None):
                              f"the mapped overload does not have as a random argument: "
                              f"{', '.join(kinds)}; not checked")
                 continue
+            # an argument of an opaque Lean type (a Simplex, a tree) has no test points
+            testable = {p for p, lt, _ in leaves if fin_elem(lt) is not None or base(lt) in LEAN_DOM}
+            opaque = [r for r in (a, o) if r is not None and r not in testable]
+            if opaque:
+                finds.append(f"UNCHECKED {who}: PhyloSpec constraint {desc} is on "
+                             f"{', '.join(opaque)}, of a Lean type the test points do not cover")
+                continue
             props = {"value", "num"}
             if c["operator"] not in PS_OPS or c["property"] not in props or (
                     o and c.get("otherProperty") not in props):

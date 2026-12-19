@@ -32,9 +32,10 @@ Only Lean is imported (Mathlib's constants are named, not referenced), so the ex
 | `if c then a else b` | `cases`; `c` built from `<`, `≤`, `=`, `≠`, `∈`, `∧`, `∨`, `¬` |
 | `a = b` (the statement) | `a = b` |
 | casts and coercions: `Nat.cast`, `Int.cast`, `ENNReal.ofReal`, `Real.toNNReal`, `NNReal.toReal`, `ENNReal.ofNNReal`, `Subtype.val`, `Subtype.mk`, `Fin.val`, `Fin.castSucc`; `TimeTree.mk o _`, the time-tree of an oriented tree `o` | dropped |
+| `∑ k ∈ s.erase a` | `∑_{k ≠ a}` |
 | `Fin.mk a _`, `Fin.succ i`, `Fin.last n` | `a`, `i + 1`, `n` |
 | `(a, b)` | `a, b` |
-| `Fintype.card α`, `α` a type variable | `n` |
+| `Fintype.card α`, `α` a type variable | `n` for the taxa `ι`, `K` for any other (the states) |
 | a local variable | its name: Greek letters as commands, trailing digits and `_x` as subscripts, a name of several letters upright |
 | a local function applied, `f a` | `f(a)` when the argument is a real number (`ℝ`, `ℝ≥0`, `ℝ≥0∞`), `f_{a}` otherwise (an index) |
 | `PSDistribution.dens D a t` | `p(t \mid a)` |
@@ -218,6 +219,11 @@ partial def rangeOut (cfg : Config) (s : Expr) (j : Out) : MetaM (String × Stri
         return (j.tex ++ " \\in " ++ a.tex, "", a.py)
       throwError "phylospec display: a sum or product over the type {α}"
   | (`Finset.range, #[n]) => return fromTo (num 0) (← predOut cfg n) (← go cfg n).py
+  | (`Finset.erase, #[_, _, s', a]) =>
+    -- `∑ k ∈ s.erase a`: `∑_{k ≠ a}`, over the values of `s` other than `a`
+    let (_, _, py) ← rangeOut cfg s' j
+    let a ← go cfg a
+    return (j.tex ++ " \\neq " ++ a.tex, "", "[_e for _e in " ++ py ++ " if _e != " ++ a.py ++ "]")
   | (`Finset.Icc, #[_, _, _, a, b]) =>
     let b' ← go cfg b
     return fromTo (← go cfg a) b' ("(" ++ b'.py ++ " + 1)")
@@ -424,20 +430,38 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
           ": _u}), " ++ a.py ++ ", " ++ b.py ++ ")",
         prec := 25 }
   | `ite, #[_, p, _, a, b] =>
+    -- `if p then a else if q then b else c`: one `cases` with a row per condition
     let p ← propOut cfg p
     let a ← go cfg a
-    let b ← go cfg b
+    let mut rows := a.tex ++ " & \\text{if } " ++ p.tex
+    let mut py := "(" ++ a.py ++ " if " ++ p.py ++ " else "
+    let mut close := ")"
+    let mut rest := b
+    repeat
+      match rest.consumeMData.getAppFnArgs with
+      | (`ite, #[_, q, _, c, d]) =>
+        let q ← propOut cfg q
+        let c ← go cfg c
+        rows := rows ++ " \\\\ " ++ c.tex ++ " & \\text{if } " ++ q.tex
+        py := py ++ "(" ++ c.py ++ " if " ++ q.py ++ " else "
+        close := close ++ ")"
+        rest := d
+      | _ => break
+    let b ← go cfg rest
     return {
-      tex := "\\begin{cases} " ++ a.tex ++ " & \\text{if } " ++ p.tex ++ " \\\\ " ++ b.tex ++
+      tex := "\\begin{cases} " ++ rows ++ " \\\\ " ++ b.tex ++
         " & \\text{otherwise} \\end{cases}",
-      py := "(" ++ a.py ++ " if " ++ p.py ++ " else " ++ b.py ++ ")", prec := 5 }
+      py := py ++ b.py ++ close, prec := 5 }
   | `Prod.mk, #[_, _, a, b] =>
     let a ← go cfg a
     let b ← go cfg b
     return { tex := a.tex ++ ", " ++ b.tex, py := a.py ++ ", " ++ b.py, prec := 0 }
   | `Fintype.card, #[α, _] =>
     unless α.isFVar do throwError "phylospec display: the cardinality of {α}"
-    return { tex := "n", py := "V[\"n\"]", prec := 100 }
+    -- the taxa `ι` number `n`; any other type variable (the states `S`) numbers `K`
+    if (← α.fvarId!.getUserName).eraseMacroScopes == `ι then
+      return { tex := "n", py := "V[\"n\"]", prec := 100 }
+    return { tex := "K", py := "V[\"K\"]", prec := 100 }
   | `PhyloLean.Spec.PSDistribution.dens, #[_, _, _, _, _, a, t] =>
     let a ← go cfg a
     let t ← go cfg t
@@ -500,6 +524,9 @@ what each symbol is.
 | `chainPrev m x i` | `μ_i`, the mean of the value `i` of an exponential Markov chain: `m` for the first, else `x_{i-1}` |
 | `tipHeightOf o i` | `height(o, i)`, the height of the tip `i` of `o` |
 | `ouBaseOf α o i j`, `ouCovOf α o i j`, `ouMatOf α o` | `K_o(i, j)` and `V_o(i, j)`, the clade and the Ornstein-Uhlenbeck covariances of the tips `i` and `j` in `o`, and the matrix `V_o` |
+| `revQ R π i j`, `revBeta R π` | `Q_{ij}`, the reversible rate matrix scaled to mean rate `1`, and `β`, the mean rate it is divided by |
+| `hkyExch κ i j`, `gtrExch … i j` | `s_{ij}`, the exchangeabilities of HKY (and K80) and of GTR |
+| `mkQ r i j` | `Q_{ij}`, the Mk rate matrix |
 | `ouStatCovOf α o i j`, `ouStatMatOf α o` | `V*_o(i, j)`, the Ornstein-Uhlenbeck covariance with a stationary root, and its matrix |
 | `transition Q t a b` | `P_{a,b}(t)`, the entry of `exp(tQ)` |
 | `siteTransition q k t a b`, `siteFreq q k z` | `P_{k,a,b}(t)`, the entry of `exp(t Q_k)` with the rate matrix of the site `k`, and `π_{k,z}`, its stationary frequency of `z` |
@@ -549,6 +576,11 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.Spec.ouMatOf, ⟨"V", "Vmat", #[.hide, .sub]⟩),
   (`PhyloLean.Spec.ouStatCovOf, ⟨"V^{\\star}", "Vst", #[.hide, .sub, .arg, .arg]⟩),
   (`PhyloLean.Spec.ouStatMatOf, ⟨"V^{\\star}", "Vstmat", #[.hide, .sub]⟩),
+  (`PhyloLean.Spec.revQ, ⟨"Q", "Q", #[.hide, .hide, .sub, .sub]⟩),
+  (`PhyloLean.Spec.revBeta, ⟨"\\beta", "beta", #[.hide, .hide]⟩),
+  (`PhyloLean.Spec.hkyExch, ⟨"s", "s", #[.hide, .sub, .sub]⟩),
+  (`PhyloLean.Spec.gtrExch, ⟨"s", "s", #[.hide, .hide, .hide, .hide, .hide, .hide, .sub, .sub]⟩),
+  (`PhyloLean.Spec.mkQ, ⟨"Q", "Q", #[.hide, .sub, .sub]⟩),
   (`PhyloLean.Spec.normalCDF, ⟨"\\Phi", "Phi", #[.sub, .sub, .arg]⟩),
   (`PhyloLean.Spec.numBranches, ⟨"2n - 2", "numBranches", #[.hide]⟩),
   (`PhyloLean.Spec.numCompositions, ⟨"N", "Ncomp", #[.sub, .arg]⟩),
