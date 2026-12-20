@@ -13,7 +13,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 
 | Result | Lean | Source | Note |
 |---|---|---|---|
-| `(2n - 3)!!` rooted binary topologies on `n` labelled tips | `TreeTopology.card_topologiesOn` | Schröder 1870; Cavalli-Sforza and Edwards 1967; Felsenstein 1978 | proved by grafting a new tip beside one of the `2n - 1` clusters, the usual induction |
+| `(2n - 3)!!` rooted binary topologies on `n` labelled tips | `TreeTopology.card_topologiesOn` | Schröder 1870; Cavalli-Sforza and Edwards 1967a, 1967b; Felsenstein 1978 | proved by grafting a new tip beside one of the `2n - 1` clusters, the usual induction |
 | `n!(n - 1)!/2^(n - 1)` ranked trees (labelled histories) on `n` tips | `TimeTree/Ranked` | Edwards 1970; Harding 1971 | |
 | each ranked tree has `2^(n - 1)` orientations; `n!(n - 1)!` oriented ranked trees | `TimeTree/OrientedCount` | Harding 1971 | |
 | a rooted tree is its set of clusters, a laminar family (hierarchy) with `2n - 1` members | `TreeTopology/Basic`, `Coalescent/Laminar` | Buneman 1971; Semple and Steel 2003 | |
@@ -38,7 +38,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 | mixtures and cycles of kernels that leave `π` invariant leave it invariant; mixtures of reversible kernels are reversible | `isReversible_mixKernel`, `invariant_mixKernel`, `invariant_comp` | Tierney 1994 | |
 | a proposal reversible with respect to the prior, accepted with the likelihood ratio, is reversible with respect to the posterior | `isReversible_lrKernel`, `isReversible_lrKernel_posterior` | Tierney 1998; Cotter et al. 2013 | |
 | reversibility makes the transition operator self-adjoint in `L²(π)` | `integral_mul_kernelOp_comm` | Kelly 1979 | standard |
-| Dirichlet form identity; a Poincaré inequality gives `L²` contraction and a mixing time from a warm start | `dirichletForm_eq`, `l2_contraction`, `tv_law`, `mixing_time_law` | Diaconis and Stroock 1991; Lovász and Simonovits 1993; Levin, Peres and Wilmer 2017 | textbook form; the warm start bound in terms of the density `M` |
+| Dirichlet form identity; a Poincaré inequality gives `L²` contraction and a mixing time from a warm start | `dirichletForm_eq`, `l2_contraction`, `tv_law`, `mixing_time_law` | Diaconis and Stroock 1991; Lovász and Simonovits 1993; Levin and Peres 2017 | textbook form; the warm start bound in terms of the density `M` |
 | memorylessness of exponential clocks; the first of several independent clocks | `Probability/Clocks`, `Probability/FirstRing` | Norris 1997 | standard |
 
 ## Substitution models and the likelihood
@@ -127,10 +127,10 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 - Atkins, R. and McDiarmid, C. (2019). Extremal distances for subtree transfer operations in binary trees. *Annals of Combinatorics* 23, 1–26.
 - Beerli, P. and Felsenstein, J. (1999). Maximum-likelihood estimation of migration rates and effective population numbers in two populations using a coalescent approach. *Genetics* 152, 763–773.
 - Bordewich, M. and Semple, C. (2005). On the computational complexity of the rooted subtree prune and regraft distance. *Annals of Combinatorics* 8, 409–423.
-- Buneman, P. (1971). The recovery of trees from measures of dissimilarity. In *Mathematics in the Archaeological and Historical Sciences*, Edinburgh University Press, 387–395.
+- Buneman, P. (1971). The recovery of trees from measures of dissimilarity. In Hodson, F. R., Kendall, D. G. and Tautu, P. (eds.), *Mathematics in the Archaeological and Historical Sciences*, Edinburgh University Press, 387–395.
 - Butler, M. A. and King, A. A. (2004). Phylogenetic comparative analysis: a modeling approach for adaptive evolution. *American Naturalist* 164, 683–695.
-- Cavalli-Sforza, L. L. and Edwards, A. W. F. (1967). Phylogenetic analysis: models and estimation procedures. *American Journal of Human Genetics* 19, 233–257.
-- Cavalli-Sforza, L. L. and Edwards, A. W. F. (1967). Phylogenetic analysis: models and estimation procedures. *Evolution* 21, 550–570.
+- Cavalli-Sforza, L. L. and Edwards, A. W. F. (1967a). Phylogenetic analysis: models and estimation procedures. *American Journal of Human Genetics* 19, 233–257.
+- Cavalli-Sforza, L. L. and Edwards, A. W. F. (1967b). Phylogenetic analysis: models and estimation procedures. *Evolution* 21, 550–570.
 - Chib, S. and Greenberg, E. (1995). Understanding the Metropolis–Hastings algorithm. *The American Statistician* 49, 327–335.
 - Cotter, S. L., Roberts, G. O., Stuart, A. M. and White, D. (2013). MCMC methods for functions: modifying old algorithms to make them faster. *Statistical Science* 28, 424–446.
 - Diaconis, P. and Stroock, D. (1991). Geometric bounds for eigenvalues of Markov chains. *Annals of Applied Probability* 1, 36–61.
@@ -174,7 +174,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 - Lambert, A. and Stadler, T. (2013). Birth–death models and coalescent point processes: the shape and probability of reconstructed phylogenies. *Theoretical Population Biology* 90, 113–128.
 - Lanave, C., Preparata, G., Saccone, C. and Serio, G. (1984). A new method for calculating evolutionary substitution rates. *Journal of Molecular Evolution* 20, 86–93.
 - Le, S. Q. and Gascuel, O. (2008). An improved general amino acid replacement matrix. *Molecular Biology and Evolution* 25, 1307–1320.
-- Levin, D. A., Peres, Y. and Wilmer, E. L. (2017). *Markov Chains and Mixing Times*, 2nd edition. American Mathematical Society.
+- Levin, D. A. and Peres, Y. (2017). *Markov Chains and Mixing Times*, 2nd edition, with contributions by E. L. Wilmer. American Mathematical Society.
 - Lewis, P. O. (2001). A likelihood approach to estimating phylogeny from discrete morphological character data. *Systematic Biology* 50, 913–925.
 - Li, M., Tromp, J. and Zhang, L. (1996). On the nearest neighbour interchange distance between evolutionary trees. *Journal of Theoretical Biology* 182, 463–467.
 - Lovász, L. and Simonovits, M. (1993). Random walks in a convex body and an improved volume algorithm. *Random Structures and Algorithms* 4, 359–412.
@@ -188,7 +188,7 @@ source (a more general time change, sampling times, a measure-theoretic setting)
 - Rannala, B. and Yang, Z. (2003). Bayes estimation of species divergence times and ancestral population sizes using DNA sequences from multiple loci. *Genetics* 164, 1645–1656.
 - Robinson, D. F. (1971). Comparison of labeled trees with valency three. *Journal of Combinatorial Theory B* 11, 105–119.
 - Robinson, D. F. and Foulds, L. R. (1981). Comparison of phylogenetic trees. *Mathematical Biosciences* 53, 131–147.
-- Rodrigo, A. G. and Felsenstein, J. (1999). Coalescent approaches to HIV population genetics. In Crandall, K. A. (ed.), *The Evolution of HIV*, Johns Hopkins University Press, 233–272.
+- Rodrigo, A. G. and Felsenstein, J. (1999). Coalescent approaches to HIV population genetics. In Crandall, K. A. (ed.), *The Evolution of HIV*, Johns Hopkins University Press.
 - Schröder, E. (1870). Vier combinatorische Probleme. *Zeitschrift für Mathematik und Physik* 15, 361–376.
 - Semple, C. and Steel, M. (2003). *Phylogenetics*. Oxford University Press.
 - Slatkin, M. and Hudson, R. R. (1991). Pairwise comparisons of mitochondrial DNA sequences in stable and exponentially growing populations. *Genetics* 129, 555–562.
