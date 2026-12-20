@@ -37,10 +37,6 @@ open Lean Meta PhyloLean.Spec
 /-- PhyloSpec distribution overloads with no formal meaning here yet: component, the arguments
 named, and the reason. -/
 def unformalised : List (String × List String × String) := [
-  ("phylospec.distributions.tree.BirthDeath", ["birthRate", "deathRate", "samplingProbability", "taxa"],
-    "without rootAge: the origin-conditioned prior exists (birthDeathOrigin) but PhyloSpec has no origin argument"),
-  ("phylospec.distributions.tree.BirthDeath", ["diversificationRate", "turnover", "samplingProbability", "taxa"],
-    "without rootAge: the origin-conditioned prior exists in the birth and death rates (birthDeathOrigin), which this parameterisation maps onto, but PhyloSpec has no origin argument"),
   ("phylospec.functions.coalescent.compoundPopulationFunction", ["functions", "changeTimes"],
     "law level only (Spec/PopulationFunctions.lean: coalescentCond f s 0 for any SizeFun f, compound sizes included): a PSDistribution needs one measurable parameter space, and a vector of population functions of arbitrary shapes has none"),
   ("phylospec.distributions.clock.StrictClock", [],
@@ -99,6 +95,12 @@ def accepted : List (String × String × String) := [
   ("birthDeathRootAgeDivTurnover", "samplingProbability : PosProbability",
     "samplingProbability = 0 samples no tips, so conditioning on the sampled tree is conditioning on an event of probability 0 (CODEPhylo/phylospec#206)"),
   ("birthDeathRootAgeDivTurnover", "turnover : Turnover",
+    "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),
+  ("birthDeathTaxa", "samplingProbability : PosProbability",
+    "samplingProbability = 0 samples no tips, so conditioning on the number of sampled tips is conditioning on an event of probability 0 (CODEPhylo/phylospec#206)"),
+  ("birthDeathTaxaDivTurnover", "samplingProbability : PosProbability",
+    "samplingProbability = 0 samples no tips, so conditioning on the number of sampled tips is conditioning on an event of probability 0 (CODEPhylo/phylospec#206)"),
+  ("birthDeathTaxaDivTurnover", "turnover : Turnover",
     "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),
   ("fossilizedBirthDeathDivTurnover", "turnover : PosTurnover",
     "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),

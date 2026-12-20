@@ -383,6 +383,123 @@ theorem birthDeathRootAgeDivTurnover_F' (r : PositiveReal) (ε : Turnover) (ρ :
   unfold bdF'
   rw [e]
 
+/-! ### Birth-death, conditioned on the number of taxa only -/
+
+/-- The density of the birth-death prior conditioned on the number of taxa, at a tree sampled at the
+present: the generic form, for both overloads. -/
+theorem bdTaxaDens_sampledAt (hn : 2 ≤ Fintype.card ι) (b d ρ : ℝ) (hρb : 0 < ρ * b)
+    (t : TimeTree ι) (ht : SampledAt (fun _ => (0 : ℝ)) t) :
+    bdTaxaDens b d ρ t = ENNReal.ofReal
+      (2 ^ (Fintype.card ι - 1) / ((Fintype.card ι - 1)! : ℝ) *
+        ((bdWInf b d ρ - bdW b d ρ (rankHeights t.toGen (Fintype.card ι - 1) ⟨Fintype.card ι - 2, by omega⟩))
+          / bdWInf b d ρ ^ Fintype.card ι) *
+        ∏ j, bdF' b d ρ (rankHeights t.toGen (Fintype.card ι - 1) j) / bdF b d ρ (rankHeights t.toGen (Fintype.card ι - 1) j) ^ 2) := by
+  classical
+  obtain ⟨htu, hd, hst⟩ := ht
+  have hr : (t.toRanked hd).tips = Finset.univ := by rw [TimeTree.tips_toRanked]; exact htu
+  have he := rankedOfGen_eq t htu rfl hd
+  have hOK := histOK_tree t htu hd fun a => (hst a).ge
+  unfold bdTaxaDens rankTreeDens
+  rw [Finset.sum_eq_single ⟨_, hr⟩]
+  rotate_left
+  · intro r _ hne
+    rw [if_neg]
+    rw [he]
+    intro h
+    exact hne (Subtype.ext (Option.some_inj.1 h).symm)
+  · intro h; exact absurd (Finset.mem_univ _) h
+  rw [if_pos he]
+  set x := rankHeights t.toGen (Fintype.card ι - 1)
+  have hx : x ∈ posIncr (Fintype.card ι - 1) :=
+    ⟨strictMono_rankHeights_toGen t htu hd, histOK_lt _ _ _ _ _ _ hOK⟩
+  unfold bdTaxaG
+  beta_reduce
+  rw [Set.indicator_of_mem hx, yuleConst_eq (by omega)]
+  have htop : topHeight x = x ⟨Fintype.card ι - 2, by omega⟩ := by
+    unfold topHeight; rw [dif_pos (by omega)]
+  have hR0 : 0 < x ⟨Fintype.card ι - 2, by omega⟩ := hx.2 _
+  have hI := bdWInf_pos (d := d) hρb
+  have hIu : 0 ≤ bdWInf b d ρ - bdW b d ρ (x ⟨Fintype.card ι - 2, by omega⟩) := by
+    linarith [bdW_le_bdWInf (d := d) hρb hR0.le]
+  have hq : ∀ j, 0 ≤ bdF' b d ρ (x j) / bdF b d ρ (x j) ^ 2 := fun j => by
+    have := bdF_pos (d := d) hρb (hx.2 j).le
+    unfold bdF'; positivity
+  rw [htop, ← ENNReal.ofReal_prod_of_nonneg (fun j _ => hq j),
+    ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
+
+/-- **The density of `BirthDeath(birthRate = b, deathRate = d, samplingProbability = ρ, taxa)`**,
+without a root age, at every tree sampled at the present:
+`2^{n-1}/(n-1)! · (W∞ - W(x_{n-2}))/W∞ⁿ · ∏_j F'(x_j)/F(x_j)²`, with `x_0 < … < x_{n-2}` the
+heights of the interior nodes in order of rank, `x_{n-2}` the root. -/
+@[phylospec_display birthDeathTaxa]
+theorem birthDeathTaxa_density (hn : 2 ≤ Fintype.card ι) (b : PositiveReal) (d : NonNegativeReal)
+    (ρ : PosProbability) (t : TimeTree ι) (ht : SampledAt (fun _ => (0 : ℝ)) t) :
+    (birthDeathTaxa hn).dens (b, d, ρ) t = ENNReal.ofReal
+      (2 ^ (Fintype.card ι - 1) / ((Fintype.card ι - 1)! : ℝ) *
+        ((bdWInf b d ρ - bdW b d ρ (rankHeights t.toGen (Fintype.card ι - 1) ⟨Fintype.card ι - 2, by omega⟩))
+          / bdWInf b d ρ ^ Fintype.card ι) *
+        ∏ j, bdF' b d ρ (rankHeights t.toGen (Fintype.card ι - 1) j) / bdF b d ρ (rankHeights t.toGen (Fintype.card ι - 1) j) ^ 2) :=
+  bdTaxaDens_sampledAt hn b d ρ (mul_pos ρ.2.1 b.2) t ht
+
+/-- `W(t) = 1 - 1/F(t)`. -/
+@[phylospec_display birthDeathTaxa birthDeathTaxaDivTurnover]
+theorem birthDeathTaxa_W (b d ρ t : ℝ) : bdW b d ρ t = 1 - 1 / bdF b d ρ t := rfl
+
+/-- `W∞ = ρ b / (ρ b + (d - b)⁺)`, the limit of `W(t)` (`tendsto_bdW`). -/
+@[phylospec_display birthDeathTaxa]
+theorem birthDeathTaxa_Winf (b : PositiveReal) (d : NonNegativeReal) (ρ : PosProbability) :
+    bdWInf b d ρ = ρ * b / (ρ * b + max ((d : ℝ) - b) 0) := rfl
+
+/-- `F(t) = 1 + ρ b ∫₀ᵗ e^{(b - d) s} ds`. -/
+@[phylospec_display birthDeathTaxa]
+theorem birthDeathTaxa_F (b : PositiveReal) (d : NonNegativeReal) (ρ : PosProbability) (t : ℝ) :
+    bdF b d ρ t = 1 + ρ * b * ∫ s in (0 : ℝ)..t, Real.exp ((b - d) * s) := rfl
+
+/-- `F'(t) = ρ b e^{(b - d) t}`. -/
+@[phylospec_display birthDeathTaxa]
+theorem birthDeathTaxa_F' (b : PositiveReal) (d : NonNegativeReal) (ρ : PosProbability) (t : ℝ) :
+    bdF' b d ρ t = ρ * b * Real.exp ((b - d) * t) := rfl
+
+/-- **The density of `BirthDeath(diversificationRate = r, turnover = ε, samplingProbability = ρ,
+taxa)`**, without a root age: that of `birthDeathTaxa` at the birth rate `r / (1 - ε)` and the
+death rate `ε r / (1 - ε)`. -/
+@[phylospec_display birthDeathTaxaDivTurnover]
+theorem birthDeathTaxaDivTurnover_density (hn : 2 ≤ Fintype.card ι) (r : PositiveReal)
+    (ε : Turnover) (ρ : PosProbability) (t : TimeTree ι) (ht : SampledAt (fun _ => (0 : ℝ)) t) :
+    (birthDeathTaxaDivTurnover hn).dens (r, ε, ρ) t = ENNReal.ofReal
+      (2 ^ (Fintype.card ι - 1) / ((Fintype.card ι - 1)! : ℝ) *
+        ((bdWInf (r / (1 - ε)) (ε * (r / (1 - ε))) ρ
+            - bdW (r / (1 - ε)) (ε * (r / (1 - ε))) ρ (rankHeights t.toGen (Fintype.card ι - 1) ⟨Fintype.card ι - 2, by omega⟩))
+          / bdWInf (r / (1 - ε)) (ε * (r / (1 - ε))) ρ ^ Fintype.card ι) *
+        ∏ j, bdF' (r / (1 - ε)) (ε * (r / (1 - ε))) ρ (rankHeights t.toGen (Fintype.card ι - 1) j)
+          / bdF (r / (1 - ε)) (ε * (r / (1 - ε))) ρ (rankHeights t.toGen (Fintype.card ι - 1) j) ^ 2) :=
+  bdTaxaDens_sampledAt hn _ _ _ (mul_pos ρ.2.1 (div_pos r.2 (by linarith [ε.2.2]))) t ht
+
+/-- With a diversification rate and a turnover, `W∞ = 1`: the death rate is below the birth rate. -/
+@[phylospec_display birthDeathTaxaDivTurnover]
+theorem birthDeathTaxaDivTurnover_Winf (r : PositiveReal) (ε : Turnover) (ρ : PosProbability) :
+    bdWInf (r / (1 - ε)) (ε * (r / (1 - ε))) ρ = 1 := by
+  have h1 : (0 : ℝ) < 1 - ε := by linarith [ε.2.2]
+  have hb : (0 : ℝ) < r / (1 - ε) := div_pos r.2 h1
+  have hm : max ((ε : ℝ) * (r / (1 - ε)) - r / (1 - ε)) 0 = 0 :=
+    max_eq_right (by nlinarith [ε.2.2])
+  rw [bdWInf, hm, add_zero, div_self (mul_pos ρ.2.1 hb).ne']
+
+/-- With a diversification rate and a turnover, `F(t) = 1 + ρ r/(1 - ε) ∫₀ᵗ e^{r s} ds`. -/
+@[phylospec_display birthDeathTaxaDivTurnover]
+theorem birthDeathTaxaDivTurnover_F (r : PositiveReal) (ε : Turnover) (ρ : PosProbability)
+    (t : ℝ) :
+    bdF (r / (1 - ε)) (ε * (r / (1 - ε))) ρ t
+      = 1 + ρ * (r / (1 - ε)) * ∫ s in (0 : ℝ)..t, Real.exp (r * s) :=
+  birthDeathRootAgeDivTurnover_F r ε ρ t
+
+/-- With a diversification rate and a turnover, `F'(t) = ρ r/(1 - ε) e^{r t}`. -/
+@[phylospec_display birthDeathTaxaDivTurnover]
+theorem birthDeathTaxaDivTurnover_F' (r : PositiveReal) (ε : Turnover) (ρ : PosProbability)
+    (t : ℝ) :
+    bdF' (r / (1 - ε)) (ε * (r / (1 - ε))) ρ t = ρ * (r / (1 - ε)) * Real.exp (r * t) :=
+  birthDeathRootAgeDivTurnover_F' r ε ρ t
+
 /-- **The density of `Yule(birthRate = b, rootAge = R)`**: the ranked tree is uniform, the root is
 at `R`, and the heights `0 < y_0 < … < y_{n-3} < R` below the root have the density
 `(n-2)! 2^{n-1} / (n! (n-1)!) ∏_j b e^{-b y_j} / (1 - e^{-b R})`. -/

@@ -752,6 +752,7 @@ what each symbol is.
 |---|---|
 | `rankHeights t.toGen (n - 1) j` | `x_j`, the height of the interior node of rank `j` of the tree `t` |
 | `bdF b d ρ t`, `bdF' b d ρ t` | `F(t)`, `F'(t)` |
+| `bdW b d ρ t`, `bdWInf b d ρ` | `W(t) = 1 - 1/F(t)` and its limit `W_∞` |
 | `eventTime s x i` | `τ_i`, the `i`-th smallest of `0`, the sampling ages and the coalescence heights |
 | `eventCount s x` | `m`, the number of intervals between them |
 | `eventPoints s x` | `E`, the set of `0`, the sampling ages and the coalescence heights |
@@ -799,6 +800,8 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.rankHeights, ⟨"x", "x", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.bdF, ⟨"F", "F", #[.hide, .hide, .hide, .arg]⟩),
   (`PhyloLean.bdF', ⟨"F'", "dF", #[.hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.bdW, ⟨"W", "W", #[.hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.bdWInf, ⟨"W_{\\infty}", "Winf", #[.hide, .hide, .hide]⟩),
   (`PhyloLean.eventTime, ⟨"\\tau", "tau", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.eventCount, ⟨"m", "m", #[.hide, .hide]⟩),
   (`PhyloLean.eventPoints, ⟨"E", "E", #[.hide, .hide]⟩),

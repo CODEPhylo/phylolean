@@ -3,6 +3,7 @@ import PhyloLean.Spec.Attr
 import PhyloLean.Coalescent.ParamKernel
 import PhyloLean.BirthDeath.ParamKernel
 import PhyloLean.BirthDeath.YuleTaxa
+import PhyloLean.BirthDeath.BDTaxa
 import PhyloLean.BirthDeath.SamplingRootAge
 import PhyloLean.BirthDeath.SampledAncestorsRootAge
 import PhyloLean.BirthDeath.Forward.RootCountSA
@@ -388,6 +389,97 @@ noncomputable def yule (hn : 2 ≤ Fintype.card ι) : PSDistribution PositiveRea
 theorem yule_law (hn : 2 ≤ Fintype.card ι) (b : PositiveReal) :
     (yule (ι := ι) hn).law b = yuleTaxaPrior b.1 :=
   (yuleTaxaPrior_eq_withDensity hn b.2).symm
+
+/-! ### Birth-death, conditioned on the number of taxa only -/
+
+/-- The arguments of `birthDeathTaxa`: birth rate, death rate (`0` allowed) and sampling
+probability. -/
+abbrev BDTaxaArgs : Type := PositiveReal × NonNegativeReal × PosProbability
+
+theorem measurable_bdTaxaArgsDens :
+    Measurable (Function.uncurry fun a : BDTaxaArgs => bdTaxaDens (ι := ι) a.1.1 a.2.1.1 a.2.2.1) := by
+  have hp : Measurable fun z : BDTaxaArgs × TimeTree ι =>
+      (((z.1.1 : ℝ), (z.1.2.1 : ℝ), (z.1.2.2 : ℝ)), z.2) :=
+    ((measurable_subtype_coe.comp (measurable_fst.comp measurable_fst)).prodMk
+      ((measurable_subtype_coe.comp (measurable_fst.comp (measurable_snd.comp measurable_fst))).prodMk
+        (measurable_subtype_coe.comp (measurable_snd.comp (measurable_snd.comp measurable_fst))))).prodMk
+      measurable_snd
+  have h := (measurable_bdTaxaDens (ι := ι)).comp hp
+  exact h
+
+/-- **PhyloSpec's `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`**, without a root
+age: conditioned on the number of taxa only, with two or more taxa, the time of origin integrated
+out under the improper uniform prior (Gernhard 2008). The density `bdTaxaDens b d ρ` on
+`refMeasure 0`, a probability law for every birth rate, death rate and sampling probability. -/
+@[phylospec "phylospec.distributions.tree.BirthDeath"
+  "birthRate,deathRate,samplingProbability" "taxa"]
+noncomputable def birthDeathTaxa (hn : 2 ≤ Fintype.card ι) : PSDistribution BDTaxaArgs (TimeTree ι) where
+  ref := refMeasure fun _ : ι => (0 : ℝ)
+  dens a := bdTaxaDens a.1.1 a.2.1.1 a.2.2.1
+  measurable_dens := measurable_bdTaxaArgsDens
+  dens_ne_top a t := bdTaxaDens_ne_top _ _ _ t
+  isProb a := by
+    rw [← bdTaxaPrior_eq_withDensity hn (mul_pos a.2.2.2.1 a.1.2)]
+    exact isProbabilityMeasure_bdTaxaPrior (mul_pos a.2.2.2.1 a.1.2)
+
+/-- The law of `BirthDeath(birthRate = b, deathRate = d, samplingProbability = ρ, taxa)` is the
+birth-death prior conditioned on the number of taxa. -/
+@[phylospec_law birthDeathTaxa
+  r"$t$ is a time-tree on the $n \ge 2$ taxa, all at the present: a labelled ranked tree and the
+    heights $0 < x_0 < \dots < x_{n-2}$ of its interior nodes in order of rank (`rankHeights`),
+    $x_{n-2}$ the root; the formula holds at every such tree with distinct node heights. Random:
+    the ranked tree and all the heights, the root included; given: $b$, $d$, $\rho$ and $n$. The
+    time of origin is integrated out under the improper uniform prior (Gernhard 2008): given the
+    origin $T$ the reconstructed tree has the density $p_1(T) \prod_j b\,p_1(x_j)$ with $p_1 =
+    F'/(b F^2)$, and $\int_R^\infty p_1(T)\,dT = (1/F(R) - 1/F(\infty))/b$ is finite for every
+    $b > 0$, $d \ge 0$ and $\rho \in (0, 1]$. $W(t) = 1 - 1/F(t)$ increases to $W_\infty = \rho b
+    / (\rho b + (d - b)^+)$, which is $1$ unless $d > b$. The constant in front is $n!/|\mathcal
+    R_n|$, with $|\mathcal R_n| = n!\,(n-1)!/2^{n-1}$ the number of labelled ranked trees. The law
+    is the root height with its marginal density followed by the birth-death prior conditioned on
+    that root age (`bdTaxaPrior`); at $d = 0$, $\rho = 1$ it is `Yule(birthRate, taxa)`."
+  r"`refMeasure 0`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
+    dx_{n-2}$ on the heights in order of rank, carried to tree space."
+  r"None: the density integrates to $1$ (`bdTaxaPrior_eq_withDensity`,
+    `isProbabilityMeasure_bdTaxaPrior`)."]
+theorem birthDeathTaxa_law (hn : 2 ≤ Fintype.card ι) (a : BDTaxaArgs) :
+    (birthDeathTaxa (ι := ι) hn).law a = bdTaxaPrior a.1.1 a.2.1.1 a.2.2.1 :=
+  (bdTaxaPrior_eq_withDensity hn (mul_pos a.2.2.2.1 a.1.2)).symm
+
+/-- The birth and death rates, and the sampling probability, of a diversification rate and a
+turnover: `ofDivTurnover` without the origin. -/
+noncomputable def ofDivTurnoverTaxa (a : PositiveReal × Turnover × PosProbability) : BDTaxaArgs :=
+  (⟨a.1.1 / (1 - a.2.1.1), div_pos a.1.2 (by linarith [a.2.1.2.2])⟩,
+    ⟨a.2.1.1 * (a.1.1 / (1 - a.2.1.1)),
+      mul_nonneg a.2.1.2.1 (div_pos a.1.2 (by linarith [a.2.1.2.2])).le⟩,
+    a.2.2)
+
+theorem measurable_ofDivTurnoverTaxa : Measurable ofDivTurnoverTaxa := by
+  have hr : Measurable fun a : PositiveReal × Turnover × PosProbability =>
+      a.1.1 / (1 - a.2.1.1) :=
+    (measurable_subtype_coe.comp measurable_fst).div
+      (measurable_const.sub (measurable_subtype_coe.comp (measurable_fst.comp measurable_snd)))
+  exact (hr.subtype_mk).prodMk ((((measurable_subtype_coe.comp
+    (measurable_fst.comp measurable_snd)).mul hr).subtype_mk).prodMk
+    (measurable_snd.comp measurable_snd))
+
+/-- **PhyloSpec's `BirthDeath(diversificationRate, turnover, samplingProbability, taxa)`**, without a
+root age: the reparameterisation of `birthDeathTaxa`. -/
+@[phylospec "phylospec.distributions.tree.BirthDeath"
+  "diversificationRate,turnover,samplingProbability" "taxa"]
+noncomputable def birthDeathTaxaDivTurnover (hn : 2 ≤ Fintype.card ι) :
+    PSDistribution (PositiveReal × Turnover × PosProbability) (TimeTree ι) :=
+  (birthDeathTaxa (ι := ι) hn).comap ofDivTurnoverTaxa measurable_ofDivTurnoverTaxa
+
+@[phylospec_law birthDeathTaxaDivTurnover
+  r"The law of `birthDeathTaxa` at the birth rate $b = r/(1 - \varepsilon)$ and the death rate $d
+    = \varepsilon r/(1 - \varepsilon)$, those with the diversification rate $r = b - d > 0$ and the
+    turnover $\varepsilon = d/b \in [0, 1)$ (`ofDivTurnoverTaxa`). Since $d < b$, $W_\infty = 1$."
+  r"`refMeasure 0`, as for `birthDeathTaxa`."
+  r"None, as for `birthDeathTaxa`."]
+theorem birthDeathTaxaDivTurnover_law (hn : 2 ≤ Fintype.card ι)
+    (a : PositiveReal × Turnover × PosProbability) :
+    (birthDeathTaxaDivTurnover (ι := ι) hn).law a = (birthDeathTaxa (ι := ι) hn).law (ofDivTurnoverTaxa a) :=
+  rfl
 
 /-! ### Birth-death-sampling with removal, conditioned on the root age -/
 

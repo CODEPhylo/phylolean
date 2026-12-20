@@ -36,6 +36,7 @@ import PhyloLean.BirthDeath.SamplingKernel
 import PhyloLean.BirthDeath.SamplingPositive
 import PhyloLean.BirthDeath.SamplingRootAge
 import PhyloLean.BirthDeath.YuleTaxa
+import PhyloLean.BirthDeath.BDTaxa
 import PhyloLean.Coalescent.AttachClock
 import PhyloLean.Coalescent.AttachMeasurable
 import PhyloLean.Coalescent.AttachRestart
