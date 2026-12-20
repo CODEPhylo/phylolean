@@ -35,6 +35,7 @@ overload omits, or a data argument), ACCEPTED (a NARROWER point that the map's `
 excludes on purpose, with the reason). An `accepted` entry that matches no NARROWER finding is a
 failure (STALE), so the list cannot outlive the narrowing it excuses. Exit status 1 on any failure.
 """
+import math
 import itertools
 import json
 import re
@@ -453,6 +454,41 @@ def main(map_path, lib_path, json_out=None):
                                       and set(u["arguments"]) <= names_of(g)]
             for u in r["unformalisedForms"]:
                 print(f"{'':70} unformalised form: {u['reason']}")
+            # each optional argument has a form with it and a form without it, each mapped or listed
+            # as an unformalised form (its `arguments` those the form takes)
+            for a in g["arguments"]:
+                if a["required"]:
+                    continue
+                n = a["name"]
+                takes = [n not in omitted for _, omitted, _ in mapped[i]]
+                forms = r["unformalisedForms"]
+                # the form without it is a mapped binding at PhyloSpec's default, when that lies in the
+                # binding's Lean type, or reads it off the observed value when it is a sample-space
+                # argument of the binding (`data`)
+                def by_default(e):
+                    if n in e.get("data", []):
+                        return f"{n} is read off the observed value"
+                    if "default" not in a or n not in e["arguments"]:
+                        return None
+                    t = e["argumentTypes"][e["arguments"].index(n)]
+                    try:
+                        v = float(a["default"])
+                    except (TypeError, ValueError):
+                        return None
+                    ok = isinstance(t, str) and math.isfinite(v) and LEAN_DOM.get(
+                        base(t.replace("PhyloLean.Spec.", "")), lambda x: False)(v)
+                    return f"{n} at its default {a['default']}" if ok else None
+                defaults = [d for d in (by_default(e) for e, _, _ in mapped[i]) if d]
+                if defaults:
+                    print(f"{'':70} form without optional {n}: {defaults[0]}")
+                elif not any(not t for t in takes) and not any(n not in u["arguments"] for u in forms):
+                    print(f"{'':70} MISSING form without optional {n}")
+                    failures.append(f"{full(g)} {sig}: every binding takes the optional {n}, and the "
+                                    f"form without it is neither mapped nor listed as unformalised")
+                if not any(takes) and not any(n in u["arguments"] for u in forms):
+                    print(f"{'':70} MISSING form with optional {n}")
+                    failures.append(f"{full(g)} {sig}: no binding takes the optional {n}, and the form "
+                                    f"with it is neither mapped nor listed as unformalised")
         elif covering(g):
             print(f"{sig:70} unformalised: {covering(g)[0]['reason']}")
             r["status"], r["reason"] = "unformalised", covering(g)[0]["reason"]
