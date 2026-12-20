@@ -2,6 +2,8 @@ import PhyloLean.BirthDeath.Forward.Conditional
 import PhyloLean.BirthDeath.Forward.Density
 import PhyloLean.BirthDeath.Forward.DensitySA
 import PhyloLean.BirthDeath.Forward.ExtantSA
+import PhyloLean.BirthDeath.Forward.SampleCountExtantSA
+import PhyloLean.BirthDeath.Forward.FBDTaxaNorm
 import PhyloLean.BirthDeath.Forward.Extinction
 import PhyloLean.BirthDeath.Forward.Labelled
 import PhyloLean.BirthDeath.Forward.LabelledSA
