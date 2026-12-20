@@ -8,6 +8,7 @@ import PhyloLean.BirthDeath.Forward.ExtantCountNorm
 import PhyloLean.BirthDeath.Forward.FBDExtLaw
 import PhyloLean.BirthDeath.Forward.FBDRootExtLaw
 import PhyloLean.BirthDeath.Forward.FBDGivenTaxa
+import PhyloLean.BirthDeath.Forward.FossilCountPgf
 import PhyloLean.BirthDeath.Forward.FBDTaxaNorm
 import PhyloLean.BirthDeath.Forward.FBDTaxaLaw
 import PhyloLean.BirthDeath.Forward.FBDTaxaDensity
