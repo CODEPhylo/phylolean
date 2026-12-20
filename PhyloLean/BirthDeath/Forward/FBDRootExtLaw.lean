@@ -37,6 +37,7 @@ sides sampled is the convolution `∑_{i + j = m} Fᵢ Fⱼ` (`fbdRootMass_exact
 | `fbdRootExtNorm_eq` | **`Zₘ(R) = 2 a₀ b u^{m-1} + (m - 1) b² u^{m-2}`** |
 | `fbdRootExtNorm_pos` | `Zₘ(R) > 0` for `m ≥ 2` |
 | `isProbabilityMeasure_fbdRootExtLaw`, `lintegral_fbdRootExtLaw` | **a probability measure; its density** |
+| `fbdRootExtNorm_one_pos` | `Z₁(R) > 0` when `ρ < 1` or `μ + r ψ > 0` |
 | `fbdOriginExtMass_univ` | given the origin, the mass is `P_T(M = m)` |
 | `isProbabilityMeasure_fbdOriginExtLaw`, `lintegral_fbdOriginExtLaw` | **the origin form: a probability measure; its density** |
 -/
@@ -314,7 +315,8 @@ noncomputable def fbdRootExtLaw (lam mu psi rho r R : ℝ) (m : ℕ) : Measure F
 
 include hp in
 /-- **The law is a probability measure** when `Zₘ(R) > 0`: for every `m ≥ 2`
-(`fbdRootExtNorm_pos`), and for `m = 1` when `1 - K - p₀(R) > 0`. -/
+(`fbdRootExtNorm_pos`), and for `m = 1` when `ρ < 1` or `μ + r ψ > 0`
+(`fbdRootExtNorm_one_pos`). -/
 theorem isProbabilityMeasure_fbdRootExtLaw (hl : 0 < lam) (hpsi : 0 < psi) {R : ℝ} (hR : 0 < R)
     {m : ℕ} (hZ : 0 < fbdRootExtNorm lam mu psi rho r R m) :
     IsProbabilityMeasure (fbdRootExtLaw lam mu psi rho r R m) :=
@@ -452,5 +454,120 @@ theorem lintegral_fbdOriginExtLaw (hl : 0 < lam) (hpsi : 0 < psi) {T : ℝ} (hT 
     ((hF.comp (measurable_sigmaMk_ext k)).indicator (measurableSet_exactExtSet m))
 
 end Origin
+
+/-! ### `Z₁(R) > 0`: a side of the root with fossils only -/
+
+theorem exp_sub_one_eq_mul_extPhi (δ h : ℝ) : Real.exp (δ * h) - 1 = δ * extPhi δ h := by
+  by_cases hδ : δ = 0
+  · simp [hδ]
+  · rw [extPhi_eq hδ]; field_simp
+
+/-- **`P_h(M = 0) = 1 - K = (1 - ρ + ρ μ' φ(h))/D`**: positive for `h > 0` when `ρ < 1` or
+`μ' > 0`. -/
+theorem one_sub_extK_pos {lam mu' rho h : ℝ} (hl : 0 ≤ lam) (hmu : 0 ≤ mu') (hrho : 0 < rho)
+    (hrho1 : rho ≤ 1) (hh : 0 < h) (hc : rho < 1 ∨ 0 < mu') : 0 < 1 - extK lam mu' rho h := by
+  have hD := extD_pos (mu' := mu') hl hrho.le hh.le
+  have hφ := extPhi_pos (lam - mu') hh
+  have e : 1 - extK lam mu' rho h = (1 - rho + rho * mu' * extPhi (lam - mu') h) / extD lam mu' rho h := by
+    unfold extK
+    rw [eq_div_iff hD.ne', sub_mul, div_mul_cancel₀ _ hD.ne']
+    have := exp_sub_one_eq_mul_extPhi (lam - mu') h
+    unfold extD
+    linear_combination (-rho) * this
+  rw [e]
+  refine div_pos ?_ hD
+  rcases hc with h1 | h1
+  · have : 0 ≤ rho * mu' * extPhi (lam - mu') h := by positivity
+    linarith
+  · have := mul_pos (mul_pos hrho h1) hφ
+    linarith
+
+include hp in
+/-- **`F₀ = P_R(some sample, no extant sample) > 0`** for `R > 0`, `λ, ψ, ρ > 0`, when `ρ < 1` or
+`μ + r ψ > 0`: a sampling before the present, with removal, or without removal and then no extant
+sample. -/
+theorem fbdRootExtFE_zero_pos (hpsi : 0 < psi) (hrho : 0 < rho) {R : ℝ}
+    (hR : 0 < R) (hc : rho < 1 ∨ 0 < mu + r * psi) : 0 < fbdRootExtFE hp R 0 := by
+  have hRt := hp.rate_pos
+  set S := {a : Planar | a.count ≠ 0} ∩ Planar.extantCount ⁻¹' {0}
+  have hS : MeasurableSet S := measurableSet_sampledExt 0
+  have hM0 : MeasurableSet (Planar.extantCount ⁻¹' {0}) :=
+    Planar.measurable_extantCount (measurableSet_singleton 0)
+  -- `P_y(M = 0) > 0` for `y > 0`
+  have hP : ∀ y, 0 < y → 0 < bdsrLaw hp y (Planar.extantCount ⁻¹' {0}) := fun y hy => by
+    have h := bdsrExtProb_eq hp hy.le 0
+    rw [bdsrExtProb] at h
+    have hpos := one_sub_extK_pos (mu' := mu + r * psi) hp.lam_nonneg
+      (add_nonneg hp.mu_nonneg (mul_nonneg hp.r_nonneg hp.psi_nonneg)) hrho hp.rho_le_one hy hc
+    rw [← extantPmf] at hpos
+    rw [← h] at hpos
+    exact ENNReal.toReal_pos_iff.1 hpos |>.1
+  have hm : Measurable fun u => bdsrLaw hp (R - u) (Planar.extantCount ⁻¹' {0}) :=
+    ((bdsrLaw hp).measurable_coe hM0).comp (measurable_const.sub measurable_id)
+  set g : ℝ → ℝ≥0∞ := (Iio R).indicator fun u =>
+    ENNReal.ofReal (psi * r / bdsRate lam mu psi) +
+      ENNReal.ofReal (psi * (1 - r) / bdsRate lam mu psi) *
+        bdsrLaw hp (R - u) (Planar.extantCount ⁻¹' {0})
+  have hg : Measurable g := (measurable_const.add (hm.const_mul _)).indicator measurableSet_Iio
+  rw [fbdRootExtFE, ← bdsrStep_bdsrLaw hp, bdsrStep_apply _ R hS]
+  calc (0 : ℝ≥0∞) < ∫⁻ u, g u ∂expMeasure (bdsRate lam mu psi) := by
+        rw [lintegral_pos_iff_support hg]
+        refine (expMeasure_Iio_pos hRt hR).trans_le (measure_mono fun u hu => ?_)
+        have hRu : 0 < R - u := sub_pos.2 hu
+        rw [Function.mem_support, show g u = _ from indicator_of_mem hu _]
+        rcases lt_or_eq_of_le hp.r_nonneg with hr | hr
+        · exact (lt_of_lt_of_le (ENNReal.ofReal_pos.2 (div_pos (mul_pos hpsi hr) hRt))
+            le_self_add).ne'
+        · subst hr
+          have hc' : rho < 1 ∨ 0 < mu := by simpa using hc
+          refine (lt_of_lt_of_le ?_ le_add_self).ne'
+          exact ENNReal.mul_pos (ENNReal.ofReal_pos.2 (div_pos (by simpa using hpsi) hRt)).ne'
+            (hP _ hRu).ne'
+    _ ≤ _ := by
+        refine lintegral_mono fun u => ?_
+        by_cases hu : u ∈ Iio R
+        · have hy : R - u ≠ 0 := (sub_pos.2 (mem_Iio.1 hu)).ne'
+          rw [show g u = _ from indicator_of_mem hu _, ite_eq_left (mem_Iio.1 hu), bdsrEvent_apply,
+            bdsrSample_apply _ _ hS]
+          have htip : Planar.tip (R - u) ∈ S := by
+            refine ⟨by simp, ?_⟩
+            simp [Planar.extantCount_tip, hy]
+          have hsa : Planar.sa (R - u) ⁻¹' S = Planar.extantCount ⁻¹' {0} := by
+            ext a
+            simp only [S, mem_preimage, mem_inter_iff, mem_ofPred_eq, mem_singleton_iff,
+              Planar.count_sa, Planar.extantCount_sa hy]
+            simp
+          rw [Measure.dirac_apply_of_mem htip, mul_one, hsa]
+          calc ENNReal.ofReal (psi * r / bdsRate lam mu psi) +
+                ENNReal.ofReal (psi * (1 - r) / bdsRate lam mu psi) *
+                  bdsrLaw hp (R - u) (Planar.extantCount ⁻¹' {0})
+              ≤ ENNReal.ofReal (lam / bdsRate lam mu psi) * bdsBirth (bdsrLaw hp) (R - u) S +
+                  ENNReal.ofReal (mu / bdsRate lam mu psi) * Measure.dirac Planar.empty S +
+                  ENNReal.ofReal (psi * r / bdsRate lam mu psi) +
+                  ENNReal.ofReal (psi * (1 - r) / bdsRate lam mu psi) *
+                    bdsrLaw hp (R - u) (Planar.extantCount ⁻¹' {0}) := by
+                gcongr; exact le_add_self
+            _ = _ := rfl
+        · rw [show g u = 0 from indicator_of_notMem hu _]; exact bot_le
+
+include hp in
+/-- **`Z₁(R) > 0`** for `R > 0`, `λ, ψ, ρ > 0`, when `ρ < 1` or `μ + r ψ > 0`. (The condition is
+needed: at `μ = 0`, `r ψ = 0`, `ρ = 1` every lineage leaves an extant sample, so no side of the root
+has fossils only and `Z₁(R) = 0`; that converse is not proved here.) -/
+theorem fbdRootExtNorm_one_pos (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < rho) {R : ℝ}
+    (hR : 0 < R) (hc : rho < 1 ∨ 0 < mu + r * psi) :
+    0 < fbdRootExtNorm lam mu psi rho r R 1 := by
+  set mu' := mu + r * psi
+  have hF0 : 0 < fbdRootExtF lam mu psi rho r R 0 := by
+    have h := fbdRootExtFE_zero_pos hp hpsi hrho hR hc
+    rw [fbdRootExtFE_eq hp hl hpsi hR.le] at h
+    exact ENNReal.ofReal_pos.1 h
+  have hD := extD_pos (mu' := mu') hl.le hrho.le hR.le
+  have hK : 0 < extK lam mu' rho R := div_pos (mul_pos hrho (Real.exp_pos _)) hD
+  have hu1 := extU_lt_one (mu' := mu') hl.le hrho.le hR.le
+  have hb : 0 < extK lam mu' rho R * (1 - extU lam mu' rho R) := mul_pos hK (by linarith)
+  rw [fbdRootExtNorm_eq]
+  simp only [pow_zero, mul_one, Nat.cast_zero, zero_mul, add_zero]
+  positivity
 
 end PhyloLean
