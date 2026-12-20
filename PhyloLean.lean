@@ -5,6 +5,7 @@ import PhyloLean.BirthDeath.Forward.ExtantSA
 import PhyloLean.BirthDeath.Forward.SampleCountExtantSA
 import PhyloLean.BirthDeath.Forward.ExtantCountSA
 import PhyloLean.BirthDeath.Forward.ExtantCountNorm
+import PhyloLean.BirthDeath.Forward.FBDExtLaw
 import PhyloLean.BirthDeath.Forward.FBDTaxaNorm
 import PhyloLean.BirthDeath.Forward.FBDTaxaLaw
 import PhyloLean.BirthDeath.Forward.FBDTaxaDensity
