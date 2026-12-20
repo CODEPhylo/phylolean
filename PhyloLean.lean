@@ -32,6 +32,7 @@ import PhyloLean.BirthDeath.SampledAncestors
 import PhyloLean.BirthDeath.SampledAncestorsRootAge
 import PhyloLean.BirthDeath.Sampling
 import PhyloLean.BirthDeath.SamplingFunctions
+import PhyloLean.BirthDeath.SAOrigin
 import PhyloLean.BirthDeath.SamplingKernel
 import PhyloLean.BirthDeath.SamplingPositive
 import PhyloLean.BirthDeath.SamplingRootAge
