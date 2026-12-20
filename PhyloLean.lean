@@ -133,6 +133,7 @@ import PhyloLean.Spec.Distribution
 import PhyloLean.Spec.Latex
 import PhyloLean.Spec.LatexTest
 import PhyloLean.Spec.Model
+import PhyloLean.Spec.Rooted
 import PhyloLean.Spec.PhyloCTMCBranchRates
 import PhyloLean.Spec.PhyloCTMCSiteQ
 import PhyloLean.Spec.PhyloCTMCRates
