@@ -47,6 +47,40 @@ integrate over different spaces. The differences are not small:</p>
 the prior alone. Only then can marginal likelihoods be compared across tree priors, and numbers from
 different engines be compared at all. Each density on this site states its space.</div>
 
+<h2>The universal space</h2>
+
+<p>One space holds every tree a phylogenetic sampler visits: <b>labelled, oriented time-trees with
+each sampled ancestor written as a zero-length leaf beside its descendant</b>, as Newick writes them,
+e.g. <code>((A:0.0,B:1.2):0.5,C:2.0)</code>. PhyloSpec states tree densities on this space
+(<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>).</p>
+
+<h3>Legal trees</h3>
+<p>Not every Newick string is a tree of this space. A tree is legal when:</p>
+<ol>
+  <li>only a leaf's branch has zero length;</li>
+  <li>at most one child of each node is a zero-length leaf, which makes that node a sampled ancestor of
+  its sibling's samples (so a cherry with both branches zero is illegal);</li>
+  <li>hence no sampled ancestor is at the present;</li>
+  <li>every age is at least 0, and the extant tips are exactly those at age 0;</li>
+  <li>given the root age, the root is a bifurcation, not a sampled ancestor (given the origin it may be one).</li>
+</ol>
+
+<h3>Reference measure</h3>
+<p>The reference measure sums over the pieces of the space: for each choice of sampled ancestors and of
+orientation, a point mass at age 0 for each extant tip, Lebesgue measure on the other tip ages and on
+the free branching heights, and a point mass for each zero-length leaf. Illegal trees get no mass, and
+neither do ties between ages other than these atoms.</p>
+
+<h3>How the other spaces sit in it</h3>
+<table>
+  <tr><th>Space</th><th>Relation</th><th>A density there becomes</th></tr>
+  <tr><td>trees without sampled ancestors; trees with all tips at the present</td><td>subsets</td><td>the same density, zero outside the subset</td></tr>
+  <tr><td>unoriented trees</td><td>quotient: 2<sup><i>n</i>−1</sup> orientations per tree</td><td>the density divided by 2<sup><i>n</i>−1</sup></td></tr>
+  <tr><td>trees with the fossil ages fixed</td><td>slice</td><td>a conditional density given the ages: the law with random ages is p(ages) times it</td></tr>
+  <tr><td>topologies, ranked trees</td><td>projections (times forgotten)</td><td>marginals of laws on the universal space</td></tr>
+</table>
+<p>A law with a random number of samples lives on the union of these spaces over the label sets.</p>
+
 <h2>The spaces</h2>
 
 <p>Throughout, <i>n</i> is the number of labelled samples (tips, sampled ancestors included).</p>
@@ -59,7 +93,7 @@ different engines be compared at all. Each density on this site states its space
   <tr><td><a href="#ultrametric">Time-trees, contemporaneous tips</a></td><td>ranked trees × <i>n</i>−1 heights</td><td><code>TimeTree</code></td></tr>
   <tr><td><a href="#dated">Time-trees, dated tips</a></td><td>fully ranked trees × <i>n</i>−1 heights</td><td><code>TimeTree</code>, <code>refMeasure</code></td></tr>
   <tr><td><a href="#sa">Sampled-ancestor trees</a></td><td>pieces of dimension <i>n</i>−1−<i>a</i>, <i>a</i> = number of sampled ancestors</td><td><code>SATree</code>, <code>saRef</code></td></tr>
-  <tr><td><a href="#oriented-sa">Oriented sampled-ancestor trees</a></td><td>2<sup><i>n</i>−1</sup> per sampled-ancestor tree (zero-length-leaf form)</td><td>the forward process's planar trees</td></tr>
+  <tr><td><a href="#oriented-sa">Oriented sampled-ancestor trees</a></td><td>2<sup><i>n</i>−1</sup> per sampled-ancestor tree (zero-length-leaf form)</td><td>in progress (<a href="https://github.com/CODEPhylo/phylolean/issues/41">#41</a>)</td></tr>
 </table>
 
 <h3 id="topologies">Rooted topologies</h3>
@@ -147,8 +181,8 @@ support of the fossilized birth–death process.</p>
 </ul>
 
 <h3 id="oriented-sa">Oriented sampled-ancestor trees</h3>
-<p>How a sampled-ancestor tree is written depends on how the sampled ancestor is stored, and the
-number of orientations follows:</p>
+<p>The universal space above. How a sampled-ancestor tree is written depends on how the sampled
+ancestor is stored, and the number of orientations follows:</p>
 <table>
   <tr><th>Storage</th><th>Newick</th><th>Orientations per tree</th></tr>
   <tr><td>a zero-length leaf beside its descendant (BEAST)</td><td><code>((A:0.0,B:1.2):0.5,C:2.0)</code></td>
