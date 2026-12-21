@@ -15,6 +15,7 @@ import PhyloLean.BirthDeath.Forward.FossilCountFixed
 import PhyloLean.BirthDeath.Forward.FBDGivenAges
 import PhyloLean.BirthDeath.Forward.FossilAgesRec
 import PhyloLean.BirthDeath.Forward.FossilAgesCount
+import PhyloLean.BirthDeath.Forward.FossilAgesCPP
 import PhyloLean.BirthDeath.Forward.FBDTaxaNorm
 import PhyloLean.BirthDeath.Forward.FBDTaxaLaw
 import PhyloLean.BirthDeath.Forward.FBDTaxaDensity
