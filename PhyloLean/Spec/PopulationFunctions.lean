@@ -55,6 +55,7 @@ one measurable parameter space, and a vector of population functions of arbitrar
 | `exponentialCoalescent_law_of_nonneg` | with `g ≥ 0`, the coalescent with the time change of `N₀ e^{-g u}` |
 | `logisticCoalescent_law`, `skylineCoalescent_law` | the coalescent with the logistic or skyline time change |
 | `coalescentCond_constant`, `constantCoalescent_law` | **the constant population function agrees with `Coalescent(populationSize: PositiveReal)`** |
+| `skylineCoalescent_zero` | **`SkylineCoalescent` with one epoch is `Coalescent(populationSize: PositiveReal)`** |
 -/
 
 open MeasureTheory ProbabilityTheory
@@ -546,5 +547,23 @@ theorem skylineCoalescent_law (k : ℕ) (s : ι → NonNegativeReal) (a : Skylin
     (skylineCoalescent k s).law a = treePrior (PopFun.skyline (fun i => (a.1.1 i : ℝ))
       (fun i => (a.1.1 i).2) fun i => (a.1.2 i : ℝ)).timeChange (fun i => (s i : ℝ)) 0 :=
   popCoalescent_law_popFun _ _ s _ rfl
+
+/-- With one epoch the skyline size is the constant size `θ₀`. -/
+theorem skylineSize_zero (a : SkylineArgs 0) :
+    skylineSize a = SizeFun.constant (a.1.1 0 : ℝ) (a.1.1 0).2 := by
+  have hN : (skylineSize a).N = (SizeFun.constant (a.1.1 0 : ℝ) (a.1.1 0).2).N := by
+    funext u
+    show ((a.1.1 (epoch (fun i => (a.1.2 i : ℝ)) u) : PositiveReal) : ℝ) = (a.1.1 0 : ℝ)
+    rw [Subsingleton.elim (α := Fin 1) (epoch (fun i => (a.1.2 i : ℝ)) u) 0]
+  generalize skylineSize a = f at hN
+  generalize SizeFun.constant (a.1.1 0 : ℝ) (a.1.1 0).2 = g at hN
+  cases f; cases g; cases hN; rfl
+
+/-- **The two overloads agree**: `SkylineCoalescent(populationSizes = [θ₀], changeTimes = [])`,
+one epoch and no change time, is `Coalescent(populationSize = θ₀)`, at every vector of sampling
+ages. Both laws are measures on `TimeTree ι` and are equal as measures. -/
+theorem skylineCoalescent_zero (s : ι → NonNegativeReal) (a : SkylineArgs 0) :
+    (skylineCoalescent 0 s).law a = (coalescent s).law (a.1.1 0) := by
+  rw [skylineCoalescent, popCoalescent_law, skylineSize_zero, coalescentCond_constant]
 
 end PhyloLean.Spec
