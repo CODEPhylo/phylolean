@@ -90,6 +90,51 @@ trees, oriented uniformly at random, has density <i>f</i>/2<sup><i>n</i>−1</su
 (<code>orientLaw_withDensity</code>). The coalescent, Yule, birth–death–sampling and fossilized
 birth–death priors are stated there this way (<code>Forward/OrientedSALaws</code>).</p>
 
+<h2>Fossilized birth–death laws as densities on subspaces</h2>
+
+<p>Let <i>f</i>(<i>s</i> | θ, <i>T</i>) be the density of the fossilized birth–death process given the
+origin <i>T</i>, θ = (λ, μ, ψ, <i>r</i>, ρ), on the universal space <i>U</i> over every label set. Each
+fossilized birth–death law is <i>f</i> restricted to a subspace <i>S</i> ⊆ <i>U</i> and normalised:</p>
+
+<p style="text-align:center"><i>p<sub>S</sub></i>(<i>s</i> | θ, <i>T</i>) = <i>f</i>(<i>s</i> | θ, <i>T</i>) / <i>Z<sub>S</sub></i>(θ, <i>T</i>),&emsp;
+<i>Z<sub>S</sub></i>(θ, <i>T</i>) = ∫<sub><i>S</i></sub> <i>f</i>(<i>s</i> | θ, <i>T</i>) d<i>s</i> = <i>P<sub>T</sub></i>(<i>S</i>).</p>
+
+<table>
+  <tr><th>Subspace <i>S</i></th><th>Law</th></tr>
+  <tr><td><i>S</i><sub><i>E</i>,<i>F</i></sub>: extant labels <i>E</i>, fossil labels <i>F</i>, fossil ages free</td><td>conditioned on the taxa</td></tr>
+  <tr><td><i>S</i><sub><i>E</i>,<i>F</i>,<i>a</i></sub>: the same with the fossil ages fixed at <i>a</i>, a slice of <i>S</i><sub><i>E</i>,<i>F</i></sub></td><td>conditioned on the taxa and ages</td></tr>
+  <tr><td><i>S<sub>n</sub></i>: <i>n</i> labels, any split into extant and fossil</td><td>conditioned on the total count</td></tr>
+  <tr><td><i>S<sub>m</sub></i>: <i>m</i> extant labels, any number of fossils</td><td>conditioned on the extant count</td></tr>
+  <tr><td><i>U</i></td><td>the full process</td></tr>
+</table>
+
+<p><b>Given the root age</b> <i>R</i>, <i>S</i> is cut to the slice where the root is a bifurcation at
+height <i>R</i> with a sample on each side, and <i>f</i> is the density started from two lineages at
+<i>R</i>.</p>
+
+<p><b>With the origin integrated out</b> under the improper uniform prior, the unnormalised density is
+integrated and normalised once:</p>
+
+<p style="text-align:center"><i>p<sub>S</sub></i>(<i>s</i> | θ) = ∫ <i>f</i>(<i>s</i> | θ, <i>T</i>) d<i>T</i> / ∫ <i>Z<sub>S</sub></i>(θ, <i>T</i>) d<i>T</i>
+= ∫ <i>p<sub>S</sub></i>(<i>s</i> | θ, <i>T</i>) <i>w<sub>S</sub></i>(<i>T</i>) d<i>T</i>,&emsp;
+<i>w<sub>S</sub></i>(<i>T</i>) ∝ <i>Z<sub>S</sub></i>(θ, <i>T</i>):</p>
+
+<p>a mixture of the given-origin laws, the origin weighted by how likely it is to produce a tree in
+<i>S</i>.</p>
+
+<p><b>Slices factorise.</b> Since <i>S</i><sub><i>E</i>,<i>F</i>,<i>a</i></sub> is a slice of
+<i>S</i><sub><i>E</i>,<i>F</i></sub>, <i>p</i><sub><i>S</i><sub><i>E</i>,<i>F</i></sub></sub>(<i>s</i> | θ) =
+<i>p</i>(<i>a</i> | θ) · <i>p</i><sub><i>S</i><sub><i>E</i>,<i>F</i>,<i>a</i></sub></sub>(<i>s</i> | θ), with
+<i>p</i>(<i>a</i> | θ) = <i>Z</i><sub><i>S</i><sub><i>E</i>,<i>F</i>,<i>a</i></sub></sub> / <i>Z</i><sub><i>S</i><sub><i>E</i>,<i>F</i></sub></sub>
+(<code>lintegral_fbdGivenTaxaLaw_ages</code>).</p>
+
+<p>The normalisers proved in PhyloLean: <i>Z</i><sub><i>S</i><sub><i>E</i>,<i>F</i></sub></sub> =
+<i>Z<sub>k,m</sub></i>/C(<i>n</i>, <i>m</i>) with Σ<sub><i>k</i></sub> <i>Z<sub>k,m</sub></i> <i>z<sup>k</sup></i> = β(<i>z</i>)<sup><i>m</i></sup>/(λ<i>m</i>)
+(<code>tsum_fbdFossNorm</code>); <i>Z</i><sub><i>S</i><sub><i>E</i>,<i>F</i>,<i>a</i></sub></sub> by an O(<i>k</i>²) recursion
+over the fossils (<code>fbdAgesNorm_eq_rec</code>); <i>Z<sub>S<sub>n</sub></sub></i> and <i>Z<sub>S<sub>m</sub></sub></i>
+from the generating functions of the counts (<code>FBDTaxaNorm</code>, <code>ExtantCountNorm</code>);
+each given the origin or the root age as well.</p>
+
 <h2>The spaces</h2>
 
 <p>Throughout, <i>n</i> is the number of labelled samples (tips, sampled ancestors included).</p>
