@@ -6,7 +6,8 @@ import Mathlib.Analysis.Calculus.Deriv.Polynomial
 
 The normalisers `Z_T(d)`, `Z_R(d)`, `Z_∞(d)` of `FBDGivenAges` (#40) have an `O(k²)` recursion over
 the fossil ages, verified numerically and implemented in BEAST (`FossilAgesNormaliser`). Here it is
-defined in the conventions of this library, and proved with no fossil (`k = 0`).
+defined in the conventions of this library, and proved with no fossil (`k = 0`); the general
+step is in `FossilAgesCPP`.
 
 **The recursion.** Change time to `u(t) = λ ∫₀ᵗ g = λ (G(0) - G(t))`, `G = bdsGTail` (`agesU`), so
 that each branching contributes `du`. Start from `Ψ₀(y) = (m - 1)! (4 ρ)^m y^m` and, for each
@@ -39,13 +40,10 @@ ages are the point `0` of mass `1`, and the fossil-count generating functions at
 the integral over the origin of that for `Z_T`, as `fbdAgesNorm_eq` is for the normalisers
 (`integral_fbdOriginAgesRec`).
 
-**Open: the general step (`k ≥ 1`).** The recursion for `Z_T(d)` with fossils is not proved here.
-It needs the normaliser as a sum over ranked histories: `saMeasure T d univ` is a sum over the
-ancestor sets and ranked trees of integrals over the heights, and the step adds the oldest fossil,
-either as a tip on one of the `j` lineages alive at its age or as a sampled ancestor on one of them,
-which needs the count of the ranked trees compatible with the order of the tip ages and of the
-heights (a forest, `j` lineages, at each `u`-time) — not in the library. By
-`integral_fbdOriginAgesRec` the recursion for `Z_∞` would follow from that for `Z_T`.
+**The general step (`k ≥ 1`)** is in `FossilAgesCPP`: the normaliser is a sum over the planar
+orderings of the samples (`FossilAgesCount`, the time-weighted eq. (2) of Gavryushkina, Welch &
+Drummond 2013), which gives the recursion in all three forms for ages whose nonzero values are
+distinct (`fbdOriginAgesNorm_eq_rec`, `fbdRootAgesNorm_eq_rec`, `fbdAgesNorm_eq_rec`).
 
 | Object | Meaning |
 |---|---|

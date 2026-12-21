@@ -1,9 +1,80 @@
 import PhyloLean.BirthDeath.Forward.FossilAgesCount
+import PhyloLean.BirthDeath.Forward.RootSA
 
 /-!
-# The normaliser as a sum over planar orderings
+# The normaliser conditioned on the taxa and the ages: the recursion for every number of fossils
 
-placeholder
+The general step of the recursion of `FossilAgesRec` (#40): for nonnegative ages `d` whose nonzero
+(fossil) values are distinct, with at least one sample at the present,
+
+  `Z_T(d) = g(T) Ψ'(u(T)) / 2^{n-1}`, `Z_R(d) = Ψ''(u(R)) / 2^{n-1}`,
+  `Z_∞(d) = Ψ(λ G(0)) / (λ 2^{n-1})`,
+
+with `Ψ = agesPoly m (fossilAges d)` (`fbdOriginAgesNorm_eq_rec`, `fbdRootAgesNorm_eq_rec`,
+`fbdAgesNorm_eq_rec`), for `BdsrParams`, `λ, ψ > 0`, the ages below the origin `T` or the root
+age `R`.
+
+**The normaliser as a sum over planar orderings.** `saMeasure T d univ` is a sum over the ancestor
+sets `A` and the ranked trees, each ranked tree with every ancestor a left child counted
+`2^{n-1-|A|}` times by the pairs `(e, σ)` of a labelling of the tips in planar order and an order
+of the gaps (`sum_rankedOfPair_ancLeft`). For one pair, the heights in order of rank are the gaps
+by position read through `σ` (`lintegral_saHeightMeasure_eq_cppRef`), the gap on the right of an
+ancestor pinned at its age (`cppRef`); away from ties the integrand is, when the gaps are in the
+order `σ`, a product over the positions of a factor of each gap (`cpp_pointwise`, `cpp_factor`):
+`λ g` above both neighbours and below the origin for a free gap, `1` for a pinned gap whose
+ancestor is in the past and whose right neighbour is younger (`cppPhi`, `cppK`). Summing over `σ`
+removes the order (`ae_sum_orderedAs_cppK`), and the product integrates gap by gap to the weight of
+the ordering of `FossilAgesCount`, `2^{|A|} ∫ cppK = g(T) W(u(T))` (`lintegral_cppPhi`,
+`lintegral_cppK`), with `∫_{(L, T)} λ g = u(T) - u(L)` (`lintegral_Ioo_lam_bdsG`). So
+
+  `2^{n-1} Z_T(d) = g(T) S(u(T))`  (`saMeasure_univ_eq_cppSum`),
+
+with `S = cppSum` the sum over the labellings and the kinds of the samples, and `S = Ψ'` by the
+insertion step, the time-weighted eq. (2) of Gavryushkina, Welch & Drummond, *Recursive algorithms
+for phylogenetic tree counting*, Algorithms Mol. Biol. 8:26 (2013)
+(`cppSum_eq_derivative_agesPoly_fossilAges` of `FossilAgesCount`).
+
+**The root age.** Given the root at `R`, the root gap is the largest gap, at `R`: for the orders
+`σ` with the root gap at position `k0` the reference measure is `cppRef` with the gap `k0` pinned
+at `R` (`lintegral_saRootHeightMeasure_eq`, `cppRefRoot`), and with the factor `g(T) λ g(R)` of an
+origin `T = R + 1` and of the root the integrand is that of the origin (`cpp_pointwise_root`, from
+`bdsRootFactor_mul_saRootH`). Summing over the orders that put the root at `k0` bounds the other
+gaps by `R` (`ae_sum_fiber_cppK`), the root gap carries no factor (`cppKRoot`,
+`lintegral_cppKRoot`), and the sum over the free gaps `k0` is the derivative of the weight
+(`eval_derivative_cppW_ofFn`): `2^{n-1} Z_R(d) = S'(u(R))` (`saRootMeasure_univ_eq_cppSum`).
+
+**The origin integrated out.** `Z_∞(d) = ∫ Z_T(d) dT` over the origins above the oldest age `a`
+(`fbdAgesNorm_eq`); above `a` the integrand is the recursion's value, nonnegative
+(`fbdOriginAgesRec_nonneg`) and integrable, whose integral is `Ψ(λ G(0)) / (λ 2^{n-1})`
+(`integral_fbdOriginAgesRec`).
+
+| Object | Meaning |
+|---|---|
+| `cppCoord d e A k`, `cppRef d e A` | the reference measure of the gap at position `k` (pinned at the age of an ancestor on its left, else Lebesgue); of the gaps by position |
+| `cppPhi … T d e A k t` | the factor of the gap at position `k` at height `t`, origin `T` |
+| `cppK … T d e A z` | the density on the gaps by position for the labelling `e` and the ancestors `A` |
+| `ancEquiv e` | the ancestor sets as the kinds of the samples along the labelling `e` |
+| `rootRank hn` | the top rank, the root |
+| `cppRefRoot R d e A k0`, `cppKRoot … R d e A k0 z` | the reference measure and the density with the root gap at position `k0`, pinned at `R` |
+
+| Theorem | Statement |
+|---|---|
+| `lintegral_Ioo_lam_bdsG` | a free gap: `∫_{(L, T)} λ g = u(T) - u(L)` |
+| `cppW_ofFn` | the weight of an ordering as a product over the samples and the gaps |
+| `cpp_factor`, `cpp_pointwise` | the integrand of `saMeasure` at the ranked tree of `(e, σ)` is `cppK` in the order `σ` |
+| `ae_cppRef`, `lintegral_saHeightMeasure_eq_cppRef` | almost every gap vector has no ties; the heights by rank are the gaps by position |
+| `ae_sum_orderedAs_cppK` | exactly one order of the gaps, almost everywhere |
+| `lintegral_cppPhi`, `lintegral_cppK` | **`2^{|A|} ∫ cppK = g(T) W(u(T))`** |
+| `sum_ancLeft_lintegral` | the sum over the orders of the gaps is `∫ cppK` |
+| `saMeasure_univ_eq_cppSum` | **`2^{n-1} Z_T(d) = g(T) S(u(T))`** |
+| `fbdOriginAgesNorm_eq_rec` | **`Z_T(d) = g(T) Ψ'(u(T)) / 2^{n-1}`** |
+| `fbdOriginAgesRec_nonneg`, `le_getLastD_fossilAges` | the recursion's value is nonnegative; the oldest age bounds the ages |
+| `fbdAgesNorm_eq_rec` | **`Z_∞(d) = Ψ(λ G(0)) / (λ 2^{n-1})`** |
+| `lintegral_pi_pin_top`, `lintegral_saRootHeightMeasure_eq` | the heights below the root, by position, the root gap pinned |
+| `eval_derivative_cppW_ofFn` | the derivative of the weight is the sum over the free gaps of the weight without it |
+| `lintegral_cppKRoot`, `cpp_pointwise_root`, `ae_sum_fiber_cppK`, `sum_fiber_root` | the root gap at position `k0` |
+| `saRootMeasure_univ_eq_cppSum` | **`2^{n-1} Z_R(d) = S'(u(R))`** |
+| `fbdRootAgesNorm_eq_rec` | **`Z_R(d) = Ψ''(u(R)) / 2^{n-1}`** |
 -/
 
 open MeasureTheory Set Polynomial Real
@@ -467,25 +538,19 @@ theorem ae_cppRef (d : ι → ℝ) (e : Fin (Fintype.card ι - 1 + 1) ≃ ι) (A
     exact hz'.2.2
 
 open Classical in
-/-- **The reference measure on the heights in order of rank, read by position**: for every ancestor
-a left child, the gap at position `k` has the rank `σ k`, and `saHeightMeasure` is `cppRef` carried
-by the order `σ`. -/
-theorem lintegral_saHeightMeasure_eq_cppRef (d : ι → ℝ) (e : Fin (Fintype.card ι - 1 + 1) ≃ ι)
-    (A : Finset ι) (σ : Equiv.Perm (Fin (Fintype.card ι - 1)))
-    (hA : OrientedRankedTree.AncLeft (e, σ) A) (F : (Fin (Fintype.card ι - 1) → ℝ) → ℝ≥0∞) :
-    ∫⁻ x, F x ∂saHeightMeasure d A (OrientedRankedTree.rankedOfPair (e, σ))
-      = ∫⁻ z, F (MeasurableEquiv.piCongrLeft (fun _ => ℝ) σ z) ∂cppRef d e A := by
+/-- With every ancestor a left child, the reference measure of the gap of rank `σ k` is that of
+the gap at position `k`. -/
+theorem saCoord_rankedOfPair (d : ι → ℝ) (e : Fin (Fintype.card ι - 1 + 1) ≃ ι) (A : Finset ι)
+    (σ : Equiv.Perm (Fin (Fintype.card ι - 1))) (hA : OrientedRankedTree.AncLeft (e, σ) A)
+    (k : Fin (Fintype.card ι - 1)) :
+    saCoord d A (OrientedRankedTree.rankedOfPair (e, σ)) (σ k) = cppCoord d e A k := by
   set τ := OrientedRankedTree.rankedOfPair (e, σ)
-  have hpar : ∀ i : Fin (Fintype.card ι - 1 + 1), e i ∈ A →
-      ∃ hi : (i : ℕ) < Fintype.card ι - 1, parentRank τ (e i) = (σ ⟨i, hi⟩ : ℕ) := by
-    intro i hi
-    obtain ⟨hi', h0⟩ := hA i hi
-    exact ⟨hi', OrientedRankedTree.parentRank_rankedOfPair (e, σ) hi' h0⟩
   have hiff : ∀ (k : Fin (Fintype.card ι - 1)) (a : ι), a ∈ A →
       (parentRank τ a = (σ k : ℕ) ↔ a = e k.castSucc) := by
     intro k a ha
-    obtain ⟨hi, hpi⟩ := hpar (e.symm a) (by simpa using ha)
-    rw [Equiv.apply_symm_apply] at hpi
+    obtain ⟨hi, h0⟩ := hA (e.symm a) (by simpa using ha)
+    have hpi := OrientedRankedTree.parentRank_rankedOfPair (e, σ) hi h0
+    simp only [Equiv.apply_symm_apply] at hpi
     rw [hpi]
     constructor
     · intro h
@@ -495,18 +560,28 @@ theorem lintegral_saHeightMeasure_eq_cppRef (d : ι → ℝ) (e : Fin (Fintype.c
       rw [← h2, Equiv.apply_symm_apply]
     · rintro rfl
       simp
-  have hcoord : ∀ k, saCoord d A τ (σ k) = cppCoord d e A k := by
-    intro k
-    unfold saCoord cppCoord
-    by_cases hk : e k.castSucc ∈ A
-    · have hex : ∃ a ∈ A, parentRank τ a = (σ k : ℕ) := ⟨_, hk, (hiff k _ hk).2 rfl⟩
-      simp only [hex, ↓reduceDIte, hk, ↓reduceIte]
-      have hc := hex.choose_spec
-      rw [(hiff k _ hc.1).1 hc.2]
-    · have hex : ¬ ∃ a ∈ A, parentRank τ a = (σ k : ℕ) := by
-        rintro ⟨a, ha, he⟩
-        rw [(hiff k a ha).1 he] at ha; exact hk ha
-      simp only [hex, ↓reduceDIte, hk, ↓reduceIte]
+  unfold saCoord cppCoord
+  by_cases hk : e k.castSucc ∈ A
+  · have hex : ∃ a ∈ A, parentRank τ a = (σ k : ℕ) := ⟨_, hk, (hiff k _ hk).2 rfl⟩
+    simp only [hex, ↓reduceDIte, hk, ↓reduceIte]
+    have hc := hex.choose_spec
+    rw [(hiff k _ hc.1).1 hc.2]
+  · have hex : ¬ ∃ a ∈ A, parentRank τ a = (σ k : ℕ) := by
+      rintro ⟨a, ha, he⟩
+      rw [(hiff k a ha).1 he] at ha; exact hk ha
+    simp only [hex, ↓reduceDIte, hk, ↓reduceIte]
+
+open Classical in
+/-- **The reference measure on the heights in order of rank, read by position**: for every ancestor
+a left child, the gap at position `k` has the rank `σ k`, and `saHeightMeasure` is `cppRef` carried
+by the order `σ`. -/
+theorem lintegral_saHeightMeasure_eq_cppRef (d : ι → ℝ) (e : Fin (Fintype.card ι - 1 + 1) ≃ ι)
+    (A : Finset ι) (σ : Equiv.Perm (Fin (Fintype.card ι - 1)))
+    (hA : OrientedRankedTree.AncLeft (e, σ) A) (F : (Fin (Fintype.card ι - 1) → ℝ) → ℝ≥0∞) :
+    ∫⁻ x, F x ∂saHeightMeasure d A (OrientedRankedTree.rankedOfPair (e, σ))
+      = ∫⁻ z, F (MeasurableEquiv.piCongrLeft (fun _ => ℝ) σ z) ∂cppRef d e A := by
+  set τ := OrientedRankedTree.rankedOfPair (e, σ)
+  have hcoord : ∀ k, saCoord d A τ (σ k) = cppCoord d e A k := saCoord_rankedOfPair d e A σ hA
   have hmp := measurePreserving_piCongrLeft (saCoord d A τ) σ
   have hpi : (Measure.pi fun k => saCoord d A τ (σ k)) = cppRef d e A := by
     rw [cppRef]; congr 1; funext k; exact hcoord k
@@ -929,5 +1004,723 @@ theorem fbdAgesNorm_eq_rec (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (hp
     exact fbdOriginAgesNorm_eq_rec hp hl hpsi hd0 (fun i => (hda i).trans_lt h) hinj hm
 
 end Main
+
+/-! ### The root age -/
+
+section Root
+
+variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
+
+/-- A product measure on `k = m + 1` heights with the top one pinned at `R` is the product measure
+on the `m` heights below it, with the top set to `R`. -/
+theorem lintegral_pi_pin_top {k m : ℕ} (hk : k = m + 1) (μ : Fin k → Measure ℝ)
+    [∀ j, SigmaFinite (μ j)] (R : ℝ) (htop : μ ⟨m, by omega⟩ = Measure.dirac R)
+    {F : (Fin k → ℝ) → ℝ≥0∞} (hF : Measurable F) :
+    ∫⁻ x, F x ∂Measure.pi μ
+      = ∫⁻ y : Fin m → ℝ, F (fun j => if h : (j : ℕ) < m then y ⟨j, h⟩ else R)
+          ∂Measure.pi (fun j : Fin m => μ ⟨j, by omega⟩) := by
+  subst hk
+  set e := MeasurableEquiv.piFinSuccAbove (fun _ : Fin (m + 1) => ℝ) (Fin.last m)
+  have he : ∀ (R : ℝ) (y : Fin m → ℝ),
+      (fun j : Fin (m + 1) => if h : (j : ℕ) < m then y ⟨j, h⟩ else R) = e.symm (R, y) := by
+    intro R y
+    funext j
+    simp only [e, MeasurableEquiv.piFinSuccAbove_symm_apply, Fin.insertNthEquiv_apply,
+      Fin.insertNth_last', Fin.snoc]
+    split_ifs <;> rfl
+  simp_rw [he]
+  have hmp := (measurePreserving_piFinSuccAbove μ (Fin.last m)).symm
+  have hs : (fun j : Fin m => μ ((Fin.last m).succAbove j)) = fun j : Fin m => μ ⟨j, by omega⟩ := by
+    funext j; rw [Fin.succAbove_last]; rfl
+  have ht : μ (Fin.last m) = Measure.dirac R := htop
+  have h1 := lintegral_prod (μ := μ (Fin.last m))
+    (ν := Measure.pi fun j : Fin m => μ ((Fin.last m).succAbove j)) _
+    (hF.comp e.symm.measurable).aemeasurable
+  have h2 := hmp.lintegral_comp_emb e.symm.measurableEmbedding F
+  simp only [Function.comp_apply] at h1
+  rw [hs, ht, lintegral_dirac] at h1
+  rw [hs, ht] at h2
+  exact h2.symm.trans h1
+
+/-- The position of the root among the ranks: the top rank. -/
+def rootRank (hn : 2 ≤ Fintype.card ι) : Fin (Fintype.card ι - 1) :=
+  ⟨Fintype.card ι - 2, by omega⟩
+
+instance sigmaFinite_update_cppCoord (R : ℝ) (d : ι → ℝ) (e : Fin (Fintype.card ι - 1 + 1) ≃ ι)
+    (A : Finset ι) (k0 k : Fin (Fintype.card ι - 1)) :
+    SigmaFinite (Function.update (cppCoord d e A) k0 (Measure.dirac R) k) := by
+  rcases eq_or_ne k k0 with rfl | h
+  · rw [Function.update_self]; infer_instance
+  · rw [Function.update_of_ne h]; infer_instance
+
+/-- The reference measure of the gaps by position with the root at position `k0`, pinned at `R`. -/
+noncomputable def cppRefRoot (R : ℝ) (d : ι → ℝ) (e : Fin (Fintype.card ι - 1 + 1) ≃ ι)
+    (A : Finset ι) (k0 : Fin (Fintype.card ι - 1)) : Measure (Fin (Fintype.card ι - 1) → ℝ) :=
+  Measure.pi (Function.update (cppCoord d e A) k0 (Measure.dirac R))
+
+open Classical in
+/-- **The reference measure below the root, read by position**: for every ancestor a left child
+and the root not the parent of an ancestor, `saRootHeightMeasure` with the root at `R` is
+`cppRefRoot` carried by the order `σ`. -/
+theorem lintegral_saRootHeightMeasure_eq (hn : 2 ≤ Fintype.card ι) (R : ℝ) (d : ι → ℝ)
+    (e : Fin (Fintype.card ι - 1 + 1) ≃ ι) (A : Finset ι)
+    (σ : Equiv.Perm (Fin (Fintype.card ι - 1))) (hA : OrientedRankedTree.AncLeft (e, σ) A)
+    {F : (Fin (Fintype.card ι - 1) → ℝ) → ℝ≥0∞} (hF : Measurable F) :
+    ∫⁻ y, F (rootHeights R y) ∂saRootHeightMeasure d A (OrientedRankedTree.rankedOfPair (e, σ))
+      = ∫⁻ z, F (MeasurableEquiv.piCongrLeft (fun _ => ℝ) σ z)
+          ∂cppRefRoot R d e A (σ.symm (rootRank hn)) := by
+  set τ := OrientedRankedTree.rankedOfPair (e, σ)
+  set ν : Fin (Fintype.card ι - 1) → Measure ℝ :=
+    Function.update (saCoord d A τ) (rootRank hn) (Measure.dirac R) with hν
+  have : ∀ j, SigmaFinite (ν j) := fun j => by
+    rcases eq_or_ne j (rootRank hn) with rfl | h
+    · rw [hν, Function.update_self]; infer_instance
+    · rw [hν, Function.update_of_ne h]; infer_instance
+  have hmp := measurePreserving_piCongrLeft ν σ
+  have hpi : (Measure.pi fun k => ν (σ k)) = cppRefRoot R d e A (σ.symm (rootRank hn)) := by
+    rw [cppRefRoot]
+    congr 1
+    funext k
+    by_cases hk : k = σ.symm (rootRank hn)
+    · subst hk
+      simp [hν]
+    · have h1 : σ k ≠ rootRank hn := fun h => hk (by rw [← h, Equiv.symm_apply_apply])
+      rw [hν, Function.update_of_ne h1, Function.update_of_ne hk]
+      exact saCoord_rankedOfPair d e A σ hA k
+  rw [hpi] at hmp
+  rw [hmp.lintegral_comp_emb (MeasurableEquiv.measurableEmbedding _),
+    lintegral_pi_pin_top (by omega : Fintype.card ι - 1 = Fintype.card ι - 2 + 1) ν R
+      (by rw [hν]; exact Function.update_self _ _ _) hF]
+  have hm : saRootHeightMeasure d A τ
+      = Measure.pi (fun j : Fin (Fintype.card ι - 2) => ν ⟨j, by omega⟩) := by
+    rw [saRootHeightMeasure]
+    refine congrArg Measure.pi (funext fun j => ?_)
+    have hj : (⟨j, by omega⟩ : Fin (Fintype.card ι - 1)) ≠ rootRank hn := by
+      intro h
+      have := congrArg Fin.val h
+      simp only [rootRank] at this
+      have := j.isLt; omega
+    rw [hν, Function.update_of_ne hj]
+    rfl
+  rw [hm]
+  rfl
+
+/-- **The derivative of the weight of an ordering** is the sum over its free gaps of the weight
+without that gap. -/
+theorem eval_derivative_cppW_ofFn {n : ℕ} (G : Fin (n + 1) → ℝ × Bool) (u : ℝ) :
+    (derivative (cppW lam mu psi rho r (List.ofFn G))).eval u
+      = ∑ k0 : Fin n, (∏ i, cppItem lam mu psi rho r (G i)) *
+          (∏ k ∈ Finset.univ.erase k0, (cppGap lam mu psi rho (G k.castSucc) (G k.succ)).eval u) *
+          (if (G k0.castSucc).2 then 0 else 1) * (if (G (Fin.last n)).2 then 0 else 1) := by
+  have hC : (∏ i, C (cppItem lam mu psi rho r (G i))) = C (∏ i, cppItem lam mu psi rho r (G i)) :=
+    (map_prod C _ _).symm
+  have hL : (if (G (Fin.last n)).2 then (0 : ℝ[X]) else 1)
+      = C (if (G (Fin.last n)).2 then 0 else 1) := by split_ifs <;> simp
+  have hg : ∀ k : Fin n, derivative (cppGap lam mu psi rho (G k.castSucc) (G k.succ))
+      = C (if (G k.castSucc).2 then 0 else 1) := by
+    intro k; unfold cppGap; split_ifs <;> simp
+  rw [cppW_ofFn, hC, hL, mul_comm, ← mul_assoc, ← C_mul, derivative_C_mul, derivative_prod_finset]
+  simp only [hg, eval_mul, eval_C, eval_finsetSum, eval_prod, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun k0 _ => ?_
+  ring
+
+theorem eval_derivative_cppW_nonneg (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam)
+    (hpsi : 0 < psi) {R : ℝ} {n : ℕ} (G : Fin (n + 1) → ℝ × Bool) (h0 : ∀ k, 0 ≤ (G k).1)
+    (hR : ∀ k, (G k).1 ≤ R) :
+    0 ≤ (derivative (cppW lam mu psi rho r (List.ofFn G))).eval (agesU lam mu psi rho R) := by
+  have hc1 := bdsC1_pos (mu := mu) hl hpsi
+  have hc2 := bdsC2_gt (mu := mu) hl hpsi hp.rho_nonneg
+  rw [eval_derivative_cppW_ofFn]
+  refine Finset.sum_nonneg fun k0 _ => mul_nonneg (mul_nonneg (mul_nonneg
+    (Finset.prod_nonneg fun i _ => cppItem_nonneg hp hl hpsi (h0 i))
+    (Finset.prod_nonneg fun k _ => cppGap_eval_nonneg hl hc1 hc2 (h0 _) (hR _) (hR _))) ?_) ?_
+  · split_ifs <;> norm_num
+  · split_ifs <;> norm_num
+
+variable (lam mu psi rho r) in
+open Classical in
+/-- The density on the gaps by position with the root at position `k0`: the gaps below the root
+`R`, the root gap carrying no factor. -/
+noncomputable def cppKRoot (R : ℝ) (d : ι → ℝ) (e : Fin (Fintype.card ι - 1 + 1) ≃ ι)
+    (A : Finset ι) (k0 : Fin (Fintype.card ι - 1)) (z : Fin (Fintype.card ι - 1) → ℝ) : ℝ≥0∞ :=
+  saTaxa lam mu psi rho r d A * ((if e (Fin.last _) ∈ A then 0 else 1) *
+    ∏ k, if k = k0 then 1 else cppPhi lam mu psi rho R d e A k (z k))
+
+/-- **The density with the root pinned integrates to the weight of the ordering without the root
+gap.** -/
+theorem lintegral_cppKRoot (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (hpsi : 0 < psi)
+    {R : ℝ} {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i) (hdR : ∀ i, d i < R)
+    (e : Fin (Fintype.card ι - 1 + 1) ≃ ι) (A : Finset ι) (k0 : Fin (Fintype.card ι - 1)) :
+    2 ^ A.card * ∫⁻ z, cppKRoot lam mu psi rho r R d e A k0 z ∂cppRefRoot R d e A k0
+      = ENNReal.ofReal ((∏ i, cppItem lam mu psi rho r (d (e i), decide (e i ∈ A))) *
+          (∏ k ∈ Finset.univ.erase k0, (cppGap lam mu psi rho (d (e k.castSucc),
+            decide (e k.castSucc ∈ A)) (d (e k.succ), decide (e k.succ ∈ A))).eval
+              (agesU lam mu psi rho R)) *
+          (if decide (e (Fin.last _) ∈ A) then 0 else 1)) := by
+  classical
+  have hc1 := bdsC1_pos (mu := mu) hl hpsi
+  have hc2 := bdsC2_gt (mu := mu) hl hpsi hp.rho_nonneg
+  set f : Fin (Fintype.card ι - 1) → ℝ → ℝ≥0∞ := fun k =>
+    if k = k0 then fun _ => 1 else cppPhi lam mu psi rho R d e A k with hf
+  have hfm : ∀ k, Measurable (f k) := fun k => by
+    simp only [hf]; split_ifs
+    · exact measurable_const
+    · exact measurable_cppPhi R d e A k
+  have hK : ∀ z, cppKRoot lam mu psi rho r R d e A k0 z
+      = saTaxa lam mu psi rho r d A * ((if e (Fin.last _) ∈ A then 0 else 1) * ∏ k, f k (z k)) := by
+    intro z
+    unfold cppKRoot
+    congr 2
+    refine Finset.prod_congr rfl fun k _ => ?_
+    simp only [hf]; split_ifs <;> rfl
+  have hmP : Measurable fun z : Fin (Fintype.card ι - 1) → ℝ => ∏ k, f k (z k) :=
+    Finset.measurable_prod _ fun k _ => (hfm k).comp (measurable_pi_apply k)
+  simp_rw [hK]
+  rw [lintegral_const_mul _ (hmP.const_mul _), lintegral_const_mul _ hmP, cppRefRoot,
+    lintegral_pi_prod_fintype _ f hfm]
+  have hint : ∀ k, ∫⁻ t, f k t ∂Function.update (cppCoord d e A) k0 (Measure.dirac R) k
+      = if k = k0 then 1 else ENNReal.ofReal ((cppGap lam mu psi rho (d (e k.castSucc),
+          decide (e k.castSucc ∈ A)) (d (e k.succ), decide (e k.succ ∈ A))).eval
+            (agesU lam mu psi rho R)) := by
+    intro k
+    by_cases hk : k = k0
+    · subst hk; simp [hf]
+    · simp only [hf, hk, ↓reduceIte, Function.update_of_ne hk]
+      exact lintegral_cppPhi hl hc1 hc2 hd0 hdR e A k
+  simp_rw [hint]
+  rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ k0)]
+  simp only [↓reduceIte, one_mul]
+  rw [Finset.prod_congr rfl fun k hk => (ite_eq_right_iff.2 fun h =>
+    absurd h (Finset.ne_of_mem_erase hk) :
+      (if k = k0 then (1 : ℝ≥0∞) else ENNReal.ofReal ((cppGap lam mu psi rho (d (e k.castSucc),
+        decide (e k.castSucc ∈ A)) (d (e k.succ), decide (e k.succ ∈ A))).eval
+          (agesU lam mu psi rho R))) = _)]
+  have hitem : ∀ i, 0 ≤ cppItem lam mu psi rho r (d (e i), decide (e i ∈ A)) :=
+    fun i => cppItem_nonneg hp hl hpsi (hd0 _)
+  have hgap : ∀ k : Fin (Fintype.card ι - 1), 0 ≤ (cppGap lam mu psi rho (d (e k.castSucc),
+      decide (e k.castSucc ∈ A)) (d (e k.succ), decide (e k.succ ∈ A))).eval
+        (agesU lam mu psi rho R) :=
+    fun k => cppGap_eval_nonneg hl hc1 hc2 (hd0 _) (hdR _).le (hdR _).le
+  have htaxa : 2 ^ A.card * saTaxa lam mu psi rho r d A
+      = ∏ i, ENNReal.ofReal (cppItem lam mu psi rho r (d (e i), decide (e i ∈ A))) := by
+    have h2 : (2 : ℝ≥0∞) ^ A.card = ∏ i, if i ∈ A then 2 else 1 := by
+      rw [Finset.prod_ite_mem, Finset.univ_inter, Finset.prod_const]
+    rw [h2, saTaxa, ← Finset.prod_mul_distrib, ← Equiv.prod_comp e]
+    refine Finset.prod_congr rfl fun k _ => ?_
+    simp only [cppItem]
+    by_cases hk : e k ∈ A
+    · simp only [hk, ↓reduceIte, decide_true]
+      rw [← ENNReal.ofReal_ofNat 2, ← ENNReal.ofReal_mul (by norm_num)]
+      congr 1; ring
+    · simp [hk]
+  rw [ENNReal.ofReal_mul (mul_nonneg (Finset.prod_nonneg fun i _ => hitem i)
+      (Finset.prod_nonneg fun k _ => hgap k)),
+    ENNReal.ofReal_mul (Finset.prod_nonneg fun i _ => hitem i),
+    ENNReal.ofReal_prod_of_nonneg (fun i _ => hitem i),
+    ENNReal.ofReal_prod_of_nonneg (fun k _ => hgap k), ← htaxa]
+  have hl' : ENNReal.ofReal (if decide (e (Fin.last _) ∈ A) = true then 0 else 1)
+      = if e (Fin.last _) ∈ A then 0 else 1 := by split_ifs <;> simp_all
+  rw [hl']
+  ring
+
+/-- Almost every gap vector with the root at `k0` has the root at `R`, the pinned gaps at the
+ancestors' ages, and the other free gaps away from the sampling times, their dummies, `R`, and the
+other gaps. -/
+theorem ae_cppRefRoot (R : ℝ) (d : ι → ℝ) (e : Fin (Fintype.card ι - 1 + 1) ≃ ι) (A : Finset ι)
+    (k0 : Fin (Fintype.card ι - 1)) (hk0 : e k0.castSucc ∉ A) :
+    ∀ᵐ z ∂cppRefRoot R d e A k0, z k0 = R ∧ (∀ k, e k.castSucc ∈ A → z k = d (e k.castSucc)) ∧
+      (∀ k, k ≠ k0 → e k.castSucc ∉ A → ∀ i, z k ≠ d i ∧ z k ≠ d i - 1 ∧ z k ≠ R) ∧
+      (∀ k l, k ≠ l → k ≠ k0 → e k.castSucc ∉ A → z k ≠ z l) := by
+  classical
+  set μ := Function.update (cppCoord d e A) k0 (Measure.dirac R) with hμ
+  have hfree : ∀ k, k ≠ k0 → e k.castSucc ∉ A → μ k = volume := fun k hk hA => by
+    simp [hμ, Function.update_of_ne hk, cppCoord, hA]
+  have hpt : ∀ k, k ≠ k0 → e k.castSucc ∉ A → ∀ c : ℝ, ∀ᵐ z ∂cppRefRoot R d e A k0, z k ≠ c := by
+    intro k hk hA c
+    refine measure_mono_null (fun z hz => ?_) (Measure.pi_eval_preimage_null (μ := μ)
+      (i := k) (s := {c}) (by rw [hfree k hk hA]; exact Real.volume_singleton))
+    simpa using hz
+  have hdirac : ∀ k (c : ℝ), μ k = Measure.dirac c → ∀ᵐ z ∂cppRefRoot R d e A k0, z k = c := by
+    intro k c hk
+    refine measure_mono_null (fun z hz => ?_) (Measure.pi_eval_preimage_null (μ := μ)
+      (i := k) (s := {c}ᶜ) (by rw [hk]; simp))
+    simpa using hz
+  refine (hdirac k0 R (by simp [hμ])).and ((ae_all_iff.2 fun k => ?_).and
+    ((ae_all_iff.2 fun k => ?_).and (ae_all_iff.2 fun k => ?_)))
+  · by_cases hk : e k.castSucc ∈ A
+    · have hne : k ≠ k0 := fun h => hk0 (h ▸ hk)
+      have := hdirac k (d (e k.castSucc)) (by simp [hμ, Function.update_of_ne hne, cppCoord, hk])
+      filter_upwards [this] with z hz _ using hz
+    · exact Filter.Eventually.of_forall fun z h => absurd h hk
+  · by_cases hk : k ≠ k0 ∧ e k.castSucc ∉ A
+    · have : ∀ᵐ z ∂cppRefRoot R d e A k0, ∀ i, z k ≠ d i ∧ z k ≠ d i - 1 ∧ z k ≠ R :=
+        ae_all_iff.2 fun i => (hpt k hk.1 hk.2 (d i)).and
+          ((hpt k hk.1 hk.2 (d i - 1)).and (hpt k hk.1 hk.2 R))
+      filter_upwards [this] with z hz _ _ using hz
+    · exact Filter.Eventually.of_forall fun z h1 h2 => absurd ⟨h1, h2⟩ hk
+  · refine ae_all_iff.2 fun l => ?_
+    by_cases hkl : k = l
+    · exact Filter.Eventually.of_forall fun z h => absurd hkl h
+    by_cases hk : k ≠ k0 ∧ e k.castSucc ∉ A
+    swap
+    · exact Filter.Eventually.of_forall fun z _ h1 h2 => absurd ⟨h1, h2⟩ hk
+    have hS : MeasurableSet {z : Fin (Fintype.card ι - 1) → ℝ | z k = z l} :=
+      measurableSet_eq_fun (measurable_pi_apply k) (measurable_pi_apply l)
+    have h0 : cppRefRoot R d e A k0 {z | z k = z l} = 0 := by
+      rw [← lintegral_indicator_one hS, cppRefRoot,
+        lintegral_pi_peel μ k 0 (measurable_one.indicator hS), hfree k hk.1 hk.2]
+      have h1 : ∀ x : Fin (Fintype.card ι - 1) → ℝ,
+          ∫⁻ t, {z : Fin (Fintype.card ι - 1) → ℝ | z k = z l}.indicator 1
+            (Function.update x k t) = 0 := by
+        intro x
+        have e1 : (fun t => {z : Fin (Fintype.card ι - 1) → ℝ | z k = z l}.indicator 1
+            (Function.update x k t)) = ({x l} : Set ℝ).indicator (1 : ℝ → ℝ≥0∞) := by
+          funext t
+          simp only [indicator, mem_ofPred_eq, Function.update_self,
+            Function.update_of_ne (Ne.symm hkl), mem_singleton_iff, Pi.one_apply]
+        rw [e1, lintegral_indicator_one (measurableSet_singleton _), Real.volume_singleton]
+      simp only [h1, lintegral_zero]
+    refine measure_mono_null (fun z hz => ?_) h0
+    have hz' : ¬ (k ≠ l → k ≠ k0 → e k.castSucc ∉ A → z k ≠ z l) := hz
+    simp only [not_imp, not_not] at hz'
+    exact hz'.2.2.2
+
+theorem cppPhi_of_lt {T R : ℝ} {d : ι → ℝ} (e : Fin (Fintype.card ι - 1 + 1) ≃ ι) (A : Finset ι)
+    (k : Fin (Fintype.card ι - 1)) {t : ℝ} (ht : t < R) (hRT : R ≤ T) :
+    cppPhi lam mu psi rho T d e A k t = cppPhi lam mu psi rho R d e A k t := by
+  unfold cppPhi
+  split_ifs with h1 h2 h3 h3
+  · rfl
+  · exact absurd ⟨h2.1, h2.2.1, ht⟩ h3
+  · exact absurd ⟨h3.1, h3.2.1, h3.2.2.trans_le hRT⟩ h2
+  · rfl
+  · by_cases hm : max (d (e k.castSucc)) (d (e k.succ)) < t
+    · rw [indicator_of_mem (show t ∈ Ioo _ T from ⟨hm, ht.trans_le hRT⟩),
+        indicator_of_mem (show t ∈ Ioo _ R from ⟨hm, ht⟩)]
+    · rw [indicator_of_notMem (fun h : t ∈ Ioo _ T => hm h.1),
+        indicator_of_notMem (fun h : t ∈ Ioo _ R => hm h.1)]
+
+theorem cppPhi_of_le {R : ℝ} {d : ι → ℝ} (e : Fin (Fintype.card ι - 1 + 1) ≃ ι) (A : Finset ι)
+    (k : Fin (Fintype.card ι - 1)) {t : ℝ} (ht : R ≤ t) :
+    cppPhi lam mu psi rho R d e A k t = 0 := by
+  unfold cppPhi
+  split_ifs with h1 h2
+  · exact absurd h2.2.2 (not_lt.2 ht)
+  · rfl
+  · exact indicator_of_notMem (fun h : t ∈ Ioo _ R => absurd h.2 (not_lt.2 ht)) _
+
+open PointProcess in
+open Classical in
+/-- **The integrand below the root at one order of the gaps**: times the factor `g(T) λ g(R)` of
+the origin `T = R + 1` and the root, the density of `saRootMeasure` at the ranked tree of `(e, σ)`
+is the density `cppK` with origin `T` when `z` is in the order `σ`, for the root gap at `R` and the
+root not the parent of an ancestor. -/
+theorem cpp_pointwise_root (hn : 2 ≤ Fintype.card ι) {R : ℝ} {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i)
+    (hdR : ∀ i, d i < R) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j)
+    (e : Fin (Fintype.card ι - 1 + 1) ≃ ι) (A : Finset ι)
+    (σ : Equiv.Perm (Fin (Fintype.card ι - 1))) (z : Fin (Fintype.card ι - 1) → ℝ)
+    (hk0 : e (σ.symm (rootRank hn)).castSucc ∉ A) (hzR : z (σ.symm (rootRank hn)) = R)
+    (hg1 : ∀ k, e k.castSucc ∈ A → z k = d (e k.castSucc))
+    (hg2 : ∀ k, e k.castSucc ∉ A → ∀ i, z k ≠ d i ∧ z k ≠ d i - 1) :
+    bdsRootFactor lam mu psi rho (R + 1) R *
+        (if OrientedRankedTree.AncLeft (e, σ) A then
+          saRootDens lam mu psi rho r d A (OrientedRankedTree.rankedOfPair (e, σ)) R
+            (lowerHeights (MeasurableEquiv.piCongrLeft (fun _ => ℝ) σ z)) else 0)
+      = if OrderedAs σ z then cppK lam mu psi rho r (R + 1) d e A z else 0 := by
+  have hdT : ∀ i, d i < R + 1 := fun i => (hdR i).trans (by linarith)
+  have hcp := cpp_pointwise (lam := lam) (mu := mu) (psi := psi) (rho := rho) (r := r)
+    hd0 hdT hinj e A σ z hg1 hg2
+  set x := MeasurableEquiv.piCongrLeft (fun _ : Fin (Fintype.card ι - 1) => ℝ) σ z with hx
+  set τ := OrientedRankedTree.rankedOfPair (e, σ)
+  by_cases hA : OrientedRankedTree.AncLeft (e, σ) A
+  swap
+  · simp only [hA, ↓reduceIte, mul_zero] at hcp ⊢
+    exact hcp
+  simp only [hA, ↓reduceIte] at hcp ⊢
+  rw [← hcp]
+  have hxz : ∀ k, x (σ k) = z k := fun k => by
+    rw [hx, piCongrLeft_apply_eq, Equiv.symm_apply_apply]
+  have hxtop : x (rootRank hn) = R := by
+    rw [← σ.apply_symm_apply (rootRank hn), hxz, hzR]
+  have hroot : rootHeights R (lowerHeights x) = x := by
+    funext j
+    unfold rootHeights lowerHeights
+    split_ifs with h
+    · rfl
+    · have : j = rootRank hn := Fin.ext (by simp only [rootRank]; have := j.isLt; omega)
+      rw [this, hxtop]
+  have hne : Fintype.card ι - 2 ∉ A.image (parentRank τ) := by
+    intro hmem
+    obtain ⟨a, ha, he⟩ := Finset.mem_image.1 hmem
+    obtain ⟨hi, h0⟩ := hA (e.symm a) (by simpa using ha)
+    have hpi := OrientedRankedTree.parentRank_rankedOfPair (e, σ) hi h0
+    simp only [Equiv.apply_symm_apply] at hpi
+    have h1 : σ ⟨(e.symm a : ℕ), hi⟩ = rootRank hn := Fin.ext (by rw [← hpi, he]; rfl)
+    have h2 : e.symm a = (σ.symm (rootRank hn)).castSucc := Fin.ext (by
+      rw [← h1, Equiv.symm_apply_apply]; rfl)
+    rw [Equiv.symm_apply_eq] at h2
+    exact hk0 (h2 ▸ ha)
+  have hf := bdsRootFactor_mul_saRootH (lam := lam) (mu := mu) (psi := psi) (rho := rho) hn
+    (R + 1) A τ hne R (lowerHeights x)
+  rw [hroot] at hf
+  unfold saRootDens
+  rw [hroot]
+  by_cases hv : x ∈ validHeights (saTimes d A) τ
+  · rw [indicator_of_mem hv, indicator_of_mem hv, ← hf]
+    simp only [Pi.one_apply, one_mul]
+    ring
+  · rw [indicator_of_notMem hv, indicator_of_notMem hv]
+    simp
+
+open Classical in
+/-- **The orders with the root at position `k0`**: almost everywhere, the sum over the orders that
+put the root gap at `k0` of `cppK` with origin `R + 1` in that order is `g(R + 1) λ g(R)` times
+the density with the root pinned. -/
+theorem ae_sum_fiber_cppK (hn : 2 ≤ Fintype.card ι) {R : ℝ} {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i)
+    (hdR : ∀ i, d i < R) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j)
+    (e : Fin (Fintype.card ι - 1 + 1) ≃ ι) (A : Finset ι) (k0 : Fin (Fintype.card ι - 1))
+    (hk0 : e k0.castSucc ∉ A) :
+    ∀ᵐ z ∂cppRefRoot R d e A k0,
+      (∑ σ ∈ Finset.univ.filter fun σ : Equiv.Perm (Fin (Fintype.card ι - 1)) =>
+          σ.symm (rootRank hn) = k0,
+        if PointProcess.OrderedAs σ z then cppK lam mu psi rho r (R + 1) d e A z else 0)
+        = bdsRootFactor lam mu psi rho (R + 1) R * cppKRoot lam mu psi rho r R d e A k0 z := by
+  have hR0 : 0 < R := (hd0 (Classical.arbitrary ι)).trans_lt (hdR _)
+  filter_upwards [ae_cppRefRoot R d e A k0 hk0] with z hz
+  obtain ⟨hzR, hg1, hg2, hg3⟩ := hz
+  have hc : bdsRootFactor lam mu psi rho (R + 1) R
+      = ENNReal.ofReal (bdsG lam mu psi rho (R + 1)) *
+          ENNReal.ofReal (lam * bdsG lam mu psi rho R) := by
+    rw [bdsRootFactor, indicator_of_mem (show R ∈ Ioo 0 (R + 1) from ⟨hR0, by linarith⟩)]
+  -- a nonpositive gap: both sides vanish
+  by_cases hpos : ∀ k, 0 < z k
+  swap
+  · push Not at hpos
+    obtain ⟨k, hk⟩ := hpos
+    have hkk : k ≠ k0 := fun h => by rw [h, hzR] at hk; linarith
+    have h1 : cppK lam mu psi rho r (R + 1) d e A z = 0 := by
+      unfold cppK
+      rw [Finset.prod_eq_zero (Finset.mem_univ k) (cppPhi_eq_zero_of_nonpos hd0 e A k hk)]
+      simp
+    have h2 : cppKRoot lam mu psi rho r R d e A k0 z = 0 := by
+      unfold cppKRoot
+      rw [Finset.prod_eq_zero (Finset.mem_univ k)
+        (by simp only [hkk, ↓reduceIte]; exact cppPhi_eq_zero_of_nonpos hd0 e A k hk)]
+      simp
+    rw [h1, h2]; simp
+  have hzinj : Function.Injective z := by
+    intro k l hkl
+    by_contra hne
+    have key : ∀ k l, k ≠ l → z k = z l → k = k0 → False := by
+      intro k l hne hkl hk
+      subst hk
+      by_cases hl : e l.castSucc ∈ A
+      · have := hg1 l hl; rw [hzR] at hkl; linarith [hdR (e l.castSucc)]
+      · exact (hg2 l (Ne.symm hne) hl (e l.castSucc)).2.2 (by rw [← hkl, hzR])
+    by_cases hk : k = k0
+    · exact key k l hne hkl hk
+    by_cases hl : l = k0
+    · exact key l k (Ne.symm hne) hkl.symm hl
+    by_cases hkA : e k.castSucc ∈ A
+    · by_cases hlA : e l.castSucc ∈ A
+      · have h1 := hg1 k hkA
+        have h2 := hg1 l hlA
+        have := hinj _ _ (h1.symm.trans (hkl.trans h2)) (by rw [← h1]; exact (hpos k).ne')
+        exact hne (Fin.castSucc_injective _ (e.injective this))
+      · exact hg3 l k (Ne.symm hne) hl hlA hkl.symm
+    · exact hg3 k l hne hk hkA hkl
+  obtain ⟨σ0, hσ0⟩ := PointProcess.exists_orderedAs hzinj
+  rw [Finset.sum_filter, Finset.sum_eq_single σ0 (fun τ _ hτ => by
+    have : ¬ PointProcess.OrderedAs τ z := fun h => hτ (PointProcess.orderedAs_unique h hσ0)
+    simp only [this, ↓reduceIte, ite_self]) (by simp)]
+  simp only [hσ0, ↓reduceIte]
+  -- the root is at `k0` exactly when every other gap is below `R`
+  have hfib : σ0.symm (rootRank hn) = k0 ↔ ∀ k, k ≠ k0 → z k < R := by
+    constructor
+    · intro h k hk
+      rw [← hzR, hσ0]
+      have h1 : σ0 k0 = rootRank hn := by rw [← h, Equiv.apply_symm_apply]
+      have h2 : σ0 k ≠ rootRank hn := fun h' => hk (σ0.injective (h'.trans h1.symm))
+      rw [h1]
+      refine lt_of_le_of_ne ?_ h2
+      show ((σ0 k : ℕ)) ≤ Fintype.card ι - 2
+      have := (σ0 k).isLt; omega
+    · intro h
+      by_contra hne
+      set k := σ0.symm (rootRank hn)
+      have hlt := h k hne
+      rw [← hzR, hσ0] at hlt
+      have : (σ0 k : ℕ) = Fintype.card ι - 2 := by simp [k, rootRank]
+      have := (σ0 k0).isLt
+      have : (σ0 k : ℕ) < σ0 k0 := hlt
+      omega
+  have hφk0 : cppPhi lam mu psi rho (R + 1) d e A k0 (z k0)
+      = ENNReal.ofReal (lam * bdsG lam mu psi rho R) := by
+    rw [hzR]
+    unfold cppPhi
+    simp only [hk0, ↓reduceIte]
+    rw [indicator_of_mem (show R ∈ Ioo _ (R + 1) from
+      ⟨max_lt (hdR _) (hdR _), by linarith⟩)]
+  by_cases hall : ∀ k, k ≠ k0 → z k < R
+  · simp only [hfib.2 hall, ↓reduceIte]
+    rw [hc]
+    unfold cppK cppKRoot
+    rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ k0),
+      ← Finset.mul_prod_erase _ (fun k => if k = k0 then (1 : ℝ≥0∞)
+        else cppPhi lam mu psi rho R d e A k (z k)) (Finset.mem_univ k0), hφk0]
+    simp only [↓reduceIte, one_mul]
+    rw [Finset.prod_congr rfl fun k hk => (cppPhi_of_lt e A k
+        (hall k (Finset.ne_of_mem_erase hk)) (by linarith) :
+          cppPhi lam mu psi rho (R + 1) d e A k (z k) = cppPhi lam mu psi rho R d e A k (z k)),
+      Finset.prod_congr rfl fun k hk => (ite_eq_right_iff.2 fun h =>
+        absurd h (Finset.ne_of_mem_erase hk) :
+          (if k = k0 then (1 : ℝ≥0∞) else cppPhi lam mu psi rho R d e A k (z k)) = _)]
+    ring
+  · have hn' : ¬ σ0.symm (rootRank hn) = k0 := fun h => hall (hfib.1 h)
+    simp only [hn', ↓reduceIte]
+    push Not at hall
+    obtain ⟨k, hk, hkR⟩ := hall
+    have : cppKRoot lam mu psi rho r R d e A k0 z = 0 := by
+      unfold cppKRoot
+      rw [Finset.prod_eq_zero (Finset.mem_univ k)
+        (by simp only [hk, ↓reduceIte]; exact cppPhi_of_le e A k hkR)]
+      simp
+    rw [this, mul_zero]
+
+/-- With every ancestor a left child, the root is not the parent of an ancestor exactly when the
+sample on the left of the root gap is not an ancestor. -/
+theorem rootFree_iff (hn : 2 ≤ Fintype.card ι) (e : Fin (Fintype.card ι - 1 + 1) ≃ ι)
+    (A : Finset ι) (σ : Equiv.Perm (Fin (Fintype.card ι - 1)))
+    (hA : OrientedRankedTree.AncLeft (e, σ) A) :
+    (∀ a ∈ A, parentRank (OrientedRankedTree.rankedOfPair (e, σ)) a < Fintype.card ι - 2) ↔
+      e (σ.symm (rootRank hn)).castSucc ∉ A := by
+  have hpar : ∀ a ∈ A, ∃ hi : (e.symm a : ℕ) < Fintype.card ι - 1,
+      parentRank (OrientedRankedTree.rankedOfPair (e, σ)) a = (σ ⟨e.symm a, hi⟩ : ℕ) := by
+    intro a ha
+    obtain ⟨hi, h0⟩ := hA (e.symm a) (by simpa using ha)
+    have hpi := OrientedRankedTree.parentRank_rankedOfPair (e, σ) hi h0
+    simp only [Equiv.apply_symm_apply] at hpi
+    exact ⟨hi, hpi⟩
+  constructor
+  · intro h hmem
+    obtain ⟨hi, hpi⟩ := hpar _ hmem
+    have := h _ hmem
+    rw [hpi] at this
+    have e1 : (⟨(e.symm (e (σ.symm (rootRank hn)).castSucc) : ℕ), hi⟩ : Fin _)
+        = σ.symm (rootRank hn) := Fin.ext (by simp)
+    rw [e1, Equiv.apply_symm_apply] at this
+    simp [rootRank] at this
+  · intro h a ha
+    obtain ⟨hi, hpi⟩ := hpar a ha
+    rw [hpi]
+    have hle : (σ ⟨e.symm a, hi⟩ : ℕ) ≤ Fintype.card ι - 2 := by
+      have := (σ ⟨e.symm a, hi⟩).isLt; omega
+    refine lt_of_le_of_ne hle fun heq => h ?_
+    have h1 : σ ⟨(e.symm a : ℕ), hi⟩ = rootRank hn := Fin.ext heq
+    have h2 : e.symm a = (σ.symm (rootRank hn)).castSucc := Fin.ext (by
+      rw [← h1, Equiv.symm_apply_apply]; rfl)
+    rw [Equiv.symm_apply_eq] at h2
+    exact h2 ▸ ha
+
+open Classical in
+/-- **The orders with the root gap at position `k0`**: the sum of the integrals of `saRootMeasure`
+at the ranked trees of `(e, σ)` over the orders `σ` with the root gap at `k0` and every ancestor a
+left child is the integral of the density with the root pinned. -/
+theorem sum_fiber_root (hn : 2 ≤ Fintype.card ι) (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 ≤ rho)
+    {R : ℝ} {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i) (hdR : ∀ i, d i < R)
+    (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (e : Fin (Fintype.card ι - 1 + 1) ≃ ι)
+    (A : Finset ι) (k0 : Fin (Fintype.card ι - 1)) :
+    (∑ σ ∈ Finset.univ.filter fun σ : Equiv.Perm (Fin (Fintype.card ι - 1)) =>
+        σ.symm (rootRank hn) = k0,
+      if OrientedRankedTree.AncLeft (e, σ) A then
+        (if e k0.castSucc ∉ A then ∫⁻ y, saRootDens lam mu psi rho r d A
+          (OrientedRankedTree.rankedOfPair (e, σ)) R y
+            ∂saRootHeightMeasure d A (OrientedRankedTree.rankedOfPair (e, σ)) else 0)
+      else 0)
+      = if e k0.castSucc ∉ A then
+          ∫⁻ z, cppKRoot lam mu psi rho r R d e A k0 z ∂cppRefRoot R d e A k0 else 0 := by
+  by_cases hk0 : e k0.castSucc ∈ A
+  · simp [hk0]
+  simp only [hk0, not_false_eq_true, ↓reduceIte]
+  have hc1 := bdsC1_pos (mu := mu) hl hpsi
+  have hc2 := bdsC2_gt (mu := mu) hl hpsi hrho
+  have hR0 : 0 < R := (hd0 (Classical.arbitrary ι)).trans_lt (hdR _)
+  set c := bdsRootFactor lam mu psi rho (R + 1) R with hc
+  have hc' : c = ENNReal.ofReal (bdsG lam mu psi rho (R + 1)) *
+      ENNReal.ofReal (lam * bdsG lam mu psi rho R) := by
+    rw [hc, bdsRootFactor, indicator_of_mem (show R ∈ Ioo 0 (R + 1) from ⟨hR0, by linarith⟩)]
+  have hc0 : c ≠ 0 := by
+    rw [hc']
+    exact mul_ne_zero (ENNReal.ofReal_pos.2 (bdsG_pos hc1 hc2 (by linarith))).ne'
+      (ENNReal.ofReal_pos.2 (mul_pos hl (bdsG_pos hc1 hc2 hR0.le))).ne'
+  have hctop : c ≠ ⊤ := by rw [hc']; exact ENNReal.mul_ne_top ENNReal.ofReal_ne_top ENNReal.ofReal_ne_top
+  refine (ENNReal.mul_right_inj hc0 hctop).1 ?_
+  rw [Finset.mul_sum]
+  have hterm : ∀ σ ∈ Finset.univ.filter fun σ : Equiv.Perm (Fin (Fintype.card ι - 1)) =>
+      σ.symm (rootRank hn) = k0,
+      c * (if OrientedRankedTree.AncLeft (e, σ) A then ∫⁻ y, saRootDens lam mu psi rho r d A
+          (OrientedRankedTree.rankedOfPair (e, σ)) R y
+            ∂saRootHeightMeasure d A (OrientedRankedTree.rankedOfPair (e, σ)) else 0)
+        = ∫⁻ z, (if PointProcess.OrderedAs σ z then cppK lam mu psi rho r (R + 1) d e A z else 0)
+            ∂cppRefRoot R d e A k0 := by
+    intro σ hσ
+    have hσ' : σ.symm (rootRank hn) = k0 := (Finset.mem_filter.1 hσ).2
+    have h1 : c * (if OrientedRankedTree.AncLeft (e, σ) A then ∫⁻ y, saRootDens lam mu psi rho r d A
+          (OrientedRankedTree.rankedOfPair (e, σ)) R y
+            ∂saRootHeightMeasure d A (OrientedRankedTree.rankedOfPair (e, σ)) else 0)
+        = ∫⁻ z, c * (if OrientedRankedTree.AncLeft (e, σ) A then saRootDens lam mu psi rho r d A
+            (OrientedRankedTree.rankedOfPair (e, σ)) R
+              (lowerHeights (MeasurableEquiv.piCongrLeft (fun _ => ℝ) σ z)) else 0)
+            ∂cppRefRoot R d e A k0 := by
+      rw [lintegral_const_mul' _ _ hctop]
+      congr 1
+      split_ifs with hA
+      · have := lintegral_saRootHeightMeasure_eq hn R d e A σ hA
+          (F := fun x => saRootDens lam mu psi rho r d A
+            (OrientedRankedTree.rankedOfPair (e, σ)) R (lowerHeights x))
+          ((measurable_saRootDens d A _ R).comp measurable_lowerHeights)
+        simp only [lowerHeights_rootHeights] at this
+        rw [this, hσ']
+      · simp
+    rw [h1]
+    refine lintegral_congr_ae ?_
+    filter_upwards [ae_cppRefRoot R d e A k0 hk0] with z hz
+    obtain ⟨hzR, hg1, hg2, -⟩ := hz
+    have hg2' : ∀ k, e k.castSucc ∉ A → ∀ i, z k ≠ d i ∧ z k ≠ d i - 1 := by
+      intro k hk i
+      by_cases hkk : k = k0
+      · subst hkk; rw [hzR]
+        exact ⟨(hdR i).ne', by linarith [hdR i]⟩
+      · exact ⟨(hg2 k hkk hk i).1, (hg2 k hkk hk i).2.1⟩
+    exact cpp_pointwise_root hn hd0 hdR hinj e A σ z (hσ' ▸ hk0) (hσ' ▸ hzR) hg1 hg2'
+  rw [Finset.sum_congr rfl hterm, ← lintegral_finsetSum _ fun σ _ =>
+    Measurable.ite (PointProcess.measurableSet_orderedAs σ) (measurable_cppK _ d e A)
+      measurable_const, ← lintegral_const_mul' _ _ hctop]
+  exact lintegral_congr_ae (ae_sum_fiber_cppK hn hd0 hdR hinj e A k0 hk0)
+
+open Classical in
+/-- **The mass with the root at `R` is the sum over the planar orderings**:
+`2^{n-1} Z_R(d) = S'(u(R))`, for ages in `[0, R)` with the nonzero ones distinct. -/
+theorem saRootMeasure_univ_eq_cppSum (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam)
+    (hpsi : 0 < psi) (hn : 2 ≤ Fintype.card ι) {R : ℝ} {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i)
+    (hdR : ∀ i, d i < R) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) :
+    2 ^ (Fintype.card ι - 1) * saRootMeasure lam mu psi rho r d R univ
+      = ENNReal.ofReal ((derivative (cppSum lam mu psi rho r (Fintype.card ι - 1 + 1) d)).eval
+          (agesU lam mu psi rho R)) := by
+  have hcard : Fintype.card ι = Fintype.card ι - 1 + 1 := by omega
+  rw [saRootMeasure_apply d R MeasurableSet.univ]
+  simp only [Set.mem_univ, Set.ofPred_true, Set.indicator_univ]
+  rw [Finset.mul_sum]
+  have hA : ∀ A : Finset ι, (2 : ℝ≥0∞) ^ (Fintype.card ι - 1) *
+      (∑ τ : RankedTrees ι, if FitsAncestorsRoot τ.1 A then
+        ∫⁻ y, saRootDens lam mu psi rho r d A τ.1 R y ∂saRootHeightMeasure d A τ.1 else 0)
+      = ∑ e : Fin (Fintype.card ι - 1 + 1) ≃ ι, ENNReal.ofReal ((derivative (cppW lam mu psi rho r
+          (List.ofFn fun k => (d (e k), decide (e k ∈ A))))).eval (agesU lam mu psi rho R)) := by
+    intro A
+    set G : RankedTree ι → ℝ≥0∞ := fun τ =>
+      if ∀ a ∈ A, parentRank τ a < Fintype.card ι - 2 then
+        ∫⁻ y, saRootDens lam mu psi rho r d A τ R y ∂saRootHeightMeasure d A τ else 0 with hG
+    have key := OrientedRankedTree.sum_rankedOfPair_ancLeft hcard A G
+    have hfit : ∀ τ : RankedTrees ι, (if FitsAncestorsRoot τ.1 A then
+        ∫⁻ y, saRootDens lam mu psi rho r d A τ.1 R y ∂saRootHeightMeasure d A τ.1 else 0)
+        = if FitsAncestors τ.1 A then G τ.1 else 0 := by
+      intro τ
+      unfold FitsAncestorsRoot
+      by_cases h1 : FitsAncestors τ.1 A
+      · simp [h1, hG]
+      · simp [h1]
+    rw [Finset.sum_congr rfl fun τ _ => hfit τ]
+    calc (2 : ℝ≥0∞) ^ (Fintype.card ι - 1) *
+          (∑ τ : RankedTrees ι, if FitsAncestors τ.1 A then G τ.1 else 0)
+        = 2 ^ A.card * (∑ τ : RankedTrees ι, if FitsAncestors τ.1 A then
+            2 ^ (Fintype.card ι - 1 - A.card) • G τ.1 else 0) := by
+          rw [Finset.mul_sum, Finset.mul_sum]
+          refine Finset.sum_congr rfl fun τ _ => ?_
+          split_ifs with h
+          · rw [nsmul_eq_mul, Nat.cast_pow, Nat.cast_ofNat, ← mul_assoc, ← pow_add,
+              Nat.add_sub_cancel' (card_le_of_fitsAncestors h)]
+          · simp
+      _ = _ := by
+          rw [← key, Fintype.sum_prod_type, Finset.mul_sum]
+          refine Finset.sum_congr rfl fun e _ => ?_
+          -- group the orders by the position of the root gap
+          rw [← Finset.sum_fiberwise Finset.univ (fun σ : Equiv.Perm (Fin (Fintype.card ι - 1)) =>
+            σ.symm (rootRank hn))]
+          have hgrp : ∀ k0 : Fin (Fintype.card ι - 1),
+              (∑ σ ∈ Finset.univ.filter fun σ : Equiv.Perm (Fin (Fintype.card ι - 1)) =>
+                  σ.symm (rootRank hn) = k0,
+                if OrientedRankedTree.AncLeft (e, σ) A then
+                  G (OrientedRankedTree.rankedOfPair (e, σ)) else 0)
+              = if e k0.castSucc ∉ A then
+                  ∫⁻ z, cppKRoot lam mu psi rho r R d e A k0 z ∂cppRefRoot R d e A k0 else 0 := by
+            intro k0
+            rw [← sum_fiber_root hn hl hpsi hp.rho_nonneg hd0 hdR hinj e A k0]
+            refine Finset.sum_congr rfl fun σ hσ => ?_
+            have hσ' : σ.symm (rootRank hn) = k0 := (Finset.mem_filter.1 hσ).2
+            by_cases hAL : OrientedRankedTree.AncLeft (e, σ) A
+            · simp only [hAL, ↓reduceIte, hG]
+              subst hσ'
+              by_cases hfr : e (σ.symm (rootRank hn)).castSucc ∈ A
+              · have := mt (rootFree_iff hn e A σ hAL).1 (not_not.2 hfr)
+                simp [hfr, this]
+              · have := (rootFree_iff hn e A σ hAL).2 hfr
+                simp only [hfr, not_false_eq_true, ↓reduceIte]
+                exact ite_eq_left_iff.2 fun h => absurd this h
+            · simp [hAL]
+          rw [Finset.sum_congr rfl fun k0 _ => hgrp k0, Finset.mul_sum,
+            eval_derivative_cppW_ofFn, ENNReal.ofReal_sum_of_nonneg]
+          · refine Finset.sum_congr rfl fun k0 _ => ?_
+            by_cases hk0 : e k0.castSucc ∈ A
+            · simp [hk0]
+            · simp only [hk0, not_false_eq_true, ↓reduceIte, decide_false, Bool.false_eq_true,
+                mul_one]
+              exact lintegral_cppKRoot hp hl hpsi hd0 hdR e A k0
+          · intro k0 _
+            have hc1 := bdsC1_pos (mu := mu) hl hpsi
+            have hc2 := bdsC2_gt (mu := mu) hl hpsi hp.rho_nonneg
+            refine mul_nonneg (mul_nonneg (mul_nonneg
+              (Finset.prod_nonneg fun i _ => cppItem_nonneg hp hl hpsi (hd0 _))
+              (Finset.prod_nonneg fun k _ =>
+                cppGap_eval_nonneg hl hc1 hc2 (hd0 _) (hdR _).le (hdR _).le)) ?_) ?_
+            · split_ifs <;> norm_num
+            · split_ifs <;> norm_num
+  rw [Finset.sum_congr rfl fun A _ => hA A, Finset.sum_comm]
+  have hnn : ∀ (e : Fin (Fintype.card ι - 1 + 1) ≃ ι) (b : Fin (Fintype.card ι - 1 + 1) → Bool),
+      0 ≤ (derivative (cppW lam mu psi rho r (List.ofFn fun k => (d (e k), b k)))).eval
+        (agesU lam mu psi rho R) :=
+    fun e b => eval_derivative_cppW_nonneg hp hl hpsi _ (fun k => hd0 _) (fun k => (hdR _).le)
+  have hsumA : ∀ e : Fin (Fintype.card ι - 1 + 1) ≃ ι,
+      (∑ A : Finset ι, ENNReal.ofReal ((derivative (cppW lam mu psi rho r
+          (List.ofFn fun k => (d (e k), decide (e k ∈ A))))).eval (agesU lam mu psi rho R)))
+        = ENNReal.ofReal (∑ b : Fin (Fintype.card ι - 1 + 1) → Bool, (derivative
+          (cppW lam mu psi rho r (List.ofFn fun k => (d (e k), b k)))).eval
+            (agesU lam mu psi rho R)) := by
+    intro e
+    rw [ENNReal.ofReal_sum_of_nonneg fun b _ => hnn e b]
+    exact Fintype.sum_equiv (ancEquiv e) _ _ fun A => rfl
+  rw [Finset.sum_congr rfl fun e _ => hsumA e,
+    ← ENNReal.ofReal_sum_of_nonneg fun e _ => Finset.sum_nonneg fun b _ => hnn e b]
+  congr 1
+  rw [cppSum, derivative_sum, eval_finsetSum]
+  refine Finset.sum_congr rfl fun e _ => ?_
+  rw [derivative_sum, eval_finsetSum]
+
+end Root
+
+/-- **The recursion for the normaliser given the root age**: `Z_R(d) = Ψ''(u(R)) / 2^{n-1}`, for
+`BdsrParams`, `λ, ψ > 0`, `n ≥ 2`, ages in `[0, R)` with the nonzero (fossil) ages distinct, and at
+least one sample at the present. -/
+theorem fbdRootAgesNorm_eq_rec {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
+    (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (hpsi : 0 < psi)
+    (hn : 2 ≤ Fintype.card ι) {R : ℝ} {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i) (hdR : ∀ i, d i < R)
+    (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
+    fbdRootAgesNorm lam mu psi rho r R d
+      = ENNReal.ofReal (fbdRootAgesRec lam mu psi rho r R d) := by
+  have h := saRootMeasure_univ_eq_cppSum hp hl hpsi hn hd0 hdR hinj
+  have hc : Fintype.card ι - 1 + 1 = Fintype.card ι := by omega
+  rw [hc, cppSum_eq_derivative_agesPoly_fossilAges hd0 hinj hm] at h
+  unfold fbdRootAgesNorm fbdRootAgesRec
+  rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
+    ENNReal.ofReal_ofNat, ← h, mul_comm, ENNReal.mul_div_cancel_right (by simp) (by simp)]
 
 end PhyloLean
