@@ -569,6 +569,19 @@ def main(map_path, ref_path):
         compare("truncatedNormal: total probability", quad_open(f, a_, b_), 1.0)
         compare("truncatedNormal: mean", quad_open(lambda x: x * f(x), a_, b_),
                 m_ + s_ * (N.pdf(al) - N.pdf(be)) / (N.cdf(be) - N.cdf(al)))
+        # Truncated normal on one side: [a, ∞) without upper, (-∞, b] without lower
+        f = lambda x: ev(dens("truncatedNormalLower"), {"μ": m_, "σ": s_, "a": a_, "x": x}, F)
+        compare("truncatedNormalLower: total probability", quad_pos(lambda t: f(a_ + t)), 1.0)
+        compare("truncatedNormalLower: mean", quad_pos(lambda t: (a_ + t) * f(a_ + t)),
+                m_ + s_ * N.pdf(al) / (1 - N.cdf(al)))
+        compare("truncatedNormalLower at 1.1: φ((x - μ)/σ) / (σ (1 - Φ(α)))",
+                f(1.1), N.pdf((1.1 - m_) / s_) / (s_ * (1 - N.cdf(al))))
+        f = lambda x: ev(dens("truncatedNormalUpper"), {"μ": m_, "σ": s_, "b": b_, "x": x}, F)
+        compare("truncatedNormalUpper: total probability", quad_pos(lambda t: f(b_ - t)), 1.0)
+        compare("truncatedNormalUpper: mean", quad_pos(lambda t: (b_ - t) * f(b_ - t)),
+                m_ - s_ * N.pdf(be) / N.cdf(be))
+        compare("truncatedNormalUpper at 1.1: φ((x - μ)/σ) / (σ Φ(β))",
+                f(1.1), N.pdf((1.1 - m_) / s_) / (s_ * N.cdf(be)))
         # Offset log-normal: mass 1 above the offset, mean offset + exp(μ + σ²/2)
         m_, s_, c_ = 0.3, 0.5, 2.0
         f = lambda x: ev(dens("offsetLogNormal"), {"μ": m_, "σ": s_, "c": c_, "x": x}, F)

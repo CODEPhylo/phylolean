@@ -15,13 +15,16 @@ PhyloSpec's combinators take a distribution as an argument. Here each is a funct
   sum of their densities (`mixture_law`).
 * `D.truncated`, **`Truncated(base, lower, upper)`**: the law of `D` on `[lower, upper]`,
   normalised (`truncated_law`); it needs that interval to have positive probability.
+  `D.truncatedOn S` cuts to the set `S b` of a measurable family instead (`truncatedOn_law`):
+  `S = Ici` and `S = Iic` are the one-sided forms, without `upper` or without `lower`.
 * `D.offset`, **`Offset(base, offset)`**: the law of `D` moved by `offset`, for `D` on Lebesgue
   measure (`offset_law`).
 * `D.toReal`: a distribution on the positive reals as one on `ℝ`, the density extended by `0`, so
   that it can be the base of `Offset` and `Truncated`.
 
 The bindings tag instances with the bases phylogenetic models use: `IID(LogNormal(…), num)`,
-`Mixture(Normal(…), weights)`, `Truncated(Normal(…), lower, upper)`, `Offset(LogNormal(…), offset)`
+`Mixture(Normal(…), weights)`, `Truncated(Normal(…), lower, upper)` and its one-sided forms
+`Truncated(Normal(…), lower)` and `Truncated(Normal(…), upper)`, `Offset(LogNormal(…), offset)`
 (an offset log-normal calibration prior), and **`RelaxedClock(base = LogNormal(mean, logSd),
 clockRate, tree)`**: independent branch rates, each the base scaled by `clockRate`, which is
 `LogNormal(clockRate · mean, logSd)` (`logNormalMean_scale`). Being independent and identically
@@ -33,6 +36,7 @@ distributed, its law does not depend on how the branches are put in order
 | `iid_law`, `iid_law_perm` | `IID` is the product law; permuting the positions does not change it |
 | `mixture_law` | `Mixture` is the weighted sum of the component laws |
 | `truncated_law` | `Truncated` is the base law on `[lower, upper]`, divided by its probability |
+| `truncatedOn_law` | `Truncated` to `S b` (a half-line `[lower, ∞)` or `(-∞, upper]`) is the base law on it, divided by its probability |
 | `offset_law` | `Offset` is the image of the base law under `x ↦ x + offset` |
 | `logNormalMean_scale` | `c X` for `X` from `LogNormal(mean = m, logSd = σ)` is `LogNormal(c m, σ)` |
 -/
@@ -229,6 +233,71 @@ theorem truncated_law (D : PSDistribution A ℝ) (p : TruncArgs D) :
   rw [lintegral_const_mul _ ((D.measurable_dens_left _).indicator measurableSet_Icc),
     lintegral_indicator measurableSet_Icc, Measure.restrict_restrict measurableSet_Icc, law,
     withDensity_apply _ (hs.inter measurableSet_Icc), inter_comm]
+
+/-! ### `Truncated` to a measurable family of sets
+
+`truncated` cuts to `[lower, upper]`; `truncatedOn S` cuts to `S b` for bounds `b` in any measurable
+space, `S` jointly measurable in the bounds and the value. A half-line is `S = Ici` (`lower` only)
+or `S = Iic` (`upper` only), the forms of `Truncated` that leave out one bound. -/
+
+/-- The arguments of `Truncated(base = D, …)` cutting to `S b`: those of `D` and the bounds `b`,
+with `S b` of positive probability under `D`. -/
+abbrev TruncOnArgs (D : PSDistribution A ℝ) {B : Type*} (S : B → Set ℝ) : Type _ :=
+  {p : A × B // 0 < D.law p.1 (S p.2)}
+
+variable {B : Type*} [MeasurableSpace B]
+
+theorem measurable_law_family (D : PSDistribution A ℝ) (S : B → Set ℝ)
+    (hS : MeasurableSet {q : B × ℝ | q.2 ∈ S q.1}) :
+    Measurable fun p : A × B => D.law p.1 (S p.2) := by
+  have hSb : ∀ b, MeasurableSet (S b) := fun b => measurable_prodMk_left hS
+  have e : (fun p : A × B => D.law p.1 (S p.2))
+      = fun p => ∫⁻ x, (S p.2).indicator (D.dens p.1) x ∂D.ref := by
+    funext p
+    rw [law, withDensity_apply _ (hSb p.2), lintegral_indicator (hSb p.2)]
+  rw [e]
+  have hS' : MeasurableSet {q : (A × B) × ℝ | q.2 ∈ S q.1.2} :=
+    ((measurable_snd.comp measurable_fst).prodMk measurable_snd) hS
+  have h : Measurable fun q : (A × B) × ℝ => D.dens q.1.1 q.2 :=
+    D.measurable_dens.comp ((measurable_fst.comp measurable_fst).prodMk measurable_snd)
+  exact (h.indicator hS').lintegral_prod_right' (ν := D.ref)
+
+/-- **`Truncated(base, …)` to the set `S b`**: the density of `D` on `S b`, divided by the
+probability of `S b`. -/
+noncomputable def truncatedOn (D : PSDistribution A ℝ) (S : B → Set ℝ)
+    (hS : MeasurableSet {q : B × ℝ | q.2 ∈ S q.1}) : PSDistribution (TruncOnArgs D S) ℝ where
+  ref := D.ref
+  dens p x := (D.law p.1.1 (S p.1.2))⁻¹ * (S p.1.2).indicator (D.dens p.1.1) x
+  measurable_dens := by
+    refine (((D.measurable_law_family S hS).comp
+      (measurable_subtype_coe.comp measurable_fst)).inv).mul ?_
+    have hS' : MeasurableSet {q : TruncOnArgs D S × ℝ | q.2 ∈ S q.1.1.2} :=
+      ((measurable_snd.comp (measurable_subtype_coe.comp measurable_fst)).prodMk measurable_snd) hS
+    have h : Measurable fun q : TruncOnArgs D S × ℝ => D.dens q.1.1.1 q.2 :=
+      D.measurable_dens.comp ((measurable_fst.comp (measurable_subtype_coe.comp
+        measurable_fst)).prodMk measurable_snd)
+    exact h.indicator hS'
+  dens_ne_top p x := ENNReal.mul_ne_top (ENNReal.inv_ne_top.2 p.2.ne') (by
+    by_cases hx : x ∈ S p.1.2
+    · rw [indicator_of_mem hx]; exact D.dens_ne_top _ x
+    · rw [indicator_of_notMem hx]; exact ENNReal.zero_ne_top)
+  isProb p := ⟨by
+    have hm : MeasurableSet (S p.1.2) := measurable_prodMk_left hS
+    rw [withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ,
+      lintegral_const_mul _ ((D.measurable_dens_left _).indicator hm),
+      lintegral_indicator hm, ← withDensity_apply _ hm]
+    exact ENNReal.inv_mul_cancel p.2.ne' (measure_ne_top _ _)⟩
+
+/-- **`truncatedOn S` is the base law on `S b`, divided by its probability.** -/
+theorem truncatedOn_law (D : PSDistribution A ℝ) (S : B → Set ℝ)
+    (hS : MeasurableSet {q : B × ℝ | q.2 ∈ S q.1}) (p : TruncOnArgs D S) :
+    (D.truncatedOn S hS).law p = (D.law p.1.1 (S p.1.2))⁻¹ • (D.law p.1.1).restrict (S p.1.2) := by
+  have hm : MeasurableSet (S p.1.2) := measurable_prodMk_left hS
+  ext s hs
+  rw [law, withDensity_apply _ hs, _root_.smul_apply, Measure.restrict_apply hs, smul_eq_mul]
+  show ∫⁻ x in s, (D.law p.1.1 (S p.1.2))⁻¹ * (S p.1.2).indicator (D.dens p.1.1) x ∂D.ref = _
+  rw [lintegral_const_mul _ ((D.measurable_dens_left _).indicator hm), lintegral_indicator hm,
+    Measure.restrict_restrict hm, law, withDensity_apply _ (hs.inter hm), inter_comm]
 
 /-! ### `Offset` -/
 
@@ -440,6 +509,159 @@ theorem truncatedNormal_density (μ : ℝ) (σ : PositiveReal) (a b : ℝ) (h : 
   rw [normal_law_Icc μ σ h.le] at hpos ⊢
   rw [indicator_of_mem hx, normal_density, ENNReal.ofReal_div_of_pos (ENNReal.ofReal_pos.1 hpos),
     ENNReal.div_eq_inv_mul]
+
+/-! #### `Truncated(Normal(…))` on one side: without `upper`, or without `lower` -/
+
+/-- A set of positive Lebesgue measure has positive probability under a normal law: the normal
+density is positive everywhere. -/
+theorem normal_law_pos_of_volume_pos (a : ℝ × PositiveReal) {s : Set ℝ} (hs : MeasurableSet s)
+    (h : 0 < (volume : Measure ℝ) s) : 0 < normal.law a s := by
+  rw [law, withDensity_apply _ hs, setLIntegral_pos_iff (normal.measurable_dens_left a)]
+  have hsupp : Function.support (normal.dens a) = univ := by
+    ext x
+    simp only [Function.mem_support, mem_univ, iff_true]
+    exact (ENNReal.ofReal_pos.2 (gaussianPDFReal_pos _ _ _ (sqNN_ne_zero a.2.2.ne'))).ne'
+  rw [hsupp, univ_inter]
+  exact h
+
+/-- **`[lower, ∞)` has positive probability under a normal law.** -/
+theorem normal_law_Ici_pos (a : ℝ × PositiveReal) (l : ℝ) : 0 < normal.law a (Ici l) :=
+  normal_law_pos_of_volume_pos a measurableSet_Ici (by rw [Real.volume_Ici]; exact ENNReal.zero_lt_top)
+
+/-- **`(-∞, upper]` has positive probability under a normal law.** -/
+theorem normal_law_Iic_pos (a : ℝ × PositiveReal) (u : ℝ) : 0 < normal.law a (Iic u) :=
+  normal_law_pos_of_volume_pos a measurableSet_Iic (by rw [Real.volume_Iic]; exact ENNReal.zero_lt_top)
+
+/-- **`[lower, ∞)` has probability at most `1`**, as every set under the normal probability law. -/
+theorem normal_law_Ici_le_one (a : ℝ × PositiveReal) (l : ℝ) : normal.law a (Ici l) ≤ 1 :=
+  prob_le_one
+
+/-- **`(-∞, upper]` has probability at most `1`**, as every set under the normal probability law. -/
+theorem normal_law_Iic_le_one (a : ℝ × PositiveReal) (u : ℝ) : normal.law a (Iic u) ≤ 1 :=
+  prob_le_one
+
+/-- **The probability of `(-∞, u]` is `Φ(u)`.** -/
+theorem normal_law_Iic (μ : ℝ) (σ : PositiveReal) (u : ℝ) :
+    normal.law (μ, σ) (Iic u) = ENNReal.ofReal (normalCDF μ σ u) :=
+  (ENNReal.ofReal_toReal (measure_ne_top _ _)).symm
+
+/-- **The probability of `[l, ∞)` is `1 - Φ(l)`.** -/
+theorem normal_law_Ici (μ : ℝ) (σ : PositiveReal) (l : ℝ) :
+    normal.law (μ, σ) (Ici l) = ENNReal.ofReal (1 - normalCDF μ σ l) := by
+  have hIio : normal.law (μ, σ) (Iio l) = normal.law (μ, σ) (Iic l) := by
+    rw [← Iio_union_right, measure_union (by simp) (measurableSet_singleton l),
+      normal_law_singleton, add_zero]
+  rw [← compl_Iio, measure_compl measurableSet_Iio (measure_ne_top _ _), measure_univ, hIio,
+    normalCDF, ENNReal.ofReal_sub _ ENNReal.toReal_nonneg, ENNReal.ofReal_one,
+    ENNReal.ofReal_toReal (measure_ne_top _ _)]
+
+theorem measurableSet_mem_Ici : MeasurableSet {q : ℝ × ℝ | q.2 ∈ Ici q.1} :=
+  measurableSet_le measurable_fst measurable_snd
+
+theorem measurableSet_mem_Iic : MeasurableSet {q : ℝ × ℝ | q.2 ∈ Iic q.1} :=
+  measurableSet_le measurable_snd measurable_fst
+
+/-- The arguments of `Truncated(Normal(mean, sd), lower)` as those of `normal.truncatedOn Ici`. -/
+def truncNormalLowerOf (p : ℝ × PositiveReal × ℝ) : TruncOnArgs normal (Ici : ℝ → Set ℝ) :=
+  ⟨((p.1, p.2.1), p.2.2), normal_law_Ici_pos (p.1, p.2.1) p.2.2⟩
+
+/-- The arguments of `Truncated(Normal(mean, sd), upper)` as those of `normal.truncatedOn Iic`. -/
+def truncNormalUpperOf (p : ℝ × PositiveReal × ℝ) : TruncOnArgs normal (Iic : ℝ → Set ℝ) :=
+  ⟨((p.1, p.2.1), p.2.2), normal_law_Iic_pos (p.1, p.2.1) p.2.2⟩
+
+theorem measurable_truncNormalLowerOf : Measurable truncNormalLowerOf :=
+  ((measurable_fst.prodMk measurable_snd.fst).prodMk measurable_snd.snd).subtype_mk
+
+theorem measurable_truncNormalUpperOf : Measurable truncNormalUpperOf :=
+  ((measurable_fst.prodMk measurable_snd.fst).prodMk measurable_snd.snd).subtype_mk
+
+/-- **`Truncated(base = Normal(mean, sd), lower)`**, `upper` left out (PhyloSpec's default `+Inf`):
+the normal law on `[lower, ∞)`. -/
+@[phylospec "phylospec.distributions.Truncated"
+  "base=phylospec.distributions.Normal(mean,sd),lower" ""]
+noncomputable def truncatedNormalLower : PSDistribution (ℝ × PositiveReal × ℝ) ℝ :=
+  (normal.truncatedOn Ici measurableSet_mem_Ici).comap truncNormalLowerOf
+    measurable_truncNormalLowerOf
+
+/-- **`Truncated(base = Normal(mean, sd), upper)`**, `lower` left out (PhyloSpec's default `-Inf`):
+the normal law on `(-∞, upper]`. -/
+@[phylospec "phylospec.distributions.Truncated"
+  "base=phylospec.distributions.Normal(mean,sd),upper" ""]
+noncomputable def truncatedNormalUpper : PSDistribution (ℝ × PositiveReal × ℝ) ℝ :=
+  (normal.truncatedOn Iic measurableSet_mem_Iic).comap truncNormalUpperOf
+    measurable_truncNormalUpperOf
+
+@[phylospec_law truncatedNormalLower
+  r"The normal law of mean $\mu$ and standard deviation $\sigma$ on $[a, \infty)$, $a$ = `lower`,
+    divided by the probability $Z$ of $[a, \infty)$ (`truncatedOn_law`), $0 < Z \le 1$
+    (`normal_law_Ici_pos`, `normal_law_Ici_le_one`). `upper` is left out, PhyloSpec's default
+    $+\infty$. Random: the value; given: $\mu$, $\sigma$, $a$."
+  r"Lebesgue measure on $\mathbb{R}$."
+  r"None: divided by the probability of $[a, \infty)$, which is positive."]
+theorem truncatedNormalLower_law (μ : ℝ) (σ : PositiveReal) (a : ℝ) :
+    truncatedNormalLower.law (μ, σ, a)
+      = (normal.law (μ, σ) (Ici a))⁻¹ • (normal.law (μ, σ)).restrict (Ici a) :=
+  (law_comap _ _ _ _).trans (truncatedOn_law normal _ _ (truncNormalLowerOf (μ, σ, a)))
+
+@[phylospec_law truncatedNormalUpper
+  r"The normal law of mean $\mu$ and standard deviation $\sigma$ on $(-\infty, b]$, $b$ = `upper`,
+    divided by the probability $Z$ of $(-\infty, b]$ (`truncatedOn_law`), $0 < Z \le 1$
+    (`normal_law_Iic_pos`, `normal_law_Iic_le_one`). `lower` is left out, PhyloSpec's default
+    $-\infty$. Random: the value; given: $\mu$, $\sigma$, $b$."
+  r"Lebesgue measure on $\mathbb{R}$."
+  r"None: divided by the probability of $(-\infty, b]$, which is positive."]
+theorem truncatedNormalUpper_law (μ : ℝ) (σ : PositiveReal) (b : ℝ) :
+    truncatedNormalUpper.law (μ, σ, b)
+      = (normal.law (μ, σ) (Iic b))⁻¹ • (normal.law (μ, σ)).restrict (Iic b) :=
+  (law_comap _ _ _ _).trans (truncatedOn_law normal _ _ (truncNormalUpperOf (μ, σ, b)))
+
+/-- **`Truncated(Normal(μ, σ), lower = a)` on Lebesgue measure**: the Gaussian density on `[a, ∞)`,
+divided by `Z = P(X ≥ a)` for `X ~ N(μ, σ²)`. -/
+theorem truncatedNormalLower_law_withDensity (μ : ℝ) (σ : PositiveReal) (a : ℝ) :
+    truncatedNormalLower.law (μ, σ, a)
+      = (gaussianReal μ (sqNN σ) (Ici a))⁻¹
+          • volume.withDensity ((Ici a).indicator (gaussianPDF μ (sqNN σ))) := by
+  rw [truncatedNormalLower_law, normal_law, withDensity_indicator measurableSet_Ici]
+  congr 1
+  conv_lhs => rw [gaussianReal_of_var_ne_zero _ (sqNN_ne_zero σ.2.ne')]
+  exact restrict_withDensity measurableSet_Ici _
+
+/-- **`Truncated(Normal(μ, σ), upper = b)` on Lebesgue measure**: the Gaussian density on
+`(-∞, b]`, divided by `Z = P(X ≤ b)` for `X ~ N(μ, σ²)`. -/
+theorem truncatedNormalUpper_law_withDensity (μ : ℝ) (σ : PositiveReal) (b : ℝ) :
+    truncatedNormalUpper.law (μ, σ, b)
+      = (gaussianReal μ (sqNN σ) (Iic b))⁻¹
+          • volume.withDensity ((Iic b).indicator (gaussianPDF μ (sqNN σ))) := by
+  rw [truncatedNormalUpper_law, normal_law, withDensity_indicator measurableSet_Iic]
+  congr 1
+  conv_lhs => rw [gaussianReal_of_var_ne_zero _ (sqNN_ne_zero σ.2.ne')]
+  exact restrict_withDensity measurableSet_Iic _
+
+/-- **The density of `Truncated(Normal(μ, σ), lower = a)`** on `[a, ∞)`: the normal density divided
+by `1 - Φ(a)`. -/
+@[phylospec_display truncatedNormalLower]
+theorem truncatedNormalLower_density (μ : ℝ) (σ : PositiveReal) (a x : ℝ) (hx : a ≤ x) :
+    truncatedNormalLower.dens (μ, σ, a) x
+      = ENNReal.ofReal (1 / (σ * Real.sqrt (2 * Real.pi)) * Real.exp (-(x - μ) ^ 2 / (2 * σ ^ 2))
+          / (1 - normalCDF μ σ a)) := by
+  show (normal.law (μ, σ) (Ici a))⁻¹ * (Ici a).indicator (normal.dens (μ, σ)) x = _
+  have hpos := normal_law_Ici_pos (μ, σ) a
+  rw [normal_law_Ici μ σ a] at hpos ⊢
+  rw [indicator_of_mem (show x ∈ Ici a from hx), normal_density,
+    ENNReal.ofReal_div_of_pos (ENNReal.ofReal_pos.1 hpos), ENNReal.div_eq_inv_mul]
+
+/-- **The density of `Truncated(Normal(μ, σ), upper = b)`** on `(-∞, b]`: the normal density
+divided by `Φ(b)`. -/
+@[phylospec_display truncatedNormalUpper]
+theorem truncatedNormalUpper_density (μ : ℝ) (σ : PositiveReal) (b x : ℝ) (hx : x ≤ b) :
+    truncatedNormalUpper.dens (μ, σ, b) x
+      = ENNReal.ofReal (1 / (σ * Real.sqrt (2 * Real.pi)) * Real.exp (-(x - μ) ^ 2 / (2 * σ ^ 2))
+          / normalCDF μ σ b) := by
+  show (normal.law (μ, σ) (Iic b))⁻¹ * (Iic b).indicator (normal.dens (μ, σ)) x = _
+  have hpos := normal_law_Iic_pos (μ, σ) b
+  rw [normal_law_Iic μ σ b] at hpos ⊢
+  rw [indicator_of_mem (show x ∈ Iic b from hx), normal_density,
+    ENNReal.ofReal_div_of_pos (ENNReal.ofReal_pos.1 hpos), ENNReal.div_eq_inv_mul]
 
 /-- `ℝ`-valued `LogNormal(logMean, logSd)`, the density `0` off the positive reals. -/
 noncomputable def logNormalReal : PSDistribution (ℝ × PositiveReal) ℝ := logNormal.toReal rfl
