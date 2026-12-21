@@ -4,7 +4,7 @@ import PhyloLean.BirthDeath.Forward.ExtantSA
 /-!
 # The fossilized birth-death law of the tree conditioned on the root age
 
-Law (A) of CODEPhylo/phylolean#20: Gavryushkina et al. (2014), eq. (3), the law of BEAST's
+The root-age law (CODEPhylo/phylolean#20): Gavryushkina et al. (2014), eq. (3), the law of BEAST's
 `SABirthDeathModel` with `conditionOnRoot`, for a general removal probability `r`. Two independent
 lineages of the process start at the root age `R`; the number `n ≥ 2` of samples is random.
 
@@ -532,7 +532,7 @@ theorem measurableSet_extantBoth (R : ℝ) : MeasurableSet (extantBoth R) :=
   measurableSet_sigma_iff.2 fun _ => measurableSet_extantBothSet R
 
 /-- **The fossilized birth-death law of the tree conditioned on the root age `R`**, the root a
-birth with a sample on each side: law (A) of CODEPhylo/phylolean#20, Gavryushkina et al. (2014)
+birth with a sample on each side: the root-age law (CODEPhylo/phylolean#20), Gavryushkina et al. (2014)
 eq. (3), with removal probability `r`. A law of the number of samples, the sampling times and the
 sampled-ancestor tree. -/
 noncomputable def fbdRootLaw (lam mu psi rho r R : ℝ) : Measure FBDTree :=

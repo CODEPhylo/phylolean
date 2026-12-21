@@ -7,8 +7,7 @@ Stadler's (2010) birth-death-sampling model with removal probability `r`: a line
 through time (rate `ψ`) is removed with probability `r` and otherwise continues, so a sample can be
 a **sampled ancestor**, a degree-two vertex of the tree (Gavryushkina et al. 2014). `r = 1` is the
 model of `BirthDeath/Sampling`, every sample a tip; `r = 0` is sampling without removal, the
-fossilized birth-death model (conditioned on the sampling ages here: law (C) of
-CODEPhylo/phylospec#207).
+fossilized birth-death model (here conditioned on the sampling ages).
 
 **The space.** A sampled-ancestor tree is `(A, t) : SATree ι = Finset ι × TimeTree ι`: `A` the
 taxa that are sampled ancestors, `t` a time-tree on all the taxa in which the parent of each

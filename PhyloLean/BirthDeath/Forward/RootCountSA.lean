@@ -3,10 +3,10 @@ import PhyloLean.BirthDeath.Forward.RootLawSA
 /-!
 # The fossilized birth-death law conditioned on the root age and the number of samples
 
-Law (B) of CODEPhylo/phylolean#15: the sampled-ancestor tree, with the sampling ages of its `n`
+The law given the root age and the number of samples (CODEPhylo/phylolean#15): the sampled-ancestor tree, with the sampling ages of its `n`
 samples and the heights of its vertices, of two independent lineages of the process with removal
 probability `r` started at the root age `R`, conditioned on a sample on each side of the root and
-on `n` samples in all. It is law (A) (`fbdRootLaw` of `RootLawSA`) conditioned on the number of
+on `n` samples in all. It is the root-age law (`fbdRootLaw` of `RootLawSA`) conditioned on the number of
 samples, and PhyloSpec's `FossilizedBirthDeath` at `r = 0`.
 
 **The space.** The samples are labelled by `ι`, uniformly at random, `n = card ι`. The law
@@ -14,7 +14,7 @@ samples, and PhyloSpec's `FossilizedBirthDeath` at `r = 0`.
 is its marginal on `SATree ι`. The marginal loses nothing: a sampled-ancestor tree records the
 sampling ages (`saAges`, `fbdLaw_eq_map_saAges`).
 
-**The normaliser.** The unnormalised law `fbdCountMass` is the `n`-sample component of law (A)'s
+**The normaliser.** The unnormalised law `fbdCountMass` is the `n`-sample component of the root-age law's
 `fbdRootMass`: the density `2 ^ (n - 1) / n! · g(R)²` times `saRootMeasure d R`. By the fixed-root
 bridge (`RootBridgeSA`) it is the law of the two lineages on the event that both leave samples, `n`
 in all, so its mass `fbdNorm` is the probability of that event. With `qᵢ` the probability that one
@@ -36,11 +36,11 @@ lineages each sampled once at the present, or sampled ancestors), but that is no
 |---|---|
 | `fbdCountMass … R` | the unnormalised law: the `n`-sample component of `fbdRootMass` |
 | `fbdNorm ι … R` | **the normaliser**: `P(n samples, both sides sampled | root at R)` |
-| `fbdLaw … R` | **law (B)**: the sampling ages and the tree, conditioned on `R` and on `n` |
-| `fbdTreeLaw … R` | **law (B) on sampled-ancestor trees** |
+| `fbdLaw … R` | **the law given the root age and the number of samples**: the sampling ages and the tree, conditioned on `R` and on `n` |
+| `fbdTreeLaw … R` | **the law given the root age and the number of samples on sampled-ancestor trees** |
 | `saAges p` | the sampling ages recorded in a sampled-ancestor tree |
-| `saRootAgesKernel … R` | `d ↦ saRootPrior d R`, law (C) as a kernel in the sampling ages |
-| `fbdKernel`, `fbdTreeKernel` | law (B) as a kernel in `(λ, μ, ψ, ρ, r, R)` |
+| `saRootAgesKernel … R` | `d ↦ saRootPrior d R`, the law given the sampling ages as a kernel in the sampling ages |
+| `fbdKernel`, `fbdTreeKernel` | the law given the root age and the number of samples as a kernel in `(λ, μ, ψ, ρ, r, R)` |
 
 | Theorem | Statement |
 |---|---|
@@ -50,12 +50,12 @@ lineages each sampled once at the present, or sampled ancestors), but that is no
 | `fbdCountMass_eq_forward` | the unnormalised law is the labelled law of the two lineages |
 | `fbdNorm_eq`, `fbdNorm_eq_sum`, `fbdNorm_eq_of_hasSum`, `hasSum_fbdNorm` | **the normaliser in closed form** |
 | `fbdNorm_le_one`, `fbdNorm_pos` | **it is at most `1`, and positive for `μ > 0`** |
-| `isProbabilityMeasure_fbdLaw`, `isProbabilityMeasure_fbdTreeLaw` | **law (B) is a probability measure** |
+| `isProbabilityMeasure_fbdLaw`, `isProbabilityMeasure_fbdTreeLaw` | **the law given the root age and the number of samples is a probability measure** |
 | `lintegral_fbdLaw` | **its density** (the shape of Gavryushkina et al. 2014 eq. (3), over the coefficient) |
 | `fbdRootLaw_cond` | **(B) is (A) conditioned on the number of samples** |
 | `fbdLaw_eq_compProd` | **(C) is (B) conditioned on the sampling ages** |
 | `fbdLaw_eq_map_saAges` | the sampling ages are a function of the tree, almost surely |
-| `measurable_fbdLaw`, `measurable_fbdTreeLaw` | **law (B) is measurable in the parameters** |
+| `measurable_fbdLaw`, `measurable_fbdTreeLaw` | **the law given the root age and the number of samples is measurable in the parameters** |
 -/
 
 open MeasureTheory ProbabilityTheory Set
@@ -188,7 +188,7 @@ theorem measurable_saRootMeasure_ages (hn : 2 ≤ Fintype.card ι) (R : ℝ) {S 
   exact h
 
 variable (lam mu psi rho r) in
-/-- **Law (C) as a kernel in the sampling ages**: `d ↦ saRootPrior d R`, the fossilized birth-death
+/-- **The law given the sampling ages as a kernel in the sampling ages**: `d ↦ saRootPrior d R`, the fossilized birth-death
 prior of the tree given the sampling ages `d` and the root age `R`, for two or more samples. -/
 noncomputable def saRootAgesKernel (hn : 2 ≤ Fintype.card ι) (R : ℝ) :
     Kernel (ι → ℝ) (SATree ι) where
@@ -222,20 +222,20 @@ noncomputable def fbdCountMass (lam mu psi rho r R : ℝ) : Measure ((ι → ℝ
   (orientConst ι * ENNReal.ofReal (bdsG lam mu psi rho R ^ 2)) • saRootJoint lam mu psi rho r R
 
 variable (ι) in
-/-- **The normaliser of law (B)**: the probability that two independent lineages at the root age
+/-- **The normaliser of the law given the root age and the number of samples**: the probability that two independent lineages at the root age
 `R` both leave samples, `n = card ι` in all (`fbdNorm_eq`), the coefficient of `zⁿ` in
 `(G(z, R) - p₀(R))²` (`fbdNorm_eq_of_hasSum`). -/
 noncomputable def fbdNorm (lam mu psi rho r R : ℝ) : ℝ :=
   (fbdCountMass (ι := ι) lam mu psi rho r R univ).toReal
 
 /-- **The fossilized birth-death law conditioned on the root age `R` and on the number of
-samples**, the root a birth with a sample on each side: law (B) of CODEPhylo/phylolean#15, with
+samples**, the root a birth with a sample on each side: the law given the root age and the number of samples (CODEPhylo/phylolean#15), with
 removal probability `r`. A law of the sampling ages of the `n = card ι` samples, labelled uniformly
 at random, and the sampled-ancestor tree on them. -/
 noncomputable def fbdLaw (lam mu psi rho r R : ℝ) : Measure ((ι → ℝ) × SATree ι) :=
   (fbdCountMass (ι := ι) lam mu psi rho r R univ)⁻¹ • fbdCountMass lam mu psi rho r R
 
-/-- **Law (B) on sampled-ancestor trees**: the tree of `fbdLaw`, which records the sampling ages
+/-- **The law given the root age and the number of samples on sampled-ancestor trees**: the tree of `fbdLaw`, which records the sampling ages
 (`fbdLaw_eq_map_saAges`). -/
 noncomputable def fbdTreeLaw (lam mu psi rho r R : ℝ) : Measure (SATree ι) :=
   (fbdLaw lam mu psi rho r R).map Prod.snd
@@ -268,7 +268,7 @@ theorem fbdCountMass_univ_eq_lintegral (hn : 2 ≤ Fintype.card ι) (lam mu psi 
     measurable_const
   simpa using h
 
-/-- **It is the `n`-sample component of law (A)'s unnormalised law.** -/
+/-- **It is the `n`-sample component of the root-age law's unnormalised law.** -/
 theorem fbdRootMass_restrict_range (lam mu psi rho r R : ℝ) (k : ℕ) :
     (fbdRootMass lam mu psi rho r R).restrict (range (FBDTree.mk k))
       = (fbdCountMass (ι := Fin (k + 2)) lam mu psi rho r R).map (FBDTree.mk k) := by
@@ -421,21 +421,21 @@ theorem ofReal_fbdNorm (hl : 0 < lam) (hpsi : 0 < psi) (hn : 2 ≤ Fintype.card 
     ENNReal.ofReal (fbdNorm ι lam mu psi rho r R) = fbdCountMass (ι := ι) lam mu psi rho r R univ :=
   ENNReal.ofReal_toReal (fbdCountMass_univ_ne_top hp hl hpsi hn hR)
 
-/-- **Law (B) is a probability measure**, for `λ, μ, ψ > 0`, `R > 0` and `n ≥ 2`. -/
+/-- **The law given the root age and the number of samples is a probability measure**, for `λ, μ, ψ > 0`, `R > 0` and `n ≥ 2`. -/
 theorem isProbabilityMeasure_fbdLaw (hl : 0 < lam) (hm : 0 < mu) (hpsi : 0 < psi)
     (hn : 2 ≤ Fintype.card ι) {R : ℝ} (hR : 0 < R) :
     IsProbabilityMeasure (fbdLaw (ι := ι) lam mu psi rho r R) :=
   ⟨by rw [fbdLaw, smul_apply, smul_eq_mul, ENNReal.inv_mul_cancel
     (fbdCountMass_univ_ne_zero hp hl hm hpsi hn hR) (fbdCountMass_univ_ne_top hp hl hpsi hn hR)]⟩
 
-/-- **Law (B) on sampled-ancestor trees is a probability measure.** -/
+/-- **The law given the root age and the number of samples on sampled-ancestor trees is a probability measure.** -/
 theorem isProbabilityMeasure_fbdTreeLaw (hl : 0 < lam) (hm : 0 < mu) (hpsi : 0 < psi)
     (hn : 2 ≤ Fintype.card ι) {R : ℝ} (hR : 0 < R) :
     IsProbabilityMeasure (fbdTreeLaw (ι := ι) lam mu psi rho r R) := by
   have := isProbabilityMeasure_fbdLaw (ι := ι) hp hl hm hpsi hn hR
   exact (Measure.isProbabilityMeasure_map_iff measurable_snd.aemeasurable).2 this
 
-/-- **The density of law (B)** (the shape of Gavryushkina et al. 2014 eq. (3), over the
+/-- **The density of the law given the root age and the number of samples** (the shape of Gavryushkina et al. 2014 eq. (3), over the
 coefficient): the sampling ages `d` in `[0, R]` against `δ₀ + Leb` and the tree against
 `saRootMeasure d R` — `ψ (1 - r)` for each sampled ancestor, `ρ` or
 `ψ (r + (1 - r) p₀(dᵢ)) / g(dᵢ)` for each other sample, `λ g(x)` for each branching below the
@@ -452,7 +452,7 @@ theorem lintegral_fbdLaw (hl : 0 < lam) (hpsi : 0 < psi) (hn : 2 ≤ Fintype.car
   rw [fbdLaw, lintegral_smul_measure, smul_eq_mul, lintegral_fbdCountMass hn _ _ _ _ _ _ hF,
     ofReal_fbdNorm hp hl hpsi hn hR]
 
-/-- **Law (B) is law (A) conditioned on the number of samples**: `fbdRootLaw`, the law of the tree
+/-- **The law given the root age and the number of samples is the root-age law conditioned on the number of samples**: `fbdRootLaw`, the law of the tree
 with a random number of samples, conditioned on `k + 2` samples, is `fbdLaw` on the samples
 `Fin (k + 2)`. -/
 theorem fbdRootLaw_cond (hl : 0 < lam) (hpsi : 0 < psi) {R : ℝ} (hR : 0 < R) (k : ℕ) :
@@ -475,7 +475,7 @@ theorem fbdRootLaw_cond (hl : 0 < lam) (hpsi : 0 < psi) {R : ℝ} (hR : 0 < R) (
   rw [ENNReal.mul_inv (Or.inl (ENNReal.inv_ne_zero.2 hct)) (Or.inl (ENNReal.inv_ne_top.2 hc0)),
     inv_inv, mul_comm c, mul_assoc, ENNReal.mul_inv_cancel hc0 hct, mul_one]
 
-/-- **Law (C) is law (B) conditioned on the sampling ages**: law (B) is the law of its sampling
+/-- **The law given the sampling ages is the law given the root age and the number of samples conditioned on the sampling ages**: the law given the root age and the number of samples is the law of its sampling
 ages followed by `saRootPrior d R`, the fossilized birth-death prior of the tree given the
 sampling ages `d` (`saRootAgesKernel`), which is thus a version of the conditional law of the tree
 given the sampling ages. -/
@@ -569,7 +569,7 @@ theorem fbdCountMass_ages (lam mu psi rho r R : ℝ) :
     · rw [indicator_of_notMem hz]
   · rfl
 
-/-- **Law (B) is carried by its marginal on sampled-ancestor trees**: it is the image of
+/-- **The law given the root age and the number of samples is carried by its marginal on sampled-ancestor trees**: it is the image of
 `fbdTreeLaw` under the map that reads the sampling ages off the tree. -/
 theorem fbdLaw_eq_map_saAges (lam mu psi rho r R : ℝ) :
     fbdLaw (ι := ι) lam mu psi rho r R
@@ -646,7 +646,7 @@ theorem measurableSet_fbdSupport (R : ℝ) (A : Finset ι) (τ : RankedTree ι) 
       (hx (measurableSet_posIncr _)))
 
 open Classical in
-/-- **Law (B) without removal, written out.** For `λ, μ, ψ > 0`, `ρ ∈ [0, 1]`, `R > 0` and
+/-- **The law given the root age and the number of samples without removal, written out.** For `λ, μ, ψ > 0`, `ρ ∈ [0, 1]`, `R > 0` and
 `n ≥ 2`: for each set `A` of sampled ancestors and each ranked tree `τ` carrying it below the
 root, the sampling ages of the tips (against `δ₀ + Leb`) and the heights `y` of the vertices below
 the root (against Lebesgue measure; a sampled ancestor's age is the height of its vertex) have the
@@ -762,7 +762,7 @@ section Kernel
 variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
 variable {Φ : Type*} [MeasurableSpace Φ] {lamF muF psiF rhoF remF RF : Φ → ℝ}
 
-/-- **Law (B) is measurable in the parameters** `φ ↦ (λ, μ, ψ, ρ, r, R)`. -/
+/-- **The law given the root age and the number of samples is measurable in the parameters** `φ ↦ (λ, μ, ψ, ρ, r, R)`. -/
 theorem measurable_fbdLaw (hl : Measurable lamF) (hm : Measurable muF)
     (hp : Measurable psiF) (hr : Measurable rhoF) (hrem : Measurable remF) (hR : Measurable RF)
     {S : Set ((ι → ℝ) × SATree ι)} (hS : MeasurableSet S) :
@@ -777,7 +777,7 @@ theorem measurable_fbdLaw (hl : Measurable lamF) (hm : Measurable muF)
   simp only [fbdLaw, fbdCountMass, smul_apply, smul_eq_mul]
   exact (hc.mul (hJ MeasurableSet.univ)).inv.mul (hc.mul (hJ hS))
 
-/-- **Law (B) on sampled-ancestor trees is measurable in the parameters.** -/
+/-- **The law given the root age and the number of samples on sampled-ancestor trees is measurable in the parameters.** -/
 theorem measurable_fbdTreeLaw (hl : Measurable lamF) (hm : Measurable muF)
     (hp : Measurable psiF) (hr : Measurable rhoF) (hrem : Measurable remF) (hR : Measurable RF)
     {S : Set (SATree ι)} (hS : MeasurableSet S) :
@@ -786,7 +786,7 @@ theorem measurable_fbdTreeLaw (hl : Measurable lamF) (hm : Measurable muF)
   simp only [fbdTreeLaw, Measure.map_apply measurable_snd hS]
   exact measurable_fbdLaw hl hm hp hr hrem hR (measurable_snd hS)
 
-/-- **Law (B), the sampling ages and the tree, as a kernel in its parameters**
+/-- **The law given the root age and the number of samples, the sampling ages and the tree, as a kernel in its parameters**
 `φ ↦ (λ, μ, ψ, ρ, r, R)`. -/
 noncomputable def fbdKernel (hl : Measurable lamF) (hm : Measurable muF)
     (hp : Measurable psiF) (hr : Measurable rhoF) (hrem : Measurable remF) (hR : Measurable RF) :
@@ -795,7 +795,7 @@ noncomputable def fbdKernel (hl : Measurable lamF) (hm : Measurable muF)
   measurable' := Measure.measurable_of_measurable_coe _ fun _ hS =>
     measurable_fbdLaw hl hm hp hr hrem hR hS
 
-/-- **Law (B) on sampled-ancestor trees, as a kernel in its parameters**
+/-- **The law given the root age and the number of samples on sampled-ancestor trees, as a kernel in its parameters**
 `φ ↦ (λ, μ, ψ, ρ, r, R)`. -/
 noncomputable def fbdTreeKernel (hl : Measurable lamF) (hm : Measurable muF)
     (hp : Measurable psiF) (hr : Measurable rhoF) (hrem : Measurable remF) (hR : Measurable RF) :

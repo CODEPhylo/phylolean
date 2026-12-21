@@ -29,7 +29,7 @@ sample does not depend on `r`, since a lineage that is sampled has a sample eith
 As in `SampleCount`, `P(N = n)` are the only bounded coefficients of a power series with this sum
 on `(0, 1)` (`bdsrProb_count_eq_of_hasSum`), and two independent lineages at a root at `R` both
 leave samples, `n` in all, with probability the coefficient of `zⁿ` in `(G(z, R) - p₀(R))²`
-(`hasSum_bdsrRoot_count_closed`): **the normaliser of law (B) for the fossilized birth-death
+(`hasSum_bdsrRoot_count_closed`): **the normaliser of the law given the root age and the number of samples for the fossilized birth-death
 process** (`r = 0`) and for every `r`.
 
 | Object | Meaning |

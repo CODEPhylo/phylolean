@@ -19,7 +19,7 @@ over `C(n, m)` (`measure_taxaSet_mul_choose`).
 `P_T(N = n, M = m) / C(n, m)` (`fbdOriginTaxaPiece_univ`), positive for `λ, ψ, ρ, T > 0` by
 `bdsrLaw_countExt_pos`; `fbdOriginTaxaLaw` divides by it.
 
-**Given the root age `R`.** Law (A) (`fbdRootMass`: a bifurcation at `R`, a sample on each side)
+**Given the root age `R`.** The root-age law (`fbdRootMass`: a bifurcation at `R`, a sample on each side)
 on `n` samples labelled by `ι` is `fbdRootTaxaPiece` before the restriction to `taxaSet E`. With
 `F(k, j) = P_R(K = k, M = j, some sample)` for one lineage, its mass on `taxaSet E` is
 `Z_{k,m}(R) / C(n, m)`, the convolution
@@ -36,7 +36,7 @@ has positive probability (`bdsrLaw_countExt_fossil_pos`).
 | `fbdOriginTaxaLaw hp T E` | **the law given the origin**, divided by its mass |
 | `fbdRootTaxaF hp R k j` | `F(k, j) = P_R(K = k, M = j, some sample)` |
 | `fbdRootTaxaNorm hp R k m` | `Z_{k,m}(R)`, the convolution of `F` with itself |
-| `fbdRootTaxaPiece … R E` | law (A) on `n = card ι` samples labelled by `ι`, on `taxaSet E` |
+| `fbdRootTaxaPiece … R E` | the root-age law on `n = card ι` samples labelled by `ι`, on `taxaSet E` |
 | `fbdRootTaxaLaw … R E` | **the law given the root age**, divided by its mass |
 
 | Theorem | Statement |
@@ -371,7 +371,7 @@ section Root
 variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
 
 variable (lam mu psi rho r) in
-/-- Law (A) (`fbdRootMass`: two lineages at the root age `R`, both sampled) on `n = card ι` samples
+/-- The root-age law (`fbdRootMass`: two lineages at the root age `R`, both sampled) on `n = card ι` samples
 labelled by `ι`, on the trees whose samples at the present are exactly `E`. -/
 noncomputable def fbdRootTaxaPiece (R : ℝ) (E : Finset ι) : Measure ((ι → ℝ) × SATree ι) :=
   ((orientConst ι * ENNReal.ofReal (bdsG lam mu psi rho R ^ 2)) •
@@ -379,7 +379,7 @@ noncomputable def fbdRootTaxaPiece (R : ℝ) (E : Finset ι) : Measure ((ι → 
 
 variable (lam mu psi rho r) in
 /-- **`FossilizedBirthDeath` conditioned on the taxa, given the root age `R`**, the root a
-bifurcation with a sample on each side: law (A) on `taxaSet E`, divided by its mass
+bifurcation with a sample on each side: the root-age law on `taxaSet E`, divided by its mass
 `Z_{n-m,m}(R) / C(n, m)`. -/
 noncomputable def fbdRootTaxaLaw (R : ℝ) (E : Finset ι) : Measure ((ι → ℝ) × SATree ι) :=
   (fbdRootTaxaPiece lam mu psi rho r R E univ)⁻¹ • fbdRootTaxaPiece lam mu psi rho r R E
@@ -420,7 +420,7 @@ theorem isProbabilityMeasure_fbdRootTaxaLaw (hl : 0 < lam) (hpsi : 0 < psi)
     ENNReal.inv_mul_cancel h0 (fbdRootTaxaPiece_univ_ne_top hp hl hpsi hn hR E)]⟩
 
 variable (lam mu psi rho r) in
-/-- **The density of the law given the root age**: law (A)'s density (`2 ^ (n - 1) / n! · g(R)²`
+/-- **The density of the law given the root age**: the root-age law's density (`2 ^ (n - 1) / n! · g(R)²`
 times `saRootMeasure d R`, the sampling times against `δ₀ + Leb` on `[0, R]`) on the trees whose
 samples at the present are exactly `E`, over the mass. -/
 theorem lintegral_fbdRootTaxaLaw (hn : 2 ≤ Fintype.card ι) (R : ℝ) (E : Finset ι)

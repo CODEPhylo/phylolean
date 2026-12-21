@@ -6,7 +6,7 @@ import PhyloLean.BirthDeath.Forward.RootLawSA
 
 The root-age form of the law of #40: two independent lineages of the process with removal
 probability `r` start at the root age `R`, conditioned on a sample on each side of the root and on
-`m` samples at the present; the fossils stay random. It is law (A) (`fbdRootLaw`) conditioned on
+`m` samples at the present; the fossils stay random. It is the root-age law (`fbdRootLaw`) conditioned on
 the number of extant samples.
 
 **The normaliser.** Let `Fᵢ = P_R(some sample, M = i)` for one lineage. For `i ≥ 1` this is
@@ -27,7 +27,7 @@ sides sampled is the convolution `∑_{i + j = m} Fᵢ Fⱼ` (`fbdRootMass_exact
 | `extCountTree m` | the trees (any number of samples) with exactly `m` extant samples |
 | `fbdRootExtF R i` | `Fᵢ`, in closed form |
 | `fbdRootExtNorm R m` | `∑_{i + j = m} Fᵢ Fⱼ` |
-| `fbdRootExtLaw m R` | **the law: law (A)'s mass on `extCountTree m`, over `Zₘ(R)`** |
+| `fbdRootExtLaw m R` | **the law: the root-age law's mass on `extCountTree m`, over `Zₘ(R)`** |
 | `fbdOriginExtLaw hp T m` | **the origin form**, over `P_T(M = m)` |
 
 | Theorem | Statement |
@@ -237,7 +237,7 @@ theorem fbdRootExtNorm_nonneg {R : ℝ} (hl : 0 < lam) (hpsi : 0 < psi) (hR : 0 
     (fbdRootExtF_nonneg hp hl hpsi hR (m - i))
 
 include hp in
-/-- **The mass of law (A) on the trees with `m` extant samples is `Zₘ(R)`**, for `λ, ψ, R > 0`. -/
+/-- **The mass of the root-age law on the trees with `m` extant samples is `Zₘ(R)`**, for `λ, ψ, R > 0`. -/
 theorem fbdRootMass_exactExt (hl : 0 < lam) (hpsi : 0 < psi) {R : ℝ} (hR : 0 < R) (m : ℕ) :
     fbdRootMass lam mu psi rho r R (extCountTree m)
       = ENNReal.ofReal (fbdRootExtNorm lam mu psi rho r R m) := by
@@ -308,7 +308,7 @@ theorem fbdRootExtNorm_pos (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < rho) {R :
 /-! ### The law -/
 
 /-- **`FossilizedBirthDeath` given the root age `R`, conditioned on `m` extant samples and a sample
-on each side of the root**: law (A)'s unnormalised mass on `extCountTree m`, over `Zₘ(R)`. -/
+on each side of the root**: the root-age law's unnormalised mass on `extCountTree m`, over `Zₘ(R)`. -/
 noncomputable def fbdRootExtLaw (lam mu psi rho r R : ℝ) (m : ℕ) : Measure FBDTree :=
   (ENNReal.ofReal (fbdRootExtNorm lam mu psi rho r R m))⁻¹ •
     (fbdRootMass lam mu psi rho r R).restrict (extCountTree m)
@@ -324,7 +324,7 @@ theorem isProbabilityMeasure_fbdRootExtLaw (hl : 0 < lam) (hpsi : 0 < psi) {R : 
     fbdRootMass_exactExt hp hl hpsi hR]
       exact ENNReal.inv_mul_cancel (ENNReal.ofReal_pos.2 hZ).ne' ENNReal.ofReal_ne_top⟩
 
-/-- **The density of the law**: law (A)'s density on the trees with exactly `m` extant samples,
+/-- **The density of the law**: the root-age law's density on the trees with exactly `m` extant samples,
 over `Zₘ(R)`. -/
 theorem lintegral_fbdRootExtLaw (R : ℝ) (m : ℕ) {F : FBDTree → ℝ≥0∞} (hF : Measurable F) :
     ∫⁻ x, F x ∂fbdRootExtLaw lam mu psi rho r R m
