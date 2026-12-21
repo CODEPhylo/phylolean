@@ -125,11 +125,7 @@ def accepted : List (String × String × String) := [
 
 /-- Tagged definitions whose display theorem is not proved yet, with the reason: the site shows
 no formula for them. -/
-def pendingDisplay : List (Name × String) := [
-  (`PhyloLean.Spec.fossilizedBirthDeathTaxa,
-    "the density with the origin integrated out is proved as an integral formula (lintegral_fbdTaxaLaw_tail), not yet as an equation of measures with an explicit density that the printer can show"),
-  (`PhyloLean.Spec.fossilizedBirthDeathTaxaDivTurnover,
-    "as fossilizedBirthDeathTaxa: the density with the origin integrated out is proved as an integral formula (lintegral_fbdTaxaLaw_tail), not yet as an equation of measures with an explicit density that the printer can show")]
+def pendingDisplay : List (Name × String) := []
 
 def ppStr (e : Expr) : MetaM String := return (← ppExpr e).pretty 100000
 

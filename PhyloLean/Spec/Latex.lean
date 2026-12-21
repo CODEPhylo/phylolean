@@ -282,7 +282,22 @@ partial def propOut (cfg : Config) (e : Expr) : MetaM Out := do
       let y ← go cfg hs.back!
       return { tex := "0 < " ++ y.tex ++ "_{0} < \\cdots < " ++ y.tex ++ "_{n - 3} < " ++ R.tex,
                py := "F[\"posIncrRoot\"](" ++ y.py ++ ", " ++ R.py ++ ")", prec := 0 }
+    | (`PhyloLean.posIncr, #[k]), _ =>
+      -- a vector of `k` heights, positive and increasing: `0 < y_0 < ⋯ < y_{k-1}`
+      let y ← go cfg a
+      let last ← predOut cfg k
+      return { tex := "0 < " ++ y.tex ++ "_{0} < \\cdots < " ++ y.tex ++ "_{" ++ last.tex ++ "}",
+               py := "F[\"posIncr\"](" ++ y.py ++ ")", prec := 0 }
     | _, _ => rel "\\in" "in" a c
+  | (`Exists, #[_, p]) =>
+    -- `∃ j, P j`: `P_j for some j`
+    let p ← whnfR p
+    unless p.isLambda do throwError "phylospec display: an existential over {p}"
+    lambdaBoundedTelescope p 1 fun js body => do
+      let b ← propOut cfg body
+      let jo ← go cfg js[0]!
+      return { tex := b.tex ++ " \\text{ for some } " ++ jo.tex,
+               py := "F[\"exists\"](" ++ b.py ++ ")", prec := 0 }
   | (`And, #[p, q]) =>
     -- `a < b ∧ b < c` (or `≤`) as the chain `a < b < c`
     let cmp (e : Expr) : Option (String × Expr × Expr) := match e.consumeMData.getAppFnArgs with
@@ -795,6 +810,11 @@ what each symbol is.
 | `fbdAge τ A z i`, `fbdHeight z j` | `d_i`, the sampling age of the taxon `i`, and `y_j`, the height of the vertex of rank `j` below the root, at the coordinates `z` |
 | `fbdTipAge z i`, `parentRank τ i` | `x_i`, the age coordinate of the taxon `i`, and `r(i)`, the rank of the vertex above it |
 | `sampleCountPgf λ μ ψ ρ r z t`, `bdsP0At t λ μ ψ ρ` | `G(z, t)`, the generating function of the number of samples of one lineage at the height `t`, and `p_0(t; λ, μ, ψ, ρ)`, `p_0` at the parameters written out |
+| `fbdTaxaNorm hp k`, `bdsGTail λ μ ψ ρ h` | `Z_k`, the normaliser of the fossilized birth-death law without a root age at `k` taxa, and `\bar g(h)`, the origin's factor `g` integrated over the origins above `h` |
+| `taxaAge τ A z i`, `taxaHeight z j`, `taxaTipAge z i`, `taxaRootHeight z` | `d_i`, `y_j`, `x_i` and `M`, the sampling age, the height of the vertex of rank `j`, the age coordinate and the height of the root vertex, at the coordinates `z` of a tree without a root age |
+| `taxaJointMap A τ z`, `FitsAncestors τ A`, `taxaSupport A τ`, `taxaValid τ A z` | `Φ_{A,τ}(z)`, `fits(τ, A)`, `D_{A,τ}` and `valid_{τ,A}(z)`, as for the root-age law |
+| `bdsC1At λ μ ψ`, `bdsC2At λ μ ψ ρ` | `c_1(λ, μ, ψ)`, `c_2(λ, μ, ψ, ρ)`, the constants at the parameters written out |
+| `y ∈ posIncr k`, `∃ j, P j` | `0 < y_0 < ⋯ < y_{k-1}`, `P_j for some j` |
 -/
 def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.rankHeights, ⟨"x", "x", #[.hide, .hide, .sub]⟩),
@@ -880,7 +900,19 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.saTipRef, ⟨"\\nu", "nu", #[.sub, .sub]⟩),
   (`PhyloLean.bdsTipRef, ⟨"\\nu_{\\mathrm{tip}}", "nutip", #[]⟩),
   (`PhyloLean.fbdSupport, ⟨"D", "D", #[.hide, .sub, .sub]⟩),
-  (`PhyloLean.Spec.fbdValid, ⟨"\\mathrm{valid}", "valid", #[.sub, .sub, .arg, .hide]⟩)]
+  (`PhyloLean.Spec.fbdValid, ⟨"\\mathrm{valid}", "valid", #[.sub, .sub, .arg, .hide]⟩),
+  (`PhyloLean.fbdTaxaNorm, ⟨"Z", "Zn", #[.hide, .sub]⟩),
+  (`PhyloLean.bdsGTail, ⟨"\\bar{g}", "gbar", #[.hide, .hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.taxaAge, ⟨"d", "d", #[.hide, .hide, .hide, .sub]⟩),
+  (`PhyloLean.taxaHeight, ⟨"y", "y", #[.hide, .sub]⟩),
+  (`PhyloLean.Spec.taxaTipAge, ⟨"x", "x", #[.hide, .sub]⟩),
+  (`PhyloLean.taxaRootHeight, ⟨"M", "M", #[.hide]⟩),
+  (`PhyloLean.taxaJointMap, ⟨"\\Phi", "Phi", #[.sub, .sub, .arg]⟩),
+  (`PhyloLean.FitsAncestors, ⟨"\\mathrm{fits}", "fits", #[.arg, .arg]⟩),
+  (`PhyloLean.taxaSupport, ⟨"D", "D", #[.sub, .sub]⟩),
+  (`PhyloLean.Spec.taxaValid, ⟨"\\mathrm{valid}", "valid", #[.sub, .sub, .arg]⟩),
+  (`PhyloLean.Spec.bdsC1At, ⟨"c_1", "c1at", #[.arg, .arg, .arg]⟩),
+  (`PhyloLean.Spec.bdsC2At, ⟨"c_2", "c2at", #[.arg, .arg, .arg, .arg]⟩)]
 
 /-- A displayed statement: the formula in LaTeX, its right side (or the density) as a Python
 expression, and what was printed: `equation`, the statement `lhs = rhs` itself, or `density`, the

@@ -920,7 +920,8 @@ noncomputable def fossilizedBirthDeathTaxa : Kernel FBDTaxaArgs (SATree ι) :=
     the present), a point mass for a sampled ancestor (`saTipRef`), and Lebesgue measure $dx_0
     \cdots dx_{n-2}$ on the heights of the vertices, the sampled ancestors' ages read off their
     parents' heights (`saSubst`), carried to tree space and summed over $A$ and the ranked trees.
-    It does not depend on the parameters. The density is not yet stated as a function on
+    It does not depend on the parameters. The law is this measure with the density above
+    (`fbdTaxaTreeLaw_eq_sum`). The density is not yet stated as a function on
     sampled-ancestor trees, so the binding is a Markov kernel in its arguments
     (`fbdTaxaTreeKernel`, measurable in them by `measurable_fbdTaxaTreeLaw`), not a
     `PSDistribution`."

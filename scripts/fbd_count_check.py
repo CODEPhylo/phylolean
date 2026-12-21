@@ -33,6 +33,19 @@ Checks (exit status 1 if any fails):
    at z = 1/2), from only the coordinates and the shape of the trees of
    `scripts/fbd_root_check.py`. The log-density is compared with law (A)'s density of that script
    (itself checked against BEAST's `SABirthDeathModel`), times `(1 - p0(R))^2 / Z_n`.
+6. **The displayed formula without a root age** (with `phylolean-map.json`): the generated lines
+   of `fossilizedBirthDeathTaxa` and `fossilizedBirthDeathTaxaDivTurnover` (#39), the origin
+   integrated out. `Z_k` is computed by a transform of the generated generating function
+   `log((1 + c_2(lam, mu, psi (1 - z), rho)) / (1 + c_2(lam, mu, psi (1 - z), rho (1 - z)))) / lam`
+   at complex `z`, against the transform of `int_0^inf (G(z, T) - G_0(z, T)) dT`, the origin
+   integral done by quadrature of the closed form `p0` of check 2; `Z_1` against `4 rho
+   int_0^inf g`, and `Z_2` against the density summed over the sets of sampled ancestors and
+   integrated over the sampling ages and the heights by quadrature. The generated log-density
+   (with `g-bar`, `M`, `d_i`, `a_i`, `b_j`, `w`, `g` from their generated lines) is compared at the
+   trees of `scripts/fbd_root_check.py`, read as trees without a root age (the root is the
+   highest vertex), with the hand computation `2^(n-1)/n! int_M^inf g(T) dT prod_{a in A} psi/2
+   prod_{tips} w(d_i) prod_{branchings, the root included} lam g(x_j) / Z_n`, the origin integral
+   by quadrature.
 """
 
 import cmath
@@ -241,6 +254,135 @@ def display_log_density(ds, name, V, tree):
     return math.log(ev("density")), F["Z"](), generated
 
 
+# --------------------------------------------------------------------------------------------
+# The displayed formula without a root age (#39)
+# --------------------------------------------------------------------------------------------
+
+
+def simpson_fn(f, a, b, N=4000):
+    h = (b - a) / N
+    s = f(a) + f(b) + sum((4 if i % 2 else 2) * f(a + i * h) for i in range(1, N))
+    return s * h / 3
+
+
+def gbar_quad(lam, mu, psi, rho, h):
+    """int_h^inf g(T) dT, by quadrature: g decays like exp(-c1 T)."""
+    c1 = math.sqrt((lam - mu - psi) ** 2 + 4 * lam * psi)
+    return simpson_fn(lambda T: bdsG(lam, mu, psi, rho, T), h, h + 45 / c1)
+
+
+def taxa_norm_quad(lam, mu, psi, rho, K=9, M=64, rad=0.5):
+    """Z_k, k < K, as [z^k] int_0^inf (G(z, T) - G_0(z, T)) dT: G = p0(T; lam, mu, psi (1 - z),
+    rho (1 - z)), G_0 the same with rho; the origin integral by quadrature."""
+    def f(z):
+        c1 = abs(cmath.sqrt((lam - mu - psi * (1 - z)) ** 2 + 4 * lam * psi * (1 - z)))
+        return simpson_fn(lambda T: p0c(lam, mu, psi * (1 - z), rho * (1 - z), T)
+                          - p0c(lam, mu, psi * (1 - z), rho, T), 0.0, 45 / c1, 3000)
+    return coefficients(f, M, rad)[:K]
+
+
+def taxa_Z2_density(lam, mu, psi, rho, N=3000):
+    """Z_2 from the density: one ranked tree with the root at y; no ancestor: both tips below y,
+    one at least at the present, lam g(y) gbar(y) (W(y)^2 - (W(y) - 4 rho)^2); one of the two taxa
+    an ancestor at y: psi/2 4 rho gbar(y). W(y) = 4 rho + int_0^y w; gbar by quadrature."""
+    c1 = math.sqrt((lam - mu - psi) ** 2 + 4 * lam * psi)
+    top = 45 / c1
+    h = top / N
+    w = lambda s: psi * bdsP0(lam, mu, psi, rho, s) / bdsG(lam, mu, psi, rho, s)
+    g = lambda s: bdsG(lam, mu, psi, rho, s)
+    W = [4 * rho]
+    for i in range(N):
+        a = i * h
+        W.append(W[-1] + h / 6 * (w(a) + 4 * w(a + h / 2) + w(a + h)))
+    Gb = [0.0] * (N + 1)  # gbar on the grid, from the top
+    Gb[N] = gbar_quad(lam, mu, psi, rho, top)
+    for i in range(N - 1, -1, -1):
+        a = i * h
+        Gb[i] = Gb[i + 1] + h / 6 * (g(a) + 4 * g(a + h / 2) + g(a + h))
+    vals = [lam * g(i * h) * Gb[i] * (W[i] ** 2 - (W[i] - 4 * rho) ** 2)
+            + 2 * (psi / 2) * 4 * rho * Gb[i] for i in range(N + 1)]
+    return (vals[0] + vals[-1] + sum((4 if i % 2 else 2) * v
+                                     for i, v in enumerate(vals[1:-1], 1))) * h / 3
+
+
+def taxa_coordinates(tree):
+    """The taxa (age, is an ancestor) and all the vertices in order of rank, the root included
+    (height, is a sampled ancestor), of a tree of fbd_root_check.py read without a root age."""
+    taxa, nodes = [], []
+
+    def go(u):
+        if u[0] == "tip":
+            taxa.append((u[1], 0))
+        elif u[0] == "sa":
+            taxa.append((u[1], 1))
+            nodes.append((u[1], 1))
+            go(u[2])
+        else:
+            nodes.append((u[1], 0))
+            go(u[2])
+            go(u[3])
+
+    go(tree)
+    return taxa, sorted(nodes)
+
+
+def taxa_hand_log_density(tree, lam, mu, psi, rho, Zn):
+    taxa, nodes = taxa_coordinates(tree)
+    n = len(taxa)
+    M = nodes[-1][0] if n >= 2 else 0.0
+    out = (n - 1) * math.log(2) - math.lgamma(n + 1) + math.log(gbar_quad(lam, mu, psi, rho, M))
+    for age, anc in taxa:
+        out += math.log(psi / 2) if anc else math.log(saTip(lam, mu, psi, rho, 0.0, age))
+    for hgt, anc in nodes:
+        if not anc:
+            out += math.log(lam * bdsG(lam, mu, psi, rho, hgt))
+    return out - math.log(Zn)
+
+
+def taxa_display(ds, name, V, tree, M=64, rad=0.5):
+    """The generated density of `name` at the tree read without a root age, every named function
+    from its own generated line, Z_k by a transform of the generated generating function. Returns
+    the log-density, the generated Z_k, and the generated a, b, d, M."""
+    taxa, nodes = taxa_coordinates(tree)
+    n = len(taxa)
+    anc = {i for i, (_, is_anc) in enumerate(taxa) if is_anc}
+    rank = {i: nodes.index((taxa[i][0], 1)) for i in anc}
+
+    def functions(V, mod):
+        F = {}
+        line = lambda key: (ds.get(name + "_" + key) or ds.get("fossilizedBirthDeathTaxa_" + key)
+                            or ds["fossilizedBirthDeath_" + key])["py"]
+        ev = lambda key, extra=None: eval(line(key),
+                                          {"math": mod, "V": {**V, **(extra or {})}, "F": F})
+        for key, py in (("c1", "c1"), ("c2", "c2")):
+            F[py] = (lambda k: lambda: ev(k))(key)
+        F["B"] = lambda t: ev("B", {"t": t})
+        F["dB"] = lambda t: ev("B'", {"t": t})
+        F["p0"] = lambda t: ev("p0", {"t": t})
+        F["g"] = lambda t: ev("g", {"t": t})
+        F["w"] = lambda s: ev("w", {"s": s})
+        F["gbar"] = lambda h: ev("gbar", {"h": h})
+        F["c1at"] = lambda l, m, p: ev("c1at", {"λ": l, "μ": m, "ψ": p})
+        F["c2at"] = lambda l, m, p, r: ev("c2at", {"λ": l, "μ": m, "ψ": p, "ρ": r})
+        return ev, F
+
+    V = {**V, "n": n, "ι": range(n), "A": anc}
+    ev, F = functions(V, math)
+    evc, _ = functions(V, cmath)
+    Z = coefficients(lambda z: evc("Z", {"z": z}), M, rad)
+    F["Zn"] = lambda k: Z[k]
+    F["x"] = lambda i: taxa[i][0]
+    F["y"] = lambda j: nodes[j][0]
+    F["r"] = lambda i: rank[i]
+    F["M"] = lambda: ev("M")
+    F["a"] = lambda i: ev("a", {"i": i})
+    F["b"] = lambda j: ev("b", {"j": j})
+    F["d"] = lambda i: ev("d", {"i": i})
+    gen = {"a": [F["a"](i) for i in range(n)], "b": [F["b"](j) for j in range(n - 1)],
+           "d": [F["d"](i) for i in range(n)], "M": F["M"]()}
+    return math.log(ev("density")), Z, gen
+
+
 def main():
     bad = 0
     count = 0
@@ -349,6 +491,51 @@ def main():
                     check(f"{tag}: generated log-density", got, want, 1e-9)
     else:
         print("5. the displayed formula: skipped (no phylolean-map.json given)")
+
+    if len(sys.argv) > 1:
+        print("6. the displayed formula without a root age")
+        taxa_params = [  # lam, mu, psi, rho: rho > 0, mu = 0 allowed
+            (1.0, 0.5, 0.4, 0.6),
+            (1.3, 0.9, 0.2, 0.1),
+            (2.0, 0.0, 0.5, 0.5),  # at mu = 0, rho = 1 no lineage dies unsampled: w = 0 at a fossil
+        ]
+        m = json.load(open(sys.argv[1], encoding="utf-8"))
+        entries = {e["lean"].split(".")[-1]: e for e in m["entries"]}
+        for lam, mu, psi, rho in taxa_params:
+            tag = f"lam={lam} mu={mu} psi={psi} rho={rho}"
+            Zq = taxa_norm_quad(lam, mu, psi, rho)
+            check(f"{tag}: Z_1 by the origin integral vs 4 rho int_0^inf g", Zq[1],
+                  4 * rho * gbar_quad(lam, mu, psi, rho, 0.0), 1e-8)
+            check(f"{tag}: Z_2 by the origin integral vs the density integrated", Zq[2],
+                  taxa_Z2_density(lam, mu, psi, rho), 1e-7)
+            for name in ("fossilizedBirthDeathTaxa", "fossilizedBirthDeathTaxaDivTurnover"):
+                ds = {d["theorem"].split(".")[-1]: d for d in entries[name]["law"]["display"]}
+                if name == "fossilizedBirthDeathTaxa":
+                    V = {"λ": lam, "μ": mu, "ψ": psi, "ρ": rho}
+                else:
+                    V = {"r": lam - mu, "ε": mu / lam, "ψ": psi, "ρ": rho}
+                first = True
+                for label, tree in TREES:
+                    taxa, nodes = taxa_coordinates(tree)
+                    n = len(taxa)
+                    got, Zgen, gen = taxa_display(ds, name, V, tree)
+                    tag0 = f"{name} {label} ({tag})"
+                    if first:
+                        first = False
+                        check(f"{name} ({tag}): generated Z_k vs the origin integral, largest "
+                              f"difference, k < 9", max(abs(Zgen[k] - Zq[k]) for k in range(9)),
+                              0.0, 1e-8)
+                    count += 1
+                    same = (gen["a"] == [t[1] for t in taxa] and gen["b"] == [v[1] for v in nodes]
+                            and gen["d"] == [t[0] for t in taxa] and gen["M"] == nodes[-1][0])
+                    bad += not same
+                    print(f"{'ok ' if same else 'BAD'} {tag0}: generated a_i, b_j, d_i, M are "
+                          f"the tree's")
+                    want = taxa_hand_log_density(tree, lam, mu, psi, rho,
+                                                 taxa_norm_quad(lam, mu, psi, rho, K=n + 1)[n])
+                    check(f"{tag0}: generated log-density", got, want, 1e-8)
+    else:
+        print("6. the displayed formula without a root age: skipped (no phylolean-map.json given)")
 
     print(f"{count - bad} of {count} agree")
     return 1 if bad else 0
