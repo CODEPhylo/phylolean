@@ -240,4 +240,20 @@ theorem meanRate_normalize (π : S → ℝ) {Q : Matrix S S ℝ} (h : meanRate �
     meanRate π (normalize π Q) = 1 := by
   rw [normalize, meanRate_smul, inv_mul_cancel₀ h]
 
+/-- **Normalisation forgets the scale**: `c • Q` and `Q` have the same normalised matrix for any
+`c ≠ 0`, also when the mean rate is `0` (both are then `0`). -/
+theorem normalize_smul (π : S → ℝ) {c : ℝ} (hc : c ≠ 0) (Q : Matrix S S ℝ) :
+    normalize π (c • Q) = normalize π Q := by
+  rw [normalize, normalize, meanRate_smul, smul_smul, mul_inv, mul_comm c⁻¹, mul_assoc,
+    inv_mul_cancel₀ hc, mul_one]
+
+/-- Scaling the exchangeabilities scales the GTR matrix. -/
+theorem gtr_smul (c : ℝ) (R : S → S → ℝ) (π : S → ℝ) : gtr (c • R) π = c • gtr R π := by
+  ext i j
+  simp only [gtr, ofRates_apply, Matrix.smul_apply, Pi.smul_apply, smul_eq_mul]
+  split_ifs
+  · rw [mul_neg, Finset.mul_sum]
+    exact congrArg _ (Finset.sum_congr rfl fun k _ => by ring)
+  · ring
+
 end PhyloLean

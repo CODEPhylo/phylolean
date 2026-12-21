@@ -39,6 +39,8 @@ every tip is in `a`, with or without the scaling. Engines divide by zero there.
 |---|---|
 | `isRateMatrix_revQ`, `revQ_stationary` | the scaled GTR is a rate matrix with the stationary frequencies `π` |
 | `meanRate_revQ` | its mean rate is `1` off the vertices of the simplex |
+| `revQ_smul` | it forgets the scale of the exchangeabilities: `c • R` and `R` give the same matrix, `c ≠ 0` |
+| `gtrRelQM_relRates`, `phyloCTMCGTRRel_relRates` | **the two `gtr` overloads agree**: `relativeRates = x / ∑ x` gives the matrix and the law of the positive rates `x` |
 | `jc69Q_apply`, `k80Q_apply`, `f81Q_apply` | the closed forms: `1/3`; `κ/(κ+2)` and `1/(κ+2)`; `π_j / (1 - ∑ π_k²)` |
 | `isRateMatrix_mkQ`, `mkQ_stationary`, `meanRate_mkQ` | Mk is a rate matrix, uniform frequencies are stationary, its mean rate is `rate` |
 -/
@@ -95,6 +97,12 @@ theorem revQ_stationary {R : S → S → ℝ} (hR : ∀ i j, R i j = R j i) (π 
 theorem meanRate_revQ (R : S → S → ℝ) (π : S → ℝ) (h : revBeta R π ≠ 0) :
     meanRate π (revQ R π) = 1 :=
   meanRate_normalize π (by rwa [meanRate_gtr_eq_revBeta])
+
+/-- **The scaled matrix forgets the scale of the exchangeabilities**: `c • R` and `R` give the same
+matrix for any `c ≠ 0`. -/
+theorem revQ_smul {c : ℝ} (hc : c ≠ 0) (R : S → S → ℝ) (π : S → ℝ) :
+    revQ (c • R) π = revQ R π := by
+  rw [revQ, revQ, gtr_smul, normalize_smul π hc]
 
 /-- The reversible model as PhyloSpec's `QMatrix`: the scaled matrix with its frequencies. -/
 noncomputable def revQMatrix (R : S → S → ℝ) (hRs : ∀ i j, R i j = R j i) (hRn : ∀ i j, 0 ≤ R i j)
@@ -546,6 +554,50 @@ theorem phyloCTMCGTRRel_exch (r : Fin 6 → ℝ) (i j : Fin 4) :
         else if (i = 2 ∧ j = 3) ∨ (i = 3 ∧ j = 2) then r 5
         else 0 :=
   rfl
+
+/-! #### The two `gtr` overloads -/
+
+/-- The six rates of `gtr(rateAC, …, rateGT, baseFrequencies)`, in the order
+`AC, AG, AT, CG, CT, GT`. -/
+def GTRArgs.rates (r : GTRArgs) : Fin 6 → ℝ :=
+  ![r.1, r.2.1, r.2.2.1, r.2.2.2.1, r.2.2.2.2.1, r.2.2.2.2.2.1]
+
+theorem GTRArgs.rates_pos (r : GTRArgs) (i : Fin 6) : 0 < r.rates i := by
+  fin_cases i
+  exacts [r.1.2, r.2.1.2, r.2.2.1.2, r.2.2.2.1.2, r.2.2.2.2.1.2, r.2.2.2.2.2.1.2]
+
+theorem GTRArgs.sum_rates_pos (r : GTRArgs) : 0 < ∑ i, r.rates i :=
+  Finset.sum_pos (fun i _ => r.rates_pos i) Finset.univ_nonempty
+
+/-- **The six rates rescaled to the simplex**, `x / ∑ x`: the `relativeRates` of the rates `x`. -/
+noncomputable def GTRArgs.relRates (r : GTRArgs) : Simplex 6 :=
+  ⟨fun i => r.rates i / ∑ j, r.rates j,
+    fun i => div_nonneg (r.rates_pos i).le r.sum_rates_pos.le,
+    by rw [← Finset.sum_div, div_self r.sum_rates_pos.ne']⟩
+
+/-- The exchangeabilities of the rescaled rates are those of the rates, divided by `∑ x`. -/
+theorem relExch_relRates (r : GTRArgs) :
+    relExch r.relRates = (∑ j, r.rates j)⁻¹ • r.exch := by
+  funext i j
+  simp only [relExch, GTRArgs.relRates, GTRArgs.exch, Pi.smul_apply, smul_eq_mul, gtrExch]
+  split_ifs <;> simp [GTRArgs.rates, div_eq_inv_mul]
+
+/-- **The two `gtr` Q-matrices agree**: the relative rates `x / ∑ x` give the matrix of the rates
+`x`, since the scaling to one expected substitution per unit time forgets the scale of the
+exchangeabilities (`revQ_smul`). -/
+theorem gtrRelQM_relRates (r : GTRArgs) : gtrRelQM r.relRates r.2.2.2.2.2.2 = gtrQM r := by
+  refine Subtype.ext (Prod.ext ?_ rfl)
+  funext i j
+  show revQ (relExch r.relRates) _ i j = revQ r.exch _ i j
+  rw [relExch_relRates, revQ_smul (inv_ne_zero r.sum_rates_pos.ne')]
+
+/-- **The two overloads agree**: `PhyloCTMC(tree, gtr(relativeRates = x / ∑ x, baseFrequencies))`
+is `PhyloCTMC(tree, gtr(rateAC, …, rateGT, baseFrequencies))` with the rates `x`. Stated for
+positive rates, the domain of the six-rate overload; the relative rates may also be `0`, which no
+point of `GTRArgs` gives. -/
+theorem phyloCTMCGTRRel_relRates (m : ℕ) (a : FullTree ι × GTRArgs) :
+    (phyloCTMCGTRRel m).law (a.1, a.2.relRates, a.2.2.2.2.2.2.2) = (phyloCTMCGTR m).law a := by
+  rw [phyloCTMCGTRRel_law, phyloCTMCGTR_law, gtrRelQM_relRates]
 
 end Bindings
 
