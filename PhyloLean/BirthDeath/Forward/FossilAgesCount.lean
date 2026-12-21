@@ -120,7 +120,7 @@ theorem agesStep_eq_cppQ (s : ℝ) (P : ℝ[X]) :
   simp [agesStep, cppQ, cppR, mul_assoc]
 
 /-- The oldest sample put first. -/
-theorem cppW_head (hs : 0 < s) {y : ℝ × Bool} (hy : y.1 < s) (l : List (ℝ × Bool)) :
+theorem cppW_head {s : ℝ} (hs : 0 < s) {y : ℝ × Bool} (hy : y.1 < s) (l : List (ℝ × Bool)) :
     cppW lam mu psi rho r ((s, false) :: y :: l) + cppW lam mu psi rho r ((s, true) :: y :: l)
       = cppR lam mu psi rho r s * cppW lam mu psi rho r (y :: l) := by
   rw [cppW_cons_cons, cppW_cons_cons]
@@ -137,7 +137,7 @@ noncomputable def cppInsSum (s : ℝ) (c : List (ℝ × Bool)) : ℝ[X] :=
 ancestor), `∑ W(c with s inserted) = (Q W(c))'`, for a nonempty ordering `c` of younger samples.
 The time-weighted form of eq. (2) of Gavryushkina, Welch & Drummond (2013) with one sample at the
 oldest time. -/
-theorem cppInsSum_eq (hs : 0 < s) :
+theorem cppInsSum_eq {s : ℝ} (hs : 0 < s) :
     ∀ c : List (ℝ × Bool), c ≠ [] → (∀ x ∈ c, x.1 < s) →
       cppInsSum lam mu psi rho r s c = derivative (cppQ lam mu psi rho r s * cppW lam mu psi rho r c)
   | [], h, _ => absurd rfl h
@@ -303,7 +303,7 @@ theorem bijective_cppOptEquiv {n : ℕ} :
 
 /-- **Adding the oldest sample to the labels**: with the labels `Option κ`, `none` at age `s`
 older than every other, `cppSum (n + 1) = (Q cppSum n)'`, `n ≥ 1`. -/
-theorem cppSum_option (hs : 0 < s) {n : ℕ} (hn : 1 ≤ n) (d : κ → ℝ) (hd : ∀ x, d x < s) :
+theorem cppSum_option {s : ℝ} (hs : 0 < s) {n : ℕ} (hn : 1 ≤ n) (d : κ → ℝ) (hd : ∀ x, d x < s) :
     cppSum lam mu psi rho r (n + 1) (fun o : Option κ => o.elim s d)
       = derivative (cppQ lam mu psi rho r s * cppSum lam mu psi rho r n d) := by
   unfold cppSum
