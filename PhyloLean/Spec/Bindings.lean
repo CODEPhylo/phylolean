@@ -25,8 +25,8 @@ phylolean prior or likelihood it names.
 | `BirthDeath(diversificationRate, turnover, ...)` | `birthDeathDivTurnover` | `birthDeathOrigin` at `b = r / (1 - ε)`, `d = ε b` (`birthDeathDivTurnover_eq`) |
 | `BirthDeath(birthRate, deathRate, samplingProbability, taxa, rootAge)` | `birthDeathRootAge` | `bdRootPrior b d ρ R` (`birthDeathRootAge_apply`) |
 | `BirthDeath(diversificationRate, turnover, samplingProbability, rootAge, taxa)` | `birthDeathRootAgeDivTurnover` | `birthDeathRootAge` at `ofDivTurnover` |
-| `Yule(birthRate, rootAge, taxa)` | `yuleRootAge` | `yuleRootPrior b R` (`yuleRootAge_apply`) |
-| `Yule(birthRate, taxa)` | `yule hn` | `yuleTaxaPrior b` (`yule_law`), density `n! / R · e^{-b R} · ∏_j b e^{-b x_j}` |
+| `Yule(birthRate, rootAge, taxa)` | `yuleRootAge` | `yuleRootPrior b R` (`yuleRootAge_apply`); `birthDeathRootAge` at `d = 0`, `ρ = 1` (`yuleRootAge_eq`) |
+| `Yule(birthRate, taxa)` | `yule hn` | `yuleTaxaPrior b` (`yule_law`), density `n! / R · e^{-b R} · ∏_j b e^{-b x_j}`; `birthDeathTaxa` at `d = 0`, `ρ = 1` (`yule_law_eq_birthDeathTaxa`) |
 | none: birth-death-sampling with removal, conditioned on the root age | `bdsRemovalRootAge a` (untagged) | `bdsRootPrior λ μ ψ ρ a R` (`bdsRemovalRootAge_apply`) |
 | `FossilizedBirthDeath(speciationRate, extinctionRate, serialSamplingRate, samplingProbability, rootAge, taxa)` | `fossilizedBirthDeath` | `fbdTreeLaw λ μ ψ ρ 0 R` on sampled-ancestor trees, conditioned on the root age and the number of taxa (`fossilizedBirthDeath_apply`) |
 | `FossilizedBirthDeath(diversificationRate, turnover, serialSamplingRate, samplingProbability, rootAge, taxa)` | `fossilizedBirthDeathDivTurnover` | `fossilizedBirthDeath` at `λ = r / (1 - ε)`, `μ = ε λ` |
@@ -376,6 +376,14 @@ theorem yuleRootAge_apply (a : PositiveReal × PositiveReal) :
 instance : IsMarkovKernel (yuleRootAge (ι := ι)) :=
   isMarkovKernel_bdRootKernel _ _ _ _ (fun a => by simpa using a.1.2) fun a => a.2.2
 
+/-- **The two overloads agree**: `Yule(birthRate = b, rootAge = R, taxa)` is
+`BirthDeath(birthRate = b, deathRate = 0, samplingProbability = 1, taxa, rootAge = R)`. PhyloSpec
+currently types `deathRate` as `PositiveReal` (CODEPhylo/phylospec#196), so the spec does not yet
+include the case `d = 0`; `BDArgs` here admits it. -/
+theorem yuleRootAge_eq (a : PositiveReal × PositiveReal) :
+    yuleRootAge (ι := ι) a = birthDeathRootAge (a.1, ⟨0, le_rfl⟩, ⟨1, one_pos, le_rfl⟩, a.2) :=
+  rfl
+
 theorem measurable_yuleDens :
     Measurable (Function.uncurry fun b : PositiveReal => yuleTaxaDens (ι := ι) b.1) := by
   have hp : Measurable fun z : PositiveReal × TimeTree ι => ((z.1 : ℝ), z.2) :=
@@ -467,6 +475,16 @@ birth-death prior conditioned on the number of taxa. -/
 theorem birthDeathTaxa_law (hn : 2 ≤ Fintype.card ι) (a : BDTaxaArgs) :
     (birthDeathTaxa (ι := ι) hn).law a = bdTaxaPrior a.1.1 a.2.1.1 a.2.2.1 :=
   (bdTaxaPrior_eq_withDensity hn (mul_pos a.2.2.2.1 a.1.2)).symm
+
+/-- **The two overloads agree**: `Yule(birthRate = b, taxa)` is
+`BirthDeath(birthRate = b, deathRate = 0, samplingProbability = 1, taxa)`, both conditioned on the
+number of taxa only with the origin under the improper uniform prior (`bdTaxaPrior_yule`). PhyloSpec
+currently types `deathRate` as `PositiveReal` (CODEPhylo/phylospec#196), so the spec does not yet
+include the case `d = 0`; `BDTaxaArgs` here admits it. -/
+theorem yule_law_eq_birthDeathTaxa (hn : 2 ≤ Fintype.card ι) (b : PositiveReal) :
+    (yule (ι := ι) hn).law b = (birthDeathTaxa (ι := ι) hn).law (b, ⟨0, le_rfl⟩, ⟨1, one_pos, le_rfl⟩) := by
+  rw [yule_law, birthDeathTaxa_law]
+  exact (bdTaxaPrior_yule b.2).symm
 
 /-- The birth and death rates, and the sampling probability, of a diversification rate and a
 turnover: `ofDivTurnover` without the origin. -/

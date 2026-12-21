@@ -38,6 +38,7 @@ conditioned on that root age (`bdRootPrior`).
 | `isProbabilityMeasure_bdTaxaPrior` | it is a probability measure |
 | `bdTaxaPrior_eq_withDensity` | **its density is `n!/|𝓡ₙ| · (W∞ - W(R))/W∞ⁿ · ∏_j F'(x_j)/F(x_j)²`** |
 | `measurable_bdTaxaDens` | the density is measurable jointly in the rates, `ρ` and the tree |
+| `bdTaxaPrior_yule` | **at `d = 0`, `ρ = 1` it is `yuleTaxaPrior`** |
 -/
 
 open MeasureTheory ProbabilityTheory Set Filter Topology
@@ -444,6 +445,34 @@ theorem bdTaxaPrior_eq_withDensity (hn : 2 ≤ Fintype.card ι) (hρb : 0 < ρ *
     ENNReal.div_eq_inv_mul]
   push_cast
   ring
+
+/-- `F = e^{b t}` at `d = 0`, `ρ = 1`. -/
+theorem bdF_yule (hb : 0 < b) (t : ℝ) : bdF b 0 1 t = Real.exp (b * t) := by
+  rw [bdF_eq (by simpa using hb.ne'), sub_zero, one_mul, mul_div_cancel₀ _ hb.ne']; ring
+
+/-- At `d = 0`, `ρ = 1` the root height density is the Yule one. -/
+theorem bdRootReal_yule (k : ℕ) (hb : 0 < b) (R : ℝ) :
+    bdRootReal k b 0 1 R = yuleRootReal k b R := by
+  have hI : bdWInf b 0 1 = 1 := by
+    unfold bdWInf
+    rw [max_eq_right (by linarith), add_zero, one_mul, div_self hb.ne']
+  have hW : bdW b 0 1 R = 1 - Real.exp (-(b * R)) := by
+    rw [bdW, bdF_yule hb, Real.exp_neg, one_div]
+  have hF' : bdF' b 0 1 R / bdF b 0 1 R ^ 2 = b * Real.exp (-(b * R)) := by
+    have h1 : Real.exp (b * R) ≠ 0 := (Real.exp_pos _).ne'
+    rw [bdF', bdF_yule hb, sub_zero, one_mul, Real.exp_neg]
+    field_simp
+  rw [bdRootReal, yuleRootReal, hI, hW, hF', one_pow, div_one]
+  ring
+
+/-- **At death rate `0` and sampling probability `1`, the birth-death prior conditioned on the
+number of taxa is the Yule prior conditioned on the number of taxa.** -/
+theorem bdTaxaPrior_yule (hb : 0 < b) : bdTaxaPrior (ι := ι) b 0 1 = yuleTaxaPrior b := by
+  have h : bdTaxaRootLaw ι b 0 1 = yuleRootLaw ι b := by
+    funext R
+    simp only [bdTaxaRootLaw, yuleRootLaw, bdRootReal_yule _ hb]
+  rw [bdTaxaPrior, yuleTaxaPrior, h]
+  rfl
 
 end Prior
 
