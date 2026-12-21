@@ -816,6 +816,118 @@ theorem fbdOriginAgesNorm_eq_rec (hp : BdsrParams lam mu psi rho r) (hl : 0 < la
   rw [ENNReal.ofReal_div_of_pos (by positivity), ENNReal.ofReal_pow (by norm_num),
     ENNReal.ofReal_ofNat, ← h, mul_comm, ENNReal.mul_div_cancel_right (by simp) (by simp)]
 
+/-- The recursion's value given the origin is nonnegative above the oldest age. -/
+theorem fbdOriginAgesRec_nonneg (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam)
+    (hpsi : 0 < psi) {T : ℝ} {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i) (hdT : ∀ i, d i < T)
+    (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
+    0 ≤ fbdOriginAgesRec lam mu psi rho r T d := by
+  have hc1 := bdsC1_pos (mu := mu) hl hpsi
+  have hc2 := bdsC2_gt (mu := mu) hl hpsi hp.rho_nonneg
+  have hT0 : 0 ≤ T := (hd0 (Classical.arbitrary ι)).trans (hdT _).le
+  obtain ⟨n, hn⟩ : ∃ n, Fintype.card ι = n + 1 := ⟨Fintype.card ι - 1, by
+    have := Fintype.card_pos (α := ι); omega⟩
+  have key : ∀ N, N = n + 1 → ∀ (e : Fin N ≃ ι) (b : Fin N → Bool),
+      0 ≤ (cppW lam mu psi rho r (List.ofFn fun k => (d (e k), b k))).eval
+        (agesU lam mu psi rho T) := by
+    rintro N rfl e b
+    exact cppW_eval_nonneg hp hl hpsi _ (fun k => hd0 _) (fun k => (hdT _).le)
+  unfold fbdOriginAgesRec
+  rw [← cppSum_eq_derivative_agesPoly_fossilAges hd0 hinj hm, cppSum, eval_finsetSum]
+  refine div_nonneg (mul_nonneg (bdsG_pos hc1 hc2 hT0).le (Finset.sum_nonneg fun e _ => ?_))
+    (by positivity)
+  rw [eval_finsetSum]
+  exact Finset.sum_nonneg fun b _ => key _ hn e b
+
+theorem le_getLastD_fossilAges {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i) (i : ι) :
+    d i ≤ (fossilAges d).getLastD 0 := by
+  by_cases hi : d i = 0
+  · rw [hi]; exact getLastD_nonneg _ (fossilAges_nonneg hd0)
+  have hmem : d i ∈ fossilAges d := by
+    rw [fossilAges, Multiset.mem_sort, Multiset.mem_map]
+    exact ⟨i, by simpa using hi, rfl⟩
+  have hsorted : (fossilAges d).Pairwise (· ≤ ·) := Multiset.pairwise_sort _ _
+  revert hmem hsorted
+  generalize fossilAges d = L
+  induction L using List.reverseRecOn with
+  | nil => intro h; simp at h
+  | append_singleton L s _ =>
+    intro hmem hs
+    rw [List.getLastD_concat]
+    rw [List.pairwise_append] at hs
+    rcases List.mem_append.1 hmem with h | h
+    · exact hs.2.2 _ h _ (by simp)
+    · simp only [List.mem_singleton] at h; rw [h]
+
+theorem getLastD_fossilAges_eq {d : ι → ℝ} :
+    (fossilAges d).getLastD 0 = 0 ∨ ∃ i, d i = (fossilAges d).getLastD 0 := by
+  rcases List.eq_nil_or_concat (fossilAges d) with h | ⟨L, s, h⟩
+  · left; rw [h]; rfl
+  · right
+    have hmem : s ∈ fossilAges d := by rw [h]; simp
+    rw [fossilAges, Multiset.mem_sort, Multiset.mem_map] at hmem
+    obtain ⟨i, -, hi⟩ := hmem
+    exact ⟨i, by rw [hi, h, List.concat_eq_append, List.getLastD_concat]⟩
+
+/-- **The recursion for the normaliser with the origin integrated out**:
+`Z_∞(d) = Ψ(λ G(0)) / (λ 2^{n-1})`, for `BdsrParams`, `λ, ψ > 0`, nonnegative ages with the nonzero
+(fossil) ages distinct, and at least one sample at the present. -/
+theorem fbdAgesNorm_eq_rec (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (hpsi : 0 < psi)
+    {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j)
+    (hm : 1 ≤ extantNum d) :
+    fbdAgesNorm lam mu psi rho r d = ENNReal.ofReal (fbdAgesRec lam mu psi rho r d) := by
+  have hc1 := bdsC1_pos (mu := mu) hl hpsi
+  have hc2 := bdsC2_gt (mu := mu) hl hpsi hp.rho_nonneg
+  set a := (fossilAges d).getLastD 0 with ha
+  have ha0 : 0 ≤ a := getLastD_nonneg _ (fossilAges_nonneg hd0)
+  have hda := le_getLastD_fossilAges hd0
+  obtain ⟨i0, hi0⟩ : ∃ i, d i = 0 := by
+    have : (Finset.univ.filter fun i => d i = 0).Nonempty := by
+      rw [← Finset.card_pos]; exact hm
+    obtain ⟨i, hi⟩ := this
+    exact ⟨i, (Finset.mem_filter.1 hi).2⟩
+  have hiff : ∀ T, T ∈ originsAbove d ↔ a ≤ T := by
+    intro T
+    simp only [originsAbove, Set.mem_ofPred_eq, Set.mem_pi, Set.mem_univ, Set.mem_Icc,
+      forall_const]
+    constructor
+    · intro h
+      rcases getLastD_fossilAges_eq (d := d) with h0 | ⟨j, hj⟩
+      · rw [← ha] at h0; rw [h0, ← hi0]; exact (h i0).2
+      · rw [← ha] at hj; rw [← hj]; exact (h j).2
+    · intro h i; exact ⟨hd0 i, (hda i).trans h⟩
+  -- integrability and nonnegativity of the recursion above `a`
+  have hint : IntegrableOn (fun T => fbdOriginAgesRec lam mu psi rho r T d) (Ioi a) := by
+    set P := derivative (agesPoly lam mu psi rho r (extantNum d) (fossilAges d))
+    obtain ⟨C, hC⟩ := (isCompact_Icc (a := (0 : ℝ))
+      (b := lam * bdsGTail lam mu psi rho 0)).exists_bound_of_continuousOn P.continuous.continuousOn
+    have := (integrableOn_bdsG_Ioi hc1 hc2 ha0).bdd_mul
+      (f := fun x => P.eval (agesU lam mu psi rho x)) (c := C)
+      ((P.continuous.measurable.comp measurable_agesU).aestronglyMeasurable)
+      (ae_restrict_of_forall_mem measurableSet_Ioi fun x hx =>
+        hC _ (agesU_mem hl hc1 hc2 (ha0.trans (le_of_lt hx))))
+    unfold fbdOriginAgesRec
+    rw [IntegrableOn]
+    refine Integrable.div_const ?_ _
+    simpa only [mul_comm] using this
+  have hnn : ∀ T ∈ Ioi a, 0 ≤ fbdOriginAgesRec lam mu psi rho r T d := fun T hT =>
+    fbdOriginAgesRec_nonneg hp hl hpsi hd0 (fun i => (hda i).trans_lt hT) hinj hm
+  rw [fbdAgesNorm_eq, ← integral_fbdOriginAgesRec hl hpsi hp.rho_nonneg hd0 hm, ← ha,
+    ofReal_integral_eq_lintegral_ofReal hint (ae_restrict_of_forall_mem measurableSet_Ioi hnn),
+    ← lintegral_indicator measurableSet_Ioi, ← lintegral_indicator measurableSet_Ioi]
+  refine lintegral_congr_ae ?_
+  have hne : ∀ᵐ T ∂(volume : Measure ℝ), T ≠ a := by
+    rw [ae_iff]; simp
+  filter_upwards [hne] with T hT
+  rcases lt_or_gt_of_ne hT with h | h
+  · rw [indicator_of_notMem (show T ∉ Ioi a from not_lt.2 h.le)]
+    by_cases h0 : T ∈ Ioi (0 : ℝ)
+    · rw [indicator_of_mem h0, indicator_of_notMem (fun hm => absurd ((hiff T).1 hm) (not_le.2 h))]
+    · rw [indicator_of_notMem h0]
+  · rw [indicator_of_mem (show T ∈ Ioi a from h),
+      indicator_of_mem (show T ∈ Ioi (0 : ℝ) from lt_of_le_of_lt ha0 h),
+      indicator_of_mem ((hiff T).2 h.le)]
+    exact fbdOriginAgesNorm_eq_rec hp hl hpsi hd0 (fun i => (hda i).trans_lt h) hinj hm
+
 end Main
 
 end PhyloLean
