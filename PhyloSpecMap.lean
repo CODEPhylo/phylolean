@@ -51,10 +51,6 @@ def unformalised : List (String × List String × String) := [
     "without lower (PhyloSpec's default -Inf): truncatedNormal takes finite bounds; a one-sided truncation is not yet bound"),
   ("phylospec.distributions.Truncated", ["base", "lower"],
     "without upper (PhyloSpec's default +Inf): truncatedNormal takes finite bounds; a one-sided truncation is not yet bound"),
-  ("phylospec.distributions.tree.FossilizedBirthDeath", ["speciationRate", "extinctionRate", "serialSamplingRate", "samplingProbability", "taxa"],
-    "without rootAge: conditioned on the number of samples alone the law is improper for every rate (a lineage started arbitrarily long ago can die out and still leave the fossils); the origin integrated out under the uniform prior, conditioned also on at least one extant sample, is planned (#39)"),
-  ("phylospec.distributions.tree.FossilizedBirthDeath", ["diversificationRate", "turnover", "serialSamplingRate", "samplingProbability", "taxa"],
-    "without rootAge: conditioned on the number of samples alone the law is improper for every rate (a lineage started arbitrarily long ago can die out and still leave the fossils); the origin integrated out under the uniform prior, conditioned also on at least one extant sample, is planned (#39)"),
   ("phylospec.distributions.tree.SkylineCoalescent", ["populationSizes", "changeTimes", "groupSizes", "taxa"],
     "with groupSizes as well as changeTimes: PhyloSpec does not say what groupSizes means when the epochs end at given times (the classic skyline, where they end at coalescent events, is its own overload, bound as classicSkylineCoalescent); CODEPhylo/phylospec#210 proposes dropping it from this overload"),
   ("phylospec.distributions.continuous.PhyloBM", ["tree", "branchRates", "siteRates"],
@@ -114,6 +110,12 @@ def accepted : List (String × String × String) := [
     "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),
   ("fossilizedBirthDeathDivTurnover", "turnover : PosTurnover",
     "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),
+  ("fossilizedBirthDeathTaxa", "samplingProbability : PosProbability",
+    "samplingProbability = 0 samples nothing at the present, and the law without a root age is conditioned on at least one extant sample (without it the law is improper for every rate: a lineage started arbitrarily long ago can die out and still leave the fossils), so it conditions on an event of probability 0"),
+  ("fossilizedBirthDeathTaxaDivTurnover", "samplingProbability : PosProbability",
+    "samplingProbability = 0 samples nothing at the present, and the law without a root age is conditioned on at least one extant sample (without it the law is improper for every rate: a lineage started arbitrarily long ago can die out and still leave the fossils), so it conditions on an event of probability 0"),
+  ("fossilizedBirthDeathTaxaDivTurnover", "turnover : Turnover",
+    "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),
   ("exponentialAsymCoalescent", "(0 ≤ populationSize.growthRate ∨ populationSize.ancestralPopulationSize ≤ populationSize.populationSize) (Lean constraint)",
     "g < 0 with an ancestral size above the present size is the founder case, in which the size reaches zero in the past; it is a proper coalescent but deliberately not bound: with an ancestral size, BEAST X's Expansion has g ≥ 0 (CODEPhylo/phylospec#205)"),
   ("skylineCoalescent", "len populationSizes = k + 1, len changeTimes = k for some natural numbers (from the Lean types)",
@@ -123,7 +125,11 @@ def accepted : List (String × String × String) := [
 
 /-- Tagged definitions whose display theorem is not proved yet, with the reason: the site shows
 no formula for them. -/
-def pendingDisplay : List (Name × String) := []
+def pendingDisplay : List (Name × String) := [
+  (`PhyloLean.Spec.fossilizedBirthDeathTaxa,
+    "the density with the origin integrated out is proved as an integral formula (lintegral_fbdTaxaLaw_tail), not yet as an equation of measures with an explicit density that the printer can show"),
+  (`PhyloLean.Spec.fossilizedBirthDeathTaxaDivTurnover,
+    "as fossilizedBirthDeathTaxa: the density with the origin integrated out is proved as an integral formula (lintegral_fbdTaxaLaw_tail), not yet as an equation of measures with an explicit density that the printer can show")]
 
 def ppStr (e : Expr) : MetaM String := return (← ppExpr e).pretty 100000
 

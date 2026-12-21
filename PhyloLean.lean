@@ -20,6 +20,7 @@ import PhyloLean.BirthDeath.Forward.FossilAgesCPP
 import PhyloLean.BirthDeath.Forward.FBDTaxaNorm
 import PhyloLean.BirthDeath.Forward.FBDTaxaLaw
 import PhyloLean.BirthDeath.Forward.FBDTaxaDensity
+import PhyloLean.BirthDeath.Forward.FBDTaxaKernel
 import PhyloLean.BirthDeath.Forward.Extinction
 import PhyloLean.BirthDeath.Forward.Labelled
 import PhyloLean.BirthDeath.Forward.LabelledSA
