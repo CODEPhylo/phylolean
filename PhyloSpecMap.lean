@@ -13,6 +13,7 @@ Loads the environment of the built library and writes, for each definition tagge
 |---|---|
 | `component`, `arguments`, `data` | the PhyloSpec component and the names of its random and data arguments |
 | `lean`, `leanType` | the Lean definition and its type |
+| `dataTypes` | the Lean type of each data argument that the definition takes as an explicit parameter of the same name (an index of the binding, as `weights` and `mean` of `weightedDirichlet`); a data argument read off the observed value, or a parameter named otherwise (`s` for `taxa`), has none |
 | `argumentTypes` | the Lean type of each random argument, splitting the argument type (a `PSDistribution Args T` or `Kernel Args T`) into its product components; for an argument that is the value of a nested generator, `{component, arguments, argumentTypes}` of the generator, taking the next components |
 | `constraint` | a constraint across the arguments (nested ones included), when `Args` is a subtype of the product |
 | `constraintData` | the same constraint as data over the arguments' PhyloSpec paths (grammar below), or `{unparsed}` |
@@ -45,8 +46,6 @@ def unformalised : List (String × List String × String) := [
     "law level only (Substitution/SiteRateLaw.lean: discreteGammaInvLaw, and integrating it out of PhyloCTMC gives the +G+I mixture likelihood, lintegral_ratesLik_discreteGammaInv): its atoms depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
   ("phylospec.distributions.DiscreteGamma", ["shape", "numCategories"],
     "law level only (Substitution/DiscreteGamma.lean: gammaRates, isRateMixture_gammaRates): its atoms, the class means, depend on the shape, so it has no density with respect to a fixed reference measure and is not a PSDistribution"),
-  ("phylospec.distributions.WeightedDirichlet", [],
-    "not a density: the values satisfy ∑ weights_i x_i = mean · ∑ weights, a hyperplane that moves with weights and mean, so no fixed reference measure dominates every law; it is the image of Dirichlet(concentration) (Spec/Vector.lean) under x_i = mean · (∑ weights) p_i / weights_i"),
   ("phylospec.distributions.Truncated", ["base", "upper"],
     "without lower (PhyloSpec's default -Inf): truncatedNormal takes finite bounds; a one-sided truncation is not yet bound"),
   ("phylospec.distributions.Truncated", ["base", "lower"],
@@ -387,12 +386,22 @@ def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw)
 def entryJson (env : Environment) (laws : Array PSLaw) (displays : Array PSDisplay)
     (e : PSEntry) : IO Json := do
   let ctx : Core.Context := { fileName := "<phylospec-map>", fileMap := default }
-  let ((ty, ats, con, cj, axs, rng), _) ← (do
+  let ((ty, ats, con, cj, dts, axs, rng), _) ← (do
       let some ci := env.find? e.decl | throwError "unknown declaration {e.decl}"
-      let (ty, ats, con, cj) ← MetaM.run' do
+      let (ty, ats, con, cj, dts) ← MetaM.run' do
         let (ats, con, cj) ← argTypes ci.type (leafPaths "" e.args)
-        return (← ppStr ci.type, ats, con, cj)
-      return (ty, ats, con, cj, ← collectAxioms e.decl, ← findDeclarationRanges? e.decl)).toIO ctx { env }
+        -- the data arguments that are explicit parameters of the same name, with their types
+        let dts ← forallTelescope ci.type fun xs _ => do
+          let mut out : Array (String × Json) := #[]
+          for x in xs do
+            let d ← x.fvarId!.getDecl
+            let n := d.userName.toString
+            if e.data.contains n && !out.any (·.1 == n) then
+              out := out.push (n, toJson (← ppStr d.type))
+          return out
+        return (← ppStr ci.type, ats, con, cj, dts)
+      return (ty, ats, con, cj, dts, ← collectAxioms e.decl,
+        ← findDeclarationRanges? e.decl)).toIO ctx { env }
   let doc ← findDocString? env e.decl
   let mod := (env.getModuleIdxFor? e.decl).map fun i => env.header.moduleNames[i.toNat]!
   -- fewer leaf types than leaves: report the plain split, for the checker to flag
@@ -404,6 +413,7 @@ def entryJson (env : Environment) (laws : Array PSLaw) (displays : Array PSDispl
     ("constraint", toJson con),
     ("constraintData", toJson cj),
     ("data", toJson e.data),
+    ("dataTypes", Json.mkObj dts.toList),
     ("lean", e.decl.toString),
     ("leanType", ty),
     ("doc", toJson doc),

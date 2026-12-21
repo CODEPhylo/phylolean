@@ -8,7 +8,10 @@ name an argument of the overload, every required argument of the overload presen
 argument type of the same kind as the PhyloSpec type (a number, a vector of numbers, a tree, ...).
 An argument whose value is a nested generator (`argumentTypes` holds `{component, arguments,
 argumentTypes}` in its place) is matched the same way against the generator's overloads, and the
-generator's type must be within the argument's type. Then every distribution overload of the
+generator's type must be within the argument's type. A data argument that the map gives a Lean type
+(`dataTypes`: an index of the binding, as the weights and the mean of `weightedDirichlet`) is
+matched and compared like a random argument. Of several overloads that match, the one whose types
+the Lean types equal by name at the most arguments is taken. Then every distribution overload of the
 library, and every generator of the type of a nested argument, must be mapped or covered by the
 `unformalised` list.
 
@@ -210,14 +213,31 @@ def main(map_path, lib_path, json_out=None):
     mapped = {}       # index in gens -> [(entry, omitted, notes)]
     nested_types = set()
 
-    def match(cands, names, types, data, where, prefix=""):
-        """The first overload among `cands` that the arguments match, as (index, (omitted, dom)),
+    def exact(lean_type, ps_type):
+        """The Lean type is the PhyloSpec type by name (element-wise for vectors)."""
+        lean_type = lean_type.replace("PhyloLean.Spec.", "")
+        le, pe = fin_elem(lean_type), vector_elem(ps_type)
+        if le is not None and pe is not None:
+            return exact(le, pe)
+        return base(lean_type) == base(ps_type)
+
+    def match(cands, names, types, data, where, prefix="", data_types=None):
+        """The overload among `cands` that the arguments match, as (index, (omitted, dom)),
         `dom` the leaves `(path, Lean type, PhyloSpec type)`, the PhyloSpec constraints with
         `prefix`ed argument paths, and the paths of omitted arguments; or (None, problems). Nested
-        generators are matched recursively, and recorded in `mapped`."""
+        generators are matched recursively, and recorded in `mapped`. A data argument with a Lean
+        type (`data_types`, an index of the binding) is a leaf like a random argument. Of several
+        matching overloads (`WeightedDirichlet` with real and with integer weights), the one whose
+        types the Lean types equal by name at the most arguments; the first of those."""
         problems = []
+        data_types = data_types or {}
         if len(types) != len(names):
             return None, [f"{len(names)} argument names but {len(types)} argument types"]
+        typed = [n for n in data if n in data_types]
+        names = names + typed
+        types = types + [data_types[n] for n in typed]
+        data = [n for n in data if n not in data_types]
+        best = None
         for i, g in cands:
             args = {a["name"]: a for a in g["arguments"]}
             extra = [n for n in names + data if n not in args]
@@ -265,14 +285,21 @@ def main(map_path, lib_path, json_out=None):
                        "constraints": [(prefix, c) for c in g.get("constraints") or []],
                        "absent": [prefix + a for a in omitted],
                        "data": [prefix + a for a in data]}
-                for j, t, (om, d), pt in inner:
-                    nested_types.add(base(pt))
-                    mapped.setdefault(j, []).append(({**t, "lean": where, "status": None}, om, []))
-                    for k in dom:
-                        dom[k] = dom[k] + d[k]
-                return i, (omitted, dom)
+                dom["indices"] = [prefix + n for n in typed]
+                score = sum(exact(lt, pt) for _, lt, pt in leaves)
+                if best is None or score > best[0]:
+                    best = (score, i, omitted, dom, inner)
+                continue
             problems.append(f"overload ({', '.join(args)}): extra {extra}, missing {missing}, {loose}")
-        return None, problems
+        if best is None:
+            return None, problems
+        _, i, omitted, dom, inner = best
+        for j, t, (om, d), pt in inner:
+            nested_types.add(base(pt))
+            mapped.setdefault(j, []).append(({**t, "lean": where, "status": None}, om, []))
+            for k in dom:
+                dom[k] = dom[k] + d.get(k, [])
+        return i, (omitted, dom)
 
     def compare(e, dom):
         """Boundary-test the containment of the PhyloSpec and Lean domains of entry `e`: the
@@ -406,7 +433,8 @@ def main(map_path, lib_path, json_out=None):
     for e in m["entries"]:
         cands = [(i, g) for i, g in enumerate(gens) if full(g) == e["component"]
                  and g["namespace"].startswith("phylospec.distributions")]
-        i, r = match(cands, e["arguments"], e["argumentTypes"], e["data"], e["lean"])
+        i, r = match(cands, e["arguments"], e["argumentTypes"], e["data"], e["lean"],
+                     data_types=e.get("dataTypes"))
         if i is None:
             failures.append(f"{e['lean']} matches no overload of {e['component']}: " + "; ".join(r))
             continue
@@ -466,18 +494,21 @@ def main(map_path, lib_path, json_out=None):
                 # binding's Lean type, or reads it off the observed value when it is a sample-space
                 # argument of the binding (`data`)
                 def by_default(e):
-                    if n in e.get("data", []):
+                    index = n in e.get("dataTypes", {})
+                    if n in e.get("data", []) and not index:
                         return f"{n} is read off the observed value"
-                    if "default" not in a or n not in e["arguments"]:
+                    if "default" not in a or (n not in e["arguments"] and not index):
                         return None
-                    t = e["argumentTypes"][e["arguments"].index(n)]
+                    t = (e["dataTypes"][n] if index
+                         else e["argumentTypes"][e["arguments"].index(n)])
                     try:
                         v = float(a["default"])
                     except (TypeError, ValueError):
                         return None
                     ok = isinstance(t, str) and math.isfinite(v) and LEAN_DOM.get(
                         base(t.replace("PhyloLean.Spec.", "")), lambda x: False)(v)
-                    return f"{n} at its default {a['default']}" if ok else None
+                    return (f"{n} at its default {a['default']}"
+                            + (" (an index of the binding)" if index else "")) if ok else None
                 defaults = [d for d in (by_default(e) for e, _, _ in mapped[i]) if d]
                 if defaults:
                     print(f"{'':70} form without optional {n}: {defaults[0]}")

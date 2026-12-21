@@ -147,6 +147,7 @@ import PhyloLean.Spec.Codon
 import PhyloLean.Spec.AminoAcid
 import PhyloLean.Spec.Display
 import PhyloLean.Spec.Vector
+import PhyloLean.Spec.WeightedDirichlet
 import PhyloLean.Spec.TreeCov
 import PhyloLean.Spec.PhyloBM
 import PhyloLean.Spec.PhyloOU

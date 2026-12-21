@@ -814,6 +814,7 @@ what each symbol is.
 | `taxaAge τ A z i`, `taxaHeight z j`, `taxaTipAge z i`, `taxaRootHeight z` | `d_i`, `y_j`, `x_i` and `M`, the sampling age, the height of the vertex of rank `j`, the age coordinate and the height of the root vertex, at the coordinates `z` of a tree without a root age |
 | `taxaJointMap A τ z`, `FitsAncestors τ A`, `taxaSupport A τ`, `taxaValid τ A z` | `Φ_{A,τ}(z)`, `fits(τ, A)`, `D_{A,τ}` and `valid_{τ,A}(z)`, as for the root-age law |
 | `bdsC1At λ μ ψ`, `bdsC2At λ μ ψ ρ` | `c_1(λ, μ, ψ)`, `c_2(λ, μ, ψ, ρ)`, the constants at the parameters written out |
+| `weightedProportion w x i`, `weightedDirichletJacobian w m` | `q_i`, the point of the simplex that `WeightedDirichlet` maps to `x`, and `c`, the Jacobian of its density on the hyperplane |
 | `y ∈ posIncr k`, `∃ j, P j` | `0 < y_0 < ⋯ < y_{k-1}`, `P_j for some j` |
 -/
 def namedFunctions : List (Name × Notation) := [
@@ -912,7 +913,9 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.taxaSupport, ⟨"D", "D", #[.sub, .sub]⟩),
   (`PhyloLean.Spec.taxaValid, ⟨"\\mathrm{valid}", "valid", #[.sub, .sub, .arg]⟩),
   (`PhyloLean.Spec.bdsC1At, ⟨"c_1", "c1at", #[.arg, .arg, .arg]⟩),
-  (`PhyloLean.Spec.bdsC2At, ⟨"c_2", "c2at", #[.arg, .arg, .arg, .arg]⟩)]
+  (`PhyloLean.Spec.bdsC2At, ⟨"c_2", "c2at", #[.arg, .arg, .arg, .arg]⟩),
+  (`PhyloLean.Spec.weightedProportion, ⟨"q", "qw", #[.hide, .hide, .sub]⟩),
+  (`PhyloLean.Spec.weightedDirichletJacobian, ⟨"c", "cw", #[.hide, .hide]⟩)]
 
 /-- A displayed statement: the formula in LaTeX, its right side (or the density) as a Python
 expression, and what was printed: `equation`, the statement `lhs = rhs` itself, or `density`, the

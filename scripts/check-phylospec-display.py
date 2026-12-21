@@ -1052,6 +1052,55 @@ def main(map_path, ref_path):
         for i in range(3):
             compare(f"dirichlet (2, 3, 4): mean {i}", means[i], al[i] / sum(al))
 
+    # 1p. WeightedDirichlet with three entries, both overloads: the generated density against a
+    # hand computation, Dirichlet(alpha) at q_i = w_i x_i / (m W) times c = w_0 w_1 / (m W)^2, and
+    # on the hyperplane, against Lebesgue measure on (x_0, x_1), mass 1 and the means
+    # m W alpha_i / (w_i sum alpha) (x_0 = m W u / w_0, x_1 = m W (1 - u) v / w_1, Jacobian
+    # (m W)^2 (1 - u) / (w_0 w_1))
+    for name, w in (("weightedDirichlet", [1.5, 2.0, 3.0]), ("weightedDirichletCounts", [3, 5, 2])):
+        if name not in entries:
+            continue
+        ds = displays(entries[name])
+        code = compile(ds[name + "_density"]["py"], name, "eval")
+        al, m, k = [2.0, 3.0, 4.0], 1.7, 2
+        W = sum(w)
+        Fw = {}
+        Fw["cw"] = lambda: ev(ds["weightedDirichlet_jacobian"]["py"],
+                              {"w": lambda i: w[i], "m": m, "k": k}, Fw)
+
+        def dens(x):
+            Fw["qw"] = lambda i: ev(ds["weightedDirichlet_proportion"]["py"],
+                                    {"w": lambda j: w[j], "x": lambda j: x[j], "i": i, "k": k}, Fw)
+            return eval(code, {"math": math, "V": {"α": lambda i: al[i], "x": lambda i: x[i], "k": k},
+                               "F": Fw})
+
+        def hand(x):
+            q = [w[i] * x[i] / (m * W) for i in range(3)]
+            dir_ = (math.gamma(sum(al)) / math.prod(math.gamma(a) for a in al)
+                    * math.prod(q[i] ** (al[i] - 1) for i in range(3)))
+            return dir_ * w[0] * w[1] / (m * W) ** 2
+
+        for q in ([0.2, 0.3, 0.5], [0.6, 0.1, 0.3], [0.05, 0.9, 0.05]):
+            x = [m * W * q[i] / w[i] for i in range(3)]
+            compare(f"{name} at q = {q}: the generated density against the hand computation",
+                    math.log(dens(x)), math.log(hand(x)))
+        nodes = [(-math.sqrt(3 / 5), 5 / 9), (0.0, 8 / 9), (math.sqrt(3 / 5), 5 / 9)]
+        panels = 120
+        pts = [((i + 0.5 + z / 2) / panels, wt / panels / 2) for i in range(panels) for z, wt in nodes]
+        mass, means = 0.0, [0.0, 0.0, 0.0]
+        for u, wu in pts:
+            for v, wv in pts:
+                x0, x1 = m * W * u / w[0], m * W * (1 - u) * v / w[1]
+                x = [x0, x1, (m * W - w[0] * x0 - w[1] * x1) / w[2]]
+                f = dens(x) * (m * W) ** 2 * (1 - u) / (w[0] * w[1]) * wu * wv
+                mass += f
+                for i in range(3):
+                    means[i] += x[i] * f
+        compare(f"{name} (2, 3, 4), weights {w}, mean {m}: total probability", mass, 1.0)
+        for i in range(3):
+            compare(f"{name} (2, 3, 4), weights {w}, mean {m}: mean of x_{i}", means[i],
+                    m * W * al[i] / (w[i] * sum(al)))
+
     # 2. dated tips: the coalescent bindings against the per-coalescence form
     rng = random.Random(19)
     pop = {
