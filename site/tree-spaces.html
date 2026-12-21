@@ -81,6 +81,15 @@ neither do ties between ages other than these atoms.</p>
 </table>
 <p>A law with a random number of samples lives on the union of these spaces over the label sets.</p>
 
+<p>In PhyloLean the universal space is <code>OrientedSATree</code>: oriented time-trees whose
+invariants are the legal-tree rules. Forgetting the orientation maps it onto the legal sampled-ancestor
+trees with exactly 2<sup><i>n</i>−1</sup> trees in each fibre (<code>ncard_fibre</code>,
+<code>range_forget</code>). Its reference measure given the tip ages, <code>orientedSARef</code>, pushes
+forward to 2<sup><i>n</i>−1</sup> times <code>saRef</code>, and a law with density <i>f</i> on unoriented
+trees, oriented uniformly at random, has density <i>f</i>/2<sup><i>n</i>−1</sup> on it
+(<code>orientLaw_withDensity</code>). The coalescent, Yule, birth–death–sampling and fossilized
+birth–death priors are stated there this way (<code>Forward/OrientedSALaws</code>).</p>
+
 <h2>The spaces</h2>
 
 <p>Throughout, <i>n</i> is the number of labelled samples (tips, sampled ancestors included).</p>
@@ -93,7 +102,7 @@ neither do ties between ages other than these atoms.</p>
   <tr><td><a href="#ultrametric">Time-trees, contemporaneous tips</a></td><td>ranked trees × <i>n</i>−1 heights</td><td><code>TimeTree</code></td></tr>
   <tr><td><a href="#dated">Time-trees, dated tips</a></td><td>fully ranked trees × <i>n</i>−1 heights</td><td><code>TimeTree</code>, <code>refMeasure</code></td></tr>
   <tr><td><a href="#sa">Sampled-ancestor trees</a></td><td>pieces of dimension <i>n</i>−1−<i>a</i>, <i>a</i> = number of sampled ancestors</td><td><code>SATree</code>, <code>saRef</code></td></tr>
-  <tr><td><a href="#oriented-sa">Oriented sampled-ancestor trees</a></td><td>2<sup><i>n</i>−1</sup> per sampled-ancestor tree (zero-length-leaf form)</td><td>in progress (<a href="https://github.com/CODEPhylo/phylolean/issues/41">#41</a>)</td></tr>
+  <tr><td><a href="#oriented-sa">Oriented sampled-ancestor trees</a></td><td>2<sup><i>n</i>−1</sup> per sampled-ancestor tree (zero-length-leaf form)</td><td><code>OrientedSATree</code>, <code>orientedSARef</code></td></tr>
 </table>
 
 <h3 id="topologies">Rooted topologies</h3>
