@@ -91,12 +91,20 @@
       measure: 'A reference measure, generated',
       set: 'The domain, generated',
     }[d.kind] || 'Generated');
+    // The density comes first; the definitions of its symbols follow, folded away when there are
+    // many; the law around a density (the sums, images and restrictions of the statement) is folded.
+    const one = d => `<div class="formula" tabindex="0">${tex(d.latex, true)}</div>
+          <p class="caveat">${caption(d)} from the statement of the theorem ${dthm(d)}, not written by hand.${d.measure ? '' : legendFor(d.latex)}</p>
+          ${d.measure ? `<details class="type"><summary>The measure it is the density of</summary>
+            <div class="formula" tabindex="0">${tex(d.measure, true)}</div>
+            <p class="caveat">The sums, images and restrictions of the same statement, with the density as p.${legendFor(d.measure)}</p></details>` : ''}
+          <details class="type"><summary>The statement of <code>${esc(short(d.theorem))}</code></summary><pre>${esc(d.statement)}</pre></details>`;
+    const main = ds.find(d => d.kind === 'density') || ds.find(d => /_density$/.test(d.theorem)) || ds[0];
+    const rest = ds.filter(d => d !== main);
     const formulas = ds.length
-      ? ds.map(d => `<div class="formula">${tex(d.latex, true)}</div>
-          ${d.measure ? `<div class="formula">${tex(d.measure, true)}</div>` : ''}
-          <p class="caveat">${caption(d)}${d.measure ? ', with the law around it (the sums, images and restrictions of the statement)' : ''}
-          from the statement of the theorem ${dthm(d)}, not written by hand.${legendFor(d.measure || d.latex)}</p>
-          <details class="type"><summary>The statement of <code>${esc(short(d.theorem))}</code></summary><pre>${esc(d.statement)}</pre></details>`).join('')
+      ? one(main) + (rest.length ? `<details class="defs" ${rest.length <= 2 ? 'open' : ''}>
+          <summary>The symbols of the formula: ${rest.length} definition${rest.length > 1 ? 's' : ''}, each generated from a proved statement</summary>
+          ${rest.map(one).join('')}</details>` : '')
       : `<p class="caveat">No formula is shown: ${esc(w.displayPending || 'no display theorem')}. Formulas here are only
           generated from proved statements (<a href="https://github.com/CODEPhylo/phylolean/issues/19">#19</a>);
           the law is the statement of the theorem below.</p>`;
@@ -128,7 +136,8 @@
       <table class="examples"><tr><th>Tree</th><th>Arguments</th><th>Log-density</th><th>Exact by</th></tr>${rows}</table>
       <p class="caveat">From <code>lake exe phylospec-ref</code>, in floating point. Over the reals the program is
       proved equal to the log of the density above, on the reference measure above, by the theorem named; the
-      Newick reader and rounding are not verified.</p>`;
+      Newick reader and rounding are not verified. All the reference values, to test an engine against:
+      <a href="data/reference-densities.json" download>reference-densities.json</a>.</p>`;
   }
 
   let data, rows, filter = 'all', query = '';
@@ -138,7 +147,15 @@
     return rows.filter(x => `${x.namespace}.${x.name}(${x.arguments.map(a => a.name).join(',')})` === k).length > 1
       ? `${r.namespace}.${r.name}(${r.arguments.map(a => a.name + ':' + a.type).join(',')})` : k;
   };
+  const twins = r => rows.filter(x => x.namespace === r.namespace && x.name === r.name
+    && x.arguments.map(a => a.name).join() === r.arguments.map(a => a.name).join());
+  // the argument list, with the type of each argument whose type differs between such overloads
+  const argList = r => {
+    const ts = twins(r);
+    return r.arguments.map((a, i) => ts.some(x => x.arguments[i].type !== a.type) ? `${a.name}: ${a.type}` : a.name).join(', ');
+  };
   const failing = r => r.lean.some(l => l.failures.length);
+  const narrowed = r => r.lean.some(l => l.findings.some(f => f.startsWith('ACCEPTED ')));
   const kind = r => r.status === 'mapped' ? 'mapped' : 'unformalised';
 
   function haystack(r) {
@@ -149,6 +166,7 @@
     if (filter === 'mapped' && r.status !== 'mapped') return false;
     if (filter === 'unformalised' && r.status === 'mapped') return false;
     if (filter === 'failing' && !failing(r)) return false;
+    if (filter === 'narrowed' && !narrowed(r)) return false;
     return !query || query.split(/\s+/).every(w => r._h.includes(w));
   }
 
@@ -163,10 +181,19 @@
       const k = key(r);
       return `<a href="#${encodeURIComponent(k)}" ${k === cur ? 'aria-current="true"' : ''}>
         <i class="dot ${kind(r)}" title="${r.status === 'mapped' ? 'Formalised' : 'Not formalised yet'}"></i>
-        <span class="nm">${esc(r.name)}</span><span class="args">(${esc(r.arguments.map(a => a.name).join(', '))})</span>
+        <span class="nm">${esc(r.name)}</span><span class="args" title="${esc(argList(r))}">(${esc(argList(r))})</span>
         ${failing(r) ? '<span class="flag">failure</span>' : ''}</a>`;
     }).join('')).join('');
     $('#list').innerHTML = html || '<p class="none">Nothing matches.</p>';
+    showCurrent();
+  }
+  // keep the chosen overload in view in the list, without moving the page
+  function showCurrent() {
+    const list = $('#list'), a = list.querySelector('a[aria-current]');
+    if (!a) return;
+    const top = a.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop, head = 32;
+    if (top < list.scrollTop + head) list.scrollTop = top - head;
+    else if (top + a.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + a.offsetHeight - list.clientHeight;
   }
 
   function leanArgType(l, name) {
@@ -193,9 +220,26 @@
       <td>${inline(a.description || '')}</td></tr>`).join('')}</table>`;
   }
 
+  // The checker's kinds of finding, in plain words.
+  const kinds = {
+    WIDER: 'Wider than PhyloSpec',
+    ABSENT: 'Not compared',
+    UNCHECKED: 'Not checked',
+    NARROWER: 'Failure',
+    ACCEPTED: 'Narrower, by design',
+  };
   function msgs(list, cls, label) {
-    return list.map(s => `<div class="msg ${cls}"><b>${label}</b>${inline(s.replace(/^(\w+ )?PhyloLean\.\S+: /, (m, w) => w ? w.trim() + ': ' : ''))}</div>`).join('');
+    return list.map(s => {
+      const m = s.match(/^(\w+) PhyloLean\.\S+: /);
+      return `<div class="msg ${cls}"><b>${(m && kinds[m[1]]) || label}</b>${inline(m ? s.slice(m[0].length) : s)}</div>`;
+    }).join('');
   }
+  const plainNote = s => s
+    .replace(/(\d+) accepted narrowings?/g, (_, n) => `${n} argument domain${n > 1 ? 's' : ''} narrower than PhyloSpec's, by design`)
+    .replace(/(\d+) WIDER/g, (_, n) => `${n} argument domain${n > 1 ? 's' : ''} wider than PhyloSpec's`)
+    .replace(/(\d+) NARROWER/g, (_, n) => `${n} domain failure${n > 1 ? 's' : ''}`)
+    .replace(/(\d+) UNCHECKED/g, (_, n) => `${n} constraint${n > 1 ? 's' : ''} not checked`)
+    .replace(/(\d+) ABSENT/g, (_, n) => `${n} constraint${n > 1 ? 's' : ''} not compared`);
 
   function renderDetail() {
     const k = decodeURIComponent(location.hash.slice(1));
@@ -207,7 +251,7 @@
     const status = r.status === 'mapped'
       ? `<span class="pill mapped">Formalised</span>${failing(r) ? '<span class="pill failing">Domain failures</span>' : ''}`
       : '<span class="pill unformalised">Not formalised yet</span>';
-    let html = `<p class="sig">${esc(r.name)}(${esc(r.arguments.map(a => a.name).join(', '))})</p>
+    let html = `<p class="sig">${esc(r.name)}(${esc(argList(r))})</p>
       <p class="ns">${esc(r.namespace)} · generates <code>${esc(r.generatedType)}</code></p>
       <p>${status}</p><p class="desc">${inline(r.description)}</p>`;
     for (const u of (r.status === 'mapped' ? r.unformalisedForms || [] : [])) {
@@ -220,24 +264,30 @@
     for (const l of r.lean) {
       html += `<div class="card">
         <h2>${l.source ? `<a href="${esc(l.source)}">${esc(short(l.lean))}</a>` : esc(short(l.lean))}</h2>
-        <span class="pill proved">${esc(l.status)}</span>${l.note ? `<span class="opt">${inline(l.note)}</span>` : ''}
+        <span class="pill proved">${esc(l.status)}</span>${l.note ? `<span class="opt">${inline(plainNote(l.note))}</span>` : ''}
         <div class="doc">${md(l.doc)}</div>
         ${lawSection(l)}
         ${examplesSection(l)}
         <div class="label">Arguments</div>${argTable(r, l)}
         ${l.constraint ? `<div class="label">Constraint across the arguments</div><code>${esc(l.constraint)}</code>` : ''}
-        ${l.failures.length || l.findings.length ? `<div class="label">Domain comparison</div>` : ''}
-        ${msgs(l.failures, 'fail', 'Failure')}${msgs(l.findings.filter(f => !f.startsWith('ACCEPTED ')), 'find', 'Finding')}${msgs(l.findings.filter(f => f.startsWith('ACCEPTED ')).map(f => f.replace(/^ACCEPTED (PhyloLean\.\S+: )/, '$1')), 'find', 'Accepted narrowing')}
+        ${l.failures.length || l.findings.length ? `<div class="label">Domain comparison</div>
+          <p class="caveat">PhyloSpec's argument types and constraints against the Lean ones, by testing points on
+          their boundaries, not by proof. <b>Failure</b>: a value PhyloSpec allows has no meaning here.
+          <b>Narrower, by design</b>: such a value at which no law exists, with the reason. <b>Wider</b>: the law
+          exists at values PhyloSpec excludes. <b>Not compared</b>, <b>Not checked</b>: a PhyloSpec constraint the
+          test does not reach.</p>` : ''}
+        ${msgs(l.failures, 'fail', 'Failure')}${msgs(l.findings.filter(f => f.startsWith('ACCEPTED ')), 'find', 'Narrower, by design')}${msgs(l.findings.filter(f => !f.startsWith('ACCEPTED ')), 'find', 'Finding')}
         <details class="type"><summary>Full Lean type</summary><pre>${esc(l.leanType)}</pre></details>
       </div>`;
     }
     $('#detail').innerHTML = html;
     document.querySelectorAll('#list a').forEach(a => a.toggleAttribute('aria-current', decodeURIComponent(a.hash.slice(1)) === k));
+    showCurrent();
   }
 
   function counts() {
-    const n = { all: rows.length, mapped: 0, unformalised: 0, failing: 0 };
-    rows.forEach(r => { n[r.status === 'mapped' ? 'mapped' : 'unformalised']++; if (failing(r)) n.failing++; });
+    const n = { all: rows.length, mapped: 0, unformalised: 0, failing: 0, narrowed: 0 };
+    rows.forEach(r => { n[r.status === 'mapped' ? 'mapped' : 'unformalised']++; if (failing(r)) n.failing++; if (narrowed(r)) n.narrowed++; });
     document.querySelectorAll('.filters button').forEach(b => b.querySelector('span').textContent = n[b.dataset.f]);
   }
 
@@ -259,7 +309,12 @@
     renderDetail();
   }).catch(e => { $('#detail').innerHTML = `<p class="empty">Could not load the data: ${esc(e)}</p>`; });
 
-  addEventListener('hashchange', renderDetail);
+  addEventListener('hashchange', () => {
+    renderDetail();
+    // a new overload starts at its top
+    const d = $('#detail');
+    if (d.getBoundingClientRect().top < 0) d.scrollIntoView();
+  });
   $('#q').addEventListener('input', e => { query = e.target.value.trim().toLowerCase(); renderList(); });
   document.querySelectorAll('.filters button').forEach(b => b.addEventListener('click', () => {
     filter = b.dataset.f;

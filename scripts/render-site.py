@@ -11,7 +11,8 @@ status, and for each Lean definition that formalises it the map's entry (type, a
 constraint, docstring, source line, its law with the source of its theorem and of the Lean names
 its prose quotes) with the checker's notes, failures and findings for it, and the reference
 log-densities of REF whose `binding` it is, as worked examples, each with the source of its
-theorem; and the library's size, counted from the sources.
+theorem; and the library's size, counted from the sources. REF is also copied to
+`OUT/data/reference-densities.json`, for engines to download.
 """
 import json
 import os
@@ -118,12 +119,25 @@ def main(map_path, check_path, out, commit, ref_path=None):
                 "findings": about(x["lean"], check["findings"])})
         rows.append(row)
 
+    bindings = list({l["lean"]: l for r in rows for l in r["lean"]}.values())
     site = dict(check["summary"], **library_size(), commit=commit,
-                phylospecVersion=check.get("phylospecVersion"))
+                phylospecVersion=check.get("phylospecVersion"),
+                # what the landing page counts: the bindings with a generated formula, the reference
+                # log-densities and the bindings they cover, and the accepted narrowings
+                bindings=len(bindings),
+                displayedBindings=sum(1 for l in bindings if l["law"] and l["law"]["display"]),
+                examples=sum(len(l["examples"]) for l in bindings),
+                exampleBindings=sum(1 for l in bindings if l["examples"]),
+                exampleNames=sorted(l["lean"].split(".")[-1] for l in bindings if l["examples"]),
+                acceptedNarrowings=len({s for l in bindings for s in l["findings"]
+                                        if s.startswith("ACCEPTED ")}))
     if os.path.exists(out):
         shutil.rmtree(out)
     shutil.copytree(os.path.join(ROOT, "site"), out)
     os.makedirs(os.path.join(out, "data"), exist_ok=True)
+    if ref_path:
+        # the reference log-densities, for engines to download
+        shutil.copyfile(ref_path, os.path.join(out, "data", "reference-densities.json"))
     with open(os.path.join(out, "data", "navigator.json"), "w", encoding="utf-8") as h:
         json.dump({"site": site, "rows": rows,
                    "unattributed": {"failures": [s for s in check["failures"]

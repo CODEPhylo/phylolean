@@ -16,6 +16,32 @@
   --sans: 'Noto Sans', sans-serif;
   --serif: 'Domine', serif;
   --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --header-bg: rgba(245,245,245,.8);
+  --on-accent: #fff;
+  --accent-2-ink: #8a4a22;
+  --shade: rgba(0,0,0,.2);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #45bfb1;
+    --accent-2: #e0975f;
+    --bg: #14171a;
+    --light-gray: #1d2226;
+    --accent-light: #232b2f;
+    --accent-2-light: #33271d;
+    --fail: #f2857d;
+    --fail-light: #3a2120;
+    --text: #e6e8ea;
+    --muted: #9aa4ae;
+    --border: #30363d;
+    --header-bg: rgba(20,23,26,.85);
+    --on-accent: #0b1f1c;
+    --accent-2-ink: #e8b48a;
+    --shade: rgba(255,255,255,.25);
+    color-scheme: dark;
+  }
+  a[target='_blank']::before { filter: brightness(1.5); }
 }
 
 * { box-sizing: border-box; }
@@ -31,16 +57,20 @@ code { font-family: var(--mono); font-size: .86em; background: var(--accent-ligh
 /* header */
 header.site {
   position: fixed; top: 0; left: 0; right: 0; z-index: 10; display: flex; align-items: center;
-  padding: 1rem; background: rgba(245,245,245,.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  padding: 1rem; background: var(--header-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
-header.site .brand { flex: 1; font-size: 1.5rem; font-weight: 700; text-decoration: none; color: #111827; }
+header.site .brand { flex: 1; font-size: 1.5rem; font-weight: 700; text-decoration: none; color: var(--text); }
 header.site .brand span { color: var(--accent); }
 header.site nav { display: flex; gap: 2.5rem; margin: 0 1.25rem; }
-header.site nav a { color: #111827; text-decoration: none; }
+header.site nav a { color: var(--text); text-decoration: none; }
 header.site nav a:hover, header.site nav a[aria-current] { color: var(--accent); }
 header.site nav a[target='_blank']::before { content: none; }
-@media (max-width: 720px) { header.site nav { gap: 1rem; margin: 0; font-size: .9rem; } }
+@media (max-width: 720px) {
+  header.site { flex-wrap: wrap; padding: .6rem 1rem; row-gap: .2rem; }
+  header.site .brand { font-size: 1.25rem; }
+  header.site nav { gap: 1rem; margin: 0; font-size: .9rem; flex-wrap: wrap; }
+}
 
 /* prose pages */
 main.prose { max-width: 700px; margin: 0 auto; padding: 8rem 1rem 4rem; font-family: var(--serif); font-size: 1.1rem; line-height: 1.75; }
@@ -56,11 +86,22 @@ main.prose { max-width: 700px; margin: 0 auto; padding: 8rem 1rem 4rem; font-fam
 .prose th { font-weight: 600; }
 .prose pre { background: var(--light-gray); padding: 1rem; border-radius: 8px; overflow-x: auto; font-size: .9rem; }
 .prose pre code { background: none; padding: 0; }
+/* wide tables scroll inside the page on a narrow screen */
+@media (max-width: 720px) {
+  .prose table { display: block; overflow-x: auto; }
+  main.prose { padding-top: 7rem; font-size: 1.02rem; }
+  .prose h1 { font-size: 1.8rem; }
+}
+/* mathematics, typeset by KaTeX (math.js); a display line scrolls if it is wider than the page */
+.prose .math.display { display: block; text-align: center; overflow-x: auto; overflow-y: hidden; padding: .2rem 0; }
+.prose .katex { font-size: 1.05em; }
+.prose table .katex { font-size: 1.1em; }
 .hint { background: var(--accent-light); border-radius: 8px; padding: 1rem 1.25rem; margin: 1.5rem 0; }
 .lede { font-size: 1.25rem; color: var(--muted); }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin: 2rem 0; font-family: var(--sans); }
 .stats div { border: 1px solid var(--border); border-radius: 8px; padding: .9rem 1rem; }
 .stats b { display: block; font-size: 1.6rem; color: var(--text); font-variant-numeric: tabular-nums; }
 .stats span { display: block; color: var(--muted); font-size: .85rem; line-height: 1.35; }
-.cta { display: inline-block; font-family: var(--sans); background: var(--accent); color: #fff; padding: .6rem 1.1rem; border-radius: 8px; text-decoration: none; font-weight: 600; }
+.fine { font-family: var(--sans); font-size: .85rem; color: var(--muted); line-height: 1.5; margin: -1rem 0 1.5rem; }
+.cta { display: inline-block; font-family: var(--sans); background: var(--accent); color: var(--on-accent); padding: .6rem 1.1rem; border-radius: 8px; text-decoration: none; font-weight: 600; }
 footer.site { max-width: 700px; margin: 0 auto; padding: 2rem 1rem 3rem; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--border); }

@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tree spaces · PhyloLean</title>
 <meta name="description" content="The spaces of phylogenetic trees that tree priors are densities on: their names, sizes, reference measures, orientations, and what is proved about them.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<!-- KaTeX, for the mathematics: pinned, with the SRI hashes of the published files -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css"
+  integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js"
+  integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
+<script defer src="math.js"></script>
 </head>
 <body>
 <header class="site">
@@ -34,11 +41,11 @@ known and what PhyloLean proves about it.</p>
 integrate over different spaces. The differences are not small:</p>
 <ul>
   <li><b>Labels.</b> A process generates unlabelled trees. Fixing the labels of the samples
-  multiplies the number of trees by the number of labellings: <i>n</i>!, or <i>m</i>!&thinsp;<i>k</i>!
-  when the <i>m</i> extant and <i>k</i> fossil labels are kept apart.</li>
+  multiplies the number of trees by the number of labellings: <span class="math">n!</span>, or <span class="math">m!\,k!</span>
+  when the <span class="math">m</span> extant and <span class="math">k</span> fossil labels are kept apart.</li>
   <li><b>Orientation.</b> Engines store each node's children as left and right, and Newick writes them
-  in order. A tree on <i>n</i> tips has 2<sup><i>n</i>−1</sup> orientations, so a density on oriented
-  trees is 2<sup><i>n</i>−1</sup> times smaller than the same law's density on unoriented trees.</li>
+  in order. A tree on <span class="math">n</span> tips has <span class="math">2^{n-1}</span> orientations, so a density on oriented
+  trees is <span class="math">2^{n-1}</span> times smaller than the same law's density on unoriented trees.</li>
   <li><b>Sampled ancestors.</b> Whether a sampled ancestor has an orientation depends on how it is
   stored: as a zero-length leaf beside its descendant, it has two; as a node with one child, none.</li>
 </ul>
@@ -75,7 +82,7 @@ neither do ties between ages other than these atoms.</p>
 <table>
   <tr><th>Space</th><th>Relation</th><th>A density there becomes</th></tr>
   <tr><td>trees without sampled ancestors; trees with all tips at the present</td><td>subsets</td><td>the same density, zero outside the subset</td></tr>
-  <tr><td>unoriented trees</td><td>quotient: 2<sup><i>n</i>−1</sup> orientations per tree</td><td>the density divided by 2<sup><i>n</i>−1</sup></td></tr>
+  <tr><td>unoriented trees</td><td>quotient: <span class="math">2^{n-1}</span> orientations per tree</td><td>the density divided by <span class="math">2^{n-1}</span></td></tr>
   <tr><td>trees with the fossil ages fixed</td><td>slice</td><td>a conditional density given the ages: the law with random ages is p(ages) times it</td></tr>
   <tr><td>topologies, ranked trees</td><td>projections (times forgotten)</td><td>marginals of laws on the universal space</td></tr>
 </table>
@@ -83,86 +90,79 @@ neither do ties between ages other than these atoms.</p>
 
 <p>In PhyloLean the universal space is <code>OrientedSATree</code>: oriented time-trees whose
 invariants are the legal-tree rules. Forgetting the orientation maps it onto the legal sampled-ancestor
-trees with exactly 2<sup><i>n</i>−1</sup> trees in each fibre (<code>ncard_fibre</code>,
+trees with exactly <span class="math">2^{n-1}</span> trees in each fibre (<code>ncard_fibre</code>,
 <code>range_forget</code>). Its reference measure given the tip ages, <code>orientedSARef</code>, pushes
-forward to 2<sup><i>n</i>−1</sup> times <code>saRef</code>, and a law with density <i>f</i> on unoriented
-trees, oriented uniformly at random, has density <i>f</i>/2<sup><i>n</i>−1</sup> on it
+forward to <span class="math">2^{n-1}</span> times <code>saRef</code>, and a law with density <span class="math">f</span> on unoriented
+trees, oriented uniformly at random, has density <span class="math">f/2^{n-1}</span> on it
 (<code>orientLaw_withDensity</code>). The coalescent, Yule, birth–death–sampling and fossilized
 birth–death priors are stated there this way (<code>Forward/OrientedSALaws</code>).</p>
 
 <h2>Fossilized birth–death laws as densities on subspaces</h2>
 
-<p>Let <i>f</i>(<i>s</i> | θ, <i>T</i>) be the density of the fossilized birth–death process given the
-origin <i>T</i>, θ = (λ, μ, ψ, <i>r</i>, ρ), on the universal space <i>U</i> over every label set. Each
-fossilized birth–death law is <i>f</i> restricted to a subspace <i>S</i> ⊆ <i>U</i> and normalised:</p>
+<p>Let <span class="math">f(s \mid \theta , T)</span> be the density of the fossilized birth–death process given the
+origin <span class="math">T</span>, <span class="math">\theta = (\lambda , \mu , \psi , r, \rho )</span>, on the universal space <span class="math">U</span> over every label set. Each
+fossilized birth–death law is <span class="math">f</span> restricted to a subspace <span class="math">S \subseteq U</span> and normalised:</p>
 
-<p style="text-align:center"><i>p<sub>S</sub></i>(<i>s</i> | θ, <i>T</i>) = <i>f</i>(<i>s</i> | θ, <i>T</i>) / <i>Z<sub>S</sub></i>(θ, <i>T</i>),&emsp;
-<i>Z<sub>S</sub></i>(θ, <i>T</i>) = ∫<sub><i>S</i></sub> <i>f</i>(<i>s</i> | θ, <i>T</i>) d<i>s</i>,</p>
+<p class="math display">p_S(s \mid \theta , T) = f(s \mid \theta , T) / Z_S(\theta , T),\qquad Z_S(\theta , T) = \int _S f(s \mid \theta , T) \,\mathrm{d}s,</p>
 
-<p>the mass of <i>f</i> over <i>S</i> against the reference measure of <i>S</i>. When <i>S</i> has positive
-probability it is <i>P</i>(<i>S</i> | θ, <i>T</i>), the probability that the process with parameters θ,
-started from one lineage at the origin <i>T</i>, gives a tree in <i>S</i>. On a slice, where some
+<p>the mass of <span class="math">f</span> over <span class="math">S</span> against the reference measure of <span class="math">S</span>. When <span class="math">S</span> has positive
+probability it is <span class="math">P(S \mid \theta , T)</span>, the probability that the process with parameters <span class="math">\theta</span>,
+started from one lineage at the origin <span class="math">T</span>, gives a tree in <span class="math">S</span>. On a slice, where some
 coordinates are fixed, such as the fossil ages, it is a density in those coordinates.</p>
 
 <table>
-  <tr><th>Subspace <i>S</i></th><th>Law</th></tr>
-  <tr><td><i>S</i><sub><i>E</i>,<i>F</i></sub>: extant labels <i>E</i>, fossil labels <i>F</i>, fossil ages free</td><td>conditioned on the taxa</td></tr>
-  <tr><td><i>S</i><sub><i>E</i>,<i>F</i>,<i>a</i></sub>: the same with the fossil ages fixed at <i>a</i>, a slice of <i>S</i><sub><i>E</i>,<i>F</i></sub></td><td>conditioned on the taxa and ages</td></tr>
-  <tr><td><i>S<sub>n</sub></i>: <i>n</i> labels, any split into extant and fossil</td><td>conditioned on the total count</td></tr>
-  <tr><td><i>S<sub>m</sub></i>: <i>m</i> extant labels, any number of fossils</td><td>conditioned on the extant count</td></tr>
-  <tr><td><i>U</i></td><td>the full process</td></tr>
+  <tr><th>Subspace <span class="math">S</span></th><th>Law</th></tr>
+  <tr><td><span class="math">S_{E,F}</span>: extant labels <span class="math">E</span>, fossil labels <span class="math">F</span>, fossil ages free</td><td>conditioned on the taxa</td></tr>
+  <tr><td><span class="math">S_{E,F,a}</span>: the same with the fossil ages fixed at <span class="math">a</span>, a slice of <span class="math">S_{E,F}</span></td><td>conditioned on the taxa and ages</td></tr>
+  <tr><td><span class="math">S_n</span>: <span class="math">n</span> labels, any split into extant and fossil</td><td>conditioned on the total count</td></tr>
+  <tr><td><span class="math">S_m</span>: <span class="math">m</span> extant labels, any number of fossils</td><td>conditioned on the extant count</td></tr>
+  <tr><td><span class="math">U</span></td><td>the full process</td></tr>
 </table>
 
-<p><b>Given the root age</b> <i>R</i>, <i>S</i> is cut to the slice where the root is a bifurcation at
-height <i>R</i> with a sample on each side, and <i>f</i> is the density started from two lineages at
-<i>R</i>, so <i>Z<sub>S</sub></i> is a probability given θ and <i>R</i>.</p>
+<p><b>Given the root age</b> <span class="math">R</span>, <span class="math">S</span> is cut to the slice where the root is a bifurcation at
+height <span class="math">R</span> with a sample on each side, and <span class="math">f</span> is the density started from two lineages at
+<span class="math">R</span>, so <span class="math">Z_S</span> is a probability given <span class="math">\theta</span> and <span class="math">R</span>.</p>
 
 <p><b>With the origin integrated out</b> under the improper uniform prior, the unnormalised density is
 integrated and normalised once:</p>
 
-<p style="text-align:center"><i>p<sub>S</sub></i>(<i>s</i> | θ) = ∫ <i>f</i>(<i>s</i> | θ, <i>T</i>) d<i>T</i> / ∫ <i>Z<sub>S</sub></i>(θ, <i>T</i>) d<i>T</i>
-= ∫ <i>p<sub>S</sub></i>(<i>s</i> | θ, <i>T</i>) <i>w<sub>S</sub></i>(<i>T</i>) d<i>T</i>,&emsp;
-<i>w<sub>S</sub></i>(<i>T</i>) ∝ <i>Z<sub>S</sub></i>(θ, <i>T</i>):</p>
+<p class="math display">p_S(s \mid \theta ) = \int f(s \mid \theta , T) \,\mathrm{d}T / \int Z_S(\theta , T) \,\mathrm{d}T = \int p_S(s \mid \theta , T) w_S(T) \,\mathrm{d}T,\qquad w_S(T) \propto Z_S(\theta , T):</p>
 
 <p>a mixture of the given-origin laws, the origin weighted by how likely it is to produce a tree in
-<i>S</i>.</p>
+<span class="math">S</span>.</p>
 
-<p><b>Slices factorise.</b> Since <i>S</i><sub><i>E</i>,<i>F</i>,<i>a</i></sub> is a slice of
-<i>S</i><sub><i>E</i>,<i>F</i></sub>, <i>p</i><sub><i>S</i><sub><i>E</i>,<i>F</i></sub></sub>(<i>s</i> | θ) =
-<i>p</i>(<i>a</i> | θ) · <i>p</i><sub><i>S</i><sub><i>E</i>,<i>F</i>,<i>a</i></sub></sub>(<i>s</i> | θ), with
-<i>p</i>(<i>a</i> | θ) = <i>Z</i><sub><i>S</i><sub><i>E</i>,<i>F</i>,<i>a</i></sub></sub> / <i>Z</i><sub><i>S</i><sub><i>E</i>,<i>F</i></sub></sub>
-(<code>lintegral_fbdGivenTaxaLaw_ages</code>).</p>
+<p><b>Slices factorise.</b> Since <span class="math">S_{E,F,a}</span> is a slice of
+<span class="math">S_{E,F}</span>, <span class="math">p_{S_{E,F}}(s \mid \theta ) = p(a \mid \theta ) \cdot p_{S_{E,F,a}}(s \mid \theta )</span>, with
+<span class="math">p(a \mid \theta ) = Z_{S_{E,F,a}} / Z_{S_{E,F}}</span>(<code>lintegral_fbdGivenTaxaLaw_ages</code>).</p>
 
-<p>The normalisers proved in PhyloLean, with the origin integrated out: ∫ <i>Z</i><sub><i>S</i><sub><i>E</i>,<i>F</i></sub></sub> d<i>T</i> =
-<i>Z<sub>k,m</sub></i>/C(<i>n</i>, <i>m</i>) with Σ<sub><i>k</i></sub> <i>Z<sub>k,m</sub></i> <i>z<sup>k</sup></i> = β(<i>z</i>)<sup><i>m</i></sup>/(λ<i>m</i>)
-(<code>tsum_fbdFossNorm</code>); <i>Z</i><sub><i>S</i><sub><i>E</i>,<i>F</i>,<i>a</i></sub></sub> by an O(<i>k</i>²) recursion
-over the fossils (<code>fbdAgesNorm_eq_rec</code>); <i>Z<sub>S<sub>n</sub></sub></i> and <i>Z<sub>S<sub>m</sub></sub></i>
+<p>The normalisers proved in PhyloLean, with the origin integrated out: <span class="math">\int Z_{S_{E,F}} \,\mathrm{d}T = Z_{k,m}/\binom{n}{m}</span> with <span class="math">\sum _k Z_{k,m} z^k = \beta (z)^m/(\lambda m)</span>(<code>tsum_fbdFossNorm</code>); <span class="math">Z_{S_{E,F,a}}</span> by an <span class="math">O(k^2)</span> recursion
+over the fossils (<code>fbdAgesNorm_eq_rec</code>); <span class="math">Z_{S_n}</span> and <span class="math">Z_{S_m}</span>
 from the generating functions of the counts (<code>FBDTaxaNorm</code>, <code>ExtantCountNorm</code>);
 each given the origin or the root age as well.</p>
 
 <h2>The spaces</h2>
 
-<p>Throughout, <i>n</i> is the number of labelled samples (tips, sampled ancestors included).</p>
+<p>Throughout, <span class="math">n</span> is the number of labelled samples (tips, sampled ancestors included).</p>
 
 <table>
   <tr><th>Space</th><th>Size or dimension</th><th>In PhyloLean</th></tr>
-  <tr><td><a href="#topologies">Rooted topologies</a></td><td>(2<i>n</i>−3)!! shapes</td><td><code>TreeTopology</code></td></tr>
-  <tr><td><a href="#ranked">Ranked trees</a></td><td><i>n</i>!(<i>n</i>−1)!/2<sup><i>n</i>−1</sup></td><td><code>RankedTree</code></td></tr>
-  <tr><td><a href="#oriented-ranked">Oriented ranked trees</a></td><td><i>n</i>!(<i>n</i>−1)!</td><td><code>OrientedRankedTree</code></td></tr>
-  <tr><td><a href="#ultrametric">Time-trees, contemporaneous tips</a></td><td>ranked trees × <i>n</i>−1 heights</td><td><code>TimeTree</code></td></tr>
-  <tr><td><a href="#dated">Time-trees, dated tips</a></td><td>fully ranked trees × <i>n</i>−1 heights</td><td><code>TimeTree</code>, <code>refMeasure</code></td></tr>
-  <tr><td><a href="#sa">Sampled-ancestor trees</a></td><td>pieces of dimension <i>n</i>−1−<i>a</i>, <i>a</i> = number of sampled ancestors</td><td><code>SATree</code>, <code>saRef</code></td></tr>
-  <tr><td><a href="#oriented-sa">Oriented sampled-ancestor trees</a></td><td>2<sup><i>n</i>−1</sup> per sampled-ancestor tree (zero-length-leaf form)</td><td><code>OrientedSATree</code>, <code>orientedSARef</code></td></tr>
+  <tr><td><a href="#topologies">Rooted topologies</a></td><td><span class="math">(2n-3)!!</span> shapes</td><td><code>TreeTopology</code></td></tr>
+  <tr><td><a href="#ranked">Ranked trees</a></td><td><span class="math">n!(n-1)!/2^{n-1}</span></td><td><code>RankedTree</code></td></tr>
+  <tr><td><a href="#oriented-ranked">Oriented ranked trees</a></td><td><span class="math">n!(n-1)!</span></td><td><code>OrientedRankedTree</code></td></tr>
+  <tr><td><a href="#ultrametric">Time-trees, contemporaneous tips</a></td><td>ranked trees × <span class="math">n-1</span> heights</td><td><code>TimeTree</code></td></tr>
+  <tr><td><a href="#dated">Time-trees, dated tips</a></td><td>fully ranked trees × <span class="math">n-1</span> heights</td><td><code>TimeTree</code>, <code>refMeasure</code></td></tr>
+  <tr><td><a href="#sa">Sampled-ancestor trees</a></td><td>pieces of dimension <span class="math">n-1-a</span>, <span class="math">a</span> = number of sampled ancestors</td><td><code>SATree</code>, <code>saRef</code></td></tr>
+  <tr><td><a href="#oriented-sa">Oriented sampled-ancestor trees</a></td><td><span class="math">2^{n-1}</span> per sampled-ancestor tree (zero-length-leaf form)</td><td><code>OrientedSATree</code>, <code>orientedSARef</code></td></tr>
 </table>
 
 <h3 id="topologies">Rooted topologies</h3>
-<p>Binary rooted trees on <i>n</i> labelled tips, children unordered, no heights. Newick without branch
+<p>Binary rooted trees on <span class="math">n</span> labelled tips, children unordered, no heights. Newick without branch
 lengths, e.g. <code>((A,B),C)</code>, with the order of children ignored.</p>
 <ul>
-  <li>There are (2<i>n</i>−3)!! of them (<code>card_topologiesOn</code>).</li>
-  <li>Robinson–Foulds distance is a metric, at most 2(<i>n</i>−2) (<code>rf_le</code>).</li>
-  <li>NNI and SPR connect them. The SPR diameter is <i>n</i> − Θ(√<i>n</i>) (<code>spr_diameter_sqrt</code>), and
-  the NNI diameter is at most <i>n</i>⌈log₂<i>n</i>⌉ + 3<i>n</i> (<code>nni_diameter_log</code>).</li>
+  <li>There are <span class="math">(2n-3)!!</span> of them (<code>card_topologiesOn</code>).</li>
+  <li>Robinson–Foulds distance is a metric, at most <span class="math">2(n-2)</span> (<code>rf_le</code>).</li>
+  <li>NNI and SPR connect them. The SPR diameter is <span class="math">n - \Theta (\sqrt{n})</span> (<code>spr_diameter_sqrt</code>), and
+  the NNI diameter is at most <span class="math">n\lceil \log_2 n\rceil + 3n</span> (<code>nni_diameter_log</code>).</li>
 </ul>
 <p>A topology alone is not the support of a tree prior: priors give the density of the whole tree,
 heights included.</p>
@@ -171,8 +171,8 @@ heights included.</p>
 <p>Rooted topologies with a total order on the internal nodes consistent with ancestry (labelled
 histories). The discrete part of a time-tree whose tips are all at the present.</p>
 <ul>
-  <li>There are <i>n</i>!(<i>n</i>−1)!/2<sup><i>n</i>−1</sup> of them (<code>TimeTree/Ranked</code>).</li>
-  <li>A topology <i>T</i> has (<i>n</i>−1)!/∏(|<i>C</i>|−1) rankings, the product over the clusters of <i>T</i>
+  <li>There are <span class="math">n!(n-1)!/2^{n-1}</span> of them (<code>TimeTree/Ranked</code>).</li>
+  <li>A topology <span class="math">T</span> has <span class="math">(n-1)!/\prod (|C|-1)</span> rankings, the product over the clusters of <span class="math">T</span>
   with two or more tips (the hook-length formula, <code>card_rankedTree_topology</code>).</li>
   <li>The coalescent, and coalescent point processes (the Yule process among them) with labels assigned at random, are uniform on them (<code>Coalescent/RankedLaw</code>,
   <code>PointProcess/Relabel</code>). The RNNI graph on them is connected (<code>rnni_connected</code>).</li>
@@ -182,15 +182,15 @@ histories). The discrete part of a time-tree whose tips are all at the present.<
 <p>Ranked trees with a left and a right child at every node: what a sampler stores, and what Newick
 writes.</p>
 <ul>
-  <li>There are <i>n</i>!(<i>n</i>−1)! of them, and each ranked tree has 2<sup><i>n</i>−1</sup> orientations
+  <li>There are <span class="math">n!(n-1)!</span> of them, and each ranked tree has <span class="math">2^{n-1}</span> orientations
   (<code>TimeTree/OrientedCount</code>).</li>
   <li>An oriented ranked tree is a left-to-right order of the tips and an order of the gaps between them
-  (<code>Forward/Orient</code>). So without labels there are (<i>n</i>−1)!, and labelling multiplies by
-  exactly <i>n</i>!: on oriented trees the only label factor is <i>n</i>!.</li>
+  (<code>Forward/Orient</code>). So without labels there are <span class="math">(n-1)!</span>, and labelling multiplies by
+  exactly <span class="math">n!</span>: on oriented trees the only label factor is <span class="math">n!</span>.</li>
 </ul>
 
 <h3 id="ultrametric">Time-trees with contemporaneous tips</h3>
-<p>A ranked tree with heights 0 &lt; <i>t</i>₁ &lt; … &lt; <i>t</i><sub><i>n</i>−1</sub> in rank order.
+<p>A ranked tree with heights <span class="math">0 &lt; t_1 &lt; \dots &lt; t_{n-1}</span> in rank order.
 Newick with branch lengths, all tips at the same height.</p>
 <ul>
   <li>Reference measure: counting measure on ranked trees times Lebesgue measure on the cone of
@@ -207,11 +207,10 @@ Newick with branch lengths, all tips at the same height.</p>
 discrete part is a <b>fully ranked tree</b>: the internal nodes ranked among themselves and among
 the sampling times.</p>
 <ul>
-  <li>The number of fully ranked trees with <i>n</i><sub>1</sub>, …, <i>n</i><sub><i>m</i></sub> samples at
-  <i>m</i> sampling times, <i>F</i>(<i>n</i><sub>1</sub>, …, <i>n</i><sub><i>m</i></sub>), satisfies
-  <i>F</i> = Σ<sub><i>i</i></sub> <i>R</i>(<i>n<sub>m</sub></i>)/<i>R</i>(<i>i</i>)·<i>F</i>(<i>n</i><sub>1</sub>, …,
-  <i>n</i><sub><i>m</i>−1</sub>+<i>i</i>), with <i>R</i> the number of ranked trees, and is computed in
-  O(<i>mn</i>) (Gavryushkina, Welch &amp; Drummond 2013, eq.&nbsp;1). Not formalised.</li>
+  <li>The number of fully ranked trees with <span class="math">n_1, \dots , n_m</span> samples at
+  <span class="math">m</span> sampling times, <span class="math">F(n_1, \dots , n_m)</span>, satisfies
+  <span class="math">F = \sum _i R(n_m)/R(i)\cdot F(n_1, \dots , n_{m-1}+i)</span>, with <span class="math">R</span> the number of ranked trees, and is computed in
+  <span class="math">O(mn)</span> (Gavryushkina, Welch &amp; Drummond 2013, eq.&nbsp;1). Not formalised.</li>
   <li>Reference measure: Lebesgue measure on the heights above the tips, summed over the tree shapes
   (<code>refMeasure</code>). The birth–death–sampling prior given the sampling times is a probability
   measure here (<code>isProbabilityMeasure_bdsPrior'</code>), as is the coalescent with dated tips.</li>
@@ -222,16 +221,16 @@ the sampling times.</p>
 fully ranked trees with sampled ancestors (Gavryushkina, Welch &amp; Drummond 2013). This is the
 support of the fossilized birth–death process.</p>
 <ul>
-  <li>A tree with <i>a</i> sampled ancestors has <i>n</i>−1−<i>a</i> branching heights, so the space is a
+  <li>A tree with <span class="math">a</span> sampled ancestors has <span class="math">n-1-a</span> branching heights, so the space is a
   union of pieces of different dimensions. Its reference measure sums over the sets of sampled
   ancestors: Lebesgue measure on the free heights and point masses at the ancestors' heights
   (<code>saRef</code>). Densities against it compare trees with and without sampled ancestors.</li>
-  <li>Their number with sampling times fixed, <i>S</i>(<i>n</i><sub>1</sub>, …, <i>n</i><sub><i>m</i></sub>),
+  <li>Their number with sampling times fixed, <span class="math">S(n_1, \dots , n_m)</span>,
   satisfies eq.&nbsp;2 of Gavryushkina, Welch &amp; Drummond (2013): at each sampling time some of the
-  lineages carry a sampled ancestor. Computed in O(<i>mn</i>²).</li>
+  lineages carry a sampled ancestor. Computed in <span class="math">O(mn^2)</span>.</li>
   <li>PhyloLean proves the <b>time-weighted</b> form of that recursion: summed over sampled-ancestor
-  trees with the ages fixed, the fossilized birth–death density integrates to an O(<i>k</i>²) polynomial
-  recursion over the <i>k</i> fossils (<code>fbdOriginAgesNorm_eq_rec</code>, <code>fbdAgesNorm_eq_rec</code>,
+  trees with the ages fixed, the fossilized birth–death density integrates to an <span class="math">O(k^2)</span> polynomial
+  recursion over the <span class="math">k</span> fossils (<code>fbdOriginAgesNorm_eq_rec</code>, <code>fbdAgesNorm_eq_rec</code>,
   <code>fbdRootAgesNorm_eq_rec</code>). That is the normaliser of the fossilized birth–death law
   conditioned on the taxa and their ages.</li>
   <li>The fossilized birth–death density is derived from the forward process (<code>Forward/LabelledSA</code>),
@@ -245,23 +244,23 @@ ancestor is stored, and the number of orientations follows:</p>
 <table>
   <tr><th>Storage</th><th>Newick</th><th>Orientations per tree</th></tr>
   <tr><td>a zero-length leaf beside its descendant (BEAST)</td><td><code>((A:0.0,B:1.2):0.5,C:2.0)</code></td>
-      <td>2<sup><i>n</i>−1</sup>: every internal node, fake ones included, has two orders</td></tr>
+      <td><span class="math">2^{n-1}</span>: every internal node, fake ones included, has two orders</td></tr>
   <tr><td>a node with one child</td><td><code>((B:1.2)A:0.5,C:2.0)</code></td>
-      <td>2<sup><i>b</i></sup>, <i>b</i> = number of bifurcations = <i>n</i>−1−<i>a</i></td></tr>
+      <td><span class="math">2^b</span>, <span class="math">b</span> = number of bifurcations = <span class="math">n-1-a</span></td></tr>
 </table>
 <p>With the zero-length-leaf form the oriented density is the unoriented density divided by
-2<sup><i>n</i>−1</sup>, the same constant for every tree on <i>n</i> samples. With one-child nodes the
+<span class="math">2^{n-1}</span>, the same constant for every tree on <span class="math">n</span> samples. With one-child nodes the
 factor depends on the number of sampled ancestors, and the oriented density reweights trees with
 and without them. BEAST's fossilized birth–death densities conditioned on the taxa divide by
-2<sup><i>n</i>−1</sup>, so they integrate to one over the trees its sampler visits
+<span class="math">2^{n-1}</span>, so they integrate to one over the trees its sampler visits
 (<a href="https://github.com/CompEvol/sampled-ancestors/pull/31" target="_blank">sampled-ancestors#31</a>).</p>
 
 <h2>Converting between spaces</h2>
 
 <table>
   <tr><th>From</th><th>To</th><th>Multiply the density by</th></tr>
-  <tr><td>unlabelled oriented</td><td>labelled oriented</td><td>1/<i>n</i>! (or 1/(<i>m</i>!<i>k</i>!) with extant and fossil labels kept apart)</td></tr>
-  <tr><td>labelled unoriented</td><td>labelled oriented</td><td>1/2<sup><i>n</i>−1</sup> (zero-length-leaf form), 1/2<sup><i>b</i></sup> (one-child form)</td></tr>
+  <tr><td>unlabelled oriented</td><td>labelled oriented</td><td><span class="math">1/n!</span> (or <span class="math">1/(m!k!)</span> with extant and fossil labels kept apart)</td></tr>
+  <tr><td>labelled unoriented</td><td>labelled oriented</td><td><span class="math">1/2^{n-1}</span> (zero-length-leaf form), <span class="math">1/2^b</span> (one-child form)</td></tr>
 </table>
 
 <h2>Open questions</h2>
@@ -270,7 +269,7 @@ and without them. BEAST's fossilized birth–death densities conditioned on the 
   oriented trees with sampled ancestors as zero-length leaves; the unoriented density then follows by
   a constant
   (<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>).</li>
-  <li>Formalising the counts <i>F</i> and <i>S</i> of fully ranked trees, with and without sampled
+  <li>Formalising the counts <span class="math">F</span> and <span class="math">S</span> of fully ranked trees, with and without sampled
   ancestors, as cardinalities of Lean types.</li>
   <li>The geometry of these spaces beyond connectivity: tree-space metrics on time-trees, and moves
   between pieces of different dimension.</li>

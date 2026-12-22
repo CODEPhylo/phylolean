@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PhyloLean</title>
 <meta name="description" content="Machine-checked mathematics for statistical phylogenetics, and formal meanings for PhyloSpec's model components, in Lean 4 and Mathlib.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -28,11 +29,12 @@ written in <a href="https://lean-lang.org" target="_blank">Lean 4</a> on
 <a href="https://phylospec.com">PhyloSpec</a>'s model components a precise meaning as a probability law, and to prove what that law is.</p>
 
 <div class="stats" id="stats" hidden>
-  <div><b id="s-overloads">–</b><span>PhyloSpec distribution overloads formalised</span></div>
-  <div><b id="s-theorems">–</b><span>theorems and lemmas</span></div>
-  <div><b id="s-lines">–</b><span>lines of Lean</span></div>
+  <div><b id="s-overloads">–</b><span>PhyloSpec distribution overloads given a law</span></div>
+  <div><b id="s-formulas">–</b><span>bindings whose formula is generated from a proved theorem</span></div>
+  <div><b id="s-examples">–</b><span>reference log-densities to test an engine against</span></div>
   <div><b>0</b><span><code>sorry</code>s; no axioms beyond Lean's standard three</span></div>
 </div>
+<p class="fine" id="size" hidden></p>
 
 <p><a class="cta" href="navigator.html">Open the PhyloSpec navigator →</a></p>
 
@@ -86,18 +88,37 @@ arguments and types match, and compares the argument domains by testing points o
 The <a href="navigator.html">navigator</a> shows the result for every PhyloSpec distribution:</p>
 <ul>
   <li>which Lean definition formalises it, its type and docstring, and its source;</li>
-  <li>its law: the Lean theorem that states it, which the export checks, with its reference
-  measure and normalising constant (formulas generated from the theorems are in progress);</li>
+  <li>its law: the density as a formula, generated from the statement of a proved theorem and
+  never written by hand, with its reference measure, its normalising constant and the theorem
+  that states the law;</li>
   <li>worked examples, where there are reference values: trees and arguments with the log-density,
   computed by a program proved equal to the log of the density;</li>
-  <li>how each PhyloSpec argument domain compares with the Lean one;</li>
+  <li>how each PhyloSpec argument domain compares with the Lean one: where the Lean domain is
+  narrower, because no law exists at a value PhyloSpec allows, and where it is wider;</li>
   <li>the reason, where a component is not formalised yet.</li>
 </ul>
 
 <div class="hint">The domain comparison tests points; it is not a proof. A <b>failure</b> means a value
 PhyloSpec allows has no formal meaning in PhyloLean. Each failure is raised as an issue upstream.</div>
 
-<h2>Using it</h2>
+<h2>Testing an engine against it</h2>
+
+<p>The question an engine developer brings is: for this tree and these arguments, what number
+should my engine print? For the bindings that have a reference program,
+<a href="data/reference-densities.json" download>reference-densities.json</a> answers it: each case
+is a tree in Newick, the arguments, the log-density, the binding it belongs to and the theorem
+that proves the program equal to the log of the binding's density over the real numbers.
+<span id="ref-cover"></span> The navigator shows the same cases beside each law, and states the
+space of trees and the reference measure the density is on; an engine that stores trees
+differently differs by the constants on the <a href="tree-spaces.html">tree spaces</a> page.</p>
+
+<p>For a single tree of your own:</p>
+<pre><code>lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"
+lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"</code></pre>
+
+<p>The programs run in floating point; rounding and the Newick reader are not verified.</p>
+
+<h2>Building it</h2>
 
 <pre><code>git clone https://github.com/CODEPhylo/phylolean
 cd phylolean
@@ -115,9 +136,15 @@ Open work is tracked in the <a href="https://github.com/CODEPhylo/phylolean/issu
 fetch('data/navigator.json').then(r => r.json()).then(d => {
   const s = d.site;
   document.getElementById('s-overloads').textContent = `${s.mappedOverloads} / ${s.distributionOverloads}`;
-  document.getElementById('s-theorems').textContent = s.theorems.toLocaleString('en');
-  document.getElementById('s-lines').textContent = s.lines.toLocaleString('en');
+  document.getElementById('s-formulas').textContent = `${s.displayedBindings} / ${s.bindings}`;
+  document.getElementById('s-examples').textContent = s.examples;
   document.getElementById('stats').hidden = false;
+  const size = document.getElementById('size');
+  size.textContent = `The library is ${s.lines.toLocaleString('en')} lines of Lean in ${s.files} files, with ${s.theorems.toLocaleString('en')} theorems and lemmas.`
+    + (s.acceptedNarrowings ? ` ${s.acceptedNarrowings} argument domains are narrower than PhyloSpec's, each with its reason; the navigator lists them.` : '');
+  size.hidden = false;
+  document.getElementById('ref-cover').textContent =
+    `There are ${s.examples} cases, for ${s.exampleBindings} of the ${s.bindings} bindings: ${s.exampleNames.join(', ')}.`;
   const c = s.commit ? `<a href="https://github.com/CODEPhylo/phylolean/commit/${s.commit}">${s.commit.slice(0, 7)}</a>` : 'a local build';
   document.getElementById('footer').insertAdjacentHTML('beforeend', ` Built from ${c}.`);
 }).catch(() => {});

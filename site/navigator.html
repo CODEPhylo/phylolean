@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PhyloSpec navigator · PhyloLean</title>
 <meta name="description" content="Every PhyloSpec distribution, the Lean definition that gives it a meaning, and its law.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="navigator.css">
 <!-- KaTeX, for the laws: pinned, with the SRI hashes of the published files -->
@@ -38,13 +39,18 @@
         <button data-f="all" aria-pressed="true">All <span></span></button>
         <button data-f="mapped" aria-pressed="false"><i class="dot mapped"></i>Formalised <span></span></button>
         <button data-f="unformalised" aria-pressed="false"><i class="dot unformalised"></i>Not yet <span></span></button>
-        <button data-f="failing" aria-pressed="false"><i class="dot failing"></i>Domain failures <span></span></button>
+        <button data-f="failing" aria-pressed="false" title="A value PhyloSpec allows has no meaning here"><i class="dot failing"></i>Domain failures <span></span></button>
+        <button data-f="narrowed" aria-pressed="false" title="A value PhyloSpec allows at which no law exists: the Lean domain leaves it out, with the reason">Narrower by design <span></span></button>
       </div>
     </div>
   </div>
   <div class="panes">
     <aside id="list" aria-label="PhyloSpec overloads"></aside>
-    <section id="detail" aria-live="polite"><p class="empty">Loading…</p></section>
+    <section id="detail" aria-live="polite"><p class="empty">Loading…</p>
+      <noscript><p>The navigator is drawn by a script from <a href="data/navigator.json">data/navigator.json</a>.
+      Without scripts, the same content is in the
+      <a href="https://github.com/CODEPhylo/phylolean#readme">README</a> and in
+      <a href="https://github.com/CODEPhylo/phylolean/tree/main/PhyloLean/Spec">PhyloLean/Spec</a>.</p></noscript></section>
   </div>
 </div>
 <script defer src="navigator.js"></script>
