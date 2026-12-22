@@ -188,6 +188,7 @@ lake build
 | `Spec` | `Bindings` | the PhyloSpec distributions phylolean already has: `Coalescent(populationSize)` (`coalescent`, law the coalescent with constant size), `PhyloCTMC(tree, qMatrix)` (`phyloCTMC`, the alignment `x` with probability `seqLik Q π x t`), the birth-death prior conditioned on the origin (`birthDeathOrigin`) with the diversification-turnover overload (`birthDeathDivTurnover_eq`), `BirthDeath(…, rootAge)` and `Yule(birthRate, rootAge)` as Markov kernels (`birthDeathRootAge`, `yuleRootAge`), `Yule(birthRate, taxa)` (`yule`), and `BirthDeath(…, taxa)` without a root age, both overloads (`birthDeathTaxa`, `birthDeathTaxaDivTurnover`); each `Yule` overload is the matching `BirthDeath` one at `d = 0`, `ρ = 1` (`yuleRootAge_eq`, `yule_law_eq_birthDeathTaxa`); `deathRate` may be `0` and `turnover` is in `[0, 1)`; untagged, birth-death-sampling with removal conditioned on the root age (`bdsRemovalRootAge`, sampling probability `0` allowed when every taxon is a fossil), for which PhyloSpec has no component; **`FossilizedBirthDeath(…, rootAge, taxa)`**, both overloads, as Markov kernels into sampled-ancestor trees (`fossilizedBirthDeath`, `fossilizedBirthDeathDivTurnover`): conditioned on the root age and the number of taxa, the sampling ages random, with the relations to the law conditioned on the root age alone (`fossilizedBirthDeath_cond`) and to the law given the sampling ages (`fbdGivenAges`, untagged; `fossilizedBirthDeath_given_ages`); **`FossilizedBirthDeath(…, taxa)` without a root age**, both overloads, as Markov kernels into sampled-ancestor trees (`fossilizedBirthDeathTaxa`, `fossilizedBirthDeathTaxaDivTurnover`): conditioned on the number of taxa, with at least one extant sample, the origin integrated out under the improper uniform prior, for `μ ≥ 0` and `ρ ∈ (0, 1]` |
 | `Spec` | `PopulationFunctions` | `Coalescent(populationSize: PopulationFunction)` as the conditioned coalescent (`popCoalescent`, any measurable family of sizes), with the constant, exponential (any real growth rate), exponential with ancestral size, logistic, expansion and skyline bindings (`constantCoalescent`, `exponentialCoalescent`, …, `skylineCoalescent`), tagged for the mapping with the population function as a nested generator; the constant function agrees with `Coalescent(populationSize: PositiveReal)` (`coalescentCond_constant`, `constantCoalescent_law`), and so does the skyline with one epoch (`skylineCoalescent_zero`) |
 | `Spec` | `ClassicSkyline` | `SkylineCoalescent(populationSizes, groupSizes, taxa)`, the classic Bayesian skyline (`classicSkylineCoalescent K s`): the group sizes sum to `n - 1`, the coalescence `j` is at the size of its group (`skySize`, `skyGroup`), law `skyTreePrior` (`classicSkylineCoalescent_law`), density in textbook form (`classicSkylineCoalescent_density`); PhyloSpec's `PositiveInteger` |
+| `Spec` | `Oriented` | **the tree priors on oriented trees**, the space a sampler stores and the one a tree prior is stated on: `D.oriented s`, a tree binding with a density against `refMeasure s` with the orientation of the tree uniform, is a `PSDistribution` on the universal tree space `OrientedSATree` with the reference measure `orientedSARef s` and the density of `D` over `2 ^ (n - 1)` on the trees with no sampled ancestor (`oriented_dens`): the log-density less `(n - 1) log 2`; forgetting the orientation gives the law of `D` (`map_forget_oriented_law`); orienting uniformly keeps the total mass (`orientLaw_univ`); bound for the coalescents, the skylines, `Yule` and `BirthDeath` conditioned on the taxa, and the birth-death prior conditioned on the origin (`coalescentOriented`, `popCoalescentOriented`, `classicSkylineCoalescentOriented`, `yuleOriented`, `birthDeathTaxaOriented`, `birthDeathTaxaDivTurnoverOriented`, `birthDeathOriginOriented`). `BirthDeath(…, rootAge)` and `Yule(birthRate, rootAge)`, kernels that fix the root height, oriented uniformly are the density of the heights below the root over `2 ^ (n - 1)` on each oriented ranked tree and forget to the binding (`orientLaw_rootIidPrior`, `orientLaw_birthDeathRootAge`, `map_forget_orientLaw_birthDeathRootAge`, and the same for `yuleRootAge`). Not covered: the fossilized birth-death bindings, whose transfer is in `Forward/OrientedSALaws` |
 | `Spec` | `PhyloCTMCRates` | **`PhyloCTMC(tree, qMatrix, siteRates)`** (`phyloCTMCRates`): the alignment with probability `ratesLik Q π ρ x t`, the rates nonnegative (PhyloSpec allows any real); with every rate `1` it is `PhyloCTMC(tree, qMatrix)` (`phyloCTMCRates_one`); display theorems for the pruning with the branch lengths scaled by `ρ_k`; and **`PhyloCTMC(tree, qMatrix, rate)`** (`phyloCTMCRate`), every site at the rate `μ ≥ 0`: Felsenstein's likelihood under `μ Q` (`phyloCTMCRate_dens`), `PhyloCTMC(tree, qMatrix)` at `μ = 1` (`phyloCTMCRate_one`) |
 | `Spec` | `PhyloCTMCBranchRates` | **`PhyloCTMC(tree, qMatrix, branchRates)`** and **`PhyloCTMC(tree, qMatrix, siteRates, branchRates)`** (`phyloCTMCBranch`, `phyloCTMCSiteBranch`): `2n - 2` positive branch rates, position `i` the `i`-th clade by size and then colexicographically (CODEPhylo/phylospec#211), every branch at a position below `2n - 2` (`branchIndex_lt`); with every branch rate `μ` it is `PhyloCTMC(tree, μ Q)` (`phyloCTMCBranch_const`); display theorems for pruning at the rate `σ_k r_C` |
 | `Spec` | `PhyloCTMCSiteQ` | **`PhyloCTMC(tree, siteQMatrices)`** (`phyloCTMCSiteQ`) and **`PhyloCTMC(tree, siteQMatrices, siteRates, branchRates, rate)`** (`phyloCTMCSiteQFull`): every site `k` with its own rate matrix `Q_k` and frequencies `π_k`, the site `k` on the branch above the clade `C` evolving by `μ σ_k r_C Q_k`; the probability of an alignment is the product over the sites of the likelihoods, and the probabilities of all the alignments sum to `1` (`sum_siteQLik`) |
@@ -257,7 +258,11 @@ one whose types the Lean types equal by name is taken.
 four and five taxa for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`, the heights
 below the root under `BirthDeath(…, rootAge)`, and `PhyloCTMC(tree, qMatrix)` with the equal-input
 rate matrix, each with the binding (`binding`) and the theorem of `Exec/DensityCorrect.lean` that
-makes it the log of the binding's density; the navigator shows them as worked examples. The
+makes it the log of the binding's density; the navigator shows them as worked examples. For the
+tree priors each case has two numbers: `logDensity`, on labelled unoriented trees, the space of
+the binding, and `logDensityOriented`, on labelled oriented trees, the space a tree prior is stated
+on, which is `logDensity - (n - 1) log 2` and the density of `orientedBinding`
+(`Spec/Oriented.lean`). The
 coalescent cases include trees with serially sampled tips, the sampling ages read off the branch
 lengths (`logCoalescentDated`, `coalescent_dated_dens_eq` in `Exec/DatedCorrect.lean`; the density
 is proved positive on every such tree, `Coalescent/Support.lean`). Rounding, the Newick reader and
@@ -266,7 +271,7 @@ Single cases (refused, with the reason, when the tree does not meet the theorem'
 repeated tips, a child not below its parent, two nodes at one height; `yule` and
 `birthDeathRootAge` also refuse tips that are not at the present):
 
-    lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"
+    lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"         # oriented and unoriented
     lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"   # tips at ages 0, 0.5, 0.5
     lake exe phylospec-ref f81 1.3333333333333333 0.25,0.25,0.25,0.25 "((A:1,B:1):0.5,C:1.5);" A=ACGT,B=ACGA,C=TCGA
 
@@ -314,6 +319,12 @@ the executable runs at constant `θ`.
 `TimeTree` and `RankedTree` are unoriented: the two children of a node are not ordered, as in
 the field. `OrientedTimeTree` and `OrientedRankedTree` are the inductive types with a left and a
 right child; the unoriented types are their well-formed elements up to swapping children.
+
+A tree prior is stated on labelled oriented trees, the trees a sampler stores (`OrientedSATree`,
+with a sampled ancestor as a zero-length leaf). Each law is derived on unoriented trees, where the
+process gives it, and carried to oriented trees with the orientation uniform: there its density is
+the unoriented density over `2 ^ (n - 1)` (`Spec/Oriented.lean`). The formulas of the navigator are
+the unoriented ones; the reference log-densities give both.
 
 ## References
 

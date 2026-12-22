@@ -108,6 +108,16 @@
       : `<p class="caveat">No formula is shown: ${esc(w.displayPending || 'no display theorem')}. Formulas here are only
           generated from proved statements (<a href="https://github.com/CODEPhylo/phylolean/issues/19">#19</a>);
           the law is the statement of the theorem below.</p>`;
+    const O = 'https://github.com/CODEPhylo/phylolean/blob/main/PhyloLean/Spec/Oriented.lean';
+    const L = 'https://github.com/CODEPhylo/phylolean/blob/main/PhyloLean/BirthDeath/Forward/OrientedSALaws.lean';
+    const sp = { 'PSDistribution.oriented_dens': O, 'map_forget_oriented_law': O, 'Spec/Oriented.lean': O,
+      'Forward/OrientedSALaws.lean': L, 'orientLaw_rootIidPrior': O, 'map_forget_orientLaw_rootIidPrior': O, 'orientLaw_withDensity': L };
+    const space = {
+      density: 'Tree priors are stated on **labelled oriented trees**, the trees a sampler stores, each node with a left and a right child. The formula above is the density on labelled unoriented trees. On oriented trees the density is the formula divided by $2^{n-1}$, the log-density less $(n-1)\\log 2$: each of the $2^{n-1}$ orientations of a tree has the same share (`PSDistribution.oriented_dens`), and forgetting the orientation gives this law back (`map_forget_oriented_law`).',
+      ancestors: 'The formula above is the density on labelled unoriented sampled-ancestor trees. On labelled oriented trees, a sampled ancestor written as a zero-length leaf beside its descendant, a law with the density $f$ has the density $f/2^{n-1}$ (`orientLaw_withDensity`); it is proved for the laws given the ages and given the taxa (`Forward/OrientedSALaws.lean`), and this binding has no oriented form of its own yet.',
+      rootAge: 'Tree priors are stated on **labelled oriented trees**, the trees a sampler stores. The formula above is the density of the heights below the root on each labelled unoriented ranked tree. This binding fixes the root height, so it is a kernel and not a density on tree space; oriented uniformly it is, on each oriented ranked tree, the same density divided by $2^{n-1}$, the log-density less $(n-1)\\log 2$ (`orientLaw_rootIidPrior`), and forgetting the orientation gives this law back (`map_forget_orientLaw_rootIidPrior`).',
+    }[l.treeSpace];
+    const bold = s => s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
     return `<div class="label">Law</div>
       <div class="law">
         ${formulas}
@@ -115,6 +125,7 @@
         <dl>
           <dt>Reference measure</dt><dd>${prose(w.reference, w.names)}</dd>
           <dt>Normaliser</dt><dd>${prose(w.normaliser, w.names)}</dd>
+          ${space ? `<dt>Tree space</dt><dd>${bold(prose(space, sp))}</dd>` : ''}
           <dt>Theorem</dt><dd>${thm}.${via}</dd>
         </dl>
         <details class="type" open><summary>The statement of <code>${esc(short(w.theorem))}</code></summary><pre>${esc(w.statement)}</pre></details>
@@ -124,17 +135,21 @@
   function examplesSection(l) {
     const xs = l.examples || [];
     if (!xs.length) return '';
+    const any = xs.some(x => x.logDensityOriented != null);
     const rows = xs.map(x => {
       const args = Object.entries(x.arguments).map(([k, v]) =>
         `<span class="arg"><b>${esc(k)}</b> = <code>${esc(String(v))}</code></span>`).join('');
       const thm = x.theoremSource ? `<a href="${esc(x.theoremSource)}"><code>${esc(short(x.theorem))}</code></a>`
         : `<code>${esc(short(x.theorem))}</code>`;
       return `<tr><td><code class="newick">${esc(x.newick)}</code></td><td>${args}</td>
+        ${any ? `<td class="ld">${x.logDensityOriented == null ? '—' : esc(String(x.logDensityOriented))}</td>` : ''}
         <td class="ld">${esc(String(x.logDensity))}</td><td>${thm}</td></tr>`;
     }).join('');
     return `<div class="label">Worked examples</div>
-      <table class="examples"><tr><th>Tree</th><th>Arguments</th><th>Log-density</th><th>Exact by</th></tr>${rows}</table>
-      <p class="caveat">From <code>lake exe phylospec-ref</code>, in floating point. Over the reals the program is
+      <table class="examples"><tr><th>Tree</th><th>Arguments</th>${any
+        ? '<th>Log-density, oriented trees</th><th>Log-density, unoriented trees</th>' : '<th>Log-density</th>'}<th>Exact by</th></tr>${rows}</table>
+      <p class="caveat">${any ? `An engine that stores a left and a right child at each node holds an <b>oriented</b> tree:
+      compare with the first number, the second less (n − 1) log 2. ` : ''}From <code>lake exe phylospec-ref</code>, in floating point. Over the reals the program is
       proved equal to the log of the density above, on the reference measure above, by the theorem named; the
       Newick reader and rounding are not verified. All the reference values, to test an engine against:
       <a href="data/reference-densities.json" download>reference-densities.json</a>.</p>`;

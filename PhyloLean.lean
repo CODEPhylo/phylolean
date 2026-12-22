@@ -140,6 +140,7 @@ import PhyloLean.Probability.MetropolisHastings
 import PhyloLean.Spec.Attr
 import PhyloLean.Spec.Bindings
 import PhyloLean.Spec.ClassicSkyline
+import PhyloLean.Spec.Oriented
 import PhyloLean.Spec.Discrete
 import PhyloLean.Spec.MarkovChain
 import PhyloLean.Spec.SubstitutionModels

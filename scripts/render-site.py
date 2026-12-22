@@ -74,6 +74,8 @@ def main(map_path, check_path, out, commit, ref_path=None):
             examples.setdefault(x.get("binding"), []).append({
                 "tree": x["tree"], "newick": x["newick"], "arguments": x["arguments"],
                 "logDensity": x["logDensity"], "theorem": x["theorem"],
+                "logDensityOriented": x.get("logDensityOriented"),
+                "orientedBinding": x.get("orientedBinding"),
                 # linked only when the name is unambiguous in the sources
                 "theoremSource": src(*where[0]) if len(where) == 1 else None})
 
@@ -92,6 +94,18 @@ def main(map_path, check_path, out, commit, ref_path=None):
                              for d in l.get("display", [])],
                     displayPending=l.get("displayPending"),
                     names={q: src(n.get("module"), n.get("line")) for q, n in l["names"].items()})
+
+    def tree_space(e):
+        """How a binding that is a law on trees stands to oriented trees, the stated space
+        (PhyloLean/Spec/Oriented.lean): `density`, a `PSDistribution` on time-trees, which has the
+        oriented form `PSDistribution.oriented`; `ancestors`, a kernel into sampled-ancestor trees;
+        `rootAge`, a kernel into time-trees; None for a law that is not on trees."""
+        t = (e.get("leanType") or "").split("→")[-1]
+        if "PhyloLean.TimeTree" in t:
+            return "density" if "PSDistribution" in t else "rootAge"
+        if "PhyloLean.SATree" in t:
+            return "ancestors"
+        return None
 
     def about(name, msgs):
         # the checker names the definition right after the kind: "NARROWER PhyloLean.Spec.x: ..."
@@ -115,6 +129,7 @@ def main(map_path, check_path, out, commit, ref_path=None):
                 "constraint": e.get("constraint"), "doc": e.get("doc"),
                 "source": src(e.get("module"), e.get("line")),
                 "law": law(e), "examples": examples.get(x["lean"], []),
+                "treeSpace": tree_space(e),
                 "failures": about(x["lean"], check["failures"]),
                 "findings": about(x["lean"], check["findings"])})
         rows.append(row)
@@ -129,6 +144,8 @@ def main(map_path, check_path, out, commit, ref_path=None):
                 examples=sum(len(l["examples"]) for l in bindings),
                 exampleBindings=sum(1 for l in bindings if l["examples"]),
                 exampleNames=sorted(l["lean"].split(".")[-1] for l in bindings if l["examples"]),
+                orientedBindings=sum(1 for l in bindings if l["treeSpace"] == "density"),
+                treeBindings=sum(1 for l in bindings if l["treeSpace"]),
                 acceptedNarrowings=len({s for l in bindings for s in l["findings"]
                                         if s.startswith("ACCEPTED ")}))
     if os.path.exists(out):

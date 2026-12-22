@@ -111,4 +111,10 @@ for e in ref:
         v = f81(float(mu), [float(p) for p in pi.split(",")], seqs, h)
     err = abs(v - e["logDensity"]) / max(1, abs(v)); worst = max(worst, err)
     print(f"{name:11} {e['tree']:6} lean {e['logDensity']: .15f}  python {v: .15f}  rel {err:.1e}")
+    if "logDensityOriented" in e:
+        # on oriented trees each of the 2^(n-1) orientations of a tree on n taxa has the same share
+        n = len(re.findall(r"[(,]\s*[A-Za-z]", e["newick"]))
+        w = v - (n - 1) * math.log(2)
+        err = abs(w - e["logDensityOriented"]) / max(1, abs(w)); worst = max(worst, err)
+        print(f"{'  oriented':11} {e['tree']:6} lean {e['logDensityOriented']: .15f}  python {w: .15f}  rel {err:.1e}")
 print("worst relative difference", worst)

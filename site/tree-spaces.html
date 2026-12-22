@@ -94,8 +94,28 @@ trees with exactly <span class="math">2^{n-1}</span> trees in each fibre (<code>
 <code>range_forget</code>). Its reference measure given the tip ages, <code>orientedSARef</code>, pushes
 forward to <span class="math">2^{n-1}</span> times <code>saRef</code>, and a law with density <span class="math">f</span> on unoriented
 trees, oriented uniformly at random, has density <span class="math">f/2^{n-1}</span> on it
-(<code>orientLaw_withDensity</code>). The coalescent, Yule, birth–death–sampling and fossilized
-birth–death priors are stated there this way (<code>Forward/OrientedSALaws</code>).</p>
+(<code>orientLaw_withDensity</code>).</p>
+
+<h3>The convention here</h3>
+<p>PhyloLean states a tree prior on the universal space, the trees a sampler stores. Each law is
+first derived on unoriented trees, where the process gives it, and then carried to oriented trees
+with the orientation uniform:</p>
+<ul>
+  <li>Every tree binding that is a density (the coalescents, the skylines, <code>Yule</code> and
+  <code>BirthDeath</code> conditioned on the taxa) has an oriented form, a probability density
+  against <code>orientedSARef</code> equal to the unoriented density over <span class="math">2^{n-1}</span>;
+  forgetting the orientation gives the unoriented law back (<code>PSDistribution.oriented</code>,
+  <code>oriented_dens</code>, <code>map_forget_oriented_law</code>, in <code>Spec/Oriented</code>).</li>
+  <li>The navigator shows the formula on unoriented trees, the one the theorems derive, and says
+  what it becomes on oriented trees. The reference values give both log-densities, the oriented
+  one first: it is the unoriented one less <span class="math">(n-1)\log 2</span>.</li>
+  <li><code>BirthDeath</code> and <code>Yule</code> given the root age fix the root height, so they
+  are not densities on tree space. Oriented uniformly they are, on each oriented ranked tree, the
+  density of the heights below the root over <span class="math">2^{n-1}</span>
+  (<code>orientLaw_rootIidPrior</code>).</li>
+  <li>Not yet carried over as bindings: the fossilized birth–death bindings. The transfer is proved
+  for the laws given the ages and given the taxa (<code>Forward/OrientedSALaws</code>).</li>
+</ul>
 
 <h2>Fossilized birth–death laws as densities on subspaces</h2>
 
@@ -265,10 +285,7 @@ and without them. BEAST's fossilized birth–death densities conditioned on the 
 
 <h2>Open questions</h2>
 <ul>
-  <li>Which space should PhyloSpec's tree densities be stated on? Newick is oriented, which favours
-  oriented trees with sampled ancestors as zero-length leaves; the unoriented density then follows by
-  a constant
-  (<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>).</li>
+  <li>Oriented forms of the fossilized birth–death bindings.</li>
   <li>Formalising the counts <span class="math">F</span> and <span class="math">S</span> of fully ranked trees, with and without sampled
   ancestors, as cardinalities of Lean types.</li>
   <li>The geometry of these spaces beyond connectivity: tree-space metrics on time-trees, and moves

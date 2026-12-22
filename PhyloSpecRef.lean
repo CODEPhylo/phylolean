@@ -16,6 +16,15 @@ on all the taxa with distinct positive node heights:
 
 Each entry names the PhyloSpec distribution and the Lean definition (`binding`) whose density it is.
 
+**The space.** `logDensity` is on labelled unoriented time-trees, the space of the binding. For the
+tree priors that have an oriented form (`Spec/Oriented.lean`), `logDensityOriented` is the
+log-density on labelled oriented trees, the space a sampler stores and the one a tree prior is
+stated on: `logDensity - (n - 1) log 2` (`PSDistribution.oriented_dens`), the density of
+`orientedBinding` (for `birthDeathRootAge`, the theorem that writes the oriented law out,
+`orientLaw_birthDeathRootAge`: the density of the heights below the root on each oriented ranked
+tree). Single cases of the tree priors print both. `PhyloCTMC` is a law on alignments, with no tree
+space.
+
 | Program | Theorem | PhyloSpec |
 |---|---|---|
 | `logYule` | `yule_dens_eq` | `Yule(birthRate, taxa)`, the density on tree space |
@@ -146,13 +155,24 @@ def alignments : List (String × List (String × String)) := [
   ("four", [("A", "ACGTAC"), ("B", "ACGTTC"), ("C", "AGGTAA"), ("D", "TGGTAA")]),
   ("five", [("A", "ACGTAC"), ("B", "ACGTTC"), ("C", "AGGTAA"), ("D", "TGGTAA"), ("E", "TGCTAA")])]
 
+/-- The log-density on oriented trees from the one on unoriented trees: each of the `2 ^ (n - 1)`
+orientations of a tree on `n` taxa gets the same share (`PSDistribution.oriented_dens`, and
+`orientLaw_rootIidPrior` for the laws conditioned on the root age). -/
+def orientedLog (t : HTree Float String) (v : Float) : Float :=
+  v - (leafCount t - 1).toFloat * Float.log 2
+
+/-- An entry of the suite. `oriented`, for a tree prior with an oriented form: the log-density on
+oriented trees and the Lean definition whose density it is. -/
 def entry (dist binding : String) (args : List (String × String)) (treeName newick : String)
-    (theorem_ : String) (v : Float) : String :=
+    (theorem_ : String) (v : Float) (oriented : Option (Float × String) := none) : String :=
   "  {\"distribution\": " ++ jstr dist ++ ", \"binding\": " ++ jstr binding ++
     ", \"arguments\": {" ++
     ", ".intercalate (args.map fun (k, x) => jstr k ++ ": " ++ x) ++ "}, \"tree\": " ++
     jstr treeName ++ ", \"newick\": " ++ jstr newick ++ ", \"theorem\": " ++ jstr theorem_ ++
-    ", \"logDensity\": " ++ num v ++ "}"
+    ", \"logDensity\": " ++ num v ++
+    (match oriented with
+      | some (w, b) => ", \"logDensityOriented\": " ++ num w ++ ", \"orientedBinding\": " ++ jstr b
+      | none => "") ++ "}"
 
 def suite : List String := Id.run do
   let mut out := []
@@ -161,16 +181,19 @@ def suite : List String := Id.run do
     for b in [0.5, 2.0] do
       out := out ++ [entry "phylospec.distributions.tree.Yule" "PhyloLean.Spec.yule"
         [("birthRate", num b)] name nw
-        "PhyloLean.HTree.yule_dens_eq" (logYule b t)]
+        "PhyloLean.HTree.yule_dens_eq" (logYule b t)
+        (some (orientedLog t (logYule b t), "PhyloLean.Spec.yuleOriented"))]
     for θ in [0.7, 1.5] do
       out := out ++ [entry "phylospec.distributions.tree.Coalescent" "PhyloLean.Spec.coalescent"
-        [("populationSize", num θ)] name nw "PhyloLean.HTree.coalescent_dens_eq" (logCoalescent θ t)]
+        [("populationSize", num θ)] name nw "PhyloLean.HTree.coalescent_dens_eq" (logCoalescent θ t)
+        (some (orientedLog t (logCoalescent θ t), "PhyloLean.Spec.coalescentOriented"))]
     for (b, d, ρ) in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0)] do
       out := out ++ [entry "phylospec.distributions.tree.BirthDeath"
         "PhyloLean.Spec.birthDeathRootAge"
         [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ),
           ("rootAge", num (height t))]
-        name nw "PhyloLean.HTree.rootDens_bdDepth_eq" (logBDRoot b d ρ t)]
+        name nw "PhyloLean.HTree.rootDens_bdDepth_eq" (logBDRoot b d ρ t)
+        (some (orientedLog t (logBDRoot b d ρ t), "PhyloLean.Spec.orientLaw_birthDeathRootAge"))]
     let seqs := (alignments.lookup name).getD []
     for (μ, p) in [((4.0 / 3.0 : Float), [0.25, 0.25, 0.25, 0.25]),
         (1.0 / (1.0 - (0.01 + 0.04 + 0.09 + 0.16)), [0.1, 0.2, 0.3, 0.4])] do
@@ -184,9 +207,15 @@ def suite : List String := Id.run do
     for θ in [0.7, 1.5] do
       out := out ++ [entry "phylospec.distributions.tree.Coalescent" "PhyloLean.Spec.coalescent"
         [("populationSize", num θ), ("taxa", jstr (agesString t))] name nw
-        "PhyloLean.HTree.coalescent_dated_dens_eq" (logCoalescentDated θ t)]
+        "PhyloLean.HTree.coalescent_dated_dens_eq" (logCoalescentDated θ t)
+        (some (orientedLog t (logCoalescentDated θ t), "PhyloLean.Spec.coalescentOriented"))]
   return out
 
+
+/-- Print a tree prior's log-density on oriented trees, the stated space, and on unoriented trees. -/
+def both (t : HTree Float String) (v : Float) : IO Unit := do
+  IO.println ("oriented   " ++ num (orientedLog t v))
+  IO.println ("unoriented " ++ num v)
 
 def main (args : List String) : IO UInt32 := do
   let fl (s : String) : Float := (strToFloat s.toList).getD (0.0 / 0.0)
@@ -197,16 +226,16 @@ def main (args : List String) : IO UInt32 := do
   | ["yule", b, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
-    IO.println (num (logYule (fl b) t)); return 0
+    both t (logYule (fl b) t); return 0
   | ["coalescent", θ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkTree t then IO.eprintln s!"refused: {e}"; return 1
     if (leafHeights t).any (· < 0) then IO.eprintln "a tip age is negative"; return 1
-    IO.println (num (logCoalescentDated (fl θ) t)); return 0
+    both t (logCoalescentDated (fl θ) t); return 0
   | ["birthDeathRootAge", b, d, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
-    IO.println (num (logBDRoot (fl b) (fl d) (fl ρ) t)); return 0
+    both t (logBDRoot (fl b) (fl d) (fl ρ) t); return 0
   | ["f81", μ, p, nw, s] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     let seqs := (s.splitOn ",").filterMap fun kv => match kv.splitOn "=" with
