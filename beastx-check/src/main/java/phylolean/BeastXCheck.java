@@ -1,0 +1,412 @@
+package phylolean;
+
+import dr.evolution.io.NewickImporter;
+import dr.evolution.tree.FlexibleTree;
+import dr.evolution.tree.Tree;
+import dr.evolution.util.Units;
+import dr.evomodel.coalescent.BayesianSkylineLikelihood;
+import dr.evomodel.coalescent.CoalescentLikelihood;
+import dr.evomodel.coalescent.TreeIntervals;
+import dr.evomodel.coalescent.demographicmodel.ConstantPopulationModel;
+import dr.evomodel.coalescent.demographicmodel.DemographicModel;
+import dr.evomodel.coalescent.demographicmodel.ExpansionModel;
+import dr.evomodel.coalescent.demographicmodel.ExponentialConstantModel;
+import dr.evomodel.coalescent.demographicmodel.ExponentialGrowthModel;
+import dr.evomodel.coalescent.demographicmodel.LogisticGrowthModel;
+import dr.evomodel.coalescent.demographicmodel.PiecewisePopulationModel;
+import dr.evomodel.speciation.BirthDeathGernhard08Model;
+import dr.evomodel.speciation.SpeciationLikelihood;
+import dr.evomodel.tree.DefaultTreeModel;
+import dr.inference.model.Parameter;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Evaluates BEAST X's tree priors on the trees of phylolean's reference suite
+ * ({@code lake exe phylospec-ref}) and compares them with the reference log-densities, which are
+ * proved in Lean to be the logs of the densities of the PhyloSpec bindings, on labelled oriented
+ * trees ({@code logDensityOriented}) and on labelled unoriented trees ({@code logDensity}).
+ *
+ * <p>The report is that of the BEAST 3 check ({@code beast-check}): a family of cases agrees with a
+ * reference when every difference is below the tolerance, and differs by a constant when the
+ * difference depends only on the number of taxa. The oriented reference integrates to 1 over
+ * labelled oriented trees, so {@code exp(BEAST - oriented)} is the total mass of BEAST's density
+ * there.
+ *
+ * <p>Usage: {@code BeastXCheck reference-densities.json [--strict]}. With {@code --strict} the exit
+ * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}.
+ */
+public final class BeastXCheck {
+
+    static final double TOL = 1e-9;
+
+    /** What each family is expected to do; the check fails under --strict when a family moves. */
+    static final Map<String, String> EXPECTED = new LinkedHashMap<>();
+
+    /** What is known about a family that does not agree with a reference. */
+    static final Map<String, String> NOTES = new LinkedHashMap<>();
+
+    static final String ORIENTED = "agrees with the oriented reference";
+    static final String UNORIENTED = "agrees with the unoriented reference";
+    static final String CONSTANT = "differs by a constant that depends only on the number of taxa";
+    static final String DIFFERS = "DIFFERS, and not by a constant";
+
+    static final Units.Type U = Units.Type.YEARS;
+
+    static {
+        String yule = "Yule(birthRate, taxa) vs BirthDeathGernhard08Model as Yule, type ";
+        String bd = "BirthDeath(…, taxa) vs BirthDeathGernhard08Model, type ";
+        String bdRoot = "BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot), type ";
+        EXPECTED.put(yule + "UNSCALED", CONSTANT);
+        NOTES.put(yule + "UNSCALED", "BEAST X = oriented reference + log (n-1)!: the density of the node ages alone "
+                + "without its n!. The yuleModel XML element is always UNSCALED and birthDeathModel is by default.");
+        EXPECTED.put(yule + "LABELED", UNORIENTED);
+        EXPECTED.put(bd + "UNSCALED", CONSTANT);
+        NOTES.put(bd + "UNSCALED", "BEAST X = oriented reference + log (n-1)!, as for Yule.");
+        EXPECTED.put(bd + "LABELED", UNORIENTED);
+        EXPECTED.put(bdRoot + "UNSCALED", CONSTANT);
+        NOTES.put(bdRoot + "UNSCALED", "BEAST X = oriented reference + log (n! (n-1)).");
+        EXPECTED.put(bdRoot + "LABELED", UNORIENTED);
+        EXPECTED.put("Coalescent(populationSize, taxa) vs ConstantPopulationModel", UNORIENTED);
+        EXPECTED.put("Coalescent(populationSize, dated taxa) vs ConstantPopulationModel", UNORIENTED);
+        EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs ExponentialGrowthModel", UNORIENTED);
+        String neg = "Coalescent(exponentialPopulationFunction, growthRate < 0) vs ExponentialGrowthModel";
+        EXPECTED.put(neg, DIFFERS);
+        NOTES.put(neg, "BEAST X = unoriented reference + log Z, with Z < 1 the probability that the coalescent "
+                + "completes, which depends on the tip ages and the parameters: BEAST X's density integrates to Z, "
+                + "the reference divides by it.");
+        EXPECTED.put("Expansion: Coalescent(exponentialPopulationFunction, ancestralPopulationSize) vs ExpansionModel",
+                UNORIENTED);
+        EXPECTED.put("Coalescent(logisticPopulationFunction, growthRate ≥ 0) vs LogisticGrowthModel", UNORIENTED);
+        EXPECTED.put("Coalescent(logisticPopulationFunction, growthRate < 0) vs LogisticGrowthModel", UNORIENTED);
+        String plateau = "exponential plateau: Coalescent(expansionPopulationFunction) vs ExponentialConstantModel";
+        EXPECTED.put(plateau, DIFFERS);
+        NOTES.put(plateau, "dr.evolution.coalescent.ExpConstant extends ExponentialGrowth and inherits its "
+                + "getIntegral, (e^{r b} - e^{r a}) / (r N0), which CoalescentLikelihood uses: on the plateau the "
+                + "integral of 1/N is that of the exponential. BEAST X agrees with the reference on the trees with "
+                + "fewer than two lineages during the plateau (dated3, dated4) and on no other.");
+        EXPECTED.put("SkylineCoalescent(populationSizes, groupSizes) vs BayesianSkylineLikelihood", UNORIENTED);
+        String piece = "SkylineCoalescent(populationSizes, changeTimes) vs PiecewisePopulationModel";
+        String pieceDated = "SkylineCoalescent(populationSizes, changeTimes, dated taxa) vs PiecewisePopulationModel";
+        EXPECTED.put(piece, UNORIENTED);
+        EXPECTED.put(pieceDated, UNORIENTED);
+        for (String f : new String[]{piece, pieceDated}) {
+            EXPECTED.put(f + ", a coalescence at a change time", CONSTANT);
+            NOTES.put(f + ", a coalescence at a change time", "One tree, with a coalescence exactly at a change "
+                    + "time: BEAST X takes the size on the younger side there and the reference the size on the older "
+                    + "side, so they differ by the log of the ratio of the two sizes (log 4 here). Such trees have "
+                    + "probability 0; this is a convention, not a difference between the densities.");
+        }
+    }
+
+    record Row(String family, String tree, int n, double unoriented, double oriented, double beast) {}
+
+    static Parameter p(double x) {
+        return new Parameter.Default(x);
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (args.length < 1) {
+            System.err.println("usage: BeastXCheck reference-densities.json [--strict]");
+            System.exit(2);
+        }
+        boolean strict = args.length > 1 && args[1].equals("--strict");
+        Object json = new Json(Files.readString(Path.of(args[0]))).value();
+        List<Row> rows = new ArrayList<>();
+        Map<String, Integer> skipped = new LinkedHashMap<>();
+        for (Object o : (List<?>) json) {
+            @SuppressWarnings("unchecked") Map<String, Object> c = (Map<String, Object>) o;
+            if (!c.containsKey("logDensityOriented")) continue;   // not a tree prior
+            @SuppressWarnings("unchecked") Map<String, Object> a = (Map<String, Object>) c.get("arguments");
+            String dist = ((String) c.get("distribution")).replaceAll(".*\\.", "");
+            String name = (String) c.get("tree");
+            Tree tree = tree((String) c.get("newick"));
+            int n = tree.getExternalNodeCount();
+            double un = (Double) c.get("logDensity"), or = (Double) c.get("logDensityOriented");
+            String family = null;
+            try {
+                if (dist.equals("Yule")) {
+                    for (BirthDeathGernhard08Model.TreeType t : new BirthDeathGernhard08Model.TreeType[]{
+                            BirthDeathGernhard08Model.TreeType.UNSCALED, BirthDeathGernhard08Model.TreeType.LABELED}) {
+                        family = "Yule(birthRate, taxa) vs BirthDeathGernhard08Model as Yule, type " + t;
+                        BirthDeathGernhard08Model m = new BirthDeathGernhard08Model(p(num(a, "birthRate")), null, null, t, U);
+                        rows.add(new Row(family, name, n, un, or, speciation(tree, m)));
+                    }
+                } else if (dist.equals("Coalescent") && a.get("populationSize") instanceof Double theta) {
+                    family = (a.containsKey("taxa") ? "Coalescent(populationSize, dated taxa)"
+                            : "Coalescent(populationSize, taxa)") + " vs ConstantPopulationModel";
+                    rows.add(new Row(family, name, n, un, or, coalescent(tree, new ConstantPopulationModel(p(theta), U))));
+                } else if (dist.equals("Coalescent")) {
+                    String f = (String) a.get("populationSize");
+                    Map<String, Double> q = named(f);
+                    if (f.startsWith("exponentialPopulationFunction") && !q.containsKey("ancestralPopulationSize")) {
+                        double g = q.get("growthRate");
+                        family = "Coalescent(exponentialPopulationFunction, growthRate "
+                                + (g < 0 ? "< 0" : "≥ 0") + ") vs ExponentialGrowthModel";
+                        rows.add(new Row(family, name, n, un, or, coalescent(tree,
+                                new ExponentialGrowthModel(p(q.get("populationSize")), p(g), U, true))));
+                    } else if (f.startsWith("exponentialPopulationFunction")) {
+                        double n0 = q.get("populationSize"), na = q.get("ancestralPopulationSize");
+                        if (na > n0) {
+                            skipped.merge("Expansion with ancestralPopulationSize > populationSize (ExpansionModel "
+                                    + "takes the ancestral size as a proportion ≤ 1)", 1, Integer::sum);
+                        } else {
+                            family = "Expansion: Coalescent(exponentialPopulationFunction, ancestralPopulationSize) "
+                                    + "vs ExpansionModel";
+                            // ExpansionModel takes the ancestral size as a proportion of the present size
+                            rows.add(new Row(family, name, n, un, or, coalescent(tree,
+                                    new ExpansionModel(p(n0), p(na / n0), p(q.get("growthRate")), U, true))));
+                        }
+                    } else if (f.startsWith("logisticPopulationFunction")) {
+                        // PhyloSpec: N(u) = K / (1 + e^{g (u - τ)}). BEAST X: N(u) = N0 (1 + c) / (1 + c e^{g u}),
+                        // c = 1 / (e^{g t50} - 2): so c = e^{-g τ}, N0 = K / (1 + c), t50 = log(2 + 1/c) / g
+                        double g = q.get("growthRate"), tau = q.get("inflectionAge"), k = q.get("carryingCapacity");
+                        double cc = Math.exp(-g * tau);
+                        family = "Coalescent(logisticPopulationFunction, growthRate " + (g < 0 ? "< 0" : "≥ 0")
+                                + ") vs LogisticGrowthModel";
+                        rows.add(new Row(family, name, n, un, or, coalescent(tree, new LogisticGrowthModel(
+                                p(k / (1 + cc)), p(g), p(Math.log(2 + 1 / cc) / g), 0.5, U, true))));
+                    } else if (f.startsWith("expansionPopulationFunction") && !q.containsKey("ancestralPopulationSize")) {
+                        // growth at rate g up to the size N_C, reached at age x and kept since:
+                        // ExponentialConstantModel has N0 e^{-g t} before age x, so N0 = N_C e^{g x}
+                        double nc = q.get("populationSize"), g = q.get("growthRate"), x = q.get("transitionAge");
+                        family = "exponential plateau: Coalescent(expansionPopulationFunction) vs ExponentialConstantModel";
+                        rows.add(new Row(family, name, n, un, or, coalescent(tree,
+                                new ExponentialConstantModel(p(nc * Math.exp(g * x)), p(g), p(x), U))));
+                    } else {
+                        skipped.merge("Coalescent(" + f.replaceAll("\\(.*", "")
+                                + (q.containsKey("ancestralPopulationSize") ? ", ancestralPopulationSize" : "")
+                                + ")", 1, Integer::sum);
+                    }
+                } else if (dist.equals("SkylineCoalescent") && a.containsKey("groupSizes")) {
+                    family = "SkylineCoalescent(populationSizes, groupSizes) vs BayesianSkylineLikelihood";
+                    double[] theta = doubles(a.get("populationSizes"));
+                    int[] g = ints(a.get("groupSizes"));
+                    Parameter gs = new Parameter.Default(g.length);
+                    for (int i = 0; i < g.length; i++) gs.setParameterValue(i, g[i]);
+                    BayesianSkylineLikelihood m = new BayesianSkylineLikelihood(tree, new Parameter.Default(theta), gs,
+                            BayesianSkylineLikelihood.STEPWISE_TYPE);
+                    rows.add(new Row(family, name, n, un, or, m.getLogLikelihood()));
+                } else if (dist.equals("SkylineCoalescent")) {
+                    family = "SkylineCoalescent(populationSizes, changeTimes" + (a.containsKey("taxa") ? ", dated taxa" : "")
+                            + ") vs PiecewisePopulationModel";
+                    double[] theta = doubles(a.get("populationSizes")), times = doubles(a.get("changeTimes"));
+                    if (times.length == 0) {
+                        family = null;
+                        skipped.merge("SkylineCoalescent(populationSizes, changeTimes) with one size and no change time "
+                                + "(PiecewisePopulationModel fails without an epoch)", 1, Integer::sum);
+                    } else {
+                        boolean atChange = false;
+                        for (int i = 0; i < tree.getInternalNodeCount(); i++) {
+                            for (double t : times) {
+                                atChange |= Math.abs(tree.getNodeHeight(tree.getInternalNode(i)) - t) < 1e-9;
+                            }
+                        }
+                        if (atChange) family += ", a coalescence at a change time";
+                        double[] epochs = new double[times.length];
+                        for (int i = 0; i < times.length; i++) epochs[i] = times[i] - (i == 0 ? 0 : times[i - 1]);
+                        rows.add(new Row(family, name, n, un, or, coalescent(tree,
+                                new PiecewisePopulationModel("piecewise", new Parameter.Default(theta), epochs, false, U))));
+                    }
+                } else if (dist.equals("BirthDeath")) {
+                    double b = num(a, "birthRate"), d = num(a, "deathRate"), rho = num(a, "samplingProbability");
+                    boolean root = a.containsKey("rootAge");
+                    if (root && rho != 1) {
+                        skipped.merge("BirthDeath(…, rootAge) with samplingProbability < 1 (BirthDeathGernhard08Model "
+                                + "refuses conditionalOnRoot with a sampling probability)", 1, Integer::sum);
+                    } else if (b <= d) {
+                        skipped.merge("BirthDeath with deathRate ≥ birthRate (BirthDeathGernhard08Model has "
+                                + "birthDiffRate > 0)", 1, Integer::sum);
+                    } else {
+                        for (BirthDeathGernhard08Model.TreeType t : new BirthDeathGernhard08Model.TreeType[]{
+                                BirthDeathGernhard08Model.TreeType.UNSCALED, BirthDeathGernhard08Model.TreeType.LABELED}) {
+                            family = (root ? "BirthDeath(…, rootAge)" : "BirthDeath(…, taxa)")
+                                    + " vs BirthDeathGernhard08Model" + (root ? "(conditionalOnRoot)" : "") + ", type " + t;
+                            BirthDeathGernhard08Model m = new BirthDeathGernhard08Model("birthDeath", p(b - d), p(d / b),
+                                    root ? null : p(rho), t, U, root);
+                            rows.add(new Row(family, name, n, un, or, speciation(tree, m)));
+                        }
+                    }
+                } else {
+                    skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
+                }
+            } catch (Throwable e) {
+                System.out.printf("ERROR %s on %s: %s%n", family, name, e);
+            }
+        }
+
+        Map<String, List<Row>> families = new LinkedHashMap<>();
+        for (Row r : rows) families.computeIfAbsent(r.family, k -> new ArrayList<>()).add(r);
+        boolean moved = false;
+        for (var e : families.entrySet()) {
+            System.out.println("\n" + e.getKey());
+            System.out.printf("  %-7s %2s %22s %22s %22s %14s %14s%n", "tree", "n", "BEAST", "oriented",
+                    "unoriented", "BEAST-orient.", "BEAST-unorient.");
+            double worstO = 0, worstU = 0;
+            Map<Integer, double[]> byN = new LinkedHashMap<>();   // n -> min, max of BEAST - oriented
+            for (Row r : e.getValue()) {
+                double dO = r.beast - r.oriented, dU = r.beast - r.unoriented;
+                worstO = Math.max(worstO, Math.abs(dO));
+                worstU = Math.max(worstU, Math.abs(dU));
+                double[] mm = byN.computeIfAbsent(r.n, k -> new double[]{dO, dO});
+                mm[0] = Math.min(mm[0], dO);
+                mm[1] = Math.max(mm[1], dO);
+                System.out.printf("  %-7s %2d %22.15f %22.15f %22.15f %14.3e %14.3e%n", r.tree, r.n, r.beast,
+                        r.oriented, r.unoriented, dO, dU);
+            }
+            boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOL);
+            String state = worstO < TOL ? ORIENTED : worstU < TOL ? UNORIENTED : constant ? CONSTANT : DIFFERS;
+            System.out.println("  => " + state);
+            if (!state.equals(DIFFERS)) {
+                // the reference integrates to 1 over oriented trees, so this is BEAST's total mass there
+                StringBuilder sb = new StringBuilder("     total mass of BEAST's density over oriented trees:");
+                byN.forEach((n, mm) -> sb.append(String.format("  n=%d: %.6f", n, Math.exp(mm[0]))));
+                System.out.println(sb);
+            }
+            if (NOTES.containsKey(e.getKey())) System.out.println("     " + NOTES.get(e.getKey()));
+            String want = EXPECTED.get(e.getKey());
+            if (want == null || !want.equals(state)) {
+                moved = true;
+                System.out.println("  !! expected: " + (want == null ? "nothing recorded for this family" : want));
+            }
+        }
+        System.out.println("\nReference cases with no class used here in BEAST X, not compared:");
+        skipped.forEach((k, n) -> System.out.println("  " + k + ": " + n + " cases"));
+        importedTreeProbe();
+        if (moved) System.out.println("\nA family is not in its recorded state.");
+        if (strict && moved) System.exit(1);
+    }
+
+    /**
+     * The tree of a Newick string. NewickImporter takes node heights from the root down, which
+     * leaves contemporaneous tips at heights that differ in the last bit; a tip within 1e-12 of
+     * age 0 is put at 0, as the reference has it.
+     */
+    static Tree tree(String newick) throws Exception {
+        FlexibleTree tree = new FlexibleTree(new NewickImporter(newick).importNextTree(), true);
+        tree.beginTreeEdit();
+        for (int i = 0; i < tree.getExternalNodeCount(); i++) {
+            if (Math.abs(tree.getNodeHeight(tree.getExternalNode(i))) < 1e-12) {
+                tree.setNodeHeight(tree.getExternalNode(i), 0.0);
+            }
+        }
+        tree.endTreeEdit();
+        return tree;
+    }
+
+    /**
+     * Not a comparison with the reference: the tree (((A:0.2,B:0.2):0.3,C:0.5):0.6,(D:0.4,E:0.4):0.7)
+     * as NewickImporter gives it has two tips at height 2.2e-16, and CoalescentLikelihood with a
+     * size that is not constant returns minus infinity on it, because the integral of 1/N over an
+     * interval of that length rounds to 0 (dr.evolution.coalescent.Coalescent).
+     */
+    static void importedTreeProbe() throws Exception {
+        Tree raw = new NewickImporter("(((A:0.2,B:0.2):0.3,C:0.5):0.6,(D:0.4,E:0.4):0.7);").importNextTree();
+        double min = 0, max = 0;
+        for (int i = 0; i < raw.getExternalNodeCount(); i++) {
+            max = Math.max(max, raw.getNodeHeight(raw.getExternalNode(i)));
+        }
+        java.util.logging.Logger.getLogger("dr.evomodel").setLevel(java.util.logging.Level.OFF);
+        System.out.printf("%nTips within rounding of age 0 (not a comparison): on the five-taxon tree as NewickImporter%n"
+                + "  gives it (largest tip height %.3g), ExponentialGrowthModel gives %s and ConstantPopulationModel %s%n",
+                max, coalescent(raw, new ExponentialGrowthModel(p(1.3), p(0.4), U, true)),
+                coalescent(raw, new ConstantPopulationModel(p(1.3), U)));
+    }
+
+    static double coalescent(Tree tree, DemographicModel model) {
+        return new CoalescentLikelihood(new TreeIntervals(tree), model).getLogLikelihood();
+    }
+
+    static double speciation(Tree tree, BirthDeathGernhard08Model model) {
+        return new SpeciationLikelihood(new DefaultTreeModel(tree), model, "speciation").getLogLikelihood();
+    }
+
+    static double num(Map<String, Object> a, String k) {
+        return (Double) a.get(k);
+    }
+
+    static double[] doubles(Object o) {
+        return ((List<?>) o).stream().mapToDouble(x -> (Double) x).toArray();
+    }
+
+    static int[] ints(Object o) {
+        return ((List<?>) o).stream().mapToInt(x -> (int) Math.round((Double) x)).toArray();
+    }
+
+    /** The named arguments of a population function written as name(a=1, b=2). */
+    static Map<String, Double> named(String f) {
+        Map<String, Double> q = new LinkedHashMap<>();
+        Matcher m = Pattern.compile("(\\w+)=([^,)]+)").matcher(f);
+        while (m.find()) q.put(m.group(1), Double.parseDouble(m.group(2)));
+        return q;
+    }
+
+    /** A JSON reader for the reference file: objects, arrays, strings and numbers. */
+    static final class Json {
+        final String s;
+        int i = 0;
+
+        Json(String s) {
+            this.s = s;
+        }
+
+        void ws() {
+            while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
+        }
+
+        Object value() {
+            ws();
+            char c = s.charAt(i);
+            if (c == '{') {
+                Map<String, Object> m = new LinkedHashMap<>();
+                i++;
+                ws();
+                while (s.charAt(i) != '}') {
+                    String k = (String) value();
+                    ws();
+                    i++;   // :
+                    m.put(k, value());
+                    ws();
+                    if (s.charAt(i) == ',') i++;
+                    ws();
+                }
+                i++;
+                return m;
+            }
+            if (c == '[') {
+                List<Object> l = new ArrayList<>();
+                i++;
+                ws();
+                while (s.charAt(i) != ']') {
+                    l.add(value());
+                    ws();
+                    if (s.charAt(i) == ',') i++;
+                    ws();
+                }
+                i++;
+                return l;
+            }
+            if (c == '"') {
+                StringBuilder b = new StringBuilder();
+                i++;
+                while (s.charAt(i) != '"') {
+                    if (s.charAt(i) == '\\') i++;
+                    b.append(s.charAt(i++));
+                }
+                i++;
+                return b.toString();
+            }
+            int j = i;
+            while (i < s.length() && "+-.eE0123456789".indexOf(s.charAt(i)) >= 0) i++;
+            if (j == i) throw new IllegalStateException("cannot read JSON at " + j);
+            return Double.parseDouble(s.substring(j, i));
+        }
+    }
+}

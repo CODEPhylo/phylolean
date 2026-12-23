@@ -342,6 +342,48 @@ Not compared, for want of a class in `beast-base`: `BirthDeath` with `deathRate 
 functions, and the skyline with change times. The fossilized birth-death bindings have no
 reference values yet.
 
+## BEAST X against the reference densities
+
+`beastx-check/` does the same for BEAST X (`beast-dev/beast-mcmc`), version 10.5.0. BEAST X is not
+on Maven Central, so its `beast.jar` (in `lib/` of the release) is first put in the local Maven
+repository:
+
+    mvn install:install-file -Dfile=BEASTv10.5.0/lib/beast.jar \
+        -DgroupId=dr -DartifactId=beast-mcmc -Dversion=10.5.0 -Dpackaging=jar
+    mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
+
+The classes are constructed directly, without XML. With BEAST X 10.5.0:
+
+| PhyloSpec | BEAST X | Result |
+|---|---|---|
+| `Coalescent(populationSize, taxa)`, taxa at the present or dated | `CoalescentLikelihood` with `ConstantPopulationModel` | agrees with the unoriented reference |
+| `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)`, `growthRate ≥ 0` | `ExponentialGrowthModel` | agrees with the unoriented reference |
+| the same, `growthRate < 0` | `ExponentialGrowthModel` | **differs**, as in BEAST 3: the unoriented reference plus `log Z` |
+| Expansion: the same with `ancestralPopulationSize` below `populationSize` | `ExpansionModel` | agrees with the unoriented reference |
+| `Coalescent(logisticPopulationFunction(…), taxa)`, every growth rate | `LogisticGrowthModel` | agrees with the unoriented reference |
+| exponential plateau: `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge), taxa)` | `ExponentialConstantModel` | **differs**: `dr.evolution.coalescent.ExpConstant` extends `ExponentialGrowth` and inherits its `getIntegral`, `(e^{r b} - e^{r a}) / (r N0)`, so on the plateau the integral of `1/N` is that of the exponential. It agrees with the reference only on trees with fewer than two lineages during the plateau |
+| `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `BayesianSkylineLikelihood`, stepwise | agrees with the unoriented reference |
+| `SkylineCoalescent(populationSizes, changeTimes, taxa)`, taxa at the present or dated | `PiecewisePopulationModel` | agrees with the unoriented reference, except on a tree with a coalescence exactly at a change time, where BEAST X takes the size on the younger side and the reference the size on the older side (a convention on a set of probability 0) |
+| `Yule(birthRate, taxa)` | `BirthDeathGernhard08Model` as the `yuleModel` element builds it (`UNSCALED`) | differs by a constant: the oriented reference plus `log (n-1)!` |
+| `BirthDeath(…, taxa)`, `deathRate < birthRate` | `BirthDeathGernhard08Model`, `UNSCALED` (the default of `birthDeathModel`) | differs by a constant: the oriented reference plus `log (n-1)!` |
+| `BirthDeath(…, rootAge)`, complete sampling | `BirthDeathGernhard08Model`, `conditionalOnRoot`, `UNSCALED` | differs by a constant: the oriented reference plus `log (n! (n-1))` |
+| `Yule` and `BirthDeath`, with `taxa` or `rootAge` | `BirthDeathGernhard08Model`, `LABELED` | agrees with the unoriented reference |
+
+So BEAST X and BEAST 3 have the same constants: total mass `2^(n-1)` over labelled oriented trees
+for the coalescent priors and for `LABELED`, `(n-1)!` for Yule and birth-death at their defaults.
+`ExpConstant`'s integral is the same in BEAST 1.10.4, BEAST X 10.6.0 and the `main` branch of
+`beast-mcmc`, and `ConstExponential` and `ExponentialSawtooth` inherit it in the same way (read in the
+source; only 10.5.0 was run).
+
+Not compared: `BirthDeath` with `deathRate ≥ birthRate`; `BirthDeath(…, rootAge)` with
+`samplingProbability < 1` (refused by BEAST X); Expansion with the ancestral size above the present
+size; the exponential plateau with an ancestral size (`ConstExpConstModel` is a different function);
+the skyline with a single size and no change time (`PiecewisePopulationModel` fails without an epoch).
+The check puts tips within `1e-12` of age 0 at 0: `NewickImporter` leaves contemporaneous tips at
+heights that differ in the last bit, and on such a tree `CoalescentLikelihood` returns `-Infinity` for
+any size that is not constant, because the integral of `1/N` over an interval of length `2e-16`
+rounds to 0.
+
 ## Code that runs
 
 `Exec/HeatBath.lean` is the heat-bath move written as an ordinary program, generic in the type of
