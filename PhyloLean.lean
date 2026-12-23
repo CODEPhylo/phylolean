@@ -117,6 +117,7 @@ import PhyloLean.Exec.Density
 import PhyloLean.Exec.DensityCorrect
 import PhyloLean.Exec.FBD
 import PhyloLean.Exec.FBDCorrect
+import PhyloLean.Exec.FBDCount
 import PhyloLean.Exec.FBDTreeCorrect
 import PhyloLean.Exec.DatedCorrect
 import PhyloLean.Exec.PopCorrect

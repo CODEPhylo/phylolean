@@ -184,6 +184,7 @@ lake build
 | `Exec` | `PopCorrect` | **the reference log-densities of the coalescent with a population function**: `logPopCoalescent N I` is the log of `popDens f` on a well-formed tree on all the taxa with distinct node heights, the sampling ages the heights of the leaves, when `N` and `I` are the size and the intensity of `f` at nonnegative ages (`popDens_dated_eq`); when the intensity diverges the coalescent completes with probability 1 and this is the binding's density: `Coalescent(exponentialPopulationFunction(…))` at a growth rate `g ≥ 0` (`exponentialCoalescent_dens_eq`; with `g < 0` the binding divides by the probability of completion and the program is not its log) Expansion, `Coalescent(exponentialPopulationFunction(…, ancestralPopulationSize))` at `g ≥ 0` (`exponentialAsymCoalescent_dens_eq`), with the intensity `log ((N_A e^{g t} + N₀ - N_A) / N₀) / (g N_A)` (`integral_inv_expansion`), the logistic function at every growth rate (`logisticCoalescent_dens_eq`), PhyloSpec's `expansionPopulationFunction`, exponential growth and then a plateau, at `g ≥ 0` with and without an ancestral size (`exponentialPlateauCoalescent_dens_eq`, `exponentialPlateauAsymCoalescent_dens_eq`; the intensity of a size at its plateau since a given age from the intensity of the growth before it, `plateauIntensity_eq`), and `SkylineCoalescent(populationSizes, changeTimes)` (`skylineCoalescent_dens_eq`), whose intensity is piecewise linear (`skyIntensity_eq`); and the classic skyline, `SkylineCoalescent(populationSizes, groupSizes)`, whose size changes at coalescences (`classicSkylineCoalescent_dens_eq`, from `skyTreeDens_dated_eq`) |
 | `Exec` | `Completion`, `CompletionCorrect` | **the probability that the coalescent completes, as a program**: `completionProb c us`, the forward computation on the vector of probabilities of the number of lineages with the transition probabilities in closed form, is `popNorm f s 0` when the intensity of `f` has the finite limit `c` (`popNorm_eq_completionProb`, from `popNorm_eq_forwardZ` and `deathTrans_eq_deathP`); so `logExponentialCoalescentNeg` is the log of the density of `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` at a growth rate `g < 0` (`exponentialCoalescent_dens_eq_of_neg`). **For small trees only in floating point**: the closed form is a sum with coefficients of alternating sign, `Z` comes with an absolute error below `1e-14` (measured with up to 150 taxa at the present) and so a relative error of about `1e-14 / Z`, which is large when `Z` is small; `phylospec-ref` refuses when `Z < 1e-6` |
 | `Exec` | `FBD` | **the fossilized birth-death prior given the taxa and their sampling ages, as programs** on a tree with sampled ancestors written as leaves on branches of length zero (core Lean only): `logFBDOriginAges` (given the origin, `saPrior`), `logFBDRootAges` (given the root age, `saRootPrior`, the kernel `fbdGivenAges`), `logFBDAges` (the origin integrated out, `fbdAgesLaw`), and the logs of their normalisers, values of the polynomial `Ψ` of the ages kept by its coefficients (`agesPolyL`) |
+| `Exec` | `FBDCount` | **PhyloSpec's `FossilizedBirthDeath` as programs**, the number of taxa given and the ages random (core Lean only): `logFBDRootCount` (given the root age, `fossilizedBirthDeath`) and `logFBDTaxaCount` (no root age, `fossilizedBirthDeathTaxa`), the densities of the tree and the ages jointly; the normalisers `fbdRootCountNorm` and `fbdTaxaCountNorm` are coefficients of power series in `z`, from the closed forms evaluated in truncated power series (`sMul`, `sInv`, `sSqrt`, `sExp`, `sLog`). Not proved to be the densities of the bindings; checked numerically against the displayed densities |
 | `Exec` | `FBDCorrect` | **over the real numbers the programs' normalisers are the library's**: the functions of the process are the library's (`fbdC1_eq`, …, `fbdTip_eq`), a list of coefficients is a polynomial and the program's `Ψ` is `agesPoly` (`polyOf_agesPolyL`), so for a tree whose leaf ages are the ages of the taxa `exp (logFBDOriginNorm …)`, `exp (logFBDRootNorm …)` and `exp (logFBDAgesNorm …)` are the masses `saMeasure … univ`, `saRootMeasure … univ` and `fbdAgesMeasure … univ` (`fbdOriginNorm_eq`, `fbdRootNorm_eq`, `fbdAgesNorm_eq`), for positive rates, `0 < ρ ≤ 1`, distinct fossil ages and a sample at the present |
 | `Exec` | `FBDTreeCorrect` | **over the real numbers the programs' densities are the library's**, given the origin and with the origin integrated out: for a legal tree `t` with sampled ancestors as zero-length leaves and `p` the sampled-ancestor tree it forgets to, `saDens` at `p` is `(ψ/2)^k ∏ w(d_i) · g(T) ∏ λ g(x_j)` over the tips and the branchings of `t` (`saDens_eq`; the parent of an ancestor has the rank of the ancestor's age, `leafRank_lowerA`), `fbdAgesDens` at `p` is the same with `Ḡ(R)` for `g(T)` (`fbdAgesDens_eq`), and so `exp (logFBDOriginAges … T t) = saDens … p / saMeasure … univ` and `exp (logFBDAges … t) = fbdAgesDens … p / fbdAgesMeasure … univ` (`fbdOriginAges_eq`, `fbdAges_eq`), the densities of `saPrior` and `fbdAgesLaw` against `saRef d`. The law given the root age is not treated |
 | `Spec` | `Distribution` | **PhyloSpec distributions**: PhyloSpec's numeric types, and `PSDistribution`, a reference measure with a finite density measurable jointly in the arguments and the value and a probability law at every argument, as a Markov kernel; the joint law of arguments and value has the product density (`compProd_eq_withDensity`); overloads by reparameterisation (`comap`) |
@@ -292,7 +293,7 @@ moves the topology, the branching times and which fossils are sampled ancestors.
 forms: given the origin (`saPrior`), given the root age (`saRootPrior`, the kernel `fbdGivenAges`),
 and with the origin integrated out (`fbdAgesLaw`). Its `distribution` is
 `phylolean.FossilizedBirthDeathGivenAges`: PhyloSpec's `FossilizedBirthDeath` conditions on the
-number of taxa and not on their ages, and has no reference values yet. Each case also has
+number of taxa and not on their ages (below). Each case also has
 `logNormaliser`, the log of the mass of the labelled unoriented trees with those ages, so that
 `logDensity + logNormaliser` is the log of the product of the tree's factors, of which an engine's
 density of the tree and the ages jointly is made.
@@ -315,6 +316,33 @@ density of the tree and the ages jointly is made.
   `1e-12`; BEAST 3 and RevBayes give the same product to `1e-15` (below).
 - **Small trees only**: the polynomial is kept by its coefficients and evaluated in floating
   point, with cancellation that grows with the number of fossils.
+
+**PhyloSpec's `FossilizedBirthDeath`.** The same trees carry the two laws PhyloSpec's component is
+bound to, in which the number of taxa is given and the sampling ages are random, so the value is
+the density of the tree and the ages jointly: given the root age (`fossilizedBirthDeath`, the
+root a branching with a sample on each side), and without a root age, the origin integrated out
+(`fossilizedBirthDeathTaxa`). The factors of the tree are those above, with `2^{n-1}/n!`; the
+normalisers are coefficients of power series in `z`, `Z_n(R) = ∑ q_i q_{n-i}` with
+`q_i = [zⁱ] p₀(R; λ, μ, ψ(1-z), ρ(1-z))` and
+`Z_n = [zⁿ] log((1 + c₂(ψ(1-z), ρ)) / (1 + c₂(ψ(1-z), ρ(1-z)))) / λ`, which the programs
+(`Exec/FBDCount.lean`) get by evaluating the closed forms in truncated power series.
+
+- **Not proved**: that the programs compute the densities of the bindings. No theorem is named for
+  these cases.
+- **Checked numerically**: against the density displayed for each binding, which is proved
+  (`fossilizedBirthDeath_density`, `fossilizedBirthDeathTaxa_density`), each of its named functions
+  evaluated from its own generated line and the coefficients by a discrete Fourier transform, to
+  `1e-9` (`scripts/check-phylospec-display.py`); and by hand, the root-age form to `1e-15` and the
+  other to `1e-9`, the precision of the quadrature of the origin integral in the script
+  (`scripts/check-phylospec-ref.py`).
+- **No engine has these laws** in a released class: `SABirthDeathModel` and `dnFBDP` do not
+  condition on the number of taxa.
+- **No oriented value** is given, the law on oriented trees not being stated in the library for
+  these two bindings: every sampled-ancestor tree on `n` taxa has `2^(n-1)` orientations
+  (`ncard_fibre`), so it would be the value less `(n - 1) log 2`. The engine checks read only the
+  cases with an oriented value, and pass these by.
+- **Small trees only**: the recurrences of the power series subtract, and lose accuracy in floating
+  point as the number of taxa grows.
 Single cases (refused, with the reason, when the tree does not meet the theorem's hypotheses:
 repeated tips, a child not below its parent, two nodes at one height; `yule`, `birthDeath` and
 `birthDeathRootAge` also refuse tips that are not at the present):
@@ -332,6 +360,8 @@ repeated tips, a child not below its parent, two nodes at one height; `yule`, `b
     lake exe phylospec-ref fbdOriginAges 1.5 0.5 0.4 0.7 2.5 "((A:0.6,B:0.0):0.9,C:1.5);"   # speciation, extinction, sampling rate, sampling probability, origin; B a sampled ancestor of A
     lake exe phylospec-ref fbdRootAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"         # given the root age, the height of the root
     lake exe phylospec-ref fbdAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"             # the origin integrated out
+    lake exe phylospec-ref fbdRootCount 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"        # PhyloSpec's FossilizedBirthDeath: the tree and the ages, given the root age and the number of taxa
+    lake exe phylospec-ref fbdTaxaCount 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"        # the same without a root age
 
 The equal-input matrix is the library's `μ (Π - I)`, not normalised: Jukes-Cantor at one expected
 substitution per unit time is `μ = 4/3` with uniform `π`.

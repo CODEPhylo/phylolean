@@ -9,6 +9,7 @@ from scipy.linalg import expm
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fbd_ages_check
+import fbd_count_check
 
 def parse(s):
     toks = re.findall(r"[(),;]|[^(),:;]+|:", s)
@@ -229,6 +230,12 @@ for e in ref:
         v = fbd_ages_check.log_density(
             (a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"], a["samplingProbability"]),
             fbd_ages_check.parse(e["newick"]), fbd_ages_check.FORMS[e["binding"]], a.get("origin"))[0]
+    elif name == "FossilizedBirthDeath":
+        # PhyloSpec's law, the ages random: the normaliser as a coefficient of the closed form by a
+        # discrete Fourier transform, or of the origin integral by quadrature (scripts/fbd_count_check.py)
+        v = fbd_count_check.reference_log_density(
+            e["binding"].split(".")[-1], a["speciationRate"], a["extinctionRate"],
+            a["serialSamplingRate"], a["samplingProbability"], e["newick"])
     elif name == "Yule": v = yule(a["birthRate"], h)
     elif name == "Coalescent" and isinstance(a["populationSize"], str):
         v = population_function(a["populationSize"], h)

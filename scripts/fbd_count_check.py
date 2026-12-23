@@ -255,6 +255,53 @@ def display_log_density(ds, name, V, tree):
 
 
 # --------------------------------------------------------------------------------------------
+# The reference suite (lake exe phylospec-ref): PhyloSpec's FossilizedBirthDeath
+# --------------------------------------------------------------------------------------------
+
+def from_newick(newick):
+    """A sampled-ancestor tree of the reference suite, a sampled ancestor a leaf on a branch of
+    length zero, as a tree of fbd_root_check.py."""
+    import fbd_ages_check
+
+    def conv(t):
+        if t[0] == "leaf":
+            return ("tip", t[2])
+        _, h, l, r = t
+        for a, b in ((l, r), (r, l)):
+            if a[0] == "leaf" and a[2] == h:
+                return ("sa", h, conv(b))
+        return ("node", h, conv(l), conv(r))
+
+    return conv(fbd_ages_check.parse(newick))
+
+
+def reference_log_density(binding, lam, mu, psi, rho, newick):
+    """The log-density of a reference case of `fossilizedBirthDeath` or
+    `fossilizedBirthDeathTaxa`, by hand: the factors of the tree, and the normaliser as a
+    coefficient by a discrete Fourier transform of the closed form (root age given) or of the
+    origin integral by quadrature (no root age)."""
+    tree = from_newick(newick)
+    n = len(taxa_coordinates(tree)[0])
+    if binding == "fossilizedBirthDeath":
+        Zn = root_coefficients(lam, mu, psi, rho, tree[1])[n]
+        return (lean_log_density(tree, lam, mu, psi, rho, 0.0, False)
+                + 2 * math.log(1 - bdsP0(lam, mu, psi, rho, tree[1])) - math.log(Zn))
+    Zn = taxa_norm_quad(lam, mu, psi, rho, K=n + 1)[n]
+    return taxa_hand_log_density(tree, lam, mu, psi, rho, Zn)
+
+
+def reference_display(entries, binding, lam, mu, psi, rho, newick):
+    """The same from the density displayed for the binding (phylolean-map.json), every named
+    function from its own generated line."""
+    tree = from_newick(newick)
+    ds = {d["theorem"].split(".")[-1]: d for d in entries[binding]["law"]["display"]}
+    V = {"λ": lam, "μ": mu, "ψ": psi, "ρ": rho}
+    if binding == "fossilizedBirthDeath":
+        return display_log_density(ds, binding, {**V, "R": tree[1]}, tree)[0]
+    return taxa_display(ds, binding, V, tree)[0]
+
+
+# --------------------------------------------------------------------------------------------
 # The displayed formula without a root age (#39)
 # --------------------------------------------------------------------------------------------
 

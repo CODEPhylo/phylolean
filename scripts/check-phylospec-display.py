@@ -34,6 +34,10 @@ import random
 import re
 import sys
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fbd_count_check  # noqa: E402
+
 TOL = 1e-9
 
 
@@ -393,6 +397,12 @@ def main(map_path, ref_path):
         ds = displays(entries[b]) if b in entries else {}
         if not ds:
             print(f"--  {b} ({c['tree']}): no display theorem, skipped")
+            continue
+        if b in ("fossilizedBirthDeath", "fossilizedBirthDeathTaxa"):
+            a = c["arguments"]
+            compare(f"{b} {c['tree']} (λ={a['speciationRate']})", fbd_count_check.reference_display(
+                entries, b, a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"],
+                a["samplingProbability"], c["newick"]), c["logDensity"])
             continue
         if b == "phyloCTMC":
             compare(f"{b} {c['tree']} ({c['arguments']['qMatrix']})", ctmc_case(c, ds),
