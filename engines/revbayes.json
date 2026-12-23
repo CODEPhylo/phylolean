@@ -147,42 +147,42 @@
    "family": "FossilizedBirthDeath given the taxa and ages, origin vs dnFBDP(originAge, condition=time)",
    "state": "unoriented",
    "detail": "times the density of the sampling ages",
-   "cases": 10,
+   "cases": 14,
    "note": ""
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, origin vs dnFBDP(originAge, condition=sampling)",
    "state": "unoriented",
    "detail": "times the density of the sampling ages given a sample",
-   "cases": 10,
+   "cases": 14,
    "note": ""
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, origin vs dnFBDP(originAge, condition=survival)",
    "state": "differs",
    "detail": "",
-   "cases": 10,
+   "cases": 14,
    "note": "Against the reference times the density of the sampling ages given a sample at the present: RevBayes = that + log rho for each lineage at the start (one from the origin, two from the root), and agrees at rho = 1. pSurvival(age, 0) is (1 - E(age)) / (1 - E(0)), and 1 - E(0) is rho, so the density is divided by the probability of a sample at the present over rho: it integrates to rho, or rho^2, not 1."
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, rootAge vs dnFBDP(rootAge, condition=time)",
    "state": "unoriented",
    "detail": "times the density of the sampling ages",
-   "cases": 8,
+   "cases": 12,
    "note": ""
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, rootAge vs dnFBDP(rootAge, condition=sampling)",
    "state": "unoriented",
    "detail": "times the density of the sampling ages given a sample",
-   "cases": 8,
+   "cases": 12,
    "note": ""
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, rootAge vs dnFBDP(rootAge, condition=survival)",
    "state": "differs",
    "detail": "",
-   "cases": 8,
+   "cases": 12,
    "note": "Against the reference times the density of the sampling ages given a sample at the present: RevBayes = that + log rho for each lineage at the start (one from the origin, two from the root), and agrees at rho = 1. pSurvival(age, 0) is (1 - E(age)) / (1 - E(0)), and 1 - E(0) is rho, so the density is divided by the probability of a sample at the present over rho: it integrates to rho, or rho^2, not 1."
   }
  ],
@@ -209,7 +209,7 @@
   },
   {
    "what": "FossilizedBirthDeathGivenAges(speciationRate, extinctionRate, serialSamplingRate, samplingProbability, taxa)",
-   "cases": 10
+   "cases": 14
   }
  ]
 }

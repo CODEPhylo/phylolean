@@ -432,6 +432,7 @@ The classes are constructed directly, without XML. With BEAST X 10.5.0:
 | `BirthDeath(…, taxa)`, `deathRate < birthRate` | `BirthDeathGernhard08Model`, `UNSCALED` (the default of `birthDeathModel`) | differs by a constant: the oriented reference plus `log (n-1)!` |
 | `BirthDeath(…, rootAge)`, complete sampling | `BirthDeathGernhard08Model`, `conditionalOnRoot`, `UNSCALED` | differs by a constant: the oriented reference plus `log (n! (n-1))` |
 | `Yule` and `BirthDeath`, with `taxa` or `rootAge` | `BirthDeathGernhard08Model`, `LABELED` | agrees with the unoriented reference |
+| fossilized birth-death given the taxa and their ages, given the origin, on trees with no sampled ancestor | `NewBirthDeathSerialSamplingModel` at treatment probability `0`, with and without conditioning on a sample | differs by a constant, once the density of the sampling ages is taken off: the oriented reference plus `log n!` |
 
 So BEAST X and BEAST 3 have the same constants: total mass `2^(n-1)` over labelled oriented trees
 for the coalescent priors and for `LABELED`, `(n-1)!` for Yule and birth-death at their defaults.
@@ -443,8 +444,16 @@ Not compared: `BirthDeath` with `deathRate ≥ birthRate`; `BirthDeath(…, root
 `samplingProbability < 1` (refused by BEAST X); Expansion with the ancestral size above the present
 size; the exponential plateau with an ancestral size (`ConstExpConstModel` is a different function);
 the skyline with a single size and no change time (`PiecewisePopulationModel` fails without an epoch);
-the fossilized birth-death prior (BEAST X's trees have no sampled ancestors; its birth-death models
-with serial sampling were not run).
+the fossilized birth-death prior on a tree with a sampled ancestor, or given the root age
+(`NewBirthDeathSerialSamplingModel` has every sample a tip and is given an origin).
+
+`NewBirthDeathSerialSamplingModel` (through `EfficientSpeciationLikelihood`) is the product of the
+rates along the tree, a density of the tree and the sampling ages jointly with neither the `2` of
+each branching nor the `1/n!` of the labellings: on the suite's three trees with fossil tips and no
+sampled ancestor (3, 4 and 5 taxa), its value less the log-density of the ages is the oriented
+reference plus `log n!`. BEAST 3's `SABirthDeathModel` has the `2`s and is the unoriented reference
+plus `log n!`; BEAST X's `BirthDeathGernhard08Model` at its default is the oriented reference plus
+`log (n-1)!`.
 The check puts tips within `1e-12` of age 0 at 0: `NewickImporter` leaves contemporaneous tips at
 heights that differ in the last bit, and on such a tree `CoalescentLikelihood` returns `-Infinity` for
 any size that is not constant, because the integral of `1/N` over an interval of length `2e-16`

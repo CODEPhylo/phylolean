@@ -216,11 +216,13 @@ def datedTrees : List (String × String) := [
   ("dated5", "(((A:0.2,B:0.5):0.3,C:0.4):0.6,(D:0.3,E:1.4):0.2);")]
 
 /-- Sampled-ancestor trees, a sampled ancestor a leaf on a branch of length zero: a fossil tip
-(`fossil3`); a sampled ancestor on a tip's lineage (`sa3`); one sample at the present with a
+(`fossil3`, `fossil4`, `fossil5`); a sampled ancestor on a tip's lineage (`sa3`); one sample at the present with a
 sampled ancestor and two fossil tips (`sa4`); two sampled ancestors, one above a branching
 (`sa5`); and the root a sampled ancestor (`saRoot3`, for the laws given the origin only). -/
 def saTrees : List (String × String) := [
   ("fossil3", "((A:1.0,B:0.4):0.5,C:1.5);"),
+  ("fossil4", "(((A:0.5,B:0.3):0.4,C:0.9):0.6,D:0.7);"),
+  ("fossil5", "(((A:0.3,B:0.3):0.4,C:0.2):0.5,(D:0.6,E:0.4):0.2);"),
   ("sa3", "((A:0.6,B:0.0):0.9,C:1.5);"),
   ("sa4", "(((A:0.5,B:0.0):0.4,C:0.2):0.6,D:0.3);"),
   ("sa5", "(((A:0.3,B:0.3):0.4,C:0.0):0.5,(D:0.5,E:0.0):0.2);"),
