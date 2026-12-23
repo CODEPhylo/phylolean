@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.TreeCov
 import PhyloLean.Spec.Attr
 
@@ -218,7 +219,8 @@ theorem measurable_phyloOUDens :
 `m` sites: at each site the traits of the tips are normal, of mean `ouMean` and covariance the site
 variance times `ouCovMat`, the sites independent. -/
 @[phylospec "phylospec.distributions.continuous.PhyloOU"
-  "tree,siteVariances,selectionStrength,siteOptima,rootValues" ""]
+  "tree,siteVariances,selectionStrength,siteOptima,rootValues" "",
+  cites hansen1997 butler2004]
 noncomputable def phyloOU (m : ℕ) : PSDistribution (OUParams ι m) (Fin m → ι → ℝ) where
   ref := volume
   dens a x := ∏ k, ouSiteDens a k (x k)
@@ -490,7 +492,12 @@ left out, on `m` sites: the root value at each site drawn from the stationary la
 `N(θ_k, v_k / (2α))`, so the traits of the tips are normal, of mean `θ_k` and covariance the site
 variance times `ouStatCovMat`, the sites independent. -/
 @[phylospec "phylospec.distributions.continuous.PhyloOU"
-  "tree,siteVariances,selectionStrength,siteOptima" ""]
+  "tree,siteVariances,selectionStrength,siteOptima" "",
+  cites hansen1997 butler2004
+  "the Ornstein–Uhlenbeck process on a tree: selection towards an optimum"
+  "one optimum, the root given or drawn from the stationary law"
+  with PhyloLean.Spec.phyloOU PhyloLean.Spec.posDef_ouCovMat,
+  cites hansen1997 butler2004]
 noncomputable def phyloOUStationary (m : ℕ) :
     PSDistribution (OUStatParams ι m) (Fin m → ι → ℝ) where
   ref := volume

@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Substitution.Likelihood
 import Mathlib.Probability.ProbabilityMassFunction.Constructions
 
@@ -158,6 +159,10 @@ noncomputable def chainPMF [DecidableEq ι] {Q : Matrix S S ℝ} (hQ : IsRateMat
 
 /-- **The likelihood is the law of the data at the tips.** On a well-formed tree with all the tips,
 the probability that the leaves show the states `x` is the likelihood of `x`. -/
+@[cites felsenstein1973a felsenstein1981
+  "the likelihood is the sum over labellings of the interior vertices, computed by pruning; it \
+  is the law of the tip states under the substitution process on the tree"
+  with PhyloLean.OrientedTimeTree.partialLik_eq_sum PhyloLean.OrientedTimeTree.likelihood_eq_sum]
 theorem chainPMF_map_leafState [Fintype ι] [DecidableEq ι] {Q : Matrix S S ℝ} (hQ : IsRateMatrix Q)
     {π : S → ℝ} (hπ0 : ∀ s, 0 ≤ π s) (hπ1 : ∑ s, π s = 1) {t : OrientedTimeTree ι}
     (ht : t.WellFormed) (hu : tips t = Finset.univ) (x : ι → S) :

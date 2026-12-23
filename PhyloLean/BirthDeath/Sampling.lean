@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.ParamKernel
 import PhyloLean.BirthDeath.SamplingFunctions
 
@@ -78,6 +79,7 @@ noncomputable def bdsDens (s : ι → ℝ) : TimeTree ι → ℝ≥0∞ :=
 
 /-- `refMeasure s` with the density of the birth-death-sampling model: a measure on trees whose
 total mass is the density of the sampling times `s`. -/
+@[cites stadler2010 stadler2012]
 noncomputable def bdsMeasure [Nonempty ι] (s : ι → ℝ) : Measure (TimeTree ι) :=
   (refMeasure s).withDensity (bdsDens lam mu psi rho T s)
 

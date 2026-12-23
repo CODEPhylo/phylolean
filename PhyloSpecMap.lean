@@ -1,10 +1,11 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.Attr
 import PhyloLean.Spec.Latex
 
 /-!
 # `phylospec-map`: export the PhyloSpec mapping
 
-    lake exe phylospec-map [output.json]
+    lake exe phylospec-map [output.json [references.bib]]
 
 Loads the environment of the built library and writes, for each definition tagged
 `@[phylospec ...]` (`PhyloLean/Spec/Attr.lean`):
@@ -21,8 +22,13 @@ Loads the environment of the built library and writes, for each definition tagge
 | `doc`, `module`, `line` | the definition's docstring, its module and the line of its declaration |
 | `law` | the theorem stating its law (`@[phylospec_law]`): `theorem`, its `statement`, `module` and `line`, the constant of the definition that the statement mentions (`mentions`), the prose (`where`, `reference`, `normaliser`), the source of the Lean names quoted in the prose (`names`), and `display`: for each display theorem (`@[phylospec_display]`) its `theorem`, `statement`, `module`, `line`, and the formula **generated from the statement** by the printer of `PhyloLean/Spec/Latex.lean`: `latex`, the same term as a Python expression (`py`), `kind` (`equation`: the statement `lhs = rhs`; `density`: the function under the `withDensity` of its right side, as `p(y) = …`; `measure` or `set`: an equation of measures or of sets, with `py` empty), and for a density `measure`, the law around it: the sums, images and restrictions of the right side, with the density as `p(y)` |
 
+| `sources` | the literature of the binding: the entries of `references.bib` that its definition, its law theorem or its display theorems cite (`@[cites]`, `PhyloLean/Cites.lean`), each with its `key`, `label` (author and year), `reference` and `doi` |
+
 and the distribution overloads of PhyloSpec that phylolean does not formalise, with the reason
-(`unformalised`), and the deliberate narrowings of PhyloSpec's domains, with the reason (`accepted`).
+(`unformalised`), the deliberate narrowings of PhyloSpec's domains, with the reason (`accepted`),
+every `@[cites]` attribute of the library (`citations`: the declarations, the keys, the result and
+the note) and the bibliography (`references`, read from `references.bib`, or from the file given as
+a second argument).
 `scripts/check-phylospec-map.py` checks the result against PhyloSpec's
 `phylospec-core-component-library.json`. Default output: `phylolean-map.json`.
 
@@ -30,7 +36,9 @@ It fails (exit code 1) if a tagged definition has no law theorem, or more than o
 statement of its law theorem mentions neither the definition nor a constant that the definition
 unfolds to by definition (as `birthDeathRootAge` unfolds to `bdRootKernel`). It fails if a tagged
 definition has no display theorem, unless it is listed in `pendingDisplay`, and if the statement of
-a display theorem has a head symbol that the printer has no notation for.
+a display theorem has a head symbol that the printer has no notation for. It fails if a declaration
+cites a key that is not in the bibliography, if an entry of the bibliography is cited by no
+declaration, or if a binding of a model of phylogenetics (`needsSource`) has no source.
 -/
 
 open Lean Meta PhyloLean.Spec
@@ -379,8 +387,101 @@ def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw)
     ("normaliser", l.normaliser),
     ("names", Json.mkObj names.toList)]
 
+/-! ### The literature -/
+
+/-- An entry of `references.bib`: its key, its type and its fields. -/
+structure BibEntry where
+  key : String
+  type : String
+  fields : List (String × String)
+
+def BibEntry.get (b : BibEntry) (f : String) : String := ((b.fields.find? (·.1 == f)).map (·.2)).getD ""
+
+/-- Read `references.bib`: entries `@type{key,` followed by one `field = {value}` a line. -/
+def parseBib (text : String) : Array BibEntry := Id.run do
+  let mut out : Array BibEntry := #[]
+  let mut cur : Option BibEntry := none
+  for raw in text.splitOn "\n" do
+    let l := raw.trimAscii.toString
+    if l.startsWith "@" then
+      match (l.drop 1).toString.splitOn "{" with
+      | [t, k] => cur := some { key := (k.dropEnd 1).toString, type := t, fields := [] }
+      | _ => pure ()
+    else if l == "}" then
+      if let some b := cur then out := out.push b
+      cur := none
+    else if let some b := cur then
+      match l.splitOn " = {" with
+      | f :: v :: rest =>
+        let v := " = {".intercalate (v :: rest)
+        let v := if v.endsWith "," then (v.dropEnd 1).toString else v
+        let v := if v.endsWith "}" then (v.dropEnd 1).toString else v
+        cur := some { b with fields := b.fields ++ [(f.trimAscii.toString, v)] }
+      | _ => pure ()
+  return out
+
+/-- A field as text: the braces that protect capitals removed, `--` an en dash. -/
+def bibText (s : String) : String :=
+  ((s.replace "{" "").replace "}" "").replace "--" "–"
+
+/-- `A, B and C` from BibTeX's `A and B and C`. -/
+def bibAuthors (s : String) : String :=
+  match (s.splitOn " and ").reverse with
+  | [] => ""
+  | [a] => a
+  | last :: rest => ", ".intercalate rest.reverse ++ " and " ++ last
+
+/-- The entry as a reference in prose. -/
+def BibEntry.formatted (b : BibEntry) : String :=
+  let g := fun f => bibText (b.get f)
+  let year := if g "year" == "" then "" else s!" ({g "year"})"
+  let authors := bibAuthors (g "author")
+  let head := if year == "" && authors.endsWith "." then authors ++ " " else s!"{authors}{year}. "
+  let vp := (if g "volume" == "" then "" else s!" {g "volume"}") ++
+    (if g "pages" == "" then "" else s!", {g "pages"}")
+  let tail :=
+    if b.type == "article" then s!"{g "title"}. {g "journal"}{vp}."
+    else if b.type == "incollection" then
+      s!"{g "title"}. In {bibAuthors (g "editor")} (ed.), {g "booktitle"}, {g "publisher"}" ++
+        (if g "pages" == "" then "." else s!", {g "pages"}.")
+    else if b.type == "book" then
+      s!"{g "title"}" ++ (if g "edition" == "" then "" else s!", {(g "edition").toLower} edition") ++
+        s!". {g "publisher"}."
+    else s!"{g "title"}" ++ (if g "note" == "" then "." else s!", {g "note"}.")
+  head ++ tail
+
+def BibEntry.json (b : BibEntry) : Json :=
+  let opt := fun f => if b.get f == "" then Json.null else toJson (b.get f)
+  let surnames := ((b.get "author").splitOn " and ").map fun a => bibText ((a.splitOn ",").headD a)
+  let suffix := String.ofList (b.key.toList.reverse.takeWhile Char.isAlpha).reverse
+  let year := if b.get "year" == "" then "" else b.get "year" ++ (if suffix.length == 1 then suffix else "")
+  let names := match surnames with
+    | [a] => a
+    | [a, c] => s!"{a} and {c}"
+    | a :: _ => s!"{a} et al."
+    | [] => ""
+  Json.mkObj [("key", b.key), ("label", (names ++ " " ++ year).trimAscii.toString),
+    ("reference", b.formatted), ("doi", opt "doi"), ("url", opt "url")]
+
+/-- The keys of the sources of a declaration: of its own `cites`, and of those that name it after
+`with`. -/
+def citedKeys (cs : Array PhyloLean.Citation) (n : Name) : Array String := Id.run do
+  let mut out : Array String := #[]
+  for c in cs do
+    if c.decl == n || c.also.contains n then
+      for k in c.keys do
+        if !out.contains k then out := out.push k
+  return out
+
+/-- The components whose bindings must name a source: the models of phylogenetics. The
+distributions of elementary probability (`Normal`, `Gamma`, …) need none. -/
+def needsSource (component : String) : Bool :=
+  ["phylospec.distributions.tree.", "phylospec.distributions.sequence.",
+    "phylospec.distributions.clock.", "phylospec.distributions.continuous."].any
+    (component.startsWith ·)
+
 def entryJson (env : Environment) (laws : Array PSLaw) (displays : Array PSDisplay)
-    (e : PSEntry) : IO Json := do
+    (cites : Array PhyloLean.Citation) (bib : Array BibEntry) (e : PSEntry) : IO Json := do
   let ctx : Core.Context := { fileName := "<phylospec-map>", fileMap := default }
   let ((ty, ats, con, cj, dts, axs, rng), _) ← (do
       let some ci := env.find? e.decl | throwError "unknown declaration {e.decl}"
@@ -402,7 +503,17 @@ def entryJson (env : Environment) (laws : Array PSLaw) (displays : Array PSDispl
   let mod := (env.getModuleIdxFor? e.decl).map fun i => env.header.moduleNames[i.toNat]!
   -- fewer leaf types than leaves: report the plain split, for the checker to flag
   let ats := if ats.size == e.leaves then Json.arr (nestTypes e.args ats.toList).1 else toJson ats
+  -- the sources: of the definition, of its law theorem and of its display theorems
+  let mut keys := citedKeys cites e.decl
+  for n in (laws.filter (·.binding == e.decl)).map (·.thm) ++
+      (displays.filter (·.binding == e.decl)).map (·.thm) do
+    for k in citedKeys cites n do
+      if !keys.contains k then keys := keys.push k
+  if keys.isEmpty && needsSource e.component then
+    throw <| IO.userError s!"{e.decl} has no source: tag it @[cites key …], key in references.bib"
+  let sources := keys.filterMap fun k => (bib.find? (·.key == k)).map (·.json)
   return Json.mkObj [
+    ("sources", Json.arr sources),
     ("component", e.component),
     ("arguments", toJson (e.args.map (·.name))),
     ("argumentTypes", ats),
@@ -428,7 +539,29 @@ unsafe def main (args : List String) : IO UInt32 := do
       (a.leaves < b.leaves || (a.leaves == b.leaves && a.decl.toString < b.decl.toString)))
   let laws := phylospecLawExt.getState env
   let displays := phylospecDisplayExt.getState env
-  let js ← match ← (entries.mapM (entryJson env laws displays)).toBaseIO with
+  -- the literature: every key cited is in the bibliography, and every entry of it is cited
+  let bibPath := (args.drop 1).headD "references.bib"
+  let bib := parseBib (← IO.FS.readFile bibPath)
+  let cites := PhyloLean.citesExt.getState env
+  let mut bad := false
+  for c in cites do
+    for k in c.keys do
+      unless bib.any (·.key == k) do
+        IO.eprintln s!"phylospec-map: {c.decl} cites {k}, which is not in {bibPath}"; bad := true
+  for b in bib do
+    unless cites.any (·.keys.contains b.key) do
+      IO.eprintln s!"phylospec-map: {b.key} of {bibPath} is cited by no declaration"; bad := true
+  if bad then return 1
+  let ctx : Core.Context := { fileName := "<phylospec-map>", fileMap := default }
+  let mut cj : Array Json := #[]
+  for c in cites do
+    let mut ds : Array Json := #[]
+    for n in #[c.decl] ++ c.also do
+      let (src, _) ← (declSource env n).toIO ctx { env }
+      ds := ds.push (src.setObjVal! "lean" (toJson n.toString))
+    cj := cj.push (Json.mkObj [("declarations", Json.arr ds), ("keys", toJson c.keys),
+      ("result", c.result), ("note", c.note)])
+  let js ← match ← (entries.mapM (entryJson env laws displays cites bib)).toBaseIO with
     | .ok js => pure js
     | .error err => IO.eprintln s!"phylospec-map: {err}"; return 1
   let ac := accepted.map fun (d, a, r) =>
@@ -436,6 +569,7 @@ unsafe def main (args : List String) : IO UInt32 := do
   let un := unformalised.map fun (c, a, r) =>
     Json.mkObj [("component", c), ("arguments", toJson a), ("reason", r)]
   IO.FS.writeFile out ((Json.mkObj [("library", "phylolean"), ("entries", Json.arr js),
-    ("unformalised", Json.arr un.toArray), ("accepted", Json.arr ac.toArray)]).pretty ++ "\n")
+    ("unformalised", Json.arr un.toArray), ("accepted", Json.arr ac.toArray),
+    ("citations", Json.arr cj), ("references", Json.arr (bib.map (·.json)))]).pretty ++ "\n")
   IO.println s!"wrote {js.size} entries to {out}"
   return 0

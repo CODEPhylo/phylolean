@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Substitution.Models
 
 /-!
@@ -83,6 +84,9 @@ theorem isRateMatrix_iff_ofRates (Q : Matrix S S ℝ) :
   ⟨fun hQ => ⟨Q, hQ.nonneg, hQ.eq_ofRates⟩, fun ⟨_, hr, e⟩ => e ▸ isRateMatrix_ofRates hr⟩
 
 /-- **Detailed balance makes `π` stationary**: `∑_i π i Q i j = ∑_i π j Q j i = 0`. -/
+@[cites kelly1979
+  "detailed balance gives a stationary distribution; stationarity and reversibility read off `P \
+  t`"]
 theorem stationary_of_detailedBalance {Q : Matrix S S ℝ} (hQ : ∀ i, ∑ j, Q i j = 0) {π : S → ℝ}
     (hπ : ∀ i j, π i * Q i j = π j * Q j i) : π ᵥ* Q = 0 := by
   funext j
@@ -92,6 +96,8 @@ theorem stationary_of_detailedBalance {Q : Matrix S S ℝ} (hQ : ∀ i, ∑ j, Q
 /-! ### The general time-reversible model -/
 
 /-- **The general time-reversible model**: from `i` to `j ≠ i` at rate `R i j * π j`. -/
+@[cites lanave1984 tavare1986
+  "general time-reversible model"]
 def gtr (R : S → S → ℝ) (π : S → ℝ) : Matrix S S ℝ := ofRates fun i j => R i j * π j
 
 theorem gtr_apply_of_ne (R : S → S → ℝ) (π : S → ℝ) {i j : S} (h : i ≠ j) :
@@ -153,12 +159,18 @@ theorem tn93Exch_symm (κR κY : ℝ) (i j : Fin 4) : tn93Exch κR κY i j = tn9
   · rw [if_neg h, if_neg (fun h' => h h'.symm)]
 
 /-- **The Tamura–Nei model (TN93).** -/
+@[cites tamura1993
+  "Tamura–Nei model"]
 def tn93 (κR κY : ℝ) (π : Fin 4 → ℝ) : Matrix (Fin 4) (Fin 4) ℝ := gtr (tn93Exch κR κY) π
 
 /-- **The HKY85 model**: one transition/transversion ratio `κ`. -/
+@[cites hasegawa1985
+  "HKY model"]
 def hky (κ : ℝ) (π : Fin 4 → ℝ) : Matrix (Fin 4) (Fin 4) ℝ := tn93 κ κ π
 
 /-- **The Kimura two-parameter model (K80)**: HKY with uniform frequencies. -/
+@[cites kimura1980
+  "Kimura's two-parameter model"]
 noncomputable def k80 (κ : ℝ) : Matrix (Fin 4) (Fin 4) ℝ := hky κ fun _ => 1 / 4
 
 theorem hky_eq_tn93 (κ : ℝ) (π : Fin 4 → ℝ) : hky κ π = tn93 κ κ π := rfl

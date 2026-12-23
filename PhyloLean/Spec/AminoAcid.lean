@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.SubstitutionModels
 
 /-!
@@ -196,7 +197,8 @@ variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
 
 /-- **`PhyloCTMC(tree, qMatrix = wag(baseFrequencies))`**. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.wag(baseFrequencies)" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.wag(baseFrequencies)" "numSites",
+  cites felsenstein1973a felsenstein1981 whelan2001]
 noncomputable def phyloCTMCWAG (m : ℕ) :
     PSDistribution (FullTree ι × Simplex 20) (Fin m → ι → Fin 20) :=
   (phyloCTMC m).comap (fun a => (a.1, aaQM wagExchTable 7 a.2))
@@ -204,14 +206,16 @@ noncomputable def phyloCTMCWAG (m : ℕ) :
 
 /-- **`PhyloCTMC(tree, qMatrix = wag())`**: WAG with its own frequencies. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.wag()" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.wag()" "numSites",
+  cites felsenstein1973a felsenstein1981 whelan2001]
 noncomputable def phyloCTMCWAGModel (m : ℕ) : PSDistribution (FullTree ι) (Fin m → ι → Fin 20) :=
   (phyloCTMC m).comap (fun t => (t, aaModelQM wagExchTable 7 wagFreqTable wagFreq_pos))
     (measurable_id.prodMk measurable_const)
 
 /-- **`PhyloCTMC(tree, qMatrix = jtt(baseFrequencies))`**. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.jtt(baseFrequencies)" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.jtt(baseFrequencies)" "numSites",
+  cites felsenstein1973a felsenstein1981 jones1992]
 noncomputable def phyloCTMCJTT (m : ℕ) :
     PSDistribution (FullTree ι × Simplex 20) (Fin m → ι → Fin 20) :=
   (phyloCTMC m).comap (fun a => (a.1, aaQM jttExchTable 0 a.2))
@@ -219,14 +223,20 @@ noncomputable def phyloCTMCJTT (m : ℕ) :
 
 /-- **`PhyloCTMC(tree, qMatrix = jtt())`**: JTT with its own frequencies. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.jtt()" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.jtt()" "numSites",
+  cites felsenstein1973a felsenstein1981 jones1992]
 noncomputable def phyloCTMCJTTModel (m : ℕ) : PSDistribution (FullTree ι) (Fin m → ι → Fin 20) :=
   (phyloCTMC m).comap (fun t => (t, aaModelQM jttExchTable 0 jttFreqTable jttFreq_pos))
     (measurable_id.prodMk measurable_const)
 
 /-- **`PhyloCTMC(tree, qMatrix = lg(baseFrequencies))`**. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.lg(baseFrequencies)" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.lg(baseFrequencies)" "numSites",
+  cites whelan2001 jones1992 le2008
+  "the empirical amino-acid models WAG, JTT and LG"
+  "the tables are PAML's; BEAST's WAG and JTT tables differ (CODEPhylo/phylospec#221)"
+  with PhyloLean.Spec.phyloCTMCWAG PhyloLean.Spec.phyloCTMCJTT,
+  cites felsenstein1973a felsenstein1981 le2008]
 noncomputable def phyloCTMCLG (m : ℕ) :
     PSDistribution (FullTree ι × Simplex 20) (Fin m → ι → Fin 20) :=
   (phyloCTMC m).comap (fun a => (a.1, aaQM lgExchTable 6 a.2))
@@ -234,7 +244,8 @@ noncomputable def phyloCTMCLG (m : ℕ) :
 
 /-- **`PhyloCTMC(tree, qMatrix = lg())`**: LG with its own frequencies. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.lg()" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.lg()" "numSites",
+  cites felsenstein1973a felsenstein1981 le2008]
 noncomputable def phyloCTMCLGModel (m : ℕ) : PSDistribution (FullTree ι) (Fin m → ι → Fin 20) :=
   (phyloCTMC m).comap (fun t => (t, aaModelQM lgExchTable 6 lgFreqTable lgFreq_pos))
     (measurable_id.prodMk measurable_const)

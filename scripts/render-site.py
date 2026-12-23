@@ -58,21 +58,39 @@ def theorem_lines():
 
 # The rows of the engines table: a label, and the pattern of the PhyloSpec side of a family of cases
 ENGINE_ROWS = [
-    ("Coalescent, constant size", r"^Coalescent\(populationSize"),
-    ("Coalescent, exponential growth, rate ≥ 0", r"exponentialPopulationFunction, growthRate ≥ 0"),
-    ("Coalescent, exponential growth, rate < 0", r"exponentialPopulationFunction, growthRate < 0"),
-    ("Coalescent, Expansion: exponential growth from an ancestral size", r"^Expansion"),
-    ("Coalescent, logistic growth", r"logisticPopulationFunction"),
-    ("Coalescent, exponential growth to a plateau", r"expansionPopulationFunction\)"),
-    ("the same, from an ancestral size", r"expansionPopulationFunction, ancestralPopulationSize"),
-    ("Skyline coalescent, group sizes", r"groupSizes"),
-    ("Skyline coalescent, change times", r"changeTimes"),
-    ("Yule", r"^Yule"),
-    ("Birth-death", r"^BirthDeath\(…, taxa\)"),
-    ("Birth-death given the root age", r"^BirthDeath\(…, rootAge\)"),
+    ("Coalescent, constant size", r"^Coalescent\(populationSize", "coalescent"),
+    ("Coalescent, exponential growth, rate ≥ 0", r"exponentialPopulationFunction, growthRate ≥ 0",
+     "exponentialCoalescent"),
+    ("Coalescent, exponential growth, rate < 0", r"exponentialPopulationFunction, growthRate < 0",
+     "exponentialCoalescent"),
+    ("Coalescent, Expansion: exponential growth from an ancestral size", r"^Expansion",
+     "exponentialAsymCoalescent"),
+    ("Coalescent, logistic growth", r"logisticPopulationFunction", "logisticCoalescent"),
+    ("Coalescent, exponential growth to a plateau", r"expansionPopulationFunction\)",
+     "exponentialPlateauCoalescent"),
+    ("the same, from an ancestral size", r"expansionPopulationFunction, ancestralPopulationSize",
+     "exponentialPlateauAsymCoalescent"),
+    ("Skyline coalescent, group sizes", r"groupSizes", "classicSkylineCoalescent"),
+    ("Skyline coalescent, change times", r"changeTimes", "skylineCoalescent"),
+    ("Yule", r"^Yule", "yule"),
+    ("Birth-death", r"^BirthDeath\(…, taxa\)", "birthDeathTaxa"),
+    ("Birth-death given the root age", r"^BirthDeath\(…, rootAge\)", "birthDeathRootAge"),
     ("Fossilized birth-death given the taxa and their ages, origin given",
-     r"^FossilizedBirthDeath given the taxa and ages, origin"),
-    ("the same, root age given", r"^FossilizedBirthDeath given the taxa and ages, rootAge"),
+     r"^FossilizedBirthDeath given the taxa and ages, origin", "fossilizedBirthDeathTaxa"),
+    ("the same, root age given", r"^FossilizedBirthDeath given the taxa and ages, rootAge",
+     "fossilizedBirthDeath"),
+]
+# the areas of the references page, by the module of the declaration that carries the attribute
+AREAS = [
+    ("Combinatorics of trees", ("TreeTopology", "TimeTree")),
+    ("Markov chains and Monte Carlo", ("Probability", "CoalescentSPR")),
+    ("Substitution models and the likelihood",
+     ("Substitution", "Spec.SubstitutionModels", "Spec.Codon", "Spec.AminoAcid", "Spec.Combinators")),
+    ("The coalescent", ("Coalescent", "Spec.ClassicSkyline")),
+    ("Coalescent point processes", ("PointProcess",)),
+    ("Multispecies coalescent", ("MultiSpecies",)),
+    ("Birth–death processes", ("BirthDeath", "Spec.Bindings")),
+    ("Continuous traits", ("Spec.PhyloBM", "Spec.PhyloOU")),
 ]
 ENGINE_STATES = {"unoriented": "agrees", "oriented": "agrees with the oriented density",
                  "constant": "off by a constant", "differs": "differs", "novalue": "no value"}
@@ -83,8 +101,59 @@ def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def engines_page(report_paths, commit):
+def code(s):
+    """Prose with Lean names and formulas between backquotes, as HTML."""
+    parts = s.split("`")
+    return "".join(f"<code>{esc(p)}</code>" if i % 2 else esc(p) for i, p in enumerate(parts))
+
+
+def cite_links(keys, refs):
+    """Author–year links to the bibliography of the references page."""
+    return "; ".join(f'<a href="references.html#{esc(k)}">{esc(refs[k]["label"])}</a>' for k in keys if k in refs)
+
+
+def references_page(m, commit):
+    """The references page: the results with their sources, by area, and the bibliography; from the
+    `@[cites]` attributes and `references.bib`, as `lake exe phylospec-map` writes them."""
+    refs = {r["key"]: r for r in m["references"]}
+    ref = commit or "main"
+    by_area = {name: [] for name, _ in AREAS}
+    for c in m["citations"]:
+        if not c["result"]:
+            continue    # the sources of a model, shown with the model
+        mod = c["declarations"][0]["module"].removeprefix("PhyloLean.")
+        area = next((name for name, prefixes in AREAS
+                     if any(mod == p or mod.startswith(p + ".") for p in prefixes)), None)
+        if area is None:
+            sys.exit(f"render-site: no area of the references page for the module {mod}")
+        by_area[area].append(c)
+    tables = ""
+    for name, _ in AREAS:
+        if not by_area[name]:
+            continue
+        tables += f'<h2>{esc(name)}</h2>\n<table class="cites">\n<tr><th>Result</th><th>Lean</th><th>Source</th><th>Note</th></tr>\n'
+        for c in sorted(by_area[name], key=lambda c: (c["declarations"][0]["module"], c["declarations"][0]["line"])):
+            decls = ", ".join(
+                f'<a href="{REPO}/blob/{ref}/{d["module"].replace(".", "/")}.lean#L{d["line"]}">'
+                f'<code>{esc(d["lean"].removeprefix("PhyloLean."))}</code></a>' for d in c["declarations"])
+            tables += (f'<tr><td>{code(c["result"])}</td><td>{decls}</td>'
+                       f'<td>{cite_links(c["keys"], refs)}</td><td>{code(c["note"])}</td></tr>\n')
+        tables += "</table>\n"
+    bib = ""
+    for r in sorted(m["references"], key=lambda r: r["reference"].lower()):
+        link = (f' <a href="https://doi.org/{esc(r["doi"])}">doi:{esc(r["doi"])}</a>' if r["doi"]
+                else f' <a href="{esc(r["url"])}">{esc(r["url"])}</a>' if r["url"] else "")
+        bib += f'<li id="{esc(r["key"])}">{esc(r["reference"])}{link}</li>\n'
+    with open(os.path.join(ROOT, "site", "references.template.html"), encoding="utf-8") as h:
+        page = h.read()
+    return (page.replace("<!--TABLES-->", tables).replace("<!--BIBLIOGRAPHY-->", bib)
+            .replace("<!--SOURCE-->", f"{REPO}/tree/{ref}"))
+
+
+def engines_page(report_paths, commit, m):
     """The page of tree priors by engine, from the reports of the engine checks."""
+    refs = {r["key"]: r for r in m["references"]}
+    sources = {e["lean"].split(".")[-1]: [s["key"] for s in e["sources"]] for e in m["entries"]}
     reports = [json.load(open(p, encoding="utf-8")) for p in report_paths]
     cells = {}      # (row, engine) -> [(label, state, detail)]
     notes = {}      # engine -> [(label, note)]
@@ -108,7 +177,7 @@ def engines_page(report_paths, commit):
                     notes[rep["engine"]].append(entry)
             if convention:
                 continue
-            row = next((name for name, pattern in ENGINE_ROWS if re.search(pattern, left)), None)
+            row = next((name for name, pattern, _ in ENGINE_ROWS if re.search(pattern, left)), None)
             if row is None:
                 unmatched.append(f["family"])
                 continue
@@ -132,8 +201,9 @@ def engines_page(report_paths, commit):
 
     head = "".join(f'<th>{esc(r["engine"])}<span class="version">{esc(version(r["version"]))}<br>checked {esc(r["date"])}</span></th>'
                    for r in reports)
-    body = "".join(f"<tr><td>{esc(name)}</td>" + "".join(cell(name, r["engine"]) for r in reports) + "</tr>\n"
-                   for name, _ in ENGINE_ROWS)
+    body = "".join(f'<tr><td>{esc(name)}<span class="lit">{cite_links(sources[binding], refs)}</span></td>'
+                   + "".join(cell(name, r["engine"]) for r in reports) + "</tr>\n"
+                   for name, _, binding in ENGINE_ROWS)
     sections = ""
     for r in reports:
         sections += f'<h3>{esc(r["engine"])}</h3>\n'
@@ -223,6 +293,7 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
                 "argumentTypes": e.get("argumentTypes", []), "data": e.get("data", []),
                 "constraint": e.get("constraint"), "doc": e.get("doc"),
                 "source": src(e.get("module"), e.get("line")),
+                "sources": e.get("sources", []),
                 "law": law(e), "examples": examples.get(x["lean"], []),
                 "treeSpace": tree_space(e),
                 "failures": about(x["lean"], check["failures"]),
@@ -247,13 +318,32 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
         shutil.rmtree(out)
     shutil.copytree(os.path.join(ROOT, "site"), out)
     os.remove(os.path.join(out, "engines.template.html"))
+    os.remove(os.path.join(out, "references.template.html"))
     if engine_reports:
         with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
-            h.write(engines_page(engine_reports, commit))
+            h.write(engines_page(engine_reports, commit, m))
+    with open(os.path.join(out, "references.html"), "w", encoding="utf-8") as h:
+        h.write(references_page(m, commit))
     os.makedirs(os.path.join(out, "data"), exist_ok=True)
+    shutil.copyfile(os.path.join(ROOT, "references.bib"), os.path.join(out, "data", "references.bib"))
     if ref_path:
-        # the reference log-densities, for engines to download
-        shutil.copyfile(ref_path, os.path.join(out, "data", "reference-densities.json"))
+        # the reference log-densities, for engines to download, each with the sources of its law:
+        # those of the binding, or of the declaration that the case names
+        refs = {r["key"]: r for r in m["references"]}
+
+        def sources_of(name):
+            if name in entries:
+                return entries[name]["sources"]
+            keys = [k for c in m["citations"] if any(d["lean"] == name for d in c["declarations"])
+                    for k in c["keys"]]
+            return [refs[k] for k in dict.fromkeys(keys)]
+        cases = json.load(open(ref_path, encoding="utf-8"))
+        for x in cases:
+            x["sources"] = [{"key": s["key"], "reference": s["reference"], "doi": s["doi"]}
+                            for s in sources_of(x.get("binding"))]
+        with open(os.path.join(out, "data", "reference-densities.json"), "w", encoding="utf-8") as h:
+            json.dump(cases, h, ensure_ascii=False, indent=1)
+            h.write("\n")
     with open(os.path.join(out, "data", "navigator.json"), "w", encoding="utf-8") as h:
         json.dump({"site": site, "rows": rows,
                    "unattributed": {"failures": [s for s in check["failures"]

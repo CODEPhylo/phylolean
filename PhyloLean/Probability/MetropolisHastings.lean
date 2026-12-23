@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Probability.MarkovChain
 
 /-!
@@ -61,6 +62,8 @@ theorem mul_mhMove_comm {p : X → ℝ≥0∞} (hp : ∀ x, p x ≠ ∞) (q : X 
   rw [mul_mhMove hp, mul_mhMove hp, min_comm]
 
 /-- **A proposal in detailed balance with `p` is always accepted.** -/
+@[cites geman1984 chib1995
+  "a proposal in detailed balance with the target (Gibbs, heat bath) is always accepted"]
 theorem mhMove_eq_of_detailedBalance {p : X → ℝ≥0∞} {q : X → X → ℝ≥0∞} {x y : X}
     (hx : p x ≠ 0) (hpx : p x ≠ ∞) (h : p x * q x y = p y * q y x) : mhMove p q x y = q x y := by
   unfold mhMove
@@ -121,6 +124,9 @@ theorem isMarkovKernel_mhKernel (hq1 : ∀ x, ∫⁻ y, q x y ∂ν = 1) :
   exact add_tsub_cancel_of_le hle
 
 /-- **The Metropolis–Hastings kernel is reversible with respect to `ν.withDensity p`.** -/
+@[cites metropolis1953 hastings1970 tierney1998
+  "the Metropolis–Hastings kernel is reversible with respect to its target"
+  "Tierney gives the general state space form proved here"]
 theorem isReversible_mhKernel (hpt : ∀ x, p x ≠ ∞) :
     (mhKernel ν p hp q hq).IsReversible (ν.withDensity p) := by
   intro A B hA hB

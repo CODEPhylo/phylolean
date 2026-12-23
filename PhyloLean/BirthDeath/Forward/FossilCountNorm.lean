@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.Forward.FossilCountPgf
 import PhyloLean.BirthDeath.Forward.FBDGivenTaxa
 
@@ -372,6 +373,16 @@ variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
 
 /-- **The mass of `FossilizedBirthDeath` conditioned on the taxa, times `C(n, m)`, is
 `Z_{n - m, m}`**, `n = card ι`, `m = card E ≥ 1`. -/
+@[cites gavryushkina2014 gernhard2008
+  "the fossilized birth–death law conditioned on the taxa (PhyloSpec's `FossilizedBirthDeath` \
+  with the fossil ages as data, CODEPhylo/phylospec#207): the extant labels fixed, the fossil \
+  ages and which fossils are sampled ancestors random, the origin integrated out; exchangeable \
+  in the labels, mass `Z_{k,m}/C(n, m)`, finite and positive, a probability measure with its \
+  density"
+  "Sources: Gavryushkina, Welch, Stadler and Drummond 2014, for the density; Gernhard 2008, for \
+  the origin integrated out under the improper uniform prior. derived here: the conditioning on \
+  the extant and fossil taxa is not in the papers cited"
+  with PhyloLean.fbdGivenTaxaLaw PhyloLean.fbdTaxaMass_taxaSet_map PhyloLean.bdsrLaw_countExt_pos PhyloLean.isProbabilityMeasure_fbdGivenTaxaLaw' PhyloLean.lintegral_fbdGivenTaxaLaw_tail]
 theorem fbdGivenTaxaPiece_univ_eq {E : Finset ι} (hE : E.Nonempty) :
     fbdGivenTaxaPiece hp E univ * ((Fintype.card ι).choose E.card : ℝ≥0∞)
       = fbdFossNorm hp (Fintype.card ι - E.card) E.card := by

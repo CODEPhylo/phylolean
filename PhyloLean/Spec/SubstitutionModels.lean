@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.Bindings
 import PhyloLean.Spec.Discrete
 import PhyloLean.Spec.Attr
@@ -223,13 +224,15 @@ theorem measurable_simplex_entry {K : ℕ} (j : Fin K) : Measurable fun π : Sim
 
 /-- **`PhyloCTMC(tree, qMatrix = jc69())`**. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix=phylospec.functions.substitution.jc69()"
-  "numSites"]
+  "numSites",
+  cites felsenstein1973a felsenstein1981 jukes1969]
 noncomputable def phyloCTMCJC69 (m : ℕ) : PSDistribution (FullTree ι) (Fin m → ι → Fin 4) :=
   (phyloCTMC m).comap (fun t => (t, jc69QM)) (measurable_id.prodMk measurable_const)
 
 /-- **`PhyloCTMC(tree, qMatrix = k80(kappa))`**. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.k80(kappa)" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.k80(kappa)" "numSites",
+  cites felsenstein1973a felsenstein1981 kimura1980]
 noncomputable def phyloCTMCK80 (m : ℕ) :
     PSDistribution (FullTree ι × PositiveReal) (Fin m → ι → Fin 4) :=
   (phyloCTMC m).comap (fun a => (a.1, k80QM a.2)) (measurable_fst.prodMk (by
@@ -242,7 +245,8 @@ noncomputable def phyloCTMCK80 (m : ℕ) :
 
 /-- **`PhyloCTMC(tree, qMatrix = f81(baseFrequencies))`**. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.f81(baseFrequencies)" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.f81(baseFrequencies)" "numSites",
+  cites felsenstein1973a felsenstein1981]
 noncomputable def phyloCTMCF81 (m : ℕ) :
     PSDistribution (FullTree ι × Simplex 4) (Fin m → ι → Fin 4) :=
   (phyloCTMC m).comap (fun a => (a.1, f81QM a.2)) (measurable_fst.prodMk (by
@@ -253,7 +257,8 @@ noncomputable def phyloCTMCF81 (m : ℕ) :
 
 /-- **`PhyloCTMC(tree, qMatrix = hky(kappa, baseFrequencies))`**. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.hky(kappa,baseFrequencies)" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.hky(kappa,baseFrequencies)" "numSites",
+  cites felsenstein1973a felsenstein1981 hasegawa1985]
 noncomputable def phyloCTMCHKY (m : ℕ) :
     PSDistribution (FullTree ι × PositiveReal × Simplex 4) (Fin m → ι → Fin 4) :=
   (phyloCTMC m).comap (fun a => (a.1, hkyQM a.2.1 a.2.2)) (measurable_fst.prodMk (by
@@ -297,7 +302,8 @@ theorem measurable_gtrFreq_entry (j : Fin 4) :
 baseFrequencies))`**. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
   "tree,qMatrix=phylospec.functions.substitution.gtr(rateAC,rateAG,rateAT,rateCG,rateCT,rateGT,baseFrequencies)"
-  "numSites"]
+  "numSites",
+  cites felsenstein1973a felsenstein1981 lanave1984 tavare1986]
 noncomputable def phyloCTMCGTR (m : ℕ) :
     PSDistribution (FullTree ι × GTRArgs) (Fin m → ι → Fin 4) :=
   (phyloCTMC m).comap (fun a => (a.1, gtrQM a.2)) (measurable_fst.prodMk (by
@@ -491,7 +497,8 @@ theorem measurable_relExch_entry (i j : Fin 4) : Measurable fun r : Simplex 6 =>
 
 /-- **`PhyloCTMC(tree, qMatrix = gtr(relativeRates, baseFrequencies))`**. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.gtr(relativeRates,baseFrequencies)" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.gtr(relativeRates,baseFrequencies)" "numSites",
+  cites felsenstein1973a felsenstein1981 lanave1984 tavare1986]
 noncomputable def phyloCTMCGTRRel (m : ℕ) :
     PSDistribution (FullTree ι × Simplex 6 × Simplex 4) (Fin m → ι → Fin 4) :=
   (phyloCTMC m).comap (fun a => (a.1, gtrRelQM a.2.1 a.2.2)) (measurable_fst.prodMk (by
@@ -680,7 +687,12 @@ variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
 
 /-- **`PhyloCTMC(tree, qMatrix = mk(rate))`** on any `K ≥ 2` states. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.mk(rate)" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.mk(rate)" "numSites",
+  cites lewis2001
+  "the Mk model: `K` states, every change at the same rate"
+  "scaled to the expected rate `rate`, as in PhyloSpec's BEAST X tests"
+  with PhyloLean.Spec.mkQ,
+  cites felsenstein1973a felsenstein1981 lewis2001]
 noncomputable def phyloCTMCMk (m : ℕ) : PSDistribution (FullTree ι × PositiveReal) (Fin m → ι → S) :=
   (phyloCTMC m).comap (fun a => (a.1, mkQM a.2)) (measurable_fst.prodMk (measurable_mkQM.comp
     measurable_snd))

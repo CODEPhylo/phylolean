@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.MultiSpecies.Model
 import PhyloLean.Coalescent.LineageCount
 
@@ -225,6 +226,8 @@ attribute [local irreducible] varStepDens mergeState histSum survUntil in
 present, the integral of `F` is the sum over the number `j` of merges and their pairs `L` of
 `∫ stopDens · F(endState) dx`: the density of the merges below the top, times the probability that
 nothing more merges by the top. -/
+@[cites tavare1984 takahata1989
+  "the coalescent within a branch, stopped at its top"]
 theorem lintegral_coalUntil_eq {Λ : ℝ ≃o ℝ} (hΛ : DiffOffCountable Λ) (top : ℝ)
     {F : Finset (Finset ι) × Gen ι → ℝ≥0∞} (hF : Measurable F) (k : ℕ) :
     ∀ (𝒜 : Finset (Finset ι)) (T : Gen ι) (t₀ : ℝ), 𝒜.card ≤ k + 1 →

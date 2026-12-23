@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.Forward.RootJointSA
 import PhyloLean.BirthDeath.Forward.ExtantSA
 
@@ -573,6 +574,16 @@ eq. (3)): for `n` samples, the sampling times `d` in `[0, R]` against `δ₀ + L
 against `saRootMeasure d R` — `ψ (1 - r)` for each sampled ancestor, `ρ` or
 `ψ (r + (1 - r) p₀(dᵢ)) / g(dᵢ)` for each other sample, `λ g(x)` for each branching below the
 root — times `2 ^ (n - 1) / n! · g(R)² / (1 - p₀(R))²`. -/
+@[cites gavryushkina2014
+  "the fossilized birth–death law of the tree conditioned on the root age: two lineages at the \
+  root age `R`, a random number of samples, conditioned on a sample on each side of the root, \
+  normaliser `(1 - p₀(R))²`, or on an extant sample on each side, normaliser `(1 - p̂₀(R))²` \
+  with `p̂₀` the probability of no sample at the present (extinction with death rate `μ + r ψ` \
+  and sampling `ρ`)"
+  "Sources: Gavryushkina, Welch, Stadler and Drummond 2014, eq. (3). derived here from the \
+  forward process; the paper's `λ` of the root is in both its density and its normaliser, and is \
+  in neither here; the paper states `p̂₀` at `r = 0`, where it does not depend on `ψ`"
+  with PhyloLean.fbdRootLaw PhyloLean.fbdRootExtantLaw PhyloLean.lintegral_bdsrRootLabelled PhyloLean.bdsrPHat0 PhyloLean.bdsrExtantNone_eq_bdsrPHat0]
 theorem lintegral_fbdRootLaw (lam mu psi rho r R : ℝ) {F : FBDTree → ℝ≥0∞} (hF : Measurable F) :
     ∫⁻ x, F x ∂fbdRootLaw lam mu psi rho r R
       = (ENNReal.ofReal ((1 - bdsP0 lam mu psi rho R) ^ 2))⁻¹ *

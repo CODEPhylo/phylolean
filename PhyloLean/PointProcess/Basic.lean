@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.TreeLaw
 
 /-!
@@ -83,6 +84,11 @@ theorem not_mem_gap_three {i j k : Fin (n + 1)} (hij : i ≠ j) (hjk : j ≠ k) 
 
 /-- The matrix of coalescence heights of the coalescent point process with depths `H`: two tips
 meet at the largest depth between them, and every tip is sampled at height `0`. -/
+@[cites johnson1967 semple2003
+  "a time-tree is determined by its matrix of coalescence heights, an ultrametric"
+  "ultrametrics and hierarchies",
+  cites popovic2004 aldous2005 lambert2010
+  "the coalescent point process: tips meet at the largest of the depths between them"]
 def cppGen (H : Fin n → ℝ) : Gen (Fin (n + 1)) :=
   fun i j => (gap i j).fold max 0 H
 

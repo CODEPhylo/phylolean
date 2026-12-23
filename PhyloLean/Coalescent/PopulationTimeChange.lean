@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.PopulationDensity
 import PhyloLean.Coalescent.Singletons
 
@@ -215,6 +216,14 @@ theorem measurable_treeMapHeights [Nonempty ι] {φ : ℝ → ℝ} (hφ : Measur
 
 /-- **The time-change picture**: the coalescent with the time change `Λ` (`Λ 0 = 0`) is the image
 of the standard coalescent, with the tips at `Λ (s i)`, under `Λ⁻¹` applied to every height. -/
+@[cites kingman1982b slatkin1991 griffiths1994 griffiths1998
+  "a varying population size as a time change `Λ = ∫ 1/N`, and the density `Λ'(σ) exp(-…)`"
+  "Sources: Kingman 1982b (p. 31); Slatkin and Hudson 1991; Griffiths and Tavaré 1994; Griffiths \
+  and Tavaré 1998, eq. (2.1). Kingman's is a remark at the end of his Section 2, in discrete \
+  generations: each generation takes the time `1/N`. Griffiths and Tavaré (1998), eq. (2.1), \
+  state the time change for the number of lineages, `A_n^ν(t) = A_n(∫₀ᵗ ν(u) du)`; here it is \
+  for the whole tree, with dated tips (`treePrior_eq_map`)"
+  with PhyloLean.treePrior_eq_withDensity_var]
 theorem treePrior_eq_map [Nonempty ι] (Λ : ℝ ≃o ℝ) (h0 : Λ 0 = 0) (s : ι → ℝ) (t₀ : ℝ) :
     treePrior Λ s t₀ = (treePrior stdRate (Λ ∘ s) (Λ t₀)).map (treeMapHeights Λ.symm) := by
   unfold treePrior

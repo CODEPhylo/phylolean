@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.Bindings
 import PhyloLean.Coalescent.SkylineDensity
 
@@ -97,7 +98,15 @@ theorem skyTreeDens_ne_top (θ : ℕ → ℝ) (s : ι → ℝ) (t₀ : ℝ) (t :
 /-- **PhyloSpec's `SkylineCoalescent(populationSizes = θ, groupSizes = g, taxa)`**, the classic
 Bayesian skyline with `K` groups: the coalescence `c`, counted from the tips, is at the size
 `θ[skyGroup g c]`; on `refMeasure s` with the density `skyTreeDens (skySize a) s 0`. -/
-@[phylospec "phylospec.distributions.tree.SkylineCoalescent" "populationSizes,groupSizes" "taxa"]
+@[phylospec "phylospec.distributions.tree.SkylineCoalescent" "populationSizes,groupSizes" "taxa",
+  cites pybus2000 strimmer2001 drummond2005
+  "the classic Bayesian skyline: the population size piecewise constant, changing at given \
+  numbers of coalescences"
+  "Pybus et al. for the skyline plot, a size per coalescent interval; Strimmer and Pybus for \
+  grouping the intervals; Drummond et al. for the grouped sizes as a prior. The density is \
+  proved here, with dated tips"
+  with PhyloLean.skyTreePrior PhyloLean.skyTreePrior_eq_withDensity,
+  cites pybus2000 strimmer2001 drummond2005]
 noncomputable def classicSkylineCoalescent (K : ℕ) (s : ι → NonNegativeReal) :
     PSDistribution (ClassicSkylineArgs (Fintype.card ι) K) (TimeTree ι) where
   ref := refMeasure fun i => (s i : ℝ)

@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TreeTopology.Basic
 
 /-!
@@ -127,6 +128,11 @@ theorem eventually_topology_eq (t : TimeTreeOn S) :
   rw [TimeTree.card_clusters, TimeTree.card_clusters, ← TimeTree.card_tips,
     ← TimeTree.card_tips, t.2, t'.2]
 
+@[cites gavryushkin2016
+  "time-trees with the uniform metric on their matrices; the topology is locally constant"
+  "a plain metric, not the geodesic geometry of t-space, in which trees of different topologies \
+  are glued along faces where heights meet"
+  with PhyloLean.TimeTreeOn]
 theorem isLocallyConstant_topology :
     IsLocallyConstant fun t : TimeTreeOn S => t.1.topology :=
   (IsLocallyConstant.iff_eventually_eq _).2 eventually_topology_eq

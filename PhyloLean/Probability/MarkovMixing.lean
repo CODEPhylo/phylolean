@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Probability.MarkovChain
 import Mathlib.Probability.Moments.Variance
 
@@ -277,6 +278,12 @@ theorem mixing_time_bound_of_le {c : ℝ} (hc : 1 ≤ c) {M ε : ℝ} (hM : 1 �
 /-- **The mixing time.** For a reversible, positive semidefinite kernel with a Poincaré inequality
 of constant `c ≥ 1`, started from a law with density at most `M` against `π`: after
 `c log (√M / ε)` steps every event has probability within `ε` of its `π`-probability. -/
+@[cites diaconis1991 lovasz1993 levin2017
+  "Dirichlet form identity; a Poincaré inequality gives `L²` contraction and a mixing time from \
+  a warm start"
+  "Sources: Diaconis and Stroock 1991; Lovász and Simonovits 1993; Levin and Peres 2017. \
+  textbook form; the warm start bound in terms of the density `M`"
+  with PhyloLean.dirichletForm_eq PhyloLean.l2_contraction PhyloLean.tv_law]
 theorem mixing_time_law [IsMarkovKernel P] [IsProbabilityMeasure π] (h : P.IsReversible π)
     (hpsd : ∀ f : X → ℝ, BddMeas f → 0 ≤ ∫ x, f x * kernelOp P f x ∂π) {c : ℝ} (hc : 1 ≤ c)
     (hp : PoincareIneq P π c) {ρ : X → ℝ} (hρm : Measurable ρ) {M ε : ℝ}

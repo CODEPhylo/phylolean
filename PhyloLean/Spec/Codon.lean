@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.SubstitutionModels
 import Mathlib.Data.List.FinRange
 
@@ -148,7 +149,12 @@ noncomputable def gy94QM (κ ω : PositiveReal) (π : Simplex 61) : QMatrix (Fin
 /-- **`PhyloCTMC(tree, qMatrix = gy94(kappa, omega, baseFrequencies))`** on alignments of the 61
 sense codons. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,qMatrix=phylospec.functions.substitution.gy94(kappa,omega,baseFrequencies)" "numSites"]
+  "tree,qMatrix=phylospec.functions.substitution.gy94(kappa,omega,baseFrequencies)" "numSites",
+  cites goldman1994
+  "the codon model: single-nucleotide changes between sense codons at `κ^{ts} ω^{ns} π_j`"
+  "the M0 form, with the 61 codon frequencies free and the rate matrix scaled to one expected \
+  substitution per unit time, as in BEAST",
+  cites felsenstein1973a felsenstein1981 goldman1994]
 noncomputable def phyloCTMCGY94 (m : ℕ) :
     PSDistribution (FullTree ι × PositiveReal × PositiveReal × Simplex 61) (Fin m → ι → Fin 61) :=
   (phyloCTMC m).comap (fun a => (a.1, gy94QM a.2.1 a.2.2.1 a.2.2.2)) (measurable_fst.prodMk (by

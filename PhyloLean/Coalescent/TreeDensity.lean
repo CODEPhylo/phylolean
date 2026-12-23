@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.RankHeights
 
 /-!
@@ -463,6 +464,9 @@ theorem treePrior_eq_withDensity_of [Nonempty ι] {Λ : ℝ ≃o ℝ} {D : Finse
 
 /-- **The coalescent is a density on tree space.** For a constant population size `θ`, the law of
 the time-tree is the reference measure `refMeasure s` with the density `treeDens θ s t₀`. -/
+@[cites rodrigo1999 drummond2002
+  "the coalescent with dated tips and its density"
+  with PhyloLean.treePrior]
 theorem treePrior_eq_withDensity [Nonempty ι] {θ : ℝ} (hθ : 0 < θ) {Λ : ℝ ≃o ℝ}
     (hΛ : IsConstRate Λ θ) (s : ι → ℝ) (t₀ : ℝ) :
     treePrior Λ s t₀ = (refMeasure s).withDensity (treeDens θ s t₀) := by

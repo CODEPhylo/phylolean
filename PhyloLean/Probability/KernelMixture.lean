@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Probability.MarkovChain
 import Mathlib.Probability.Kernel.Invariance
 import Mathlib.Probability.Kernel.WithDensity
@@ -85,6 +86,10 @@ theorem invariant_mixKernel [∀ i, IsSFiniteKernel (P i)] {π : Measure X} (hw 
   rw [ENNReal.tsum_mul_right, hw, one_mul]
 
 /-- **A cycle of kernels that leave `π` invariant leaves `π` invariant.** -/
+@[cites tierney1994
+  "mixtures and cycles of kernels that leave `π` invariant leave it invariant; mixtures of \
+  reversible kernels are reversible"
+  with PhyloLean.isReversible_mixKernel PhyloLean.invariant_mixKernel]
 theorem invariant_comp {Q R : Kernel X X} {π : Measure X} (hQ : Q.Invariant π)
     (hR : R.Invariant π) : (Q ∘ₖ R).Invariant π :=
   hQ.comp hR

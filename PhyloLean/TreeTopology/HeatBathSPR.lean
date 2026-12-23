@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Exec.Correct
 import PhyloLean.TreeTopology.SPR
 
@@ -132,6 +133,16 @@ variable [Fintype ι]
 `tree`), a cluster `B` other than the whole tree, a constant population size `θ`, positive clocks
 and no ties between the lineages that could be joined, there is a time-tree whose matrix of heights
 is `reattach` of the matrix of `tree`, and its topology is one SPR from the topology of `tree`. -/
+@[cites beerli1999 kuhner1995
+  "the conditional coalescent rearrangement: prune a subtree and reattach it to the rest of the \
+  genealogy by the coalescent"
+  "accepting its proposals by the likelihood ratio alone relies on the move being reversible \
+  with respect to the coalescent; that heat-bath invariance and reversibility (`CoalescentSPR`) \
+  are used there without a general statement, and are stated and proved here for dated tips and \
+  any population size history. Its precursor, Kuhner, Yamato and Felsenstein 1995, redraws by a \
+  conditional coalescent only a local neighbourhood (a node, its parent and their three \
+  children, kept within the parent's ancestor), not a pruned subtree reattached anywhere"
+  with PhyloLean.reattach]
 theorem spr_topology_reattach {θ : ℝ} (t₀ : ℝ) (hθ : 0 < θ) (E : Finset ι → ℝ)
     (hE : ∀ C, 0 < E C) {tree : HTree ℝ ι} (hw : WF tree) (huniv : tipSet tree = Finset.univ)
     {B : Finset ι} (hB : B ∈ (toOriented tree).clusters) (hne : B ≠ Finset.univ)

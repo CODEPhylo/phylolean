@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.PhyloCTMCBranchRates
 
 /-!
@@ -85,7 +86,8 @@ theorem measurable_siteFreq_entry {m : ℕ} {Φ : Type*} [MeasurableSpace Φ]
 
 /-- **PhyloSpec's `PhyloCTMC(tree, siteQMatrices)`** on alignments of `m` sites: the site `k`
 evolves by Felsenstein's model with its own rate matrix and frequencies. -/
-@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,siteQMatrices" ""]
+@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,siteQMatrices" "",
+  cites felsenstein1973a felsenstein1981]
 noncomputable def phyloCTMCSiteQ (m : ℕ) :
     PSDistribution (FullTree ι × (Fin m → QMatrix S)) (Fin m → ι → S) where
   ref := Measure.count
@@ -148,7 +150,8 @@ theorem isRateMatrix_scaledSiteQ {m : ℕ} (a : SiteQParams ι S m) (k : Fin m) 
 /-- **PhyloSpec's `PhyloCTMC(tree, siteQMatrices, siteRates, branchRates, rate)`** on alignments of
 `m` sites: the site `k` on the branch above the clade `C` evolves by `μ σ_k r_C Q_k`. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC"
-  "tree,siteQMatrices,siteRates,branchRates,rate" ""]
+  "tree,siteQMatrices,siteRates,branchRates,rate" "",
+  cites felsenstein1973a felsenstein1981 yang1994 thorne1998 drummond2006]
 noncomputable def phyloCTMCSiteQFull (m : ℕ) :
     PSDistribution (SiteQParams ι S m) (Fin m → ι → S) where
   ref := Measure.count

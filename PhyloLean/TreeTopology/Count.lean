@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TreeTopology.Basic
 import Mathlib.Data.Nat.Factorial.DoubleFactorial
 
@@ -403,6 +404,9 @@ theorem card_topologiesOn_insert {S : Finset ι} {x : ι} (hx : x ∉ S) (hS : S
     exact hc.symm
 
 /-- **There are `(2n - 3)!!` rooted topologies on `n` labelled tips.** -/
+@[cites schroder1870 cavallisforza1967a cavallisforza1967b felsenstein1978
+  "`(2n - 3)!!` rooted binary topologies on `n` labelled tips"
+  "proved by grafting a new tip beside one of the `2n - 1` clusters, the usual induction"]
 theorem card_topologiesOn {S : Finset ι} (hS : S.Nonempty) :
     (topologiesOn S).card = (2 * S.card - 3)‼ := by
   induction hS using Finset.Nonempty.cons_induction with

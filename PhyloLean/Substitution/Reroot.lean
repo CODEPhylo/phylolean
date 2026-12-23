@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Substitution.Root
 import PhyloLean.Substitution.Models
 
@@ -156,6 +157,10 @@ theorem likelihood_ofTimeTree (Q : Matrix S S ℝ) (ρ : S → ℝ) (y : ι → 
 
 /-- **Under detailed balance the likelihood of a time-tree is that of any rerooting** of its tree of
 branch lengths: the likelihood depends only on the unrooted tree. -/
+@[cites felsenstein1981
+  "the pulley principle: under reversibility the likelihood does not depend on the position of \
+  the root"
+  with PhyloLean.OrientedTimeTree.pulley PhyloLean.BLTree.blLik_eq_of_reroot]
 theorem likelihood_eq_of_reroot {Q : Matrix S S ℝ} {ρ : S → ℝ}
     (hρ : ∀ i j, ρ i * Q i j = ρ j * Q j i) (y : ι → S → ℝ) {t : OrientedTimeTree ι}
     {t' : BLTree ι} (h : Reroot (ofTimeTree t) t') :
@@ -191,6 +196,9 @@ theorem clockCherry_lik_f81 {μ : ℝ} {π : S → ℝ} (hsum : ∑ s, π s = 1)
 with the state `a` (`0 < π a < 1`) seen at both of two dated tips, the likelihood strictly
 decreases as the root moves up: no two root positions give the same likelihood, even though the
 model is reversible and the root is stationary. -/
+@[cites felsenstein1981 huelsenbeck2002
+  "a molecular clock makes the root identifiable"
+  "the statement here (F81, two dated tips) is a particular case"]
 theorem clockCherry_lik_strictAnti {μ : ℝ} (hμ : 0 < μ) {π : S → ℝ} (hsum : ∑ s, π s = 1)
     {a : S} (ha0 : 0 < π a) (ha1 : π a < 1) (i j : ι) (y : ι → S → ℝ) (hi : y i = stateInd a)
     (hj : y j = stateInd a) (si sj : ℝ) :

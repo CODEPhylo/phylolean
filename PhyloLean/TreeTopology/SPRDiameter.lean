@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TreeTopology.AgreementForest
 
 /-!
@@ -649,6 +650,10 @@ theorem exists_pairs {T T' : TreeTopology ι} (htips : T.tips = T'.tips) {t h : 
 
 /-- **Two rooted topologies on the same `n ≥ 1` tips are joined by fewer than `n - √n / (6√3)`
 subtree prune and regrafts** (Atkins and McDiarmid 2019). -/
+@[cites ding2011 atkins2019
+  "the rooted SPR diameter is `n - Θ(√n)`; at most `n - √n/(6√3)` moves"
+  "the explicit constant of Atkins and McDiarmid (pieces of each tree, a matching of pairs of \
+  tips sharing a piece in both); only the upper bound"]
 theorem spr_diameter_sqrt {T T' : TreeTopology ι} (h : T.tips = T'.tips)
     (hn : 1 ≤ T.tips.card) :
     ∃ k : ℕ, (k : ℝ) < T.tips.card - √(T.tips.card : ℝ) / (6 * √3) ∧ Within SPR k T T' := by

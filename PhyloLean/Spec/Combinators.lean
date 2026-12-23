@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.Discrete
 import PhyloLean.Spec.PhyloCTMCBranchRates
 import PhyloLean.Substitution.SiteRateLaw
@@ -733,7 +734,15 @@ theorem measurable_relaxedArgs : Measurable (relaxedArgs (ι := ι)) := by
 branch rates, one for each of the `2n - 2` branches, each `clockRate` times a value from the base,
 so each from `LogNormal(clockRate · mean, logSd)` (`logNormalMean_scale`). -/
 @[phylospec "phylospec.distributions.clock.RelaxedClock"
-  "base=phylospec.distributions.LogNormal(mean,logSd),clockRate,tree" ""]
+  "base=phylospec.distributions.LogNormal(mean,logSd),clockRate,tree" "",
+  cites thorne1998 drummond2006
+  "branch rates multiply the durations of the branches; the uncorrelated relaxed clock, rates \
+  independent and identically distributed across branches"
+  "Thorne et al. for rates times durations (their rates are autocorrelated); Drummond et al. for \
+  independent rates, lognormal here; a branch is named by its clade, so the law does not depend \
+  on an order of the branches"
+  with PhyloLean.TimeTree.rateLik,
+  cites thorne1998 drummond2006]
 noncomputable def relaxedClock :
     PSDistribution (PositiveReal × PositiveReal × PositiveReal × FullTree ι)
       (Fin (numBranches ι) → PositiveReal) :=

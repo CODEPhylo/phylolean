@@ -121,3 +121,15 @@ main.prose.wide { max-width: 1100px; }
 .prose ul.legend { list-style: none; padding-left: 0; font-family: var(--sans); font-size: .92rem; }
 .prose ul.legend li { margin: .4rem 0; }
 .prose ul.legend .eng { display: inline; }
+
+/* the literature: sources under a model, the tables of results and the bibliography */
+.prose .lit { display: block; font-size: .78rem; color: var(--muted); margin-top: .25rem; line-height: 1.4; }
+.prose table.cites { font-size: .85rem; }
+.prose table.cites td { vertical-align: top; }
+.prose table.cites td:nth-child(1) { width: 30%; }
+.prose table.cites td:nth-child(2) { width: 20%; overflow-wrap: anywhere; }
+.prose table.cites td:nth-child(3) { width: 16%; }
+.prose table.cites code { font-size: .8rem; }
+.prose ul.bib { list-style: none; padding-left: 0; font-family: var(--sans); font-size: .9rem; }
+.prose ul.bib li { margin: 0 0 .6rem; padding-left: 1.5rem; text-indent: -1.5rem; }
+.prose ul.bib li:target { background: color-mix(in srgb, var(--accent) 12%, transparent); }

@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.VaryingDensity
 
 /-!
@@ -501,6 +502,21 @@ theorem logistic_N_le (t₅₀ K g : ℝ) (hK : 0 < K) (u : ℝ) : (logistic t�
 end SizeFun
 
 /-- The logistic population function, for any growth rate: the size is at most `K`. -/
+@[cites slatkin1991 pybus2002 xiang_genier
+  "the parametric population functions"
+  "Slatkin and Hudson for exponential growth. Logistic and expansion growth, three parameters \
+  each, are among the models of the program GENIE (Pybus and Rambaut 2002, Fig. 1a); the paper \
+  defers their formulas to the GENIE manual, and they are read here from the R port genieR \
+  (Xiang and Frost, `R/loglik.R`). Expansion is exponential growth from an ancestral size, `N₀(α \
+  + (1 - α) e^{-r u})`, as in BEAST X's `Expansion`: here `exponentialAsym` with `N_A = α N₀`. \
+  Logistic growth is `N₀(1 + c)/(1 + c e^{r u})`: here `logistic t₅₀ K g`, the same curve with \
+  `K = N₀(1 + c)` and `c = e^{-g t₅₀}`. PhyloSpec's `expansionPopulationFunction` is another \
+  function despite its name, growth until `transitionAge` and a constant size since (here \
+  `exponentialPlateau`, `exponentialPlateauAsym`, named for that history); without an ancestral \
+  size it is GENIE's piecewise logistic growth (`plog` in genieR). Pybus, Rambaut and Harvey \
+  (2000, p. 1430) fit only the constant size and exponential growth; their logistic growth is a \
+  simulated scenario (Fig. 1d) with no formula"
+  with PhyloLean.PopFun.exponential PhyloLean.PopFun.exponentialAsym PhyloLean.PopFun.exponentialPlateau PhyloLean.PopFun.exponentialPlateauAsym]
 noncomputable def PopFun.logistic (t₅₀ K g : ℝ) (hK : 0 < K) : PopFun :=
   (SizeFun.logistic t₅₀ K g hK).toPopFunOfLe K fun u _ => SizeFun.logistic_N_le t₅₀ K g hK u
 

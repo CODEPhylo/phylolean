@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.IidHeights
 
 /-!
@@ -173,9 +174,13 @@ variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
 /-- **The birth-death prior** with birth rate `b`, death rate `d`, sampling probability `ρ` at the
 present and time of origin `T`, conditioned on the number of tips: a uniform labelled ranked tree,
 and node heights drawn independently from `bdDepth b d ρ T`. -/
+@[cites yang1997 stadler2009
+  "incomplete sampling at the present, probability `ρ`"]
 noncomputable def bdPrior (b d ρ T : ℝ) : Measure (TimeTree ι) := iidPrior (bdDepth b d ρ T)
 
 /-- **The Yule prior** with birth rate `b` and time of origin `T`. -/
+@[cites yule1925
+  "the Yule process"]
 noncomputable def yulePrior (b T : ℝ) : Measure (TimeTree ι) := bdPrior b 0 1 T
 
 /-- **The birth-death prior is a probability measure.** -/
@@ -190,6 +195,11 @@ theorem isProbabilityMeasure_yulePrior (hb : 0 < b) (hT : 0 < T) :
   isProbabilityMeasure_bdPrior (by simpa using hb) hT
 
 /-- **The ranked tree of the birth-death prior is uniform.** -/
+@[cites thompson1975 yang1997 gernhard2008 lambert2013
+  "conditioned on the number of tips and the origin, node heights are iid with the node depth \
+  density, the ranked tree uniform"
+  "Thompson for Yule; the form of the density follows Lambert and Stadler"
+  with PhyloLean.bdPrior PhyloLean.bdDepth]
 theorem bdPrior_ranked (hρb : 0 < ρ * b) (hT : 0 < T) (r : RankedTrees ι) :
     bdPrior b d ρ T {t | ∃ hd : t.DistinctHeights, t.tips = Finset.univ ∧ t.toRanked hd = r.1}
       = ((Fintype.card (RankedTrees ι) : ℕ) : ℝ≥0∞)⁻¹ :=

@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.PopulationRecursion
 
 /-!
@@ -440,6 +441,13 @@ theorem integral_deathFormula {j k : ℕ} (hj : 1 ≤ j) (hjk : j ≤ k) (t u : 
 /-- **The transition probabilities in closed form**: for `1 ≤ j ≤ k` and `t ≤ u`,
 `P(k → j over (t, u)) = Σ_{i ≤ k} a_{k,i} e^{-C(i,2)(u - t)}` (`deathFormula`), a nonnegative sum of
 exponentials. -/
+@[cites tavare1984 griffiths1998
+  "the transition probabilities of the number of lineages in closed form, `Σ_i a_{k,i} \
+  e^{-C(i,2) Δ}`"
+  "Sources: Tavaré 1984, eq. (6.1), p. 132; Griffiths and Tavaré 1998, eq. (2.2). Griffiths and \
+  Tavaré give it through the intensity, for any size. Here the coefficients come from a \
+  recursion (`deathCoef`) and the proof is one integral; that they are Tavaré's coefficients is \
+  checked in exact arithmetic (`scripts/check-death-formula.py`), not proved"]
 theorem deathTrans_eq_deathFormula {j : ℕ} (hj : 1 ≤ j) :
     ∀ k, j ≤ k → (∀ Δ, 0 ≤ Δ → 0 ≤ deathFormula j k Δ) ∧
       ∀ t u, t ≤ u → deathTrans k j t u = ENNReal.ofReal (deathFormula j k (u - t)) := by

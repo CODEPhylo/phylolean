@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.PhyloCTMCRates
 import PhyloLean.Substitution.BranchRates
 
@@ -143,7 +144,8 @@ theorem measurable_siteBranchDens (m : ℕ) :
 /-- **PhyloSpec's `PhyloCTMC(tree, qMatrix, siteRates, branchRates)`** on alignments of `m` sites:
 the site `k` on the branch above the clade `C` evolves at the rate `σ_k r_C`. -/
 @[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix,siteRates,branchRates"
-  "numSites"]
+  "numSites",
+  cites felsenstein1973a felsenstein1981 yang1994 thorne1998 drummond2006]
 noncomputable def phyloCTMCSiteBranch (m : ℕ) :
     PSDistribution (SiteBranchParams ι S m) (Fin m → ι → S) where
   ref := Measure.count
@@ -190,7 +192,8 @@ abbrev BranchParams (ι : Type*) [Fintype ι] [LinearOrder ι] (S : Type*) [Fint
 
 /-- **PhyloSpec's `PhyloCTMC(tree, qMatrix, branchRates)`** on alignments of `m` sites: the branch
 above the clade `C` evolves at the rate `r_C`. -/
-@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix,branchRates" "numSites"]
+@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix,branchRates" "numSites",
+  cites felsenstein1973a felsenstein1981 thorne1998 drummond2006]
 noncomputable def phyloCTMCBranch (m : ℕ) :
     PSDistribution (BranchParams ι S) (Fin m → ι → S) where
   ref := Measure.count

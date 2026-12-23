@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Probability.Clocks
 
 /-!
@@ -71,6 +72,10 @@ noncomputable def firstRingDens {P : Type*} (θ : ℝ) (a : P → ℝ) (J : Fins
 
 /-- **The first clock to ring, and when.** On the event that the clock `p` rings strictly before
 every other clock of `J`, the time at which it rings has density `firstRingDens θ a J p`. -/
+@[cites norris1997
+  "memorylessness of exponential clocks; the first of several independent clocks"
+  "standard"
+  with PhyloLean.clocks_restrict_map]
 theorem lintegral_clocks_first {P : Type*} [Fintype P] [DecidableEq P] {θ : ℝ} (hθ : 0 < θ)
     (a : P → ℝ) (J : Finset P) {p : P} (hp : p ∈ J) {g : ℝ → ℝ≥0∞} (hg : Measurable g) :
     ∫⁻ E, {E : P → ℝ | ∀ q ∈ J, q ≠ p → a p + θ * E p < a q + θ * E q}.indicator

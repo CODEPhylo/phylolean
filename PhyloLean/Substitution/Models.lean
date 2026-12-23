@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Substitution.Stationary
 
 /-!
@@ -103,6 +104,9 @@ theorem f81_detailedBalance (μ : ℝ) (π : S → ℝ) (i j : S) :
 
 /-- **The transition matrices of the equal-input model**:
 `P t i j = e^{-μt} [i = j] + (1 - e^{-μt}) π j`. -/
+@[cites felsenstein1981
+  "equal-input model (F81) and its transition probabilities"
+  with PhyloLean.f81]
 theorem transition_f81 (μ : ℝ) {π : S → ℝ} (hsum : ∑ j, π j = 1) (t : ℝ) (i j : S) :
     transition (f81 μ π) t i j
       = Real.exp (-(μ * t)) * (if i = j then 1 else 0) + (1 - Real.exp (-(μ * t))) * π j := by
@@ -125,6 +129,10 @@ noncomputable def jukesCantor (μ : ℝ) : Matrix S S ℝ := f81 μ fun _ => (Fi
 
 /-- **The Jukes–Cantor transition matrices**: `P t i j = e^{-μt} [i = j] + (1 - e^{-μt}) / n` on
 `n` states. -/
+@[cites jukes1969
+  "Jukes–Cantor model and its transition probabilities"
+  "on any number of states"
+  with PhyloLean.jukesCantor]
 theorem transition_jukesCantor [Nonempty S] (μ t : ℝ) (i j : S) :
     transition (jukesCantor μ) t i j
       = Real.exp (-(μ * t)) * (if i = j then 1 else 0)

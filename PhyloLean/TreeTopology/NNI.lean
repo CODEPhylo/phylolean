@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TreeTopology.Basic
 
 /-!
@@ -322,6 +323,9 @@ theorem eqvGen_nni_of_reach {s s' : Shape ι} (h : Shape.Reach s s') :
 
 /-- **The NNI graph is connected**: any two rooted topologies on the same tips are joined by
 NNIs. -/
+@[cites robinson1971 li1996
+  "NNI connects all topologies on the same tips"
+  "Robinson's result is for unrooted trees; the rooted moves here are rotations and swaps"]
 theorem nni_connected {T T' : TreeTopology ι} (h : T.tips = T'.tips) :
     Relation.EqvGen NNI T T' := by
   obtain ⟨s, hs, rfl⟩ := exists_shape T

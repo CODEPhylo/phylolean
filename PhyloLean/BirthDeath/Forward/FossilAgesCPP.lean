@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.Forward.FossilAgesCount
 import PhyloLean.BirthDeath.Forward.RootSA
 
@@ -1710,6 +1711,16 @@ end Root
 /-- **The recursion for the normaliser given the root age**: `Z_R(d) = Ψ''(u(R)) / 2^{n-1}`, for
 `BdsrParams`, `λ, ψ > 0`, `n ≥ 2`, ages in `[0, R)` with the nonzero (fossil) ages distinct, and at
 least one sample at the present. -/
+@[cites gavryushkina2013
+  "the normaliser of the fossilized birth–death law conditioned on the taxa and the fossil ages: \
+  summed over the sampled-ancestor trees with the ages fixed, the density integrates to an \
+  `O(k²)` polynomial recursion over the `k` fossils, given the origin, given the root age, or \
+  with the origin integrated out"
+  "Sources: Gavryushkina, Welch and Drummond 2013, eq. (2). the paper counts fully ranked trees \
+  with sampled ancestors, at each sampling time some lineages carrying a sampled ancestor; the \
+  recursion here is its time-weighted form, each fossil its own sampling time and each \
+  bifurcation weighted by the density, derived and proved here"
+  with PhyloLean.fbdOriginAgesNorm_eq_rec PhyloLean.fbdAgesNorm_eq_rec PhyloLean.agesPoly]
 theorem fbdRootAgesNorm_eq_rec {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
     (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (hpsi : 0 < psi)
     (hn : 2 ≤ Fintype.card ι) {R : ℝ} {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i) (hdR : ∀ i, d i < R)

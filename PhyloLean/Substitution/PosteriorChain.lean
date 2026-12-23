@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Substitution.Posterior
 import PhyloLean.Probability.LikelihoodRatio
 
@@ -29,6 +30,10 @@ variable {X D : Type*} [MeasurableSpace X]
 
 /-- **Propose from a move reversible for the prior, accept with the likelihood ratio: the kernel
 is reversible with respect to the posterior.** -/
+@[cites tierney1998 cotter2013
+  "a proposal reversible with respect to the prior, accepted with the likelihood ratio, is \
+  reversible with respect to the posterior"
+  with PhyloLean.isReversible_lrKernel]
 theorem isReversible_lrKernel_posterior {Q : Kernel X X} [IsMarkovKernel Q] {μ : Measure X}
     [IsFiniteMeasure μ] (hQ : Q.IsReversible μ) {lik : D → X → ℝ≥0∞} {x : D}
     (hm : Measurable (lik x)) (hfin : ∀ t, lik x t ≠ ∞) :

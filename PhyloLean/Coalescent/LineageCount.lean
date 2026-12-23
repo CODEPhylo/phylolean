@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.Density
 
 /-!
@@ -89,6 +90,8 @@ theorem sum_pairStart_eq_integral (𝒜 : Finset (Finset ι)) (T : Gen ι) (t₀
 `(1/θ) exp(-∫_{(t₀, σ]} C(k(u), 2) du / θ)` after the start of `p`, with `k(u)` the number of
 lineages present at height `u`. Along a history, `histDens` is the product of these, each from the
 state reached by the previous coalescences and over the interval since the previous one. -/
+@[cites kingman1982a tavare1984
+  "the density of the coalescent, `∏ (1/θ) exp(-C(k, 2) Δt / θ)`"]
 theorem stepDens_eq_lineages (θ : ℝ) (𝒜 : Finset (Finset ι)) (T : Gen ι) (t₀ : ℝ)
     (p : Sym2 (Finset ι)) (σ : ℝ) :
     stepDens θ 𝒜 T t₀ p σ

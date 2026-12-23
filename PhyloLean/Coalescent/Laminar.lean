@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.Prior
 
 /-!
@@ -168,6 +169,9 @@ end Laminar
 
 open Classical in
 /-- For any matrix, at most `2n - 2` proper nonempty sets of tips are clusters. -/
+@[cites buneman1971 semple2003
+  "a rooted tree is its set of clusters, a laminar family (hierarchy) with `2n - 1` members"
+  with PhyloLean.Laminar.Lam]
 theorem card_clusters_le (G : Gen ι) :
     ((properSets ι).filter fun B => IsCluster Finset.univ G B).card ≤ 2 * Fintype.card ι - 2 := by
   set C := (properSets ι).filter fun B => IsCluster Finset.univ G B with hC

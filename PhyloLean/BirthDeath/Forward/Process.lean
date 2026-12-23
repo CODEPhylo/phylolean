@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.Forward.Planar
 import Mathlib.Probability.Kernel.Composition.Lemmas
 import Mathlib.Probability.Distributions.Exponential
@@ -342,6 +343,8 @@ theorem ennreal_deficit {a m c : ℝ≥0∞} (ha : a ≤ 1) (hm : m ≤ 1) (h : 
     linear_combination 2 * p1 + p2 + 2 * h
 
 /-- **Non-explosion**: the truncation at `n` misses mass at most `(2 r h)ⁿ / n!`. -/
+@[cites harris1963
+  "the linear birth–death process does not explode"]
 theorem bdsTrunc_deficit (n : ℕ) {h : ℝ} (hh : 0 ≤ h) :
     1 ≤ bdsTrunc lam mu psi rho n h univ +
       ENNReal.ofReal ((2 * bdsRate lam mu psi * h) ^ n / n.factorial) := by

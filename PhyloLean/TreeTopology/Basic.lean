@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TimeTree.Ranked
 import Mathlib.Tactic.DeriveCountable
 
@@ -299,6 +300,10 @@ theorem rf_comm (T T' : TreeTopology ι) : rf T T' = rf T' T := by rw [rf, rf, s
 theorem rf_eq_zero_iff {T T' : TreeTopology ι} : rf T T' = 0 ↔ T = T' := by
   rw [rf, Finset.card_eq_zero, ← Finset.bot_eq_empty, symmDiff_eq_bot, TreeTopology.ext_iff]
 
+@[cites robinson1981
+  "the Robinson–Foulds distance is a metric"
+  "rooted (cluster) version"
+  with PhyloLean.rf_self PhyloLean.rf_comm PhyloLean.rf_eq_zero_iff]
 theorem rf_triangle (T T' T'' : TreeTopology ι) : rf T T'' ≤ rf T T' + rf T' T'' :=
   (Finset.card_le_card (symmDiff_triangle _ _ _)).trans (Finset.card_union_le _ _)
 

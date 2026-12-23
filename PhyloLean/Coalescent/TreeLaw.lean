@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.RankedLawPrior
 
 /-!
@@ -184,6 +185,8 @@ end TreeOfGen
 
 /-- The coalescent with dated tips, as a measure on time-trees: the law of the time-tree of the
 matrix of coalescence heights. -/
+@[cites kingman1982a kingman1982b
+  "the coalescent: each pair of lineages merges at rate `1/N`"]
 noncomputable def treePrior [Nonempty ι] (Λ : ℝ ≃o ℝ) (s : ι → ℝ) (t₀ : ℝ) : Measure (TimeTree ι) :=
   (prior Λ s t₀).map treeOfGen
 

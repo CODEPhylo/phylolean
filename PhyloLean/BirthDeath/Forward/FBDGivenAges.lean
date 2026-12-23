@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.Forward.FossilCountFixed
 
 /-!
@@ -699,6 +700,14 @@ theorem fbdGivenTaxaPiece_univ_eq_lintegral (hl : 0 < lam) (hpsi : 0 < psi) {E :
 /-- **The factorisation, the origin integrated out**: the law conditioned on the taxa is the law of
 the ages, with density `2^{n-1}/n! · Z_∞(d)` over the mass, times the law conditioned on the taxa
 and the ages. -/
+@[cites gavryushkina2014
+  "the law conditioned on the taxa and the fossil ages (PhyloSpec's `FossilizedBirthDeath` with \
+  the ages conditioned on), in all three forms, finite and positive, and the factorisation: the \
+  law conditioned on the taxa is `p(ages)` times the law conditioned on the taxa and ages"
+  "Sources: Gavryushkina, Welch, Stadler and Drummond 2014, for the density given the sampling \
+  times. derived here: given the origin and the root age these are the existing `saPrior` and \
+  `saRootPrior`; the origin-integrated law and the factorisation are new"
+  with PhyloLean.fbdAgesLaw PhyloLean.fbdOriginAgesLaw PhyloLean.fbdRootAgesLaw PhyloLean.fbdAgesNorm_pos PhyloLean.lintegral_fbdOriginTaxaLaw_ages PhyloLean.lintegral_fbdRootTaxaLaw_ages]
 theorem lintegral_fbdGivenTaxaLaw_ages (hl : 0 < lam) (hpsi : 0 < psi) {E : Finset ι}
     (hE : E.Nonempty) {F : (ι → ℝ) × SATree ι → ℝ≥0∞} (hF : Measurable F) :
     ∫⁻ p, F p ∂fbdGivenTaxaLaw hp E

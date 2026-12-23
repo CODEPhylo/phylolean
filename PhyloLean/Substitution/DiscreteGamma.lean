@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Substitution.SiteRates
 import Mathlib.Probability.Distributions.Gamma
 import Mathlib.Analysis.SpecialFunctions.Gaussian.GaussianIntegral
@@ -272,6 +273,10 @@ theorem gammaRates_eq (hα : 0 < α) {K : ℕ} (c : Fin K) (hc : (c : ℕ) + 1 <
 
 /-- **The discretised gamma is a mixture of rates of mean one**: `K` classes of weight `1 / K`,
 each with the mean of the gamma law of shape and rate `α` over the class as its rate. -/
+@[cites yang1994
+  "gamma-distributed rates across sites, discretised into `K` equal-probability classes with \
+  their means as rates"
+  with PhyloLean.gammaRates]
 theorem isRateMixture_gammaRates (hα : 0 < α) {K : ℕ} (hK : 0 < K) :
     IsRateMixture (fun _ : Fin K => (1 : ℝ) / K) (gammaRates α K) where
   weight_nonneg _ := by positivity

@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TreeTopology.SPR
 
 /-!
@@ -412,6 +413,9 @@ open TreeTopology
 
 /-- **Two rooted topologies on the same `n` tips are joined by at most `n - 2` subtree prune and
 regrafts.** -/
+@[cites allen2001
+  "any two rooted topologies on `n` tips are at SPR distance at most `n - 2`"
+  "by removing a tip of a cherry of the target; the better bound below about 430 tips"]
 theorem spr_diameter {T T' : TreeTopology ι} (h : T.tips = T'.tips) :
     Within SPR (T.tips.card - 2) T T' := by
   obtain ⟨s, hs, rfl⟩ := exists_shape T

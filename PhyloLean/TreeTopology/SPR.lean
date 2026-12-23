@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TreeTopology.NNI
 
 /-!
@@ -185,6 +186,9 @@ theorem spr_of_nni {T T' : TreeTopology ι} (h : NNI T T') : SPR T T' := by
 
 /-- **The SPR graph is connected**: any two rooted topologies on the same tips are joined by
 SPRs. -/
+@[cites allen2001 bordewich2005
+  "SPR moves and the distances they induce"
+  with PhyloLean.SPR]
 theorem spr_connected {T T' : TreeTopology ι} (h : T.tips = T'.tips) :
     Relation.EqvGen SPR T T' := by
   have hn := nni_connected h

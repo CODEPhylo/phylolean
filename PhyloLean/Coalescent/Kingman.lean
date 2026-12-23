@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import Mathlib.Probability.Independence.Basic
 import PhyloLean.Coalescent.PopulationCompletion
 
@@ -239,6 +240,13 @@ theorem treePrior_map_treeWaits [Nonempty ι] {θ : ℝ} (hθ : 0 < θ) {Λ : �
     Measure.map_snd_prod, measure_univ, one_smul]
 
 /-- **The ranked tree and the waiting times are independent.** -/
+@[cites kingman1982a
+  "the ranked tree and the waiting times are independent, the ranked tree uniform and the waits \
+  independent exponentials"
+  "Sources: Kingman 1982a, Theorem 1 (p. 237). for a constant size and every tip sampled at one \
+  time; Kingman states it for the jump chain and the death process of the `n`-coalescent, here \
+  it is a theorem about the process built from independent clocks on the pairs"
+  with PhyloLean.treePrior_map_ranked_waits]
 theorem indepFun_ranked_waits [Nonempty ι] {θ : ℝ} (hθ : 0 < θ) {Λ : ℝ ≃o ℝ}
     (hΛ : IsConstRate Λ θ) (s : ι → ℝ) (t₀ s₀ : ℝ) (hs : ∀ i, s i = s₀) :
     IndepFun rankedOf (treeWaits (max t₀ s₀)) (treePrior Λ s t₀) := by

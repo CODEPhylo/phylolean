@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.RankedLaw
 import PhyloLean.Coalescent.TreeOfGen
 
@@ -91,6 +92,9 @@ variable {Λ : ℝ ≃o ℝ}
 matrix.** When all the tips are sampled at the same time, under `prior` the matrix has each ranked
 tree on the tips with probability `2 ^ (n - 1) / (n! (n - 1)!)`, one over the number of ranked
 trees. -/
+@[cites kingman1982a tavare1984
+  "every history has probability `∏ 1/C(n - j, 2)`; the coalescent is uniform on ranked trees"
+  with PhyloLean.history_prob_prior]
 theorem ranked_uniform {Λ : ℝ ≃o ℝ} (s : ι → ℝ) (t₀ : ℝ) (hs : ∀ i j, s i = s j)
     (hn : 1 ≤ Fintype.card ι) (r : RankedTree ι) (hr : r.tips = Finset.univ) :
     prior Λ s t₀ {G | rankedOfGen G = some r}

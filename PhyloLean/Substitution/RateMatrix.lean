@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import Mathlib.Analysis.Calculus.Deriv.Basic
 import Mathlib.Analysis.LocallyConvex.AbsConvexOpen
 import Mathlib.Analysis.Normed.Algebra.Exponential
@@ -225,6 +226,10 @@ theorem isRateMatrix_of_transition {Q : Matrix S S ℝ}
     simp [Matrix.one_apply]
 
 /-- **The rate matrices are the matrices whose exponentials are stochastic.** -/
+@[cites norris1997
+  "a rate matrix generates a stochastic semigroup `exp(tQ)`, and every such semigroup arises so"
+  "finite state spaces"
+  with PhyloLean.IsRateMatrix.transition_mem_rowStochastic]
 theorem isRateMatrix_iff (Q : Matrix S S ℝ) :
     IsRateMatrix Q ↔ ∀ t, 0 ≤ t → transition Q t ∈ rowStochastic ℝ S :=
   ⟨fun hQ _ ht => hQ.transition_mem_rowStochastic ht, fun h =>

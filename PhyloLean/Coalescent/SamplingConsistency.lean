@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.Consistency
 import PhyloLean.Coalescent.MergeGraft
 import PhyloLean.Coalescent.AttachRestart
@@ -1258,6 +1259,8 @@ theorem sc_zero {F : Gen ι → ℝ≥0∞} (hF : Measurable F)
 end Main
 
 /-- **Sampling consistency** of the coalescent with dated tips, property (E). -/
+@[cites kingman1982a
+  "sampling consistency: removing a lineage leaves the coalescent of the rest"]
 theorem samplingConsistency {Λ : ℝ ≃o ℝ} : SamplingConsistency ι Λ := by
   intro k
   induction k with

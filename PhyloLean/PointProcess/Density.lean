@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.PointProcess.Ranked
 import PhyloLean.Coalescent.RankHeights
 
@@ -155,6 +156,10 @@ variable {f : ℝ → ℝ≥0∞}
 density `f` on the positive reals, the probability that the matrix has the ranked tree
 `permRanked σ` and that the heights of its interior vertices, in order of rank, lie in `A` is the
 integral of `∏_j f (x j)` over the increasing vectors of `A`. -/
+@[cites aldous2005 lambert2013
+  "with iid depths the ranked tree of the ordered process is uniform, and the node depths are \
+  iid with the depth density"
+  with PhyloLean.PointProcess.cppLaw_ranked]
 theorem cppLaw_ranked_rankHeights (hf : Measurable f) [IsProbabilityMeasure (volume.withDensity f)]
     (hpos : ∀ᵐ x ∂volume.withDensity f, 0 < x) (σ : Equiv.Perm (Fin n))
     {A : Set (Fin n → ℝ)} (hA : MeasurableSet A) :

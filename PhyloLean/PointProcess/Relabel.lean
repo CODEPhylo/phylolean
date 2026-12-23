@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.PointProcess.Density
 import PhyloLean.BirthDeath.Forward.Orient
 
@@ -378,6 +379,8 @@ theorem cppLaw_relabel_ranked (hpos : ∀ᵐ x ∂μ, 0 < x) (e : Fin (n + 1) �
 ranked trees**: every ranked tree on all the tips has probability one over the number of ranked
 trees, which is `(n + 1)! n! / 2 ^ n`, the same law as the coalescent
 (`treePrior_ranked_uniform`). -/
+@[cites aldous2001 lambert2013
+  "relabelled uniformly, its ranked tree has the coalescent's law, uniform on ranked trees"]
 theorem cppLabelled_ranked (hn : Fintype.card ι = n + 1) (hpos : ∀ᵐ x ∂μ, 0 < x)
     (r : RankedTrees ι) :
     cppLabelled n μ {G : Gen ι | rankedOfGen G = some r.1}

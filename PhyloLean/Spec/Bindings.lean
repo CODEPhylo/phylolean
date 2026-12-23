@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.Distribution
 import PhyloLean.Spec.Attr
 import PhyloLean.Coalescent.ParamKernel
@@ -140,7 +141,8 @@ variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
 population size and the sampling ages `s` of the taxa, on `refMeasure s` with the density
 `treeDens θ s 0`. The ages are nonnegative in PhyloSpec, so starting the process at `0` constrains
 nothing. -/
-@[phylospec "phylospec.distributions.tree.Coalescent" "populationSize" "taxa"]
+@[phylospec "phylospec.distributions.tree.Coalescent" "populationSize" "taxa",
+  cites kingman1982a kingman1982b rodrigo1999 drummond2002]
 noncomputable def coalescent (s : ι → NonNegativeReal) : PSDistribution PositiveReal (TimeTree ι) where
   ref := refMeasure fun i => (s i : ℝ)
   dens θ := treeDens θ.1 (fun i => (s i : ℝ)) 0
@@ -278,7 +280,8 @@ theorem birthDeathDivTurnover_eq (a : PositiveReal × Turnover × PosProbability
 /-- **PhyloSpec's `BirthDeath(birthRate, deathRate, samplingProbability, taxa, rootAge)`**: the
 birth-death prior conditioned on the age `R` of the root, as a Markov kernel in `(b, d, ρ, R)`. -/
 @[phylospec "phylospec.distributions.tree.BirthDeath"
-  "birthRate,deathRate,samplingProbability,rootAge" "taxa"]
+  "birthRate,deathRate,samplingProbability,rootAge" "taxa",
+  cites kendall1948 nee1994 yang1997 gernhard2008 stadler2009]
 noncomputable def birthDeathRootAge : Kernel BDArgs (TimeTree ι) :=
   bdRootKernel (measurable_subtype_coe.comp measurable_fst)
     (measurable_subtype_coe.comp (measurable_fst.comp measurable_snd))
@@ -312,7 +315,8 @@ instance : IsMarkovKernel (birthDeathRootAge (ι := ι)) :=
 
 /-- PhyloSpec's `BirthDeath(diversificationRate, turnover, samplingProbability, rootAge, taxa)`. -/
 @[phylospec "phylospec.distributions.tree.BirthDeath"
-  "diversificationRate,turnover,samplingProbability,rootAge" "taxa"]
+  "diversificationRate,turnover,samplingProbability,rootAge" "taxa",
+  cites kendall1948 nee1994 yang1997 gernhard2008 stadler2009]
 noncomputable def birthDeathRootAgeDivTurnover :
     Kernel (PositiveReal × Turnover × PosProbability × PositiveReal) (TimeTree ι) :=
   (birthDeathRootAge (ι := ι)).comap ofDivTurnover measurable_ofDivTurnover
@@ -346,7 +350,8 @@ instance : IsMarkovKernel (birthDeathRootAgeDivTurnover (ι := ι)) := by
 
 /-- **PhyloSpec's `Yule(birthRate, rootAge, taxa)`**: the Yule prior conditioned on the age `R` of
 the root, as a Markov kernel in `(b, R)`. -/
-@[phylospec "phylospec.distributions.tree.Yule" "birthRate,rootAge" "taxa"]
+@[phylospec "phylospec.distributions.tree.Yule" "birthRate,rootAge" "taxa",
+  cites yule1925]
 noncomputable def yuleRootAge : Kernel (PositiveReal × PositiveReal) (TimeTree ι) :=
   bdRootKernel (b := fun a : PositiveReal × PositiveReal => a.1.1) (d := fun _ => 0)
     (ρ := fun _ => 1) (R := fun a => a.2.1) (measurable_subtype_coe.comp measurable_fst)
@@ -393,7 +398,8 @@ theorem measurable_yuleDens :
 
 /-- **PhyloSpec's `Yule(birthRate, taxa)`**, conditioned on the number of taxa only, with two or more
 taxa: the density `yuleTaxaDens b` on `refMeasure 0`. -/
-@[phylospec "phylospec.distributions.tree.Yule" "birthRate" "taxa"]
+@[phylospec "phylospec.distributions.tree.Yule" "birthRate" "taxa",
+  cites yule1925 gernhard2008]
 noncomputable def yule (hn : 2 ≤ Fintype.card ι) : PSDistribution PositiveReal (TimeTree ι) where
   ref := refMeasure fun _ : ι => (0 : ℝ)
   dens b := yuleTaxaDens b.1
@@ -443,7 +449,16 @@ age: conditioned on the number of taxa only, with two or more taxa, the time of 
 out under the improper uniform prior (Gernhard 2008). The density `bdTaxaDens b d ρ` on
 `refMeasure 0`, a probability law for every birth rate, death rate and sampling probability. -/
 @[phylospec "phylospec.distributions.tree.BirthDeath"
-  "birthRate,deathRate,samplingProbability" "taxa"]
+  "birthRate,deathRate,samplingProbability" "taxa",
+  cites gernhard2008
+  "conditioned on the number of tips only: the origin integrated out under the improper uniform \
+  prior, giving the density `n!/R · (W∞ - W(R))/W∞ⁿ · ∏_j F'(x_j)/F(x_j)²`, `W = 1 - 1/F` (for \
+  Yule, `n!/R · e^{-bR} ∏_j b e^{-b x_j}`)"
+  "Gernhard for the improper uniform prior on the origin; the closed form is derived here, as a \
+  root height followed by the prior given the root age, for every `b > 0`, `d ≥ 0`, `ρ ∈ (0, \
+  1]`, including `d > b`, where `1/F(∞) > 0` and `W∞ < 1`"
+  with PhyloLean.yuleTaxaPrior PhyloLean.bdTaxaPrior PhyloLean.Spec.yule,
+  cites kendall1948 nee1994 yang1997 gernhard2008 stadler2009]
 noncomputable def birthDeathTaxa (hn : 2 ≤ Fintype.card ι) : PSDistribution BDTaxaArgs (TimeTree ι) where
   ref := refMeasure fun _ : ι => (0 : ℝ)
   dens a := bdTaxaDens a.1.1 a.2.1.1 a.2.2.1
@@ -506,7 +521,8 @@ theorem measurable_ofDivTurnoverTaxa : Measurable ofDivTurnoverTaxa := by
 /-- **PhyloSpec's `BirthDeath(diversificationRate, turnover, samplingProbability, taxa)`**, without a
 root age: the reparameterisation of `birthDeathTaxa`. -/
 @[phylospec "phylospec.distributions.tree.BirthDeath"
-  "diversificationRate,turnover,samplingProbability" "taxa"]
+  "diversificationRate,turnover,samplingProbability" "taxa",
+  cites kendall1948 nee1994 yang1997 gernhard2008 stadler2009]
 noncomputable def birthDeathTaxaDivTurnover (hn : 2 ≤ Fintype.card ι) :
     PSDistribution (PositiveReal × Turnover × PosProbability) (TimeTree ι) :=
   (birthDeathTaxa (ι := ι) hn).comap ofDivTurnoverTaxa measurable_ofDivTurnoverTaxa
@@ -593,6 +609,14 @@ sampling age, on sampled-ancestor trees (`SATree ι`), as a kernel in the rates,
 probability and the root age. Not tagged: PhyloSpec's `FossilizedBirthDeath` is the law conditioned on the root
 age and the number of taxa (`fossilizedBirthDeath`), which conditions on the number of taxa but not on their ages; this is
 its conditional law given the ages (`fossilizedBirthDeath_given_ages`). -/
+@[cites stadler2010 gavryushkina2014
+  "sampling with removal probability `r`, sampled ancestors: factor `ψ (1 - r)` per ancestor, `ψ \
+  (r + (1 - r) p₀) / p₁` per fossil tip, for oriented trees; a sampled ancestor has no \
+  orientation, so `ψ (1 - r) / 2` per ancestor for labelled trees, as in Gavryushkina et al. \
+  (2014), eq. (1), where the factor `2` is on the `m - 1` bifurcations only and the ancestors \
+  carry `ψ (1 - r)`; the zero-length-edge representation of sampled-ancestor trees"
+  "derived here from the forward process with removal probability `r`"
+  with PhyloLean.bdsrLaw_tree PhyloLean.bdsrLaw_labelled PhyloLean.saDens PhyloLean.SATree PhyloLean.saPrior PhyloLean.saRootPrior]
 noncomputable def fbdGivenAges (a : ι → NonNegativeReal) :
     Kernel (FBDArgs a) (SATree ι) :=
   saRootKernel (remF := fun _ => 0) measurable_fbdArgs_coord.1 measurable_fbdArgs_coord.2.1
@@ -691,7 +715,20 @@ taxa labelling the samples uniformly at random. A Markov kernel in the rates, th
 probability and the root age, into sampled-ancestor trees `SATree ι`: the tree records the
 sampling age of every taxon, which is random. -/
 @[phylospec "phylospec.distributions.tree.FossilizedBirthDeath"
-  "speciationRate,extinctionRate,serialSamplingRate,samplingProbability,rootAge" "taxa"]
+  "speciationRate,extinctionRate,serialSamplingRate,samplingProbability,rootAge" "taxa",
+  cites gavryushkina2014 stadler2010
+  "the fossilized birth–death law conditioned on the root age and the number of samples `n` \
+  (PhyloSpec's `FossilizedBirthDeath`): the density of eq. (3) for `n` samples, over the \
+  probability of `n` samples with both sides of the root sampled, the coefficient of `zⁿ` in \
+  `(G(z, R) - p₀(R))²`, `G(z, R) = p₀(R; λ, μ + r ψ z, ψ (1 - z), ρ (1 - z))` the generating \
+  function of the number of samples of one lineage; it is the law above conditioned on `n`, and \
+  given the sampling ages the tree has the law `saRootPrior`"
+  "Sources: Gavryushkina, Welch, Stadler and Drummond 2014, eq. (3), for the density; Stadler \
+  2010 for `p₀`. the density is derived here from the forward process; the conditioning on `n` \
+  at a fixed root age and its normaliser are not in the papers cited: the generating function \
+  and its coefficient are derived here (the thinning argument of `SampleCountPgf`)"
+  with PhyloLean.fbdLaw PhyloLean.fbdTreeLaw PhyloLean.fbdNorm PhyloLean.fbdNorm_eq_of_hasSum PhyloLean.fbdNorm_eq_sum PhyloLean.lintegral_fbdLaw PhyloLean.fbdRootLaw_cond PhyloLean.fbdLaw_eq_compProd,
+  cites stadler2010 heath2014 gavryushkina2014]
 noncomputable def fossilizedBirthDeath : Kernel FBDRootArgs (SATree ι) :=
   fbdTreeKernel (remF := fun _ => 0) measurable_fbdRootArgs_coord.1
     measurable_fbdRootArgs_coord.2.1 measurable_fbdRootArgs_coord.2.2.1
@@ -828,7 +865,8 @@ theorem measurable_ofDivTurnoverFBDRoot : Measurable ofDivTurnoverFBDRoot := by
 samplingProbability, rootAge, taxa)`**: `fossilizedBirthDeath` at the speciation rate
 `λ = r / (1 - ε)` and the extinction rate `μ = ε λ`. -/
 @[phylospec "phylospec.distributions.tree.FossilizedBirthDeath"
-  "diversificationRate,turnover,serialSamplingRate,samplingProbability,rootAge" "taxa"]
+  "diversificationRate,turnover,serialSamplingRate,samplingProbability,rootAge" "taxa",
+  cites stadler2010 heath2014 gavryushkina2014]
 noncomputable def fossilizedBirthDeathDivTurnover : Kernel FBDRootDivArgs (SATree ι) :=
   (fossilizedBirthDeath (ι := ι)).comap ofDivTurnoverFBDRoot measurable_ofDivTurnoverFBDRoot
 
@@ -900,7 +938,8 @@ at the present, the taxa labelling the samples uniformly at random. A Markov ker
 and the sampling probability, into sampled-ancestor trees `SATree ι`: the tree records the
 sampling age of every taxon, which is random. -/
 @[phylospec "phylospec.distributions.tree.FossilizedBirthDeath"
-  "speciationRate,extinctionRate,serialSamplingRate,samplingProbability" "taxa"]
+  "speciationRate,extinctionRate,serialSamplingRate,samplingProbability" "taxa",
+  cites stadler2010 heath2014 gavryushkina2014]
 noncomputable def fossilizedBirthDeathTaxa : Kernel FBDTaxaArgs (SATree ι) :=
   fbdTaxaTreeKernel (lamF := fun a : FBDTaxaArgs => a.1.1) (muF := fun a => a.2.1.1)
     (psiF := fun a => a.2.2.1.1) (rhoF := fun a => a.2.2.2.1) (remF := fun _ => 0)
@@ -993,7 +1032,8 @@ theorem measurable_ofDivTurnoverFBDTaxa : Measurable ofDivTurnoverFBDTaxa := by
 samplingProbability, taxa)`**, without a root age: `fossilizedBirthDeathTaxa` at the speciation
 rate `λ = r / (1 - ε)` and the extinction rate `μ = ε λ`. -/
 @[phylospec "phylospec.distributions.tree.FossilizedBirthDeath"
-  "diversificationRate,turnover,serialSamplingRate,samplingProbability" "taxa"]
+  "diversificationRate,turnover,serialSamplingRate,samplingProbability" "taxa",
+  cites stadler2010 heath2014 gavryushkina2014]
 noncomputable def fossilizedBirthDeathTaxaDivTurnover : Kernel FBDTaxaDivArgs (SATree ι) :=
   (fossilizedBirthDeathTaxa (ι := ι)).comap ofDivTurnoverFBDTaxa measurable_ofDivTurnoverFBDTaxa
 
@@ -1066,7 +1106,8 @@ theorem measurable_ctmcDens (m : ℕ) :
 
 /-- **PhyloSpec's `PhyloCTMC(tree, qMatrix)`** on alignments of `m` sites: the counting measure
 with the density `seqLik Q π x t`, Felsenstein's likelihood of the alignment. -/
-@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix" "numSites"]
+@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix" "numSites",
+  cites felsenstein1973a felsenstein1981]
 noncomputable def phyloCTMC (m : ℕ) :
     PSDistribution (FullTree ι × QMatrix S) (Fin m → ι → S) where
   ref := Measure.count

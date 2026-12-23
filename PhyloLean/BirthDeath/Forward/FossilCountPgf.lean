@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.Forward.ExtantCountSA
 
 /-!
@@ -280,6 +281,13 @@ theorem measurable_fossilPgf (lam mu psi rho r z y : ℝ) :
 
 /-- **`E[z^K y^M]` in closed form**: `p₀(h; λ, μ + r ψ z, ψ (1 - z), ρ (1 - y))`, for `λ > 0`,
 `ψ > 0`, `z ∈ [0, 1)`, `y ∈ [0, 1]` and `h ≥ 0`. -/
+@[cites stadler2010
+  "the joint generating function of the numbers of fossils `K` and extant samples `M` of one \
+  lineage: `E[z^K y^M] = p₀` at the rates `(λ, μ + r ψ z, ψ (1 - z))` and present sampling `ρ (1 \
+  - y)`"
+  "Sources: Stadler 2010, for `p₀`. derived here from the forward process (first-step equation \
+  and Riccati uniqueness), as `SampleCountPgf` for the total count"
+  with PhyloLean.fossilPgf]
 theorem bdsrFossPgf_eq_fossilPgf (hl : 0 < lam) (hpsi : 0 < psi) {z y : ℝ} (hz0 : 0 ≤ z)
     (hz1 : z < 1) (hy0 : 0 ≤ y) (hy1 : y ≤ 1) {h : ℝ} (hh : 0 ≤ h) :
     bdsrFossPgf hp z y h = fossilPgf lam mu psi rho r z y h := by

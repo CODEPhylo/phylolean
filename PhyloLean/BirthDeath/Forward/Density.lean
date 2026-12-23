@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.Forward.Root
 
 /-!
@@ -468,6 +469,8 @@ noncomputable def bdsTreeProd (lam mu psi rho : ℝ) (m : ℕ) (p : ℝ × Plana
 
 /-- **The density of the reconstructed tree with `m + 1` tips from a lineage at height `h`**:
 `g h · ∏ λ g(gap) · ∏ 1 / g(tip)` on valid trees, with respect to `vecMeasure`. -/
+@[cites nee1994
+  "the reconstructed process of a birth–death process"]
 noncomputable def bdsTreeDens (lam mu psi rho : ℝ) (m : ℕ) (h : ℝ) (w : PlanarVec m) : ℝ≥0∞ :=
   {p : ℝ × PlanarVec m | PlanarVec.Valid p.1 p.2}.indicator (bdsTreeProd lam mu psi rho m) (h, w)
 
@@ -903,6 +906,11 @@ theorem bdsLaw_tree_succ (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
 reconstructed tree with `m + 1` tips, as tip heights and gaps, has density
 `g h · ∏ λ g(gap) · ∏ 1 / g(tip)` on valid trees with respect to `vecMeasure`: an atom `ρ` or
 density `ψ` for each tip, Lebesgue for each gap. -/
+@[cites stadler2010 stadler2012
+  "the birth–death–sampling model: `p₀`, `g` and the density of the tree with sampling through \
+  time"
+  "derived here from the forward process; Stadler et al. (2012) is the tree prior in BEAST"
+  with PhyloLean.hasDerivAt_bdsP0 PhyloLean.hasDerivAt_bdsG]
 theorem bdsLaw_tree (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
     (hc2 : -1 < bdsC2 lam mu psi rho) (m : ℕ) {h : ℝ} (hh : 0 ≤ h) :
     ((bdsLaw hp h).restrict {a | a.count = m + 1}).map (Planar.rt m)

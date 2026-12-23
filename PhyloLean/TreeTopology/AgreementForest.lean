@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TreeTopology.Diameter
 
 /-!
@@ -1047,6 +1048,10 @@ theorem isAF_step {T T' : TreeTopology ι} {R L : Finset ι} {𝓕 : Finset (Fin
 
 /-- **The agreement forest lemma.** Two topologies with an agreement forest of `m` parts besides
 the root part are joined by at most `m` subtree prune and regrafts. -/
+@[cites bordewich2005 atkins2019
+  "an agreement forest with `m` parts besides the root part gives at most `m` rooted SPRs"
+  "the induction of Atkins and McDiarmid's Lemma 2.2: merge into the root part the part whose \
+  lowest common ancestor in the target is highest"]
 theorem within_spr_of_isAF : ∀ (m : ℕ) {T T' : TreeTopology ι} {R : Finset ι}
     {𝓕 : Finset (Finset ι)}, IsAF T T' R 𝓕 → 𝓕.card = m → Within SPR m T T'
   | 0, T, T', R, 𝓕, h, hm => by

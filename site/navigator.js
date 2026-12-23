@@ -282,6 +282,9 @@
         <h2>${l.source ? `<a href="${esc(l.source)}">${esc(short(l.lean))}</a>` : esc(short(l.lean))}</h2>
         <span class="pill proved">${esc(l.status)}</span>${l.note ? `<span class="opt">${inline(plainNote(l.note))}</span>` : ''}
         <div class="doc">${md(l.doc)}</div>
+        ${(l.sources || []).length ? `<div class="label">Literature</div><ul class="lit">${l.sources.map(s =>
+          `<li><a href="references.html#${esc(s.key)}">${esc(s.label)}</a>. ${esc(s.reference.replace(/^.*?\(\d{4}\)\. /, ''))}${
+            s.doi ? ` <a href="https://doi.org/${esc(s.doi)}">doi:${esc(s.doi)}</a>` : ''}</li>`).join('')}</ul>` : ''}
         ${lawSection(l)}
         ${examplesSection(l)}
         <div class="label">Arguments</div>${argTable(r, l)}

@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TimeTree.OrientedRanked
 
 /-!
@@ -497,6 +498,9 @@ theorem finite_ncard_isoClass {t : OrientedRankedTree ι} (ht : WellFormed t) :
 /-- **The number of ranked trees with unordered children.** The ranked trees on `n` labelled
 leaves fall into classes of `2 ^ (n - 1)` trees that differ only in the order of children, so
 the number of classes times `2 ^ (n - 1)` is `n! (n - 1)!`. -/
+@[cites harding1971
+  "each ranked tree has `2^(n - 1)` orientations; `n!(n - 1)!` oriented ranked trees"
+  with PhyloLean.OrientedRankedTree.card_isRanked]
 theorem ncard_isoClasses_mul [Fintype ι] (hn : 1 ≤ Fintype.card ι) :
     (Quotient.mk (isoSetoid ι) '' {t : OrientedRankedTree ι | IsRanked t ∧ tips t = Finset.univ}).ncard
         * 2 ^ (Fintype.card ι - 1)
@@ -537,6 +541,8 @@ theorem ncard_isoClasses_mul [Fintype ι] (hn : 1 ≤ Fintype.card ι) :
 
 /-- The number of ranked trees on `n` labelled leaves, up to the order of children, is
 `n! (n - 1)! / 2 ^ (n - 1)`. -/
+@[cites edwards1970 harding1971
+  "`n!(n - 1)!/2^(n - 1)` ranked trees (labelled histories) on `n` tips"]
 theorem ncard_isoClasses [Fintype ι] (hn : 1 ≤ Fintype.card ι) :
     (Quotient.mk (isoSetoid ι) '' {t : OrientedRankedTree ι | IsRanked t ∧ tips t = Finset.univ}).ncard
       = (Fintype.card ι).factorial * (Fintype.card ι - 1).factorial / 2 ^ (Fintype.card ι - 1) :=

@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TimeTree.Ranked
 import PhyloLean.TreeTopology.NNI
 
@@ -846,6 +847,9 @@ theorem eqvGen_rnni_of_conn {o o' : OrientedRankedTree ι} (h : Conn o o') :
 
 /-- **The RNNI graph is connected**: any two ranked trees on the same tips are joined by RNNI
 moves. The proof uses interchanges only, through ranked caterpillars. -/
+@[cites gavryushkin2018
+  "the ranked NNI (RNNI) graph on ranked trees is connected"
+  "connected by interchanges alone, without rank swaps"]
 theorem rnni_connected {t t' : RankedTree ι} (h : t.tips = t'.tips) :
     Relation.EqvGen RNNI t t' := by
   obtain ⟨o, ho, rfl⟩ := exists_rep t

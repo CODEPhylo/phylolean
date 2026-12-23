@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.TreeCov
 import PhyloLean.Spec.Attr
 
@@ -146,7 +147,14 @@ theorem measurable_phyloBMDens :
 the traits of the tips are normal around the root value with covariance the site rate times the
 Brownian covariance of the tree (`bmCovMat`), the sites independent. -/
 @[phylospec "phylospec.distributions.continuous.PhyloBM" "tree,branchRates,siteRates,rootValues"
-  ""]
+  "",
+  cites felsenstein1973b felsenstein1985
+  "Brownian motion on a tree: the tips are multivariate normal, with covariance the length of \
+  the path from the root they share"
+  "the covariance is shown positive definite for two or more tips, from its quadratic form as a \
+  sum over the branches"
+  with PhyloLean.Spec.posDef_bmCovMat,
+  cites felsenstein1973b felsenstein1985]
 noncomputable def phyloBM (m : ℕ) : PSDistribution (BMParams ι m) (Fin m → ι → ℝ) where
   ref := volume
   dens a x := ∏ k, bmSiteDens a k (x k)

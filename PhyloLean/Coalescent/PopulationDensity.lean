@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Coalescent.PopulationFunction
 import PhyloLean.Coalescent.ParamKernel
 
@@ -436,6 +437,20 @@ theorem popNorm_le_one (f : SizeFun) (s : ι → ℝ) (t₀ : ℝ) : popNorm f s
   exact prob_le_one
 
 /-- For a population function the probability of completion is `1`. -/
+@[cites griffiths1994 griffiths1998
+  "the coalescent with a varying size reaches a common ancestor with probability one when the \
+  intensity `Λ(∞) = ∫₀^∞ du / N(u)` diverges"
+  "Sources: Griffiths and Tavaré 1994 (p. 404, where `Λ(∞) = ∞` is assumed for this reason); \
+  Griffiths and Tavaré 1998 (p. 279, the same assumption, for the ancestors of the whole \
+  population). both assume the divergence and treat no bounded intensity. For a sample taken at \
+  one time the converse follows from Griffiths and Tavaré (1998), eq. (2.2), the law of the \
+  number of ancestors at time `t` for any size, by letting `t → ∞` with `Λ(∞) < ∞`, though \
+  neither paper writes it down. Added here: tips sampled at different times, where with two or \
+  more tips the probability of completion is below `1` exactly when the intensity is bounded \
+  (`popNorm_lt_one`, `popNorm_eq_one_iff`), and the size is then read as the coalescent \
+  conditioned on completion (`coalescentCond`, `Coalescent/PopulationDensity`), not as a \
+  defective law"
+  with PhyloLean.PopFun]
 theorem popNorm_popFun (f : PopFun) (s : ι → ℝ) (t₀ : ℝ) : popNorm f.toSizeFun s t₀ = 1 := by
   rw [← withDensity_univ_popDens, ← treePrior_eq_withDensity_pop, measure_univ]
 

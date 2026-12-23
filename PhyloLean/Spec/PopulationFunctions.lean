@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.Bindings
 import PhyloLean.Coalescent.PopulationDensity
 
@@ -121,7 +122,8 @@ with the constant size `θ`, whose law is that of `Coalescent(populationSize: Po
 (`constantCoalescent_law`). -/
 @[phylospec "phylospec.distributions.tree.Coalescent"
   "populationSize=phylospec.functions.coalescent.\
-    constantPopulationFunction(populationSize)" "taxa"]
+    constantPopulationFunction(populationSize)" "taxa",
+  cites kingman1982a kingman1982b rodrigo1999 drummond2002]
 noncomputable def constantCoalescent (s : ι → NonNegativeReal) :
     PSDistribution PositiveReal (TimeTree ι) :=
   popCoalescent (fun θ : PositiveReal => SizeFun.constant θ.1 θ.2)
@@ -164,7 +166,8 @@ theorem constantCoalescent_law (s : ι → NonNegativeReal) (θ : PositiveReal) 
 real `g`. -/
 @[phylospec "phylospec.distributions.tree.Coalescent"
   "populationSize=phylospec.functions.coalescent.\
-    exponentialPopulationFunction(populationSize,growthRate)" "taxa"]
+    exponentialPopulationFunction(populationSize,growthRate)" "taxa",
+  cites kingman1982b slatkin1991 griffiths1994 drummond2002]
 noncomputable def exponentialCoalescent (s : ι → NonNegativeReal) :
     PSDistribution (PositiveReal × ℝ) (TimeTree ι) :=
   popCoalescent (fun a : PositiveReal × ℝ => SizeFun.exponential a.1.1 a.2 a.1.2)
@@ -229,7 +232,8 @@ abbrev ExpAsymArgs : Type := {a : PositiveReal × ℝ × PositiveReal // 0 ≤ a
 ancestralPopulationSize = N_A))`**. -/
 @[phylospec "phylospec.distributions.tree.Coalescent"
   "populationSize=phylospec.functions.coalescent.\
-    exponentialPopulationFunction(populationSize,growthRate,ancestralPopulationSize)" "taxa"]
+    exponentialPopulationFunction(populationSize,growthRate,ancestralPopulationSize)" "taxa",
+  cites griffiths1994 pybus2002 drummond2002]
 noncomputable def exponentialAsymCoalescent (s : ι → NonNegativeReal) :
     PSDistribution ExpAsymArgs (TimeTree ι) :=
   popCoalescent (fun a : ExpAsymArgs =>
@@ -293,7 +297,8 @@ theorem exponentialAsymCoalescent_law (s : ι → NonNegativeReal) (a : ExpAsymA
 growthRate = g))`**, for any real `g`. -/
 @[phylospec "phylospec.distributions.tree.Coalescent"
   "populationSize=phylospec.functions.coalescent.\
-    logisticPopulationFunction(inflectionAge,carryingCapacity,growthRate)" "taxa"]
+    logisticPopulationFunction(inflectionAge,carryingCapacity,growthRate)" "taxa",
+  cites griffiths1994 pybus2002 drummond2002]
 noncomputable def logisticCoalescent (s : ι → NonNegativeReal) :
     PSDistribution (NonNegativeReal × PositiveReal × ℝ) (TimeTree ι) :=
   popCoalescent (fun a : NonNegativeReal × PositiveReal × ℝ =>
@@ -352,7 +357,8 @@ above (CODEPhylo/phylospec#222). -/
 transitionAge = x))`**, for any real `g`. -/
 @[phylospec "phylospec.distributions.tree.Coalescent"
   "populationSize=phylospec.functions.coalescent.\
-    expansionPopulationFunction(populationSize,growthRate,transitionAge)" "taxa"]
+    expansionPopulationFunction(populationSize,growthRate,transitionAge)" "taxa",
+  cites griffiths1994 pybus2002 drummond2002]
 noncomputable def exponentialPlateauCoalescent (s : ι → NonNegativeReal) :
     PSDistribution (PositiveReal × ℝ × NonNegativeReal) (TimeTree ι) :=
   popCoalescent (fun a : PositiveReal × ℝ × NonNegativeReal =>
@@ -423,7 +429,8 @@ abbrev ExponentialPlateauAsymArgs : Type :=
 transitionAge = x, ancestralPopulationSize = N_A))`**. -/
 @[phylospec "phylospec.distributions.tree.Coalescent"
   "populationSize=phylospec.functions.coalescent.\
-    expansionPopulationFunction(populationSize,growthRate,transitionAge,ancestralPopulationSize)" "taxa"]
+    expansionPopulationFunction(populationSize,growthRate,transitionAge,ancestralPopulationSize)" "taxa",
+  cites griffiths1994 pybus2002 drummond2002]
 noncomputable def exponentialPlateauAsymCoalescent (s : ι → NonNegativeReal) :
     PSDistribution ExponentialPlateauAsymArgs (TimeTree ι) :=
   popCoalescent (fun a : ExponentialPlateauAsymArgs =>
@@ -514,7 +521,8 @@ theorem measurable_skylineSize (k : ℕ) :
 
 /-- **PhyloSpec's `SkylineCoalescent(populationSizes = θ, changeTimes = c, taxa)`** with `k + 1`
 epochs: the coalescent with the size `θ_i` on the `i`-th epoch. -/
-@[phylospec "phylospec.distributions.tree.SkylineCoalescent" "populationSizes,changeTimes" "taxa"]
+@[phylospec "phylospec.distributions.tree.SkylineCoalescent" "populationSizes,changeTimes" "taxa",
+  cites griffiths1994 gill2013]
 noncomputable def skylineCoalescent (k : ℕ) (s : ι → NonNegativeReal) :
     PSDistribution (SkylineArgs k) (TimeTree ι) :=
   popCoalescent skylineSize (measurable_skylineSize k) s

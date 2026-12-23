@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Probability.Contraction
 import Mathlib.Analysis.InnerProductSpace.Basic
 import Mathlib.MeasureTheory.Integral.Bochner.Basic
@@ -201,6 +202,9 @@ theorem integral_mul_kernelOp_eq [IsMarkovKernel P] [IsFiniteMeasure π] {u v : 
   exact (integral_const_mul _ _).symm
 
 /-- **A reversible kernel is self-adjoint** in `L²(π)`: `∫ g (P f) dπ = ∫ f (P g) dπ`. -/
+@[cites kelly1979
+  "reversibility makes the transition operator self-adjoint in `L²(π)`"
+  "standard"]
 theorem integral_mul_kernelOp_comm [IsMarkovKernel P] [IsFiniteMeasure π] (h : P.IsReversible π)
     {f g : X → ℝ} (hf : BddMeas f) (hg : BddMeas g) :
     ∫ x, g x * kernelOp P f x ∂π = ∫ x, f x * kernelOp P g x ∂π := by

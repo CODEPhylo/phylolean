@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.MultiSpecies.Density
 
 /-!
@@ -264,6 +265,10 @@ theorem lintegral_above_leaf_single (i : ι) (b : ℝ) (Λ : ℝ ≃o ℝ) (top 
 /-- **Three species: the gene tree matches the species tree with probability
 `1 - (2/3) e^{-t}`**, `t = Λ₁ h₂ - Λ₁ h₁` the length of the internal branch in coalescent units.
 The time changes of the other branches do not enter. -/
+@[cites hudson1983 pamilo1988
+  "three species, one gene each: the gene tree matches the species tree with probability `1 - \
+  (2/3) e^{-t}`"
+  "here for any population sizes outside the internal branch"]
 theorem msc_threeSpecies (Λa Λb Λc Λr : ℝ ≃o ℝ) {Λ₁ : ℝ ≃o ℝ} (hΛ : DiffOffCountable Λ₁)
     {h₁ h₂ : ℝ} (h0 : 0 ≤ h₁) (h12 : h₁ ≤ h₂) :
     msc (threeSpecies Λa Λb Λc Λ₁ Λr h₁ h₂) (fun _ => 0) threeEvent

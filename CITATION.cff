@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "If you use PhyloLean, please cite it as below, and cite the original sources of the models and results you use: they are given beside each model on the site, in the data files (sources), and in references.bib."
+title: "PhyloLean: the mathematics of statistical phylogenetics in Lean 4"
+type: software
+authors:
+  - family-names: Drummond
+    given-names: Alexei J.
+repository-code: "https://github.com/CODEPhylo/phylolean"
+url: "https://codephylo.github.io/phylolean/"
+license: Apache-2.0

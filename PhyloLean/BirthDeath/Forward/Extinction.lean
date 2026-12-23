@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.Forward.Process
 import PhyloLean.BirthDeath.SamplingFunctions
 import Mathlib.MeasureTheory.Order.Group.Lattice
@@ -412,6 +413,9 @@ theorem eq_bdsP0_of_eq_integral (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
 
 /-- **The probability that a lineage at height `h` has no sampled descendant is Stadler's
 `p₀ h`.** -/
+@[cites kendall1948 stadler2010
+  "the probability of no sampled descendant, `p₀`"
+  "Kendall for the birth–death process, Stadler with sampling through time"]
 theorem bdsExt_eq_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
     (hc2 : -1 < bdsC2 lam mu psi rho) {H : ℝ} (hH : 0 ≤ H) :
     bdsExt hp H = bdsP0 lam mu psi rho H :=

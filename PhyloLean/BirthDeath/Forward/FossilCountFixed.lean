@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.BirthDeath.Forward.FBDGivenTaxaRoot
 
 /-!
@@ -508,6 +509,13 @@ theorem tsum_fbdRootTaxaNorm_one (hl : 0 < lam) (hpsi : 0 < psi) {z : ℝ} (hz0 
 /-- **Given the root age, `m + 2` extant samples:
 `∑_k z^k Z_{k,m+2}(R) = b u^m (2 (a - p₀(R)) u + (m + 1) b)`**, at `a, b, u` of `(z, R)`, for
 `λ, ψ > 0`, `z ∈ [0, 1)`, `R ≥ 0`. -/
+@[cites gavryushkina2014
+  "the law conditioned on the taxa given the origin `T` (mass `P_T(K = k, M = m)/C(n, m)`) or \
+  the root age `R` (the two-sided convolution), with closed forms `∑_k z^k P_T(K = k, M = m) = b \
+  u^(m-1)` and `∑_k z^k Z_{k,m}(R) = b u^(m-2)(2(a - p₀(R))u + (m - 1)b)`"
+  "Sources: Gavryushkina, Welch, Stadler and Drummond 2014, eq. (3), for the root-age density. \
+  derived here: the generating function is fractional linear in the extant variable"
+  with PhyloLean.fbdOriginTaxaLaw PhyloLean.fbdRootTaxaLaw PhyloLean.isProbabilityMeasure_fbdOriginTaxaLaw PhyloLean.isProbabilityMeasure_fbdRootTaxaLaw' PhyloLean.bdsP0_sub_eq_pgf PhyloLean.tsum_fossil_countExt]
 theorem tsum_fbdRootTaxaNorm (hl : 0 < lam) (hpsi : 0 < psi) {z : ℝ} (hz0 : 0 ≤ z)
     (hz1 : z < 1) {R : ℝ} (hR : 0 ≤ R) (m : ℕ) :
     ∑' k, ENNReal.ofReal z ^ k * fbdRootTaxaNorm hp R k (m + 2)

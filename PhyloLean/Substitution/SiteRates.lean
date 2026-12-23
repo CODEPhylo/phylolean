@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Substitution.Posterior
 import PhyloLean.Substitution.Clock
 
@@ -150,6 +151,8 @@ theorem measurable_mixSeqLik {m : ℕ} (w r : K → ℝ) (Q : Matrix S S ℝ) (�
 /-- **Invariant sites.** A proportion `p < 1` of sites at rate `0`, the rest drawn from a mixture of
 mean one with every rate scaled by `1 / (1 - p)`, is again a mixture of mean one, on the
 categories `Option K` (`none` the invariant sites). -/
+@[cites gu1995
+  "a proportion of invariant sites combined with gamma rates"]
 theorem IsRateMixture.withInvariant {w r : K → ℝ} (h : IsRateMixture w r) {p : ℝ} (hp0 : 0 ≤ p)
     (hp1 : p < 1) :
     IsRateMixture (fun c : Option K => c.elim p fun c => (1 - p) * w c)

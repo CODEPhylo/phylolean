@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>References · PhyloLean</title>
+<meta name="description" content="The literature behind PhyloLean: where each classical result proved in the library and each model was first stated or proved, with the bibliography.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="./"><span>Phylo</span>Lean</a>
+  <nav>
+    <a href="./">Introduction</a>
+    <a href="tree-spaces.html">Tree spaces</a>
+    <a href="navigator.html">Navigator</a>
+    <a href="engines.html">Engines</a>
+    <a href="references.html" aria-current="page">References</a>
+    <a href="https://github.com/CODEPhylo/phylolean">GitHub</a>
+    <a href="https://phylospec.com">PhyloSpec</a>
+  </nav>
+</header>
+
+<main class="prose wide">
+<h1>References</h1>
+
+<p class="lede">Where the classical results proved in this library, and the models it gives a
+meaning to, were first stated or proved.</p>
+
+<p>Each row names a result, the Lean declarations that state it, and its sources; the note says
+where in the source it is, or how the statement proved here differs from it (a more general time
+change, sampling times, a measure-theoretic setting). The proofs are not transcriptions of the
+originals. Results with no row are not classical, or are the formal scaffolding (measurability,
+reference measures, kernels in the parameters) that the literature leaves implicit.</p>
+
+<p>Nothing on this page is written by hand apart from this introduction. The rows are the
+<code>@[cites …]</code> attributes on the declarations themselves
+(<a href="<!--SOURCE-->/PhyloLean/Cites.lean"><code>PhyloLean/Cites.lean</code></a>), and the
+bibliography is <a href="data/references.bib" download><code>references.bib</code></a>; the build
+fails if a declaration cites a key that is not in the bibliography, if an entry of the bibliography
+is cited by nothing, or if a phylogenetic model has no source. The sources of each model are also
+on its page in the <a href="navigator.html">navigator</a>, and in the data files
+(<code>sources</code> in <a href="data/reference-densities.json" download>the reference densities</a>).</p>
+
+<!--TABLES-->
+<h2 id="bibliography">Bibliography</h2>
+<ul class="bib">
+<!--BIBLIOGRAPHY--></ul>
+</main>
+
+<footer class="site">PhyloLean is part of the <a href="https://github.com/CODEPhylo">CODEPhylo</a> project, alongside PhyloSpec.</footer>
+</body>
+</html>

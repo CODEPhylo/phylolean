@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TreeTopology.Basic
 
 /-!
@@ -517,6 +518,11 @@ theorem card_rankedTree_topology_mul (T : TreeTopology ι) :
 
 /-- **The number of ranked trees with the topology `T`** on `n` tips is `(n - 1)!` divided by the
 product of `|C| - 1` over the clusters `C` of `T` with at least two tips. -/
+@[cites knuth1973 steel2016
+  "the number of rankings of a rooted topology is `(n - 1)!` over the product of the hook \
+  lengths"
+  "the hook-length formula for the linear extensions of a rooted tree, applied to its interior \
+  vertices"]
 theorem card_rankedTree_topology (T : TreeTopology ι) :
     Nat.card {t : RankedTree ι // t.topology = T}
       = (T.tips.card - 1).factorial /

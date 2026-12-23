@@ -188,6 +188,7 @@ lake build
 | `Exec` | `FBDCorrect` | **over the real numbers the programs' normalisers are the library's**: the functions of the process are the library's (`fbdC1_eq`, …, `fbdTip_eq`), a list of coefficients is a polynomial and the program's `Ψ` is `agesPoly` (`polyOf_agesPolyL`), so for a tree whose leaf ages are the ages of the taxa `exp (logFBDOriginNorm …)`, `exp (logFBDRootNorm …)` and `exp (logFBDAgesNorm …)` are the masses `saMeasure … univ`, `saRootMeasure … univ` and `fbdAgesMeasure … univ` (`fbdOriginNorm_eq`, `fbdRootNorm_eq`, `fbdAgesNorm_eq`), for positive rates, `0 < ρ ≤ 1`, distinct fossil ages and a sample at the present |
 | `Exec` | `FBDTreeCorrect` | **over the real numbers the programs' densities are the library's**, given the origin and with the origin integrated out: for a legal tree `t` with sampled ancestors as zero-length leaves and `p` the sampled-ancestor tree it forgets to, `saDens` at `p` is `(ψ/2)^k ∏ w(d_i) · g(T) ∏ λ g(x_j)` over the tips and the branchings of `t` (`saDens_eq`; the parent of an ancestor has the rank of the ancestor's age, `leafRank_lowerA`), `fbdAgesDens` at `p` is the same with `Ḡ(R)` for `g(T)` (`fbdAgesDens_eq`), and so `exp (logFBDOriginAges … T t) = saDens … p / saMeasure … univ` and `exp (logFBDAges … t) = fbdAgesDens … p / fbdAgesMeasure … univ` (`fbdOriginAges_eq`, `fbdAges_eq`), the densities of `saPrior` and `fbdAgesLaw` against `saRef d`. The law given the root age is not treated |
 | `Spec` | `Distribution` | **PhyloSpec distributions**: PhyloSpec's numeric types, and `PSDistribution`, a reference measure with a finite density measurable jointly in the arguments and the value and a probability law at every argument, as a Markov kernel; the joint law of arguments and value has the product density (`compProd_eq_withDensity`); overloads by reparameterisation (`comap`) |
+| | `Cites` | the `@[cites key … "result" "note" with decl …]` attribute: the sources in the literature of the result a declaration states, keys of `references.bib`; the references page of the site and the literature of each model are generated from it (core Lean only) |
 | `Spec` | `Attr` | the `@[phylospec "component" "args" "data"]` attribute, tagging the Lean definition that gives an overload of a PhyloSpec component its meaning, for `lake exe phylospec-map`; an argument whose value is a nested generator is `name=generator(args)`; `@[phylospec_law binding "where" "reference" "normaliser"]` on the theorem stating a binding's law, with prose on its notation, reference measure and normaliser; and `@[phylospec_display binding]` on a proved theorem stating its density in textbook form, from whose statement the formula on the site is generated |
 | `Spec` | `Latex`, `LatexTest` | **the LaTeX printer for the display theorems**: a walk of the statement's term over a fixed table of notations (arithmetic, `exp`, `∑`/`∏` with explicit bounds from the index set, binomials, counts `#{a : P}`, cases, integrals, casts dropped, a short list of named functions), with parentheses from the structure of the term; a head symbol that is not in the table is an error, so nothing unreadable or unproved is shown; the same walk writes the term as a Python expression, for `scripts/check-phylospec-display.py`; tests of the printer (`#guard_msgs`) |
 | `Spec` | `Display` | **the density of each binding in textbook form, proved** (`@[phylospec_display]`): Yule, the root-age Yule and birth-death laws with `F` and `F'`, the coalescent with dated tips as `θ^{-(n-1)} exp(-(1/θ) ∑_{i<m} C(k_i,2)(τ_{i+1} - τ_i))` over the `m ≤ 2n - 1` intervals between events (`coalescent_density`), the coalescents with a population function with `N`, `I` and `Z`, the fossilized birth-death law conditioned on the root age and the number of taxa, for each set of sampled ancestors and ranked tree, with `w`, `p₀`, `g` and the normaliser `Z = ∑ qᵢ q_{n-i}` (`fossilizedBirthDeath_density`, `_Z`), the fossilized birth-death law on the taxa with the origin integrated out, with `ḡ(M)` and the normaliser `Zₙ` as the coefficient of its generating function `log((1 + c₂(λ, μ, ψ(1 - z), ρ))/(1 + c₂(λ, μ, ψ(1 - z), ρ(1 - z))))/λ` (`fossilizedBirthDeathTaxa_density`, `_Z`), and the phylogenetic CTMC by the pruning recursion |
@@ -601,8 +602,31 @@ the unoriented ones; the reference log-densities give both.
 
 ## References
 
-The original sources of the classical results proved here are listed, result by result, in
-[`REFERENCES.md`](REFERENCES.md).
+The literature is recorded beside the mathematics. A declaration that states a classical result,
+or that gives a model its meaning, carries its sources:
+
+    @[cites kingman1982a tavare1984
+      "the density of the coalescent, `∏ (1/θ) exp(-C(k, 2) Δt / θ)`"
+      "the note: where in the source it is, or how the statement here differs"
+      with stepDens_eq_lineages]
+    theorem treePrior_eq_withDensity …
+
+The keys are those of [`references.bib`](references.bib), the one bibliography of the repository,
+each entry with its DOI where it has one (checked against Crossref's record). The attribute is
+defined in `PhyloLean/Cites.lean`; the declarations after `with` state the same result and are
+resolved by Lean, so a renamed declaration cannot leave a stale reference.
+
+Everything else is generated. `lake exe phylospec-map` writes the citations and the bibliography
+into `phylolean-map.json` (`citations`, `references`, and `sources` on each binding: those of the
+definition, of its law theorem and of its display theorems). From that the site has its
+[references page](https://codephylo.github.io/phylolean/references.html) (the results with their
+sources, by area, and the bibliography), the literature of each model in the navigator and on the
+Engines page, and `sources` on every case of the reference densities.
+
+`phylospec-map` fails if a declaration cites a key that is not in `references.bib`, if an entry of
+`references.bib` is cited by no declaration, or if a binding of a phylogenetic model (a tree
+prior, a likelihood, a clock, a model of continuous traits) has no source. The distributions of
+elementary probability need none. To cite the library itself, see [`CITATION.cff`](CITATION.cff).
 
 ## Not here yet
 

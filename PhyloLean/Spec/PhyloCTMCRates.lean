@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.Spec.Display
 import PhyloLean.Substitution.SiteRateLaw
 
@@ -68,7 +69,8 @@ theorem measurable_ctmcRatesDens (m : ℕ) :
 
 /-- **PhyloSpec's `PhyloCTMC(tree, qMatrix, siteRates)`** on alignments of `m` sites: the counting
 measure with the density `ratesLik Q π ρ x t`, the site `k` evolving under `ρ_k Q`. -/
-@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix,siteRates" "numSites"]
+@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix,siteRates" "numSites",
+  cites felsenstein1973a felsenstein1981 yang1994]
 noncomputable def phyloCTMCRates (m : ℕ) :
     PSDistribution (FullTree ι × QMatrix S × (Fin m → NonNegativeReal)) (Fin m → ι → S) where
   ref := Measure.count
@@ -158,7 +160,8 @@ theorem phyloCTMCRates_node {m : ℕ} (Q : S → S → ℝ) (ρ : Fin m → NonN
 
 /-- **PhyloSpec's `PhyloCTMC(tree, qMatrix, rate)`**: every site at the rate `μ ≥ 0`, that is
 `PhyloCTMC(tree, qMatrix, siteRates = [μ, …, μ])`. -/
-@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix,rate" "numSites"]
+@[phylospec "phylospec.distributions.sequence.PhyloCTMC" "tree,qMatrix,rate" "numSites",
+  cites felsenstein1973a felsenstein1981]
 noncomputable def phyloCTMCRate (m : ℕ) :
     PSDistribution (FullTree ι × QMatrix S × NonNegativeReal) (Fin m → ι → S) :=
   (phyloCTMCRates m).comap (fun a => (a.1, a.2.1, fun _ => a.2.2))

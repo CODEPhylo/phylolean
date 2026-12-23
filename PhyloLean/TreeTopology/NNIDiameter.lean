@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.TreeTopology.Diameter
 import Mathlib.Analysis.SpecialFunctions.Log.Base
 
@@ -430,6 +431,10 @@ open TreeTopology
 
 /-- **Two rooted topologies on the same `n` tips are joined by at most `n ⌈log₂ n⌉ + 3n` nearest
 neighbour interchanges.** -/
+@[cites li1996
+  "two rooted topologies on `n` tips are at NNI distance at most `n ⌈log₂ n⌉ + 3n`"
+  "their `n log₂ n + O(n)` is for unrooted trees; here rooted, by a balanced tree and merge sort \
+  of caterpillars; only the upper bound"]
 theorem nni_diameter_log {T T' : TreeTopology ι} (h : T.tips = T'.tips) :
     Within NNI (T.tips.card * Nat.clog 2 T.tips.card + 3 * T.tips.card) T T' := by
   obtain ⟨s, hs, rfl⟩ := exists_shape T

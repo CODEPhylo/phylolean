@@ -1,3 +1,4 @@
+import PhyloLean.Cites
 import PhyloLean.MultiSpecies.Model
 import PhyloLean.Substitution.Posterior
 
@@ -143,6 +144,9 @@ variable {σ : Type*} [DecidableEq σ] {m : ℕ} {ι : Fin m → Type*} [∀ l, 
 
 /-- **The genealogies of several loci on one species tree**: independent given the species tree,
 each with the law of the multispecies coalescent for the gene tips of its locus. -/
+@[cites pamilo1988 rannala2003
+  "the multispecies coalescent, with branch-specific population sizes and several loci"
+  with PhyloLean.msc]
 noncomputable def mscLoci (t : SpeciesTree σ) (a : ∀ l, ι l → σ) (s : ∀ l, ι l → ℝ) :
     Measure (∀ l, Gen (ι l)) :=
   Measure.pi fun l => msc (t.genes (a l)) (s l)
