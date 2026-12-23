@@ -52,7 +52,7 @@ space.
 | `logBDTaxa` | `birthDeathTaxa_dens_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, conditioned on the number of taxa only, for every rate (`d ≥ b` included) |
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
-| `logFBDOriginAges`, `logFBDRootAges`, `logFBDAges` (`Exec/FBD.lean`) | the normalisers: `fbdOriginNorm_eq`, `fbdRootNorm_eq`, `fbdAgesNorm_eq` (`Exec/FBDCorrect.lean`) | the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`). Not a PhyloSpec distribution: `FossilizedBirthDeath` conditions on the number of taxa, not on their ages. **The normaliser is proved**, the mass of the labelled unoriented trees with those ages, for positive rates, `0 < ρ ≤ 1`, distinct fossil ages and a sample at the present; **that the product of the tree's factors is the library's density at the tree is not proved**, and is checked numerically (`scripts/fbd_ages_check.py`). **Small trees only**: the normaliser is a polynomial of the ages kept by its coefficients, evaluated in floating point with cancellation that grows with the number of fossils |
+| `logFBDOriginAges`, `logFBDRootAges`, `logFBDAges` (`Exec/FBD.lean`) | `fbdOriginAges_eq`, `fbdAges_eq` (`Exec/FBDTreeCorrect.lean`); given the root age the normaliser only, `fbdRootNorm_eq` (`Exec/FBDCorrect.lean`) | the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`). Not a PhyloSpec distribution: `FossilizedBirthDeath` conditions on the number of taxa, not on their ages. **Given the origin and with the origin integrated out the value is proved** to be the density of the law against the reference measure on labelled unoriented sampled-ancestor trees, for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present. **Given the root age the normaliser is proved**, the mass of the trees with those ages, and that the product of the tree's factors is the library's density at the tree is not; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Small trees only**: the normaliser is a polynomial of the ages kept by its coefficients, evaluated in floating point with cancellation that grows with the number of fossils |
 
 Not verified: this file (the Newick reader, the parsing of numbers and sequences, the sum of the
 logs over sites) and floating point rounding. The heights are read from the branch lengths with the
@@ -244,7 +244,7 @@ oriented trees and the Lean definition whose density it is. `norm`, for a law gi
 ages: the log of its normaliser, the mass of the labelled unoriented trees with those ages. -/
 def entry (dist binding : String) (args : List (String × String)) (treeName newick : String)
     (theorem_ : String) (v : Float) (oriented : Option (Float × String) := none)
-    (norm : Option Float := none) : String :=
+    (norm : Option Float := none) (note : Option String := none) : String :=
   "  {\"distribution\": " ++ jstr dist ++ ", \"binding\": " ++ jstr binding ++
     ", \"arguments\": {" ++
     ", ".intercalate (args.map fun (k, x) => jstr k ++ ": " ++ x) ++ "}, \"tree\": " ++
@@ -255,6 +255,9 @@ def entry (dist binding : String) (args : List (String × String)) (treeName new
       | none => "") ++
     (match norm with
       | some z => ", \"logNormaliser\": " ++ num z
+      | none => "") ++
+    (match note with
+      | some s => ", \"note\": " ++ jstr s
       | none => "") ++ "}"
 
 def suite : List String := Id.run do
@@ -377,12 +380,12 @@ def suite : List String := Id.run do
       if (checkSATree false t).isNone then
         let v := logFBDOriginAges l m p ρ 2.5 t
         out := out ++ [entry dist "PhyloLean.saPrior" (rates ++ [("origin", num 2.5)] ++ taxa)
-          name nw "PhyloLean.HTree.fbdOriginNorm_eq" v
+          name nw "PhyloLean.HTree.fbdOriginAges_eq" v
           (some (orientedLog t v, "PhyloLean.orientLaw_saPrior"))
           (some (logFBDOriginNorm l m p ρ 2.5 t))]
         let v := logFBDAges l m p ρ t
         out := out ++ [entry dist "PhyloLean.fbdAgesLaw" (rates ++ taxa) name nw
-          "PhyloLean.HTree.fbdAgesNorm_eq" v
+          "PhyloLean.HTree.fbdAges_eq" v
           (some (orientedLog t v, "PhyloLean.orientLaw_fbdAgesLaw"))
           (some (logFBDAgesNorm l m p ρ t))]
       if (checkSATree true t).isNone then
@@ -391,7 +394,8 @@ def suite : List String := Id.run do
           (rates ++ [("rootAge", num t.height)] ++ taxa) name nw
           "PhyloLean.HTree.fbdRootNorm_eq" v
           (some (orientedLog t v, "PhyloLean.map_forget_orientLaw_saRootPrior"))
-          (some (logFBDRootNorm l m p ρ t))]
+          (some (logFBDRootNorm l m p ρ t))
+          (some "the normaliser only is proved; the product of the tree's factors is checked numerically")]
   return out
 
 

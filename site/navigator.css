@@ -99,3 +99,4 @@ table.examples code.newick { white-space: normal; word-break: break-all; }
 table.examples .arg { display: block; white-space: nowrap; }
 table.examples .arg code { white-space: normal; word-break: break-word; }
 table.examples td.ld { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { font-family: var(--sans); font-size: .8rem; color: var(--muted); }
