@@ -14,7 +14,9 @@ log-densities of REF whose `binding` it is, as worked examples, each with the so
 theorem; and the library's size, counted from the sources. REF is also copied to
 `OUT/data/reference-densities.json`, for engines to download. Each REPORT is the JSON written by
 one of the engine checks (`beast-check`, `beastx-check`, `revbayes-check`, with `--json`); from
-them `OUT/engines.html` is written, the table of tree priors by engine.
+them `OUT/engines.html` is written, the table of tree priors by engine. `OUT/definitions.html` is
+written from `docs/definitions.md`: a link there whose text is one code span and whose target is a
+file of `PhyloLean/` names a declaration, and the render fails if that file has no such declaration.
 """
 import json
 import os
@@ -219,6 +221,124 @@ def engines_page(report_paths, commit, m):
             .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
 
 
+class Definitions:
+    """The definitions page, from `docs/definitions.md`. The Markdown it reads: headings, paragraphs,
+    pipe tables, `-` and `1.` lists, one level deep, `>` boxes, code spans, bold, italics, links and
+    mathematics between dollars. Its links, all of which work on GitHub too, are checked:
+
+    - [`name`](../PhyloLean/X/Y.lean): the declaration `name` of that file, by its full name, the
+      name without `PhyloLean.` or `PhyloLean.Spec.`, or its last components. It is linked to its line.
+      The render fails if the file has no such declaration or several, and if a code span outside
+      a link is the name of a declaration of the library that is linked nowhere on the page;
+    - [Author year](../references.bib#key): an entry of the bibliography, under its label;
+    - the pages of the site by their full address, the files of the repository, sections of the page."""
+
+    SITE = "https://codephylo.github.io/phylolean/"
+    TOKEN = re.compile(r"\[(?P<text>(?:`[^`]*`|[^\]`])+)\]\((?P<href>[^)\s]+)\)|`(?P<code>[^`]+)`"
+                       r"|\$(?P<math>[^$]+)\$|\*\*(?P<bold>.+?)\*\*|\*(?P<em>[^*\s][^*]*)\*", re.S)
+
+    def __init__(self, m, commit, pages):
+        self.ref = commit or "main"
+        self.pages = pages
+        self.labels = {r["key"]: r["label"] for r in m["references"]}
+        self.declarations = m["declarations"]
+        self.by_file = {}
+        for d in self.declarations:
+            self.by_file.setdefault(d["module"].replace(".", "/") + ".lean", []).append(d)
+        self.problems, self.linked, self.plain, self.anchors = [], set(), set(), set()
+
+    def declaration(self, name, path):
+        ds = self.by_file.get(path, [])
+        found = ([d for d in ds if d["lean"] in (name, "PhyloLean." + name, "PhyloLean.Spec." + name)]
+                 or [d for d in ds if d["lean"].endswith("." + name)])
+        if len(found) != 1:
+            self.problems.append(f"{path} has no declaration {name}" if not found else
+                                 f"{name} is ambiguous in {path}: " + ", ".join(d["lean"] for d in found))
+            return "#"
+        self.linked |= {name, found[0]["lean"]}
+        return f'{REPO}/blob/{self.ref}/{path}#L{found[0]["line"]}'
+
+    def target(self, text, href):
+        if href.startswith("#"):
+            self.anchors.add(href[1:])
+            return href
+        if href.startswith(self.SITE):
+            page = href[len(self.SITE):] or "./"
+            if page != "./" and page.split("#")[0] not in self.pages:
+                self.problems.append(f"the site has no page {page}")
+            return page
+        if re.match(r"https?://", href):
+            return href
+        path, _, key = href.partition("#")
+        path = os.path.normpath(os.path.join("docs", path)).replace(os.sep, "/")
+        if path == "references.bib":
+            if self.labels.get(key) != text:
+                self.problems.append(f"[{text}] is not the label of {key!r} in references.bib"
+                                     + (f": {self.labels[key]}" if key in self.labels else ""))
+            return f"references.html#{key}"
+        if path.startswith("PhyloLean/") and re.fullmatch(r"`[^`]+`", text):
+            return self.declaration(text[1:-1], path)
+        if not os.path.exists(os.path.join(ROOT, path)):
+            self.problems.append(f"no file {path}")
+        return f"{REPO}/blob/{self.ref}/{path}" + (f"#{key}" if key else "")
+
+    def inline(self, s):
+        def token(t):
+            if t["href"]:
+                href = self.target(t["text"], t["href"])
+                return f'<a href="{esc(href)}">{code(t["text"])}</a>'
+            if t["code"]:
+                self.plain.add(t["code"])
+                return f'<code>{esc(t["code"])}</code>'
+            if t["math"]:
+                return f'<span class="math">{esc(t["math"])}</span>'
+            return f'<b>{self.inline(t["bold"])}</b>' if t["bold"] else f'<i>{self.inline(t["em"])}</i>'
+        out, at = "", 0
+        for t in self.TOKEN.finditer(s):
+            out += esc(s[at:t.start()]) + token(t)
+            at = t.end()
+        return out + esc(s[at:])
+
+    def block(self, b):
+        lines = b.split("\n")
+        h = re.match(r"(#+) (.*)", b)
+        if h:
+            slug = re.sub(r"[^\w\- ]", "", h[2].lower()).replace(" ", "-")
+            self.ids.add(slug)
+            return f'<h{len(h[1])} id="{slug}">{self.inline(h[2])}</h{len(h[1])}>'
+        if b.startswith("> "):
+            return f'<div class="hint">{self.inline(chr(10).join(l.removeprefix(">").lstrip() for l in lines))}</div>'
+        if b.startswith("|"):
+            rows = [[self.inline(c.strip()) for c in l.strip().strip("|").split("|")] for l in lines]
+            if len({len(r) for r in rows}) != 1:
+                self.problems.append(f"a table with rows of different lengths: {lines[0]}")
+            cells = lambda r, t: "<tr>" + "".join(f"<{t}>{c}</{t}>" for c in r) + "</tr>\n"
+            return (f'<table class="defs c{len(rows[0])}">\n' + cells(rows[0], "th")
+                    + "".join(cells(r, "td") for r in rows[2:]) + "</table>")
+        item = re.match(r"(-|\d+\.) ", b)
+        if item:
+            items = re.split(r"\n(?=(?:-|\d+\.) )", b)
+            body = "".join(f"<li>{self.inline(re.sub(r'^(-|[0-9]+[.]) ', '', i))}</li>\n" for i in items)
+            return (f"<ul>\n{body}</ul>" if item[1] == "-"
+                    else f'<ol start="{item[1][:-1]}">\n{body}</ol>')
+        return f"<p>{self.inline(b)}</p>"
+
+    def page(self):
+        with open(os.path.join(ROOT, "docs", "definitions.md"), encoding="utf-8") as h:
+            blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", h.read().strip())]
+        self.ids = set()
+        body = "\n\n".join(self.block(b) for b in blocks)
+        self.problems += [f"no section #{a}" for a in sorted(self.anchors - self.ids)]
+        names = {d["lean"].removeprefix("PhyloLean.").removeprefix("Spec.") for d in self.declarations}
+        self.problems += [f"`{n}` is a declaration of the library, and is linked nowhere on the page"
+                          for n in sorted((self.plain & names) - self.linked)]
+        if self.problems:
+            sys.exit("render-site: docs/definitions.md: " + "; ".join(self.problems))
+        with open(os.path.join(ROOT, "site", "definitions.template.html"), encoding="utf-8") as h:
+            page = h.read()
+        return page.replace("<!--SOURCE-->", f"{REPO}/blob/{self.ref}").replace("<!--BODY-->", body)
+
+
 def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
     m = json.load(open(map_path, encoding="utf-8"))
     check = json.load(open(check_path, encoding="utf-8"))
@@ -319,11 +439,16 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
     shutil.copytree(os.path.join(ROOT, "site"), out)
     os.remove(os.path.join(out, "engines.template.html"))
     os.remove(os.path.join(out, "references.template.html"))
+    os.remove(os.path.join(out, "definitions.template.html"))
     if engine_reports:
         with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
             h.write(engines_page(engine_reports, commit, m))
     with open(os.path.join(out, "references.html"), "w", encoding="utf-8") as h:
         h.write(references_page(m, commit))
+    # engines.html is a page of the site even when this render was given no engine reports
+    pages = {f for f in os.listdir(out) if f.endswith(".html")} | {"engines.html"}
+    with open(os.path.join(out, "definitions.html"), "w", encoding="utf-8") as h:
+        h.write(Definitions(m, commit, pages).page())
     os.makedirs(os.path.join(out, "data"), exist_ok=True)
     shutil.copyfile(os.path.join(ROOT, "references.bib"), os.path.join(out, "data", "references.bib"))
     if ref_path:

@@ -213,6 +213,26 @@ noncomputable def gtrQM (r : GTRArgs) : QMatrix (Fin 4) :=
       r.2.2.2.2.2.1.2.le)
     r.2.2.2.2.2.2.1 r.2.2.2.2.2.2.2.1 r.2.2.2.2.2.2.2.2
 
+/-- The exchangeabilities of the binding are those of `hky`: `κ` on a transition pair, else `1`. -/
+theorem hkyExch_eq (κ : ℝ) :
+    hkyExch κ = fun i j => if IsTransitionPair i j then κ else 1 := by
+  funext i j
+  fin_cases i <;> fin_cases j <;> simp [hkyExch, IsTransitionPair]
+
+/-- **The HKY matrix of the binding is `hky`, scaled to mean rate `1`**: the two definitions of
+the model agree. -/
+theorem hkyQM_eq_hky (κ : PositiveReal) (π : Simplex 4) (i j : Fin 4) :
+    (hkyQM κ π).1.1 i j = normalize π.1 (hky κ π.1) i j := by
+  show revQ (hkyExch κ) π.1 i j = _
+  rw [revQ, hkyExch_eq, hky_eq_gtr]
+
+/-- **The K80 matrix of the binding is `k80`, scaled to mean rate `1`.** -/
+theorem k80QM_eq_k80 (κ : PositiveReal) (i j : Fin 4) :
+    (k80QM κ).1.1 i j = normalize nucUniform (k80 κ) i j := by
+  show revQ (hkyExch κ) nucUniform i j = _
+  rw [revQ, hkyExch_eq, k80, hky_eq_gtr]
+  rfl
+
 theorem measurable_hkyExch_entry {Φ : Type*} [MeasurableSpace Φ] {κ : Φ → ℝ} (hκ : Measurable κ)
     (i j : Fin 4) : Measurable fun φ => hkyExch (κ φ) i j := by
   unfold hkyExch; split_ifs

@@ -23,8 +23,9 @@ phylolean prior or likelihood it names.
 |---|---|---|
 | `Coalescent(populationSize: PositiveReal, taxa)` | `coalescent s` | `treePrior (constRate θ) s 0` (`coalescent_law`) |
 | `PhyloCTMC(tree, qMatrix)` | `phyloCTMC` | the alignment `x` has probability `seqLik Q π x t` (`phyloCTMC_law_singleton`) |
-| `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, origin-conditioned | `birthDeathOrigin` | `bdPrior b d ρ T` (`birthDeathOrigin_law`) |
-| `BirthDeath(diversificationRate, turnover, ...)` | `birthDeathDivTurnover` | `birthDeathOrigin` at `b = r / (1 - ε)`, `d = ε b` (`birthDeathDivTurnover_eq`) |
+| `BirthDeath(birthRate, deathRate, samplingProbability, taxa)` | `birthDeathTaxa hn` | `bdTaxaPrior b d ρ` (`birthDeathTaxa_law`), conditioned on the number of taxa, the origin integrated out |
+| none: birth-death conditioned on the time of origin | `birthDeathOrigin` (untagged) | `bdPrior b d ρ T` (`birthDeathOrigin_law`) |
+| none: the same, by diversification rate and turnover | `birthDeathDivTurnover` (untagged) | `birthDeathOrigin` at `b = r / (1 - ε)`, `d = ε b` (`birthDeathDivTurnover_eq`) |
 | `BirthDeath(birthRate, deathRate, samplingProbability, taxa, rootAge)` | `birthDeathRootAge` | `bdRootPrior b d ρ R` (`birthDeathRootAge_apply`) |
 | `BirthDeath(diversificationRate, turnover, samplingProbability, rootAge, taxa)` | `birthDeathRootAgeDivTurnover` | `birthDeathRootAge` at `ofDivTurnover` |
 | `Yule(birthRate, rootAge, taxa)` | `yuleRootAge` | `yuleRootPrior b R` (`yuleRootAge_apply`); `birthDeathRootAge` at `d = 0`, `ρ = 1` (`yuleRootAge_eq`) |
@@ -129,9 +130,10 @@ every tip is a fossil, sampled at rate `ψ > 0`, and a tip at the present has pr
 tree argument of `PhyloCTMC` has all the taxa as tips, as PhyloSpec's `Tree<numTaxa = n>` does. Its
 Q-matrix carries its stationary frequencies, which are the root frequencies.
 
-**Not yet bound.** The Q-matrix generators (`jc69`, `k80`, `f81`, `hky`, `gtr`, `mk`) wait for
-PhyloSpec's normalisation convention (CODEPhylo/phylospec#190); `StrictClock` and the site and
-branch rates of `PhyloCTMC` are not formalised yet.
+**Bound elsewhere.** The Q-matrix generators (`jc69`, `k80`, `f81`, `hky`, `gtr`, `mk`) are in
+`Spec/SubstitutionModels`, the site and branch rates of `PhyloCTMC` in `Spec/PhyloCTMCRates`,
+`Spec/PhyloCTMCBranchRates` and `Spec/PhyloCTMCSiteQ`, and `RelaxedClock` in `Spec/Combinators`.
+`StrictClock` is a point mass, with no density, and is not a binding.
 -/
 
 open MeasureTheory ProbabilityTheory Matrix
@@ -273,8 +275,8 @@ theorem ofDivTurnover_spec (a : PositiveReal × Turnover × PosProbability × Po
   · field_simp
   · field_simp
 
-/-- **PhyloSpec's `BirthDeath(diversificationRate, turnover, ...)`**, origin-conditioned: the
-reparameterisation of `birthDeathOrigin`. -/
+/-- `birthDeathOrigin` by diversification rate and turnover. PhyloSpec's
+`BirthDeath(diversificationRate, turnover, ...)` without a root age is `birthDeathTaxaDivTurnover`. -/
 noncomputable def birthDeathDivTurnover :
     PSDistribution (PositiveReal × Turnover × PosProbability × PositiveReal) (TimeTree ι) :=
   (birthDeathOrigin (ι := ι)).comap ofDivTurnover measurable_ofDivTurnover

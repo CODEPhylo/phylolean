@@ -30,7 +30,9 @@ and the distribution overloads of PhyloSpec that phylolean does not formalise, w
 (`unformalised`), the deliberate narrowings of PhyloSpec's domains, with the reason (`accepted`),
 every `@[cites]` attribute of the library (`citations`: the declarations, the keys, the result and
 the note) and the bibliography (`references`, read from `references.bib`, or from the file given as
-a second argument).
+a second argument); and the index of the library (`declarations`): every declaration written in its
+sources that is not private, with its `kind`, `module` and `line`, by which
+`scripts/render-site.py` resolves the names in `docs/definitions.md`.
 `scripts/check-phylospec-map.py` checks the result against PhyloSpec's
 `phylospec-core-component-library.json`. Default output: `phylolean-map.json`.
 
@@ -495,6 +497,46 @@ def needsSource (component : String) : Bool :=
     "phylospec.distributions.clock.", "phylospec.distributions.continuous."].any
     (component.startsWith ·)
 
+/-- The kind of a declaration, for the index: `theorem`, `definition`, `instance`, `inductive`
+(structures included), `constructor`, `field` (the projections of a structure), or none for what
+the index leaves out (axioms, recursors, quotients). -/
+def declKind (env : Environment) (n : Name) (ci : ConstantInfo) : Option String :=
+  if env.isProjectionFn n then some "field"
+  else if isInstanceCore env n then some "instance"
+  else match ci with
+  | .thmInfo _ => some "theorem"
+  | .inductInfo _ => some "inductive"
+  | .ctorInfo _ => some "constructor"
+  | .defnInfo _ | .opaqueInfo _ => some "definition"
+  | _ => none
+
+/-- The index of the library: every declaration of a `PhyloLean` module that is written in the
+source and is not private, with its kind, module and line. What Lean generates for a declaration
+(`noConfusion`, `casesOn`, `injEq`, …) has no declaration range, or that of the declaration its
+name extends, and is left out. -/
+def declarationIndex (env : Environment) : CoreM (Array Json) := do
+  let mut out : Array (Name × Nat × Name × String) := #[]
+  for (n, ci) in env.constants.map₁.toList do
+    let some idx := env.getModuleIdxFor? n | continue
+    let mod := env.header.moduleNames[idx.toNat]!
+    unless (`PhyloLean).isPrefixOf mod do continue
+    if n.isInternal || isPrivateName n then continue
+    let some kind := declKind env n ci | continue
+    let some rng ← findDeclarationRanges? n | continue
+    let mut generated := false
+    let mut p := n.getPrefix
+    while !p.isAnonymous do
+      if let some r ← findDeclarationRanges? p then
+        if r.range.pos == rng.range.pos && env.getModuleIdxFor? p == some idx then generated := true
+      p := p.getPrefix
+    if generated then continue
+    out := out.push (mod, rng.range.pos.line, n, kind)
+  let sorted := out.qsort fun a b =>
+    a.1.toString < b.1.toString || (a.1 == b.1 && (a.2.1 < b.2.1 ||
+      (a.2.1 == b.2.1 && a.2.2.1.toString < b.2.2.1.toString)))
+  return sorted.map fun (mod, line, n, kind) => Json.mkObj
+    [("lean", n.toString), ("kind", kind), ("module", mod.toString), ("line", line)]
+
 def entryJson (env : Environment) (laws : Array PSLaw) (displays : Array PSDisplay)
     (cites : Array PhyloLean.Citation) (bib : Array BibEntry) (e : PSEntry) : IO Json := do
   let ctx : Core.Context := { fileName := "<phylospec-map>", fileMap := default }
@@ -586,12 +628,14 @@ unsafe def main (args : List String) : IO UInt32 := do
   let lj ← match ← (altNames.mapM (alternativeJson env alts)).toBaseIO with
     | .ok lj => pure lj
     | .error err => IO.eprintln s!"phylospec-map: {err}"; return 1
+  let (index, _) ← (declarationIndex env).toIO ctx { env }
   let ac := accepted.map fun (d, a, r) =>
     Json.mkObj [("lean", d), ("atom", a), ("reason", r)]
   let un := unformalised.map fun (c, a, r) =>
     Json.mkObj [("component", c), ("arguments", toJson a), ("reason", r)]
   IO.FS.writeFile out ((Json.mkObj [("library", "phylolean"), ("entries", Json.arr js), ("laws", Json.arr lj),
     ("unformalised", Json.arr un.toArray), ("accepted", Json.arr ac.toArray),
-    ("citations", Json.arr cj), ("references", Json.arr (bib.map (·.json)))]).pretty ++ "\n")
+    ("citations", Json.arr cj), ("references", Json.arr (bib.map (·.json))),
+    ("declarations", Json.arr index)]).pretty ++ "\n")
   IO.println s!"wrote {js.size} entries to {out}"
   return 0

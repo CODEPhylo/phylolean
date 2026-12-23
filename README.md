@@ -11,6 +11,7 @@ library on every push to `main`.
 |---|---|
 | [Introduction](https://codephylo.github.io/phylolean/) | why formalise phylogenetic models, and what is in the library |
 | [Tree spaces](https://codephylo.github.io/phylolean/tree-spaces.html) | the spaces of trees a prior can be stated on, their reference measures, and the constants between them |
+| [Definitions](https://codephylo.github.io/phylolean/definitions.html) | what a reviewer has to read: the definitions that carry the meaning, what to compare each with, what holds it in place, and the known soft spots |
 | [Navigator](https://codephylo.github.io/phylolean/navigator.html) | every PhyloSpec distribution: the Lean definition that formalises it, its density (generated from the statement of a proved theorem), worked examples, and how its argument domains compare |
 | [Engines](https://codephylo.github.io/phylolean/engines.html) | the tree priors of BEAST 3, BEAST X and RevBayes against the reference densities: where each agrees, differs by a constant, or differs |
 | [References](https://codephylo.github.io/phylolean/references.html) | each classical result proved, with its declaration and its source in the literature |
@@ -25,7 +26,9 @@ Lean 4.36.0, Mathlib v4.36.0.
 ## What is proved, and what is not
 
 No `sorry`, and no axioms beyond `propext`, `Classical.choice` and `Quot.sound`: CI checks this
-for every declaration of the library (`scripts/CheckAxioms.lean`).
+for every declaration of the library (`scripts/CheckAxioms.lean`). That is about the proofs. Whether
+the definitions are those of the literature is for a person to judge:
+[docs/definitions.md](docs/definitions.md) lists the ones to read.
 
 The theorems are about the real numbers. Not verified:
 
@@ -75,6 +78,7 @@ compare an engine with, and on unoriented trees, larger by `(n - 1) log 2`.
 
 | | |
 |---|---|
+| [docs/definitions.md](docs/definitions.md) | the definitions a reviewer has to check, and the known soft spots |
 | [docs/modules.md](docs/modules.md) | every module and what it proves |
 | [docs/phylospec-mapping.md](docs/phylospec-mapping.md) | how the bindings are tagged, exported and checked against PhyloSpec's component library |
 | [docs/reference-densities.md](docs/reference-densities.md) | the reference suite: its cases, commands, and what is proved of each |

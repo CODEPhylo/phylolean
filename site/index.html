@@ -14,6 +14,7 @@
   <nav>
     <a href="./" aria-current="page">Introduction</a>
     <a href="tree-spaces.html">Tree spaces</a>
+    <a href="definitions.html">Definitions</a>
     <a href="navigator.html">Navigator</a>
     <a href="engines.html">Engines</a>
     <a href="references.html">References</a>
@@ -64,7 +65,8 @@ the same thing. A component's name and arguments don't settle that on their own.
 
 <p>In PhyloLean each component is a Lean definition: a probability distribution, or a Markov kernel
 in its arguments. Its argument types carry the constraints under which the law exists. Lean checks
-every proof, down to the axioms.</p>
+every proof, down to the axioms. It cannot check that the definitions are those of the literature: that
+takes a reader, and <a href="definitions.html">the definitions to check</a> lists what to read.</p>
 
 <h2>What is in the library</h2>
 
@@ -136,6 +138,7 @@ lake exe cache get    # prebuilt Mathlib
 lake build</code></pre>
 
 <p><a href="https://github.com/CODEPhylo/phylolean/blob/main/docs/modules.md">docs/modules.md</a> describes every module,
+the <a href="definitions.html">definitions</a> page is the guide for a reviewer,
 and the <a href="references.html">references</a> give the original source of each classical result proved and of each model.
 Open work is tracked in the <a href="https://github.com/CODEPhylo/phylolean/issues">issues</a>.</p>
 </main>
