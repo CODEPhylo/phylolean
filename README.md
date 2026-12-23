@@ -384,6 +384,47 @@ heights that differ in the last bit, and on such a tree `CoalescentLikelihood` r
 any size that is not constant, because the integral of `1/N` over an interval of length `2e-16`
 rounds to 0.
 
+## RevBayes against the reference densities
+
+`revbayes-check/check.py` does the same for RevBayes, given a built `rb`:
+
+    python3 revbayes-check/check.py ref.json path/to/rb --strict
+
+It writes a Rev script for each case (`x ~ dn…`, `x.clamp(tree)`, `x.lnProbability()`), with the
+output precision set to 17 digits. With a development build of RevBayes (it reports
+`1.5.0-preview`; `revbayes` at `d17fe42d0`, 163 commits after `v1.4.2`):
+
+| PhyloSpec | RevBayes | Result |
+|---|---|---|
+| `Coalescent(populationSize, taxa)`, taxa at the present or dated | `dnCoalescent` | agrees with the unoriented reference |
+| `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)`, `growthRate ≥ 0` | `dnCoalescentDemography` with `dfExponential` | agrees with the unoriented reference |
+| the same, `growthRate < 0` | the same | **differs**, as in BEAST: the unoriented reference plus `log Z` |
+| exponential plateau: `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge), taxa)` | `dnCoalescentDemography` with `dfConstant` then `dfExponential` | agrees with the unoriented reference |
+| `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `dnCoalescentSkyline`, `method="events"` | agrees with the unoriented reference |
+| `SkylineCoalescent(populationSizes, changeTimes, taxa)`, taxa at the present or dated | `dnCoalescentSkyline`, `method="specified"` | agrees with the unoriented reference, except on a tree with a coalescence exactly at a change time, where RevBayes, like BEAST X, takes the size on the younger side |
+| `BirthDeath(…, rootAge)`, `deathRate` below or above `birthRate`, any sampling probability | `dnBDP(rootAge)`, `condition="nTaxa"` | agrees with the unoriented reference |
+| the same | `dnBDP(rootAge)`, `condition="survival"` | agrees with the unoriented reference times the probability of `n` taxa given that both lineages at the root have sampled descendants |
+| the same | `dnBDP(rootAge)`, `condition="time"` (the default) | agrees with the unoriented reference times the probability of `n` taxa |
+
+So RevBayes's densities are on labelled unoriented trees throughout, birth-death included. With
+`condition="time"` or `"survival"` the density is that of the tree and of its number of taxa, which
+is the reference times `(n-1) (1-u)^2 u^(n-2)` (and `(1-p0)^2` without the survival condition),
+`u` and `p0` the usual functions of the rates, the sampling probability and the root age.
+
+Two cases give no value, in every one of 20 seeds:
+
+- `dnBDP` with `mu = lambda` stops with "Unexpected number of taxa … in tree simulation": the tree
+  drawn to initialise the node cannot be simulated.
+- `dnCoalescentDemography` with a single demographic function and dated taxa stops with "Vector index
+  out of range: 0 of 0". The same size given as two pieces with a change point is evaluated, and
+  agrees.
+
+Not compared: `Yule` and `BirthDeath` without a root age (`dnBDP` is given a root age or an origin),
+Expansion and the logistic function (RevBayes has constant, exponential and linear demographic
+functions), and the exponential plateau with an ancestral size. `dfExponential` is defined between
+its two ages only, so the exponential is given up to age 100. A case is tried with several seeds
+because `x ~ dn…` draws a tree first, and at a negative growth rate that draw can fail.
+
 ## Code that runs
 
 `Exec/HeatBath.lean` is the heat-bath move written as an ordinary program, generic in the type of

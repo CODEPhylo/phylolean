@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""RevBayes's tree priors against phylolean's reference densities.
+
+Usage: check.py reference-densities.json path/to/rb [--strict]
+
+Writes a Rev script that builds each tree prior of the reference suite (`lake exe phylospec-ref`)
+for which RevBayes has a distribution, clamps the reference tree and prints `lnProbability()`,
+runs it with the given `rb`, and compares the values with the reference log-densities on labelled
+oriented trees (`logDensityOriented`) and on labelled unoriented trees (`logDensity`).
+
+A family of cases agrees with a reference when every difference is below 1e-9. Each case is a run
+of `rb` of its own, tried with up to 20 seeds, because `x ~ dn…` draws a tree before the reference
+tree is clamped and an error ends a Rev script. For dnBDP with
+condition "time" or "survival" the reference, which is the density given the root age and the
+number of taxa, is multiplied by the probability of that number of taxa (see `log_prob_n`).
+With --strict the exit code is 1 unless every family is in the state recorded in EXPECTED.
+"""
+import json
+import math
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+TOL = 1e-9
+UNORIENTED = "agrees with the unoriented reference"
+ORIENTED = "agrees with the oriented reference"
+DIFFERS = "DIFFERS"
+NO_VALUE = "no value: RevBayes stops with an error"
+
+SEEDS = 20      # seeds tried before a case is given up as having no value
+T_END = 100.0   # dfExponential is defined on [t0, t1] only: an age beyond every tree of the suite
+
+EXPECTED = {}
+NOTES = {}
+
+
+def expect(family, state, note=None):
+    EXPECTED[family] = state
+    if note:
+        NOTES[family] = note
+
+
+COAL = "Coalescent(populationSize, taxa) vs dnCoalescent"
+COAL_D = "Coalescent(populationSize, dated taxa) vs dnCoalescent"
+EXP_POS = "Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs dnCoalescentDemography(dfExponential)"
+EXP_NEG = "Coalescent(exponentialPopulationFunction, growthRate < 0) vs dnCoalescentDemography(dfExponential)"
+PLATEAU = "exponential plateau: Coalescent(expansionPopulationFunction) vs dnCoalescentDemography(dfConstant, dfExponential)"
+SKY = "SkylineCoalescent(populationSizes, groupSizes) vs dnCoalescentSkyline(method=events)"
+SKY_T = "SkylineCoalescent(populationSizes, changeTimes) vs dnCoalescentSkyline(method=specified)"
+SKY_TD = "SkylineCoalescent(populationSizes, changeTimes, dated taxa) vs dnCoalescentSkyline(method=specified)"
+BD = "BirthDeath(…, rootAge) vs dnBDP(rootAge, condition=%s)"
+BD_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs dnBDP(rootAge, condition=%s)"
+
+AT_CHANGE = ", a coalescence at a change time"
+DATED_ONE = ", dated taxa, one function"
+DATED_TWO = ", dated taxa, as two pieces"
+
+for f in (COAL, COAL_D, EXP_POS, EXP_POS + DATED_TWO, PLATEAU, SKY, SKY_T, SKY_TD):
+    expect(f, UNORIENTED)
+for f in (SKY_T, SKY_TD):
+    expect(f + AT_CHANGE, DIFFERS,
+           "One tree, with a coalescence exactly at a change time: RevBayes takes the size on the younger side "
+           "there and the reference the size on the older side, so they differ by the log of the ratio of the "
+           "two sizes (log 4 here). Such trees have probability 0; this is a convention, not a difference "
+           "between the densities.")
+for f in (EXP_POS, EXP_NEG):
+    expect(f + DATED_ONE, NO_VALUE,
+           "dnCoalescentDemography with a single demographic function and no change point stops with "
+           "\"Vector index out of range: 0 of 0\" when the taxa are dated. The same size given as two "
+           "pieces with a change point is evaluated.")
+expect(EXP_NEG + DATED_TWO, DIFFERS, "As with taxa at the present: RevBayes = unoriented reference + log Z.")
+expect(EXP_NEG, DIFFERS,
+       "RevBayes = unoriented reference + log Z, with Z < 1 the probability that the coalescent completes: "
+       "the density is not divided by Z. (dfExponential ends at its t1, here %g, where the size is "
+       "N0 e^{-g t1}; Z is that of the size continued beyond.)" % T_END)
+expect(BD % "nTaxa", UNORIENTED)
+expect(BD % "survival", UNORIENTED + ", times the probability of n taxa given survival")
+expect(BD % "time", UNORIENTED + ", times the probability of n taxa")
+for cond in ("nTaxa", "survival", "time"):
+    expect(BD_EQ % cond, NO_VALUE,
+           "`x ~ dnBDP(lambda, mu, …)` with mu = lambda stops with \"Unexpected number of taxa … in tree "
+           "simulation\": the tree drawn to initialise the node cannot be simulated, so the density is "
+           "not reached.")
+
+
+def named(call):
+    return {k: float(v) for k, v in re.findall(r"(\w+)=([-+0-9.eE]+)", call)}
+
+
+def log_prob_n(b, d, rho, t, n, survival):
+    """log P(n sampled taxa at the present | two lineages at the root age t), and given that both
+    lineages have sampled descendants when `survival`."""
+    r = b - d
+    if abs(r) < 1e-12:
+        p0 = 1 - rho / (1 + rho * b * t)
+        u = rho * b * t / (1 + rho * b * t)
+    else:
+        e = math.exp(-r * t)
+        den = rho * b + (b * (1 - rho) - d) * e
+        p0 = 1 - rho * r / den
+        u = rho * b * (1 - e) / den
+    lp = math.log(n - 1) + 2 * math.log1p(-u) + (n - 2) * math.log(u)
+    return lp if survival else lp + 2 * math.log1p(-p0)
+
+
+def internal_ages(newick):
+    """The ages of the internal nodes of a Newick tree, the youngest tip at age 0."""
+    tips, inner = [], []
+    pos = 0
+
+    def parse(depth):
+        nonlocal pos
+        is_inner = newick[pos] == "("
+        start = pos
+        if is_inner:                # find the end of the children, to read this node's length first
+            level = 0
+            while True:
+                level += {"(": 1, ")": -1}.get(newick[pos], 0)
+                pos += 1
+                if level == 0:
+                    break
+        m = re.match(r"[^(),;:]*(?::([-+0-9.eE]+))?", newick[pos:])
+        here = depth + (float(m.group(1)) if m.group(1) else 0.0)
+        end = pos + m.end()
+        if is_inner:
+            inner.append(here)
+            pos = start + 1
+            while True:
+                parse(here)
+                if newick[pos] != ",":
+                    break
+                pos += 1
+        else:
+            tips.append(here)
+        pos = end
+
+    parse(0.0)
+    top = max(tips)
+    return [top - d for d in inner]
+
+
+def rev(x):
+    return repr(float(x))
+
+
+def vec(xs):
+    return "[" + ", ".join(rev(x) for x in xs) + "]"
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit("usage: check.py reference-densities.json path/to/rb [--strict]")
+    strict = "--strict" in sys.argv[3:]
+    cases = json.load(open(sys.argv[1]))
+    work = tempfile.mkdtemp(prefix="revbayes-check-")
+    head = ['setOption("outputPrecision", 17)']
+    rows, skipped, trees = [], {}, {}
+
+    def skip(what):
+        skipped[what] = skipped.get(what, 0) + 1
+
+    def add(family, c, dist, shift=0.0):
+        i = len(rows)
+        rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"] + shift,
+                         ori=c["logDensityOriented"] + shift, rb=None, error="",
+                         rev=["x ~ %s" % dist, "x.clamp(%s)" % trees[c["tree"]],
+                              'print("CASE", %d, x.lnProbability())' % i]))
+
+    for c in cases:
+        if "logDensityOriented" not in c:
+            continue    # not a tree prior
+        a = c["arguments"]
+        dist = c["distribution"].split(".")[-1]
+        name = c["tree"]
+        if name not in trees:
+            path = os.path.join(work, name + ".nwk")
+            open(path, "w").write(c["newick"] + "\n")
+            trees[name] = "t_" + name
+            head.append('t_%s <- readTrees("%s")[1]' % (name, path))
+            head.append("taxa_%s <- t_%s.taxa()" % (name, name))
+        taxa = "taxa=taxa_" + name
+        pop = a.get("populationSize")
+        if dist == "Coalescent" and isinstance(pop, float):
+            add(COAL_D if "taxa" in a else COAL, c, "dnCoalescent(theta=%s, %s)" % (rev(pop), taxa))
+        elif dist == "Coalescent":
+            q = named(pop)
+            if pop.startswith("exponentialPopulationFunction") and "ancestralPopulationSize" not in q:
+                n0, g = q["populationSize"], q["growthRate"]
+                family = EXP_NEG if g < 0 else EXP_POS
+                one = ("dnCoalescentDemography([dfExponential(N0=%s, N1=%s, t0=0.0, t1=%s)], %s)"
+                       % (rev(n0), rev(n0 * math.exp(-g * T_END)), rev(T_END), taxa))
+                if name.startswith("dated"):
+                    h = T_END / 2
+                    mid = n0 * math.exp(-g * h)
+                    add(family + DATED_ONE, c, one)
+                    add(family + DATED_TWO, c,
+                        "dnCoalescentDemography([dfExponential(N0=%s, N1=%s, t0=0.0, t1=%s), "
+                        "dfExponential(N0=%s, N1=%s, t0=%s, t1=%s)], changePoints=[%s], %s)"
+                        % (rev(n0), rev(mid), rev(h), rev(mid), rev(n0 * math.exp(-g * T_END)), rev(h), rev(T_END),
+                           rev(h), taxa))
+                else:
+                    add(family, c, one)
+            elif pop.startswith("expansionPopulationFunction") and "ancestralPopulationSize" not in q:
+                # growth at rate g up to the size N_C, reached at age x and kept since
+                nc, g, x = q["populationSize"], q["growthRate"], q["transitionAge"]
+                add(PLATEAU, c,
+                    "dnCoalescentDemography([dfConstant(%s), dfExponential(N0=%s, N1=%s, t0=%s, t1=%s)], "
+                    "changePoints=[%s], %s)"
+                    % (rev(nc), rev(nc), rev(nc * math.exp(-g * (T_END - x))), rev(x), rev(T_END), rev(x), taxa))
+            else:
+                skip("Coalescent(%s%s)" % (pop.split("(")[0],
+                                           ", ancestralPopulationSize" if "ancestralPopulationSize" in q else ""))
+        elif dist == "SkylineCoalescent" and "groupSizes" in a:
+            add(SKY, c, 'dnCoalescentSkyline(theta=%s, events_per_interval=[%s], method="events", %s)'
+                % (vec(a["populationSizes"]), ", ".join(str(int(g)) for g in a["groupSizes"]), taxa))
+        elif dist == "SkylineCoalescent":
+            if not a["changeTimes"]:
+                add(SKY_TD if "taxa" in a else SKY_T, c,
+                    "dnCoalescent(theta=%s, %s)" % (rev(a["populationSizes"][0]), taxa))
+            else:
+                at = any(abs(h - t) < 1e-9 for h in internal_ages(c["newick"]) for t in a["changeTimes"])
+                add((SKY_TD if "taxa" in a else SKY_T) + (AT_CHANGE if at else ""), c,
+                    'dnCoalescentSkyline(theta=%s, times=%s, method="specified", %s)'
+                    % (vec(a["populationSizes"]), vec(a["changeTimes"]), taxa))
+        elif dist == "BirthDeath" and "rootAge" in a:
+            b, d, rho, t = a["birthRate"], a["deathRate"], a["samplingProbability"], a["rootAge"]
+            n = c["newick"].count(",") + 1
+            for cond in ("nTaxa", "survival", "time"):
+                shift = 0.0 if cond == "nTaxa" else log_prob_n(b, d, rho, t, n, cond == "survival")
+                add((BD_EQ if b == d else BD) % cond, c, 'dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, condition="%s", %s)'
+                    % (rev(b), rev(d), rev(rho), rev(t), cond, taxa), shift)
+        elif dist in ("BirthDeath", "Yule"):
+            skip("%s(%s) without a root age (dnBDP is given a root age or an origin)" % (dist, ", ".join(a)))
+        else:
+            skip("%s(%s)" % (dist, ", ".join(a)))
+    # one run of rb per case: an error in Rev ends the script
+    # `x ~ dn…` draws a tree before the reference tree is clamped, and the draw can fail (at a
+    # negative growth rate the simulated coalescent may not complete before the end of the last
+    # demographic function), so a case is tried with several seeds
+    for i, r in enumerate(rows):
+        script = os.path.join(work, "case%d.Rev" % i)
+        for attempt in range(1, SEEDS + 1):
+            open(script, "w").write("\n".join(head + ["seed(%d)" % attempt] + r["rev"] + ["q()"]) + "\n")
+            out = subprocess.run([sys.argv[2], script], capture_output=True, text=True).stdout
+            m = re.search(r"CASE\s+%d\s+(\S+)" % i, out)
+            if m:
+                r["rb"] = float(m.group(1))
+                break
+            e = re.search(r"Error:\s*(.*)", out)
+            r["error"] = e.group(1).strip() if e else "no output"
+    version = subprocess.run([sys.argv[2], "--version"], capture_output=True, text=True).stdout.strip()
+    print(version.splitlines()[0] if version else "RevBayes (version not printed)")
+
+    moved = False
+    families = {}
+    for r in rows:
+        families.setdefault(r["family"], []).append(r)
+    for family, rs in families.items():
+        print("\n" + family)
+        print("  %-8s %22s %22s %22s %14s %14s" % ("tree", "RevBayes", "oriented", "unoriented", "RB-orient.", "RB-unorient."))
+        for r in rs:
+            if r["rb"] is None:
+                print("  %-8s %22s %22.15f %22.15f   %s" % (r["tree"], "no value", r["ori"], r["un"], r["error"][:90]))
+            else:
+                print("  %-8s %22.15f %22.15f %22.15f %14.3e %14.3e"
+                      % (r["tree"], r["rb"], r["ori"], r["un"], r["rb"] - r["ori"], r["rb"] - r["un"]))
+        ok = all(r["rb"] is not None and math.isfinite(r["rb"]) for r in rs)
+        if all(r["rb"] is None for r in rs):
+            state = NO_VALUE
+        elif ok and all(abs(r["rb"] - r["un"]) < TOL for r in rs):
+            state = UNORIENTED
+        elif ok and all(abs(r["rb"] - r["ori"]) < TOL for r in rs):
+            state = ORIENTED
+        else:
+            state = DIFFERS
+        expected = EXPECTED.get(family, "nothing recorded for this family")
+        print("  => " + state)
+        if not expected.startswith(state):
+            moved = True
+            print("  !! expected: " + expected)
+        elif expected != state:
+            print("     (the reference %s)" % expected[len(state) + 2:])
+        if family in NOTES:
+            print("     " + NOTES[family])
+    if skipped:
+        print("\nReference cases with no distribution used here in RevBayes, not compared:")
+        for what, k in skipped.items():
+            print("  %s: %d cases" % (what, k))
+    if moved:
+        print("\nA family is not in its recorded state.")
+    sys.exit(1 if strict and moved else 0)
+
+
+if __name__ == "__main__":
+    main()
