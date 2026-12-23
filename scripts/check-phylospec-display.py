@@ -418,6 +418,13 @@ def main(map_path, ref_path):
         F.update(tau=tau, m=lambda: mm, k=k)
         if "intervalLineages_display" in ds:  # E, m, tau, k from their generated definitions
             bad += coalescent_symbols(ds, V, ages, n, F, (tau, mm))
+        if b == "classicSkylineCoalescent":  # c, h and N from their generated definitions
+            V["n"] = n
+            F["c"] = symbol(ds, "classicSkylineCoalescent_c", "u", V, F)
+            F["h"] = symbol(ds, "classicSkylineCoalescent_h", "j",
+                            {"K": len(a["groupSizes"]), "g": lambda l, g=a["groupSizes"]: g[l]}, F)
+            F["Nsky"] = symbol(ds, "classicSkylineCoalescent_N", "j",
+                               {"θ": lambda h, th=a["populationSizes"]: th[h]}, F)
         if b + "_F" in ds:
             F["F"] = lambda t: ev(ds[b + "_F"]["py"], {**V, "t": t}, F)
             F["dF"] = lambda t: ev(ds[b + "_F'"]["py"], {**V, "t": t}, F)

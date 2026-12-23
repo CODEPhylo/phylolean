@@ -22,6 +22,7 @@ densities read the heights in order of rank.
 | `logLogisticCoalescent t₅₀ K g t` | PhyloSpec's `Coalescent(logisticPopulationFunction(t₅₀, K, g), taxa)`, every `g` |
 | `logExponentialPlateauCoalescent N_C g x t`, `logExponentialPlateauAsymCoalescent N_C g x N_A t` | PhyloSpec's `Coalescent(expansionPopulationFunction(N_C, g, transitionAge = x[, ancestralPopulationSize = N_A]), taxa)`, `g ≥ 0`: exponential growth, then a plateau |
 | `logSkylineCoalescent θ c t` | PhyloSpec's `SkylineCoalescent(populationSizes = θ, changeTimes = c, taxa)` |
+| `logClassicSkylineCoalescent θ g t` | PhyloSpec's `SkylineCoalescent(populationSizes = θ, groupSizes = g, taxa)`, the classic skyline |
 | `logBDTaxa b d ρ t` | `bdTaxaDens b d ρ`, PhyloSpec's `BirthDeath(birthRate, deathRate, samplingProbability, taxa)` |
 | `logBDRoot b d ρ t` | the density of the heights below the root in `bdRootPrior b d ρ R`, `R` the root height: PhyloSpec's `BirthDeath(…, rootAge = R)` |
 | `logLik P π y t` | Felsenstein's likelihood at one site with transition probabilities `P` |
@@ -218,6 +219,34 @@ def skyIntensity (θ c : List α) (u : α) : α := skyIntensityFrom 0 θ c u
 size is `θ_i` between the change times `c_{i-1}` and `c_i`. -/
 def logSkylineCoalescent (θ c : List α) (t : HTree α ι) : α :=
   logPopCoalescent (skySizeAt θ c) (skyIntensity θ c) t
+
+/-- `∑_i C(k_i, 2) (τ_{i+1} - τ_i) / Θ(c_i)` over consecutive entries `τ_i, τ_{i+1}` of the list,
+`k_i` the lineages just after `τ_i` and `c_i` the number of coalescences by `τ_i`. -/
+def intervalSumSky (Θ : Nat → α) (t : HTree α ι) : List α → α
+  | [] => 0
+  | [_] => 0
+  | a :: b :: l =>
+    ofNat (lineagesAt t a * (lineagesAt t a - 1) / 2) * ((b - a) / Θ (countLe a (nodeHeights t)))
+      + intervalSumSky Θ t (b :: l)
+
+/-- **`log` of the classic skyline density with the population size `Θ c` from the `c`-th
+coalescence to the next** (`Θ 0` from the present), the sampling ages the heights of the leaves:
+`-∑_{c<n-1} log Θ(c) - ∑_{i<m} C(k_i, 2) (τ_{i+1} - τ_i) / Θ(c_i)`. -/
+def logClassicSkyline (Θ : Nat → α) (t : HTree α ι) : α :=
+  -(sumL ((List.range (leafCount t - 1)).map fun c => log (Θ c)))
+    + -(intervalSumSky Θ t (eventTimes t))
+
+/-- The group of the coalescence `c`: the number of groups whose coalescences all come before it. -/
+def skyGroupIdx (g : List Nat) (c : Nat) : Nat :=
+  ((List.range g.length).filter fun i => decide ((g.take (i + 1)).sum ≤ c)).length
+
+/-- The size at the coalescence `c`: the size of its group (`1` past the last group). -/
+def classicSize (θ : List α) (g : List Nat) (c : Nat) : α := θ.getD (skyGroupIdx g c) 1
+
+/-- **`log` of PhyloSpec's `SkylineCoalescent(populationSizes = θ, groupSizes = g, taxa)`**, the
+classic skyline: the size changes at coalescences, `g_i` of them in the `i`-th group. -/
+def logClassicSkylineCoalescent (θ : List α) (g : List Nat) (t : HTree α ι) : α :=
+  logClassicSkyline (classicSize θ g) t
 
 /-- `1 + ρ b ∫₀ᵗ e^{(b - d) s} ds`. -/
 def bdFx (b d ρ t : α) : α :=

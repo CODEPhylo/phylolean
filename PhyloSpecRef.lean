@@ -11,6 +11,7 @@ import PhyloLean.Exec.Newick
     lake exe phylospec-ref expansionCoalescent <N₀> <g> <N_A> <newick>
     lake exe phylospec-ref logisticCoalescent <t₅₀> <K> <g> <newick>
     lake exe phylospec-ref exponentialPlateauCoalescent <N_C> <g> <x> [<N_A>] <newick>
+    lake exe phylospec-ref classicSkylineCoalescent <θ0,θ1,…> <g0,g1,…> <newick>
     lake exe phylospec-ref skylineCoalescent <θ0,θ1,…> <c0,…> <newick>
     lake exe phylospec-ref birthDeath <b> <d> <ρ> <newick>
     lake exe phylospec-ref birthDeathRootAge <b> <d> <ρ> <newick>
@@ -40,6 +41,7 @@ space.
 | `logExpansionCoalescent` | `exponentialAsymCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | Expansion, exponential growth from an ancestral size as in GENIE and BEAST X: `Coalescent(exponentialPopulationFunction(populationSize, growthRate, ancestralPopulationSize), taxa)` at a growth rate `≥ 0`, dated tips included |
 | `logLogisticCoalescent` | `logisticCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `Coalescent(logisticPopulationFunction(inflectionAge, carryingCapacity, growthRate), taxa)`, every growth rate, dated tips included |
 | `logExponentialPlateauCoalescent`, `logExponentialPlateauAsymCoalescent` | `exponentialPlateauCoalescent_dens_eq`, `exponentialPlateauAsymCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | PhyloSpec's `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge[, ancestralPopulationSize]), taxa)`, exponential growth and then a plateau, at a growth rate `≥ 0`, dated tips included |
+| `logClassicSkylineCoalescent` | `classicSkylineCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `SkylineCoalescent(populationSizes, groupSizes, taxa)`, the classic skyline, dated tips included |
 | `logSkylineCoalescent` | `skylineCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, dated tips included |
 | `logBDTaxa` | `birthDeathTaxa_dens_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, conditioned on the number of taxa only, for every rate (`d ≥ b` included) |
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
@@ -265,6 +267,16 @@ def suite : List String := Id.run do
           ", ancestralPopulationSize=" ++ num N_A ++ ")"))] ++ taxa)
         name nw "PhyloLean.HTree.exponentialPlateauAsymCoalescent_dens_eq" v
         (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
+    let n := leafCount t
+    for (θs, gs) in [(if n == 5 then [0.9, 0.4, 1.6] else [0.9, 0.4],
+        if n == 5 then [1, 2, 1] else [1, n - 2]), ([1.5], [n - 1])] do
+      let v := logClassicSkylineCoalescent θs gs t
+      out := out ++ [entry "phylospec.distributions.tree.SkylineCoalescent"
+        "PhyloLean.Spec.classicSkylineCoalescent"
+        ([("populationSizes", numList θs),
+          ("groupSizes", "[" ++ ", ".intercalate (gs.map toString) ++ "]")] ++ taxa) name nw
+        "PhyloLean.HTree.classicSkylineCoalescent_dens_eq" v
+        (some (orientedLog t v, "PhyloLean.Spec.classicSkylineCoalescentOriented"))]
     for (θs, cs) in [([0.9, 0.4, 1.6], [0.35, 1.1]), ([1.5], [])] do
       let v := logSkylineCoalescent θs cs t
       out := out ++ [entry "phylospec.distributions.tree.SkylineCoalescent"
@@ -349,6 +361,19 @@ def main (args : List String) : IO UInt32 := do
     if !(fl g ≥ 0) then
       IO.eprintln "refused: with an ancestral size the growth rate is ≥ 0"; return 1
     both t (logExponentialPlateauAsymCoalescent (fl N_C) (fl g) (fl x) (fl N_A) t); return 0
+  | ["classicSkylineCoalescent", θ, g, nw] =>
+    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    if let some e := checkTree t then IO.eprintln s!"refused: {e}"; return 1
+    if (leafHeights t).any (· < 0) then IO.eprintln "a tip age is negative"; return 1
+    let θs := (θ.splitOn ",").map fl
+    let gs := (g.splitOn ",").map fun x => x.toNat?.getD 0
+    if θs.length != gs.length then
+      IO.eprintln "refused: there must be one population size for each group"; return 1
+    if !(θs.all (· > 0)) then IO.eprintln "refused: a population size is not positive"; return 1
+    if !(gs.all (· > 0)) then IO.eprintln "refused: a group size is not a positive integer"; return 1
+    if gs.sum != leafCount t - 1 then
+      IO.eprintln "refused: the group sizes do not sum to the number of coalescences"; return 1
+    both t (logClassicSkylineCoalescent θs gs t); return 0
   | ["skylineCoalescent", θ, c, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkTree t then IO.eprintln s!"refused: {e}"; return 1
@@ -376,5 +401,5 @@ def main (args : List String) : IO UInt32 := do
       | _ => none
     IO.println (num (logF81 (fl μ) (piVec ((p.splitOn ",").map fl)) seqs t)); return 0
   | _ =>
-    IO.eprintln "usage: phylospec-ref [yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | expansionCoalescent N₀ g N_A newick | logisticCoalescent t₅₀ K g newick | exponentialPlateauCoalescent N_C g x [N_A] newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
+    IO.eprintln "usage: phylospec-ref [yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | expansionCoalescent N₀ g N_A newick | logisticCoalescent t₅₀ K g newick | exponentialPlateauCoalescent N_C g x [N_A] newick | classicSkylineCoalescent θ0,… g0,… newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
     return 1

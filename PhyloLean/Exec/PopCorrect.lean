@@ -1,6 +1,7 @@
 import PhyloLean.Exec.DatedCorrect
 import PhyloLean.Spec.PopulationFunctions
 import PhyloLean.Spec.Display
+import PhyloLean.Spec.ClassicSkyline
 
 /-!
 # The reference log-densities of the coalescent with a population function
@@ -21,6 +22,9 @@ coalescent completes with probability 1 and this is the density of the PhyloSpec
 * `exponentialPlateauCoalescent_dens_eq`, `exponentialPlateauAsymCoalescent_dens_eq`: PhyloSpec's
   `expansionPopulationFunction`, exponential growth and then a plateau, at `g ≥ 0`
   (`plateauIntensity_eq`).
+* `classicSkylineCoalescent_dens_eq`: the classic skyline, `SkylineCoalescent(populationSizes,
+  groupSizes, taxa)`, whose size changes at coalescences (`skyTreeDens_dated_eq`); it is not a
+  population function of time.
 * `skylineCoalescent_dens_eq`: `SkylineCoalescent(populationSizes, changeTimes, taxa)`, the
   intensity piecewise linear (`skyIntensity_eq`).
 -/
@@ -457,6 +461,102 @@ theorem skylineCoalescent_dens_eq (θ : Fin (k + 1) → Spec.PositiveReal)
     (fun a => by rw [ages, ← hs a]; exact (s a).2) hpos
 
 end Skyline
+
+/-! ### The classic skyline -/
+
+section Classic
+
+theorem intervalSumSky_eq_sum (Θ : ℕ → ℝ) (t : HTree ℝ ι) : ∀ L : List ℝ,
+    intervalSumSky Θ t L = ∑ i ∈ Finset.range (L.length - 1),
+      (((lineagesAt t (L.getD i 0)).choose 2 : ℕ) : ℝ) *
+        ((L.getD (i + 1) 0 - L.getD i 0) / Θ (countLe (L.getD i 0) (nodeHeights t)))
+  | [] => by simp [intervalSumSky]
+  | [_] => by simp [intervalSumSky]
+  | a :: b :: l => by
+    rw [intervalSumSky, intervalSumSky_eq_sum Θ t (b :: l)]
+    simp only [List.length_cons, Nat.add_sub_cancel]
+    rw [Finset.sum_range_succ', Nat.choose_two_right, add_comm]
+    simp only [List.getD_cons_succ, List.getD_cons_zero]
+    rfl
+
+theorem intervalSumSky_eq (Θ : ℕ → ℝ) {t : HTree ℝ ι} (hw : WF t) (ht : tipSet t = Finset.univ)
+    (hd : (toOriented t).DistinctHeights) :
+    intervalSumSky Θ t (eventTimes t) = ∑ i ∈ Finset.range (eventCount (ages t) (xs t)),
+      ((intervalLineages (ages t) (xs t) i).choose 2 : ℝ) *
+        ((eventTime (ages t) (xs t) (i + 1) - eventTime (ages t) (xs t) i)
+          / Θ (skyEpoch (xs t) (eventTime (ages t) (xs t) i))) := by
+  rw [intervalSumSky_eq_sum, eventTimes_eq_sort hw ht hd, length_sort_eventPoints,
+    Nat.add_sub_cancel]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [lineagesAt_eq hw ht hd, countLe_nodeHeights hw ht hd]
+  rfl
+
+/-- **`logClassicSkyline` is the log of the classic skyline density** with the size `θ c` after the
+`c`-th coalescence, the sampling ages the heights of the leaves. -/
+theorem skyTreeDens_dated_eq {θ : ℕ → ℝ} (hθ : ∀ c, 0 < θ c) {t : HTree ℝ ι} (hw : WF t)
+    (ht : tipSet t = Finset.univ) (hd : (toOriented t).DistinctHeights)
+    (hs : ∀ a, 0 ≤ ages t a) :
+    skyTreeDens θ (ages t) 0 (toTime t hw) = ENNReal.ofReal (Real.exp (logClassicSkyline θ t)) := by
+  rw [skyTreeDens_eq_intervals hθ hs (t := toTime t hw) ⟨ht, hd, fun _ => rfl⟩]
+  congr 1
+  unfold logClassicSkyline
+  rw [show rankHeights (toTime t hw).toGen (Fintype.card ι - 1) = xs t from rfl,
+    ← intervalSumSky_eq θ hw ht hd, leafCount_eq_card hw ht, sumL_eq, Real.exp_add]
+  congr 1
+  have hsum : ∀ (f : ℕ → ℝ) (m : ℕ), ((List.range m).map f).sum = ∑ c ∈ Finset.range m, f c := by
+    intro f m
+    induction m with
+    | zero => simp
+    | succ m ih => rw [List.range_succ, List.map_append, List.sum_append, ih,
+        Finset.sum_range_succ]; simp
+  rw [hsum, ← Finset.sum_neg_distrib, Real.exp_sum, Fin.prod_univ_eq_prod_range
+    (fun c => (θ c)⁻¹)]
+  refine Finset.prod_congr rfl fun c _ => ?_
+  simp only [ExpLog.log]
+  rw [Real.exp_neg, Real.exp_log (hθ c)]
+
+theorem skyGroupIdx_ofFn {K : ℕ} (g : Fin K → Spec.PositiveInteger) (c : ℕ) :
+    skyGroupIdx (List.ofFn fun i => (g i : ℕ)) c = Spec.skyGroup g c := by
+  unfold skyGroupIdx Spec.skyGroup
+  rw [List.length_ofFn, ← List.map_coe_finRange_eq_range, List.filter_map, List.length_map,
+    length_filter_eq_card (List.nodup_finRange K) (by ext; simp)]
+  congr 1
+  refine Finset.filter_congr fun i _ => ?_
+  simp only [Function.comp, decide_eq_true_eq]
+  rw [List.sum_take_ofFn]
+  simp only [Nat.lt_succ_iff, Fin.val_fin_le]
+
+theorem classicSize_ofFn {K : ℕ} (θ : Fin K → Spec.PositiveReal) (g : Fin K → Spec.PositiveInteger)
+    (c : ℕ) :
+    classicSize (List.ofFn fun i => (θ i : ℝ)) (List.ofFn fun i => (g i : ℕ)) c
+      = Spec.skySize (θ, g) c := by
+  unfold classicSize Spec.skySize
+  rw [skyGroupIdx_ofFn]
+  split_ifs with h
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using h),
+      Option.getD_some, List.getElem_ofFn]
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simpa using not_lt.1 h),
+      Option.getD_none]
+
+/-- **The density of the binding of `SkylineCoalescent(populationSizes = θ, groupSizes = g, taxa)`**,
+the classic skyline, with the sampling ages `s` the heights of the leaves of `t`, at `t`, is
+`exp (logClassicSkylineCoalescent θ g t)`. -/
+theorem classicSkylineCoalescent_dens_eq {K : ℕ} (θ : Fin K → Spec.PositiveReal)
+    (g : Fin K → Spec.PositiveInteger) (hg : ∑ i, (g i : ℕ) = Fintype.card ι - 1)
+    (s : ι → Spec.NonNegativeReal) {t : HTree ℝ ι} (hw : WF t) (ht : tipSet t = Finset.univ)
+    (hd : (toOriented t).DistinctHeights) (hs : ∀ a, (s a : ℝ) = gen t a a) :
+    (Spec.classicSkylineCoalescent K s).dens ⟨(θ, g), hg⟩ (toTime t hw)
+      = ENNReal.ofReal (Real.exp (logClassicSkylineCoalescent (List.ofFn fun i => (θ i : ℝ))
+          (List.ofFn fun i => (g i : ℕ)) t)) := by
+  have he : (fun a => (s a : ℝ)) = ages t := funext hs
+  have hΘ : classicSize (List.ofFn fun i => (θ i : ℝ)) (List.ofFn fun i => (g i : ℕ))
+      = Spec.skySize (θ, g) := funext fun c => classicSize_ofFn θ g c
+  show skyTreeDens (Spec.skySize (θ, g)) (fun a => (s a : ℝ)) 0 (toTime t hw) = _
+  rw [he, logClassicSkylineCoalescent, hΘ]
+  exact skyTreeDens_dated_eq (Spec.skySize_pos (θ, g)) hw ht hd
+    (fun a => by rw [ages, ← hs a]; exact (s a).2)
+
+end Classic
 
 end Rank
 

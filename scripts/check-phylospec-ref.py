@@ -132,6 +132,24 @@ def skyline(theta, c, h):
     I = lambda u: sum(max(0.0, min(u, b) - a) / th for a, b, th in zip(lo, hi, theta))
     return popcoalescent(N, I, h)
 
+def classic(theta, g, h):
+    """The classic skyline, coalescence by coalescence: the c-th coalescence (from 0) has the size
+    of its group, -log θ - Σ_q (σ - start q)⁺ / θ over the pairs."""
+    nodes = []
+    def collect(n):
+        if n[0] == "n": nodes.append(n); collect(n[2]); collect(n[3])
+    collect(h)
+    size = [th for th, k in zip(theta, g) for _ in range(k)]
+    birth = {id(l): l[2] for l in leaves(h)}
+    lp, t0 = 0.0, 0.0
+    for c, v in enumerate(sorted(nodes, key=lambda n: n[1])):
+        sigma, bs = v[1], list(birth.values())
+        starts = [max(t0, bs[i], bs[j]) for i in range(len(bs)) for j in range(i + 1, len(bs))]
+        lp += -math.log(size[c]) - sum(max(sigma - a, 0.0) for a in starts) / size[c]
+        del birth[id(v[2])], birth[id(v[3])]
+        birth[id(v)] = sigma; t0 = sigma
+    return lp
+
 def bdroot(b, d, rho, h):
     x = sorted(internal(h)); n = len(x) + 1; R = x[-1]
     F = lambda t: 1 + rho * b * t if b == d else 1 + rho * b * (math.exp((b - d) * t) - 1) / (b - d)
@@ -180,6 +198,7 @@ for e in ref:
     elif name == "Coalescent" and isinstance(a["populationSize"], str):
         v = population_function(a["populationSize"], h)
     elif name == "Coalescent": v = coalescent(a["populationSize"], h)
+    elif name == "SkylineCoalescent" and "groupSizes" in a: v = classic(a["populationSizes"], a["groupSizes"], h)
     elif name == "SkylineCoalescent": v = skyline(a["populationSizes"], a["changeTimes"], h)
     elif name == "BirthDeath" and "rootAge" not in a: v = bdtaxa(a["birthRate"], a["deathRate"], a["samplingProbability"], h)
     elif name == "BirthDeath": v = bdroot(a["birthRate"], a["deathRate"], a["samplingProbability"], h)
