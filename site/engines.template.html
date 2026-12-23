@@ -45,12 +45,18 @@ how the engine's value relates to the reference on labelled trees, for every cas
   error.</li>
 </ul>
 
+<p>The fossilized birth-death rows compare with the law of the tree given the taxa and their
+sampling ages, on trees with sampled ancestors. The engines give the density of the tree and the
+ages jointly; the density of the ages, which does not depend on the tree, is taken off first, and
+the cell says so. For these rows the normaliser of the reference is proved in Lean, and the product
+of the tree's factors is checked numerically.</p>
+
 <table class="engines">
   <tr><th>Tree prior</th><!--HEAD--></tr>
 <!--BODY--></table>
 
 <p>The BEAST 3 column is computed by every build of this site, with BEAST from Maven Central and
-PopFunc built from source. The BEAST X and RevBayes columns are recorded runs, kept in
+sampled-ancestors from Maven Central and PopFunc built from source. The BEAST X and RevBayes columns are recorded runs, kept in
 <a href="<!--SOURCE-->/engines"><code>engines/</code></a>, of the checks in
 <a href="<!--SOURCE-->/beastx-check"><code>beastx-check/</code></a> and
 <a href="<!--SOURCE-->/revbayes-check"><code>revbayes-check/</code></a>; the BEAST 3 check is

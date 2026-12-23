@@ -4,3 +4,4 @@ _site/
 check.json
 beast-check/target/
 beastx-check/target/
+__pycache__/

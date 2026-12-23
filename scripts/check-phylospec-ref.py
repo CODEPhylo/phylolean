@@ -6,6 +6,9 @@ Usage: lake exe phylospec-ref > ref.json; python3 scripts/check-phylospec-ref.py
 import json, math, re, sys, itertools
 import numpy as np
 from scipy.linalg import expm
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fbd_ages_check
 
 def parse(s):
     toks = re.findall(r"[(),;]|[^(),:;]+|:", s)
@@ -221,7 +224,12 @@ def f81(mu, pi, seqs, h):
 ref = json.load(open(sys.argv[1])); worst = 0.0
 for e in ref:
     h = heights(parse(e["newick"])); a = e["arguments"]; name = e["distribution"].split(".")[-1]
-    if name == "Yule": v = yule(a["birthRate"], h)
+    if name == "FossilizedBirthDeathGivenAges":
+        # the normaliser by integrating over the number of lineages (scripts/fbd_ages_check.py)
+        v = fbd_ages_check.log_density(
+            (a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"], a["samplingProbability"]),
+            fbd_ages_check.parse(e["newick"]), fbd_ages_check.FORMS[e["binding"]], a.get("origin"))[0]
+    elif name == "Yule": v = yule(a["birthRate"], h)
     elif name == "Coalescent" and isinstance(a["populationSize"], str):
         v = population_function(a["populationSize"], h)
     elif name == "Coalescent": v = coalescent(a["populationSize"], h)

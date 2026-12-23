@@ -236,6 +236,9 @@ public final class BeastXCheck {
                             rows.add(new Row(family, name, n, un, or, speciation(tree, m)));
                         }
                     }
+                } else if (dist.equals("FossilizedBirthDeathGivenAges")) {
+                    skipped.merge("the fossilized birth-death prior given the taxa and ages (BEAST X's trees have no "
+                            + "sampled ancestors; its birth-death models with serial sampling were not run)", 1, Integer::sum);
                 } else {
                     skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
                 }

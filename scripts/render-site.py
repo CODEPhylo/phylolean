@@ -70,6 +70,9 @@ ENGINE_ROWS = [
     ("Yule", r"^Yule"),
     ("Birth-death", r"^BirthDeath\(…, taxa\)"),
     ("Birth-death given the root age", r"^BirthDeath\(…, rootAge\)"),
+    ("Fossilized birth-death given the taxa and their ages, origin given",
+     r"^FossilizedBirthDeath given the taxa and ages, origin"),
+    ("the same, root age given", r"^FossilizedBirthDeath given the taxa and ages, rootAge"),
 ]
 ENGINE_STATES = {"unoriented": "agrees", "oriented": "agrees with the oriented density",
                  "constant": "off by a constant", "differs": "differs", "novalue": "no value"}

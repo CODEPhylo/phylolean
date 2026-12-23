@@ -115,6 +115,8 @@ import PhyloLean.Exec.CompletionCorrect
 import PhyloLean.Exec.Correct
 import PhyloLean.Exec.Density
 import PhyloLean.Exec.DensityCorrect
+import PhyloLean.Exec.FBD
+import PhyloLean.Exec.FBDCorrect
 import PhyloLean.Exec.DatedCorrect
 import PhyloLean.Exec.PopCorrect
 import PhyloLean.Exec.HeatBath

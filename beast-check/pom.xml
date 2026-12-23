@@ -18,6 +18,7 @@
         <!-- not on Maven Central: installed by install-popfunc.sh, built from source at this commit
              of https://github.com/LinguaPhylo/PopFunc -->
         <popfunc.version>0.1.0-SNAPSHOT</popfunc.version>
+        <sampled-ancestors.version>2.3.0-beta2</sampled-ancestors.version>
         <popfunc.commit>cb755fce768e1c32aed8df965ef8950afcf57165</popfunc.commit>
     </properties>
 
@@ -32,6 +33,19 @@
             <artifactId>popfunc-beast</artifactId>
             <version>${popfunc.version}</version>
         </dependency>
+        <!-- the fossilized birth-death prior on sampled-ancestor trees; BEAST itself is the
+             beast-base above -->
+        <dependency>
+            <groupId>io.github.compevol</groupId>
+            <artifactId>sampled-ancestors</artifactId>
+            <version>${sampled-ancestors.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
     </dependencies>
 
     <build>
@@ -45,6 +59,7 @@
                     <systemProperties>
                         <systemProperty><key>beast.version</key><value>${beast.version}</value></systemProperty>
                         <systemProperty><key>popfunc.commit</key><value>${popfunc.commit}</value></systemProperty>
+                        <systemProperty><key>sampled-ancestors.version</key><value>${sampled-ancestors.version}</value></systemProperty>
                     </systemProperties>
                 </configuration>
             </plugin>

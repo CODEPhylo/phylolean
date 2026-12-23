@@ -53,6 +53,8 @@ SKY_TD = "SkylineCoalescent(populationSizes, changeTimes, dated taxa) vs dnCoale
 BD = "BirthDeath(…, rootAge) vs dnBDP(rootAge, condition=%s)"
 BD_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs dnBDP(rootAge, condition=%s)"
 
+FBD = "FossilizedBirthDeath given the taxa and ages, %s vs dnFBDP(%s, condition=%s)"
+
 AT_CHANGE = ", a coalescence at a change time"
 DATED_ONE = ", dated taxa, one function"
 DATED_TWO = ", dated taxa, as two pieces"
@@ -78,6 +80,17 @@ expect(EXP_NEG, DIFFERS,
 expect(BD % "nTaxa", UNORIENTED)
 expect(BD % "survival", UNORIENTED + ", times the probability of n taxa given survival")
 expect(BD % "time", UNORIENTED + ", times the probability of n taxa")
+for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
+    # dnFBDP is a density of the tree and the sampling ages jointly; the reference is the law of the
+    # tree given the ages, and is multiplied by the density of the ages before the comparison
+    expect(FBD % (form, age, "time"), UNORIENTED + ", times the density of the sampling ages")
+    expect(FBD % (form, age, "sampling"), UNORIENTED + ", times the density of the sampling ages given a sample")
+    expect(FBD % (form, age, "survival"), DIFFERS,
+           "Against the reference times the density of the sampling ages given a sample at the present: "
+           "RevBayes = that + log rho for each lineage at the start (one from the origin, two from the "
+           "root), and agrees at rho = 1. pSurvival(age, 0) is (1 - E(age)) / (1 - E(0)), and 1 - E(0) is "
+           "rho, so the density is divided by the probability of a sample at the present over rho: it "
+           "integrates to rho, or rho^2, not 1.")
 for cond in ("nTaxa", "survival", "time"):
     expect(BD_EQ % cond, NO_VALUE,
            "`x ~ dnBDP(lambda, mu, …)` with mu = lambda stops with \"Unexpected number of taxa … in tree "
@@ -232,6 +245,28 @@ def main():
                 shift = 0.0 if cond == "nTaxa" else log_prob_n(b, d, rho, t, n, cond == "survival")
                 add((BD_EQ if b == d else BD) % cond, c, 'dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, condition="%s", %s)'
                     % (rev(b), rev(d), rev(rho), rev(t), cond, taxa), shift)
+        elif dist == "FossilizedBirthDeathGivenAges" and ("origin" in a or "rootAge" in a):
+            lam, mu, psi, rho = (a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"],
+                                 a["samplingProbability"])
+            root = "rootAge" in a
+            t = a["rootAge"] if root else a["origin"]
+            n = len(re.findall(r"[(,]\s*[A-Za-z]", c["newick"]))
+            c1 = math.sqrt((lam - mu - psi) ** 2 + 4 * lam * psi)
+            c2 = -(lam - mu - 2 * lam * rho - psi) / c1
+            e = math.exp(-c1 * t)
+            p0 = (lam + mu + psi - c1 * ((1 + c2) - e * (1 - c2)) / ((1 + c2) + e * (1 - c2))) / (2 * lam)
+            log_g = -2 * math.log(math.exp(-c1 * t / 2) * (1 - c2) + math.exp(c1 * t / 2) * (1 + c2))
+            # the probability of a sample at the present, without removal
+            extant = rho * (lam - mu) / (lam * rho + (lam * (1 - rho) - mu) * math.exp((mu - lam) * t))
+            lineages = 2 if root else 1
+            # the density of the ages under the labelled law: the normaliser times 2^(n-1)/n!, and
+            # g(R)^2 for the two lineages at the root
+            ages = (n - 1) * math.log(2) - math.lgamma(n + 1) + c["logNormaliser"] + (2 * log_g if root else 0.0)
+            for cond, given in (("time", 0.0), ("sampling", math.log(1 - p0)), ("survival", math.log(extant))):
+                add(FBD % ("rootAge" if root else "origin", "rootAge" if root else "originAge", cond), c,
+                    'dnFBDP(%s=%s, lambda=%s, mu=%s, psi=%s, rho=%s, condition="%s", %s)'
+                    % ("rootAge" if root else "originAge", rev(t), rev(lam), rev(mu), rev(psi), rev(rho), cond, taxa),
+                    ages - lineages * given)
         elif dist in ("BirthDeath", "Yule"):
             skip("%s(%s) without a root age (dnBDP is given a root age or an origin)" % (dist, ", ".join(a)))
         else:

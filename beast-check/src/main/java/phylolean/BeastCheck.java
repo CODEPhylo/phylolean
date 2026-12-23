@@ -21,6 +21,7 @@ import beast.base.spec.inference.parameter.RealScalarParam;
 import beast.base.spec.inference.parameter.RealVectorParam;
 
 import popfunc.beast.evolution.populationmodel.ExpansionGrowth;
+import sa.evolution.speciation.SABirthDeathModel;
 import popfunc.beast.evolution.populationmodel.LogisticGrowth;
 
 import java.nio.file.Files;
@@ -60,6 +61,9 @@ public final class BeastCheck {
 
     /** What is known about a family that does not agree with a reference. */
     static final Map<String, String> NOTES = new LinkedHashMap<>();
+
+    /** For a family compared after a known factor is taken off the engine's value: the factor. */
+    static final Map<String, String> DETAILS = new LinkedHashMap<>();
 
     static final String ORIENTED = "agrees with the oriented reference";
     static final String UNORIENTED = "agrees with the unoriented reference";
@@ -105,6 +109,22 @@ public final class BeastCheck {
                 + "vs Coalescent(PopFunc ExpansionGrowth)", UNORIENTED);
         EXPECTED.put("exponential plateau: Coalescent(expansionPopulationFunction, ancestralPopulationSize) "
                 + "vs Coalescent(PopFunc ExpansionGrowth)", UNORIENTED);
+        // sampled-ancestors (CompEvol/sampled-ancestors)
+        for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
+                "origin vs SABirthDeathModel(conditionOnRhoSampling)",
+                "rootAge vs SABirthDeathModel(conditionOnRoot, conditionOnSampling)",
+                "rootAge vs SABirthDeathModel(conditionOnRoot, conditionOnRhoSampling)")) {
+            String family = "FossilizedBirthDeath given the taxa and ages, " + f;
+            EXPECTED.put(family, CONSTANT);
+            DETAILS.put(family, "times the density of the sampling ages given a sample"
+                    + (f.contains("Rho") ? " at the present" : ""));
+            NOTES.put(family, "BEAST = unoriented + log n! + the log-density of the sampling ages given "
+                    + (f.contains("Rho") ? "a sample at the present" : "a sample")
+                    + (f.contains("Root") ? " on each side of the root" : "")
+                    + ": SABirthDeathModel is the density of the tree and the ages jointly, with 2 for each "
+                    + "branching and without the n! labellings. With the taxa and their ages fixed it is "
+                    + "not normalised over the trees: its mass depends on the rates.");
+        }
     }
 
     record Row(String family, String tree, int n, double unoriented, double oriented, double beast) {}
@@ -232,6 +252,49 @@ public final class BeastCheck {
                                 tree.getLeafNodeCount(), (Double) c.get("logDensity"),
                                 (Double) c.get("logDensityOriented"), l.calculateLogP()));
                     }
+                } else if (dist.equals("FossilizedBirthDeathGivenAges")
+                        && (a.containsKey("origin") || a.containsKey("rootAge"))) {
+                    // SABirthDeathModel is a density of the tree and the sampling ages jointly, given
+                    // survival; the reference is the law of the tree given the ages. The density of
+                    // the ages, the reference's normaliser with the factors of the conditioning, is
+                    // taken off BEAST's value before the comparison.
+                    boolean root = a.containsKey("rootAge");
+                    double lam = num(a, "speciationRate"), mu = num(a, "extinctionRate");
+                    double psi = num(a, "serialSamplingRate"), rho = num(a, "samplingProbability");
+                    double t0 = root ? num(a, "rootAge") : num(a, "origin");
+                    int n = tree.getLeafNodeCount();
+                    double logFactN = 0;
+                    for (int k = 2; k <= n; k++) logFactN += Math.log(k);
+                    double c1 = Math.sqrt((lam - mu - psi) * (lam - mu - psi) + 4 * lam * psi);
+                    double c2 = -(lam - mu - 2 * lam * rho - psi) / c1;
+                    double e = Math.exp(-c1 * t0);
+                    double p0 = (lam + mu + psi - c1 * ((1 + c2) - e * (1 - c2)) / ((1 + c2) + e * (1 - c2)))
+                            / (2 * lam);
+                    double bT = Math.exp(-c1 * t0 / 2) * (1 - c2) + Math.exp(c1 * t0 / 2) * (1 + c2);
+                    double logG = -2 * Math.log(bT);
+                    // the probability of a sample at the present, without removal
+                    double extant = rho * (lam - mu) / (lam * rho + (lam * (1 - rho) - mu) * Math.exp((mu - lam) * t0));
+                    for (boolean atPresent : new boolean[]{false, true}) {
+                        SABirthDeathModel m = new SABirthDeathModel();
+                        List<Object> in = new ArrayList<>(List.of("tree", tree, "birthRate", pos(lam),
+                                "deathRate", new RealScalarParam<>(mu, NonNegativeReal.INSTANCE),
+                                "samplingRate", new RealScalarParam<>(psi, NonNegativeReal.INSTANCE),
+                                "removalProbability", new RealScalarParam<>(0.0, UnitInterval.INSTANCE),
+                                "rho", new RealScalarParam<>(rho, UnitInterval.INSTANCE),
+                                "conditionOnSampling", !atPresent, "conditionOnRhoSampling", atPresent,
+                                "conditionOnRoot", root));
+                        if (!root) in.addAll(List.of("origin", pos(t0)));
+                        m.initByName(in.toArray());
+                        double survive = Math.log(atPresent ? extant : 1 - p0);
+                        double logAges = (n - 1) * Math.log(2) - logFactN + (Double) c.get("logNormaliser")
+                                + (root ? 2 * logG - 2 * survive : -survive);
+                        rows.add(new Row("FossilizedBirthDeath given the taxa and ages, "
+                                + (root ? "rootAge" : "origin") + " vs SABirthDeathModel("
+                                + (root ? "conditionOnRoot, " : "")
+                                + (atPresent ? "conditionOnRhoSampling" : "conditionOnSampling") + ")",
+                                (String) c.get("tree"), n, (Double) c.get("logDensity"),
+                                (Double) c.get("logDensityOriented"), m.calculateLogP() - logAges));
+                    }
                 } else {
                     skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
                 }
@@ -271,6 +334,7 @@ public final class BeastCheck {
             report.add("{\"family\": " + quote(e.getKey()) + ", \"state\": "
                     + quote(state.equals(ORIENTED) ? "oriented" : state.equals(UNORIENTED) ? "unoriented"
                             : state.equals(CONSTANT) ? "constant" : "differs")
+                    + ", \"detail\": " + quote(DETAILS.getOrDefault(e.getKey(), ""))
                     + ", \"cases\": " + e.getValue().size()
                     + ", \"note\": " + quote(NOTES.getOrDefault(e.getKey(), "")) + "}");
             if (!state.equals(DIFFERS)) {
@@ -279,6 +343,8 @@ public final class BeastCheck {
                 byN.forEach((n, mm) -> sb.append(String.format("  n=%d: %.6f", n, Math.exp(mm[0]))));
                 System.out.println(sb);
             }
+            if (DETAILS.containsKey(e.getKey()))
+                System.out.println("     (the reference " + DETAILS.get(e.getKey()) + ")");
             if (NOTES.containsKey(e.getKey())) System.out.println("     " + NOTES.get(e.getKey()));
             String want = EXPECTED.get(e.getKey());
             if (want == null || !want.equals(state)) {
@@ -286,13 +352,15 @@ public final class BeastCheck {
                 System.out.println("  !! expected: " + (want == null ? "nothing recorded for this family" : want));
             }
         }
-        System.out.println("\nReference cases with no BEAST 3 class in beast-base or PopFunc, not compared:");
+        System.out.println("\nReference cases with no BEAST 3 class in beast-base, PopFunc or sampled-ancestors, not compared:");
         skipped.forEach((k, n) -> System.out.println("  " + k + ": " + n + " cases"));
         if (jsonPath != null) {
             List<String> skips = new ArrayList<>();
             skipped.forEach((k, n) -> skips.add("{\"what\": " + quote(k) + ", \"cases\": " + n + "}"));
             Files.writeString(Path.of(jsonPath), "{\"engine\": " + quote("BEAST 3")
-                    + ", \"version\": " + quote(System.getProperty("beast.version", "") + ", PopFunc " + System.getProperty("popfunc.commit", ""))
+                    + ", \"version\": " + quote(System.getProperty("beast.version", "") + ", PopFunc "
+                            + System.getProperty("popfunc.commit", "") + ", sampled-ancestors "
+                            + System.getProperty("sampled-ancestors.version", ""))
                     + ", \"date\": " + quote(java.time.LocalDate.now().toString())
                     + ",\n \"families\": [\n  " + String.join(",\n  ", report)
                     + "],\n \"skipped\": [\n  " + String.join(",\n  ", skips) + "]}\n");

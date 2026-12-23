@@ -24,4 +24,5 @@
   {"what": "BirthDeath with deathRate ≥ birthRate (BirthDeathGernhard08Model has birthDiffRate > 0)", "cases": 9},
   {"what": "Expansion with ancestralPopulationSize > populationSize (ExpansionModel takes the ancestral size as a proportion ≤ 1)", "cases": 6},
   {"what": "Coalescent(expansionPopulationFunction, ancestralPopulationSize)", "cases": 6},
-  {"what": "SkylineCoalescent(populationSizes, changeTimes) with one size and no change time (PiecewisePopulationModel fails without an epoch)", "cases": 6}]}
+  {"what": "SkylineCoalescent(populationSizes, changeTimes) with one size and no change time (PiecewisePopulationModel fails without an epoch)", "cases": 6},
+  {"what": "the fossilized birth-death prior given the taxa and ages (BEAST X's trees have no sampled ancestors; its birth-death models with serial sampling were not run)", "cases": 28}]}
