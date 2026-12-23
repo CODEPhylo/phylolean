@@ -16,6 +16,7 @@ densities read the heights in order of rank.
 | `logYule b t` | `yuleTaxaDens b`, PhyloSpec's `Yule(birthRate, taxa)`: `n!/R · e^{-b x_top} · ∏ b e^{-b x_j}` |
 | `logCoalescent θ t` | `treeDens θ 0 0`, PhyloSpec's `Coalescent(populationSize, taxa)` with the tips at the present |
 | `logCoalescentDated θ t` | `treeDens θ s 0`, PhyloSpec's `Coalescent(populationSize, taxa)` with the sampling ages `s` the heights of the leaves |
+| `logBDTaxa b d ρ t` | `bdTaxaDens b d ρ`, PhyloSpec's `BirthDeath(birthRate, deathRate, samplingProbability, taxa)` |
 | `logBDRoot b d ρ t` | the density of the heights below the root in `bdRootPrior b d ρ R`, `R` the root height: PhyloSpec's `BirthDeath(…, rootAge = R)` |
 | `logLik P π y t` | Felsenstein's likelihood at one site with transition probabilities `P` |
 | `f81P μ π` | the transition probabilities of the equal-input (F81) rate matrix `μ (Π - I)` |
@@ -132,6 +133,20 @@ def logBDRoot (b d ρ : α) (t : HTree α ι) : α :=
   logFact (n - 2) + ofNat (n - 1) * log (ofNat 2) - logFact n - logFact (n - 1)
     + sumL (y.map fun h => log (ρ * b * exp ((b - d) * h)) - (log (bdFx b d ρ h) + log (bdFx b d ρ h))
         - log (1 - 1 / bdFx b d ρ R))
+
+/-- `W∞ = ρ b / (ρ b + (d - b)⁺)`, the limit of `1 - 1/F`. -/
+def bdWInfx (b d ρ : α) : α :=
+  if ble d b then 1 else ρ * b / (ρ * b + (d - b))
+
+/-- **`log` of PhyloSpec's `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`**,
+conditioned on the number of taxa only: `(n - 1) log 2 - log (n - 1)! + log (W∞ - W(x_top)) - n log W∞ + ∑_j log (F'(x_j) / F(x_j)²)`,
+`W = 1 - 1/F` and `x_top` the root height. -/
+def logBDTaxa (b d ρ : α) (t : HTree α ι) : α :=
+  let x := sortedHeights t
+  let n := leafCount t
+  ofNat (n - 1) * log (ofNat 2) - logFact (n - 1)
+    + log (bdWInfx b d ρ - (1 - 1 / bdFx b d ρ (x.getLastD 0))) - ofNat n * log (bdWInfx b d ρ)
+    + sumL (x.map fun h => log (ρ * b * exp ((b - d) * h)) - (log (bdFx b d ρ h) + log (bdFx b d ρ h)))
 
 /-- A sum over `Fin k`. -/
 def sumFin (k : Nat) (f : Fin k → α) : α := sumL ((List.finRange k).map f)

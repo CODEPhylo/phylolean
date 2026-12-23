@@ -74,6 +74,14 @@ def bdroot(b, d, rho, h):
     return math.log(math.factorial(n - 2) / Rn) + sum(
         math.log(Fp(y) / F(y) ** 2 / (1 - 1 / F(R))) for y in x[:-1])
 
+def bdtaxa(b, d, rho, h):
+    x = sorted(internal(h)); n = len(x) + 1; R = x[-1]
+    F = lambda t: 1 + rho * b * t if b == d else 1 + rho * b * (math.exp((b - d) * t) - 1) / (b - d)
+    Fp = lambda t: rho * b * math.exp((b - d) * t)
+    Winf = rho * b / (rho * b + max(d - b, 0.0))
+    return (math.log(2 ** (n - 1) / math.factorial(n - 1) * (Winf - (1 - 1 / F(R))) / Winf ** n)
+            + sum(math.log(Fp(y) / F(y) ** 2) for y in x))
+
 def f81(mu, pi, seqs, h):
     pi = np.array(pi); Q = mu * (np.outer(np.ones(4), pi) - np.eye(4))
     P = lambda t: expm(Q * t)
@@ -104,6 +112,7 @@ for e in ref:
     h = heights(parse(e["newick"])); a = e["arguments"]; name = e["distribution"].split(".")[-1]
     if name == "Yule": v = yule(a["birthRate"], h)
     elif name == "Coalescent": v = coalescent(a["populationSize"], h)
+    elif name == "BirthDeath" and "rootAge" not in a: v = bdtaxa(a["birthRate"], a["deathRate"], a["samplingProbability"], h)
     elif name == "BirthDeath": v = bdroot(a["birthRate"], a["deathRate"], a["samplingProbability"], h)
     else:
         mu, pi = re.match(r"f81\(mu=([^,]+), pi=\[(.*)\]\)", a["qMatrix"]).groups()

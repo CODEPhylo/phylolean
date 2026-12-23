@@ -477,6 +477,111 @@ theorem rootDens_bdDepth_eq (hn : 2 ≤ Fintype.card ι) {b d ρ : ℝ} (hb : 0 
 
 end BDRoot
 
+/-! ### Birth-death conditioned on the number of taxa -/
+
+section BDTaxa
+
+variable [Fintype ι]
+
+theorem bdWInfx_eq (b d ρ : ℝ) (hρb : 0 < ρ * b) : (bdWInfx b d ρ : ℝ) = bdWInf b d ρ := by
+  unfold bdWInfx bdWInf
+  by_cases h : d ≤ b
+  · have : ExpLog.ble d b = true := by simp [ExpLog.ble, h]
+    rw [this, max_eq_right (by linarith), add_zero, div_self hρb.ne']
+    simp
+  · have : ExpLog.ble d b = false := by simp [ExpLog.ble, h]
+    rw [this, max_eq_left (by linarith)]
+    simp
+
+/-- `W(t) < W∞` at every `t ≥ 0`. -/
+theorem bdW_lt_bdWInf {b d ρ : ℝ} (hρb : 0 < ρ * b) {u : ℝ} (hu : 0 ≤ u) :
+    bdW b d ρ u < bdWInf b d ρ := by
+  have hF := bdF_pos (d := d) hρb hu
+  rcases le_or_gt d b with h | h
+  · have hW : bdWInf b d ρ = 1 := by
+      rw [bdWInf, max_eq_right (by linarith), add_zero, div_self hρb.ne']
+    rw [hW, bdW]
+    have : 0 < 1 / bdF b d ρ u := by positivity
+    linarith
+  · have hdb : 0 < d - b := by linarith
+    have hlt : bdF b d ρ u < 1 + ρ * b / (d - b) := by
+      rw [bdF_eq h.ne]
+      have he : 0 < Real.exp ((b - d) * u) := Real.exp_pos _
+      have e : (Real.exp ((b - d) * u) - 1) / (b - d) = (1 - Real.exp ((b - d) * u)) / (d - b) := by
+        rw [div_eq_div_iff (by linarith) hdb.ne']; ring
+      have : (1 - Real.exp ((b - d) * u)) / (d - b) < 1 / (d - b) :=
+        div_lt_div_of_pos_right (by linarith) hdb
+      rw [e]
+      have h2 : ρ * b * ((1 - Real.exp ((b - d) * u)) / (d - b)) < ρ * b * (1 / (d - b)) :=
+        mul_lt_mul_of_pos_left this hρb
+      rw [mul_one_div] at h2
+      linarith
+    rw [bdW, bdWInf, max_eq_left hdb.le]
+    have e : ρ * b / (ρ * b + (d - b)) = 1 - 1 / (1 + ρ * b / (d - b)) := by
+      field_simp
+      ring
+    rw [e]
+    have : 1 / (1 + ρ * b / (d - b)) < 1 / bdF b d ρ u := one_div_lt_one_div_of_lt hF hlt
+    linarith
+
+/-- **`logBDTaxa` is the log-density of PhyloSpec's `BirthDeath(birthRate, deathRate,
+samplingProbability, taxa)`**: on a well-formed tree on all the tips with distinct positive node
+heights, `bdTaxaDens b d ρ` is `exp (logBDTaxa b d ρ t)`. -/
+theorem bdTaxaDens_eq (hn : 2 ≤ Fintype.card ι) {b d ρ : ℝ} (hb : 0 < b) (hρ : 0 < ρ)
+    {t : HTree ℝ ι} (hw : WF t) (ht : tipSet t = Finset.univ)
+    (hd : (toOriented t).DistinctHeights) (hpos : ∀ h ∈ nodeHeights t, 0 < h) :
+    bdTaxaDens b d ρ (toTime t hw) = ENNReal.ofReal (Real.exp (logBDTaxa b d ρ t)) := by
+  set x := rankHeights (gen t) (Fintype.card ι - 1) with hxdef
+  have hL := sortedHeights_eq_ofFn hw ht hd
+  have hxpos : ∀ j, 0 < x j := fun j => hpos _ (rankHeights_mem hw ht hd j)
+  have hx : x ∈ posIncr (Fintype.card ι - 1) := ⟨strictMono_rankHeights hw ht hd, hxpos⟩
+  have hρb : 0 < ρ * b := mul_pos hρ hb
+  have hF : ∀ u, 0 ≤ u → 0 < bdF b d ρ u := fun u hu => bdF_pos hρb hu
+  have hI := bdWInf_pos (d := d) hρb
+  rw [bdTaxaDens, rankTreeDens_toTime _ hw ht hd]
+  simp only [bdTaxaG]
+  rw [← hxdef, Set.indicator_of_mem hx, yuleConst, fact_div_card_rankedTrees (by omega)]
+  have htop : topHeight x = x ⟨Fintype.card ι - 2, by omega⟩ := by
+    unfold topHeight; rw [dif_pos (by omega)]
+  set R := x ⟨Fintype.card ι - 2, by omega⟩ with hRdef
+  have hgap : 0 < bdWInf b d ρ - bdW b d ρ R := sub_pos.2 (bdW_lt_bdWInf hρb (hxpos _).le)
+  unfold logBDTaxa
+  simp only
+  rw [hL, ← hxdef, leafCount_eq_card hw ht, getLastD_ofFn x (by omega), sumL_map_ofFn, logFact_eq,
+    htop]
+  simp only [bdFx_eq, bdWInfx_eq b d ρ hρb]
+  rw [← ENNReal.ofReal_prod_of_nonneg (fun j _ => div_nonneg (by unfold bdF'; positivity)
+      (sq_nonneg _)),
+    ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
+  congr 1
+  have e1 : Fintype.card ι - 1 - 1 = Fintype.card ι - 2 := by omega
+  simp only [e1]
+  rw [← hRdef, Real.exp_add, Real.exp_sub, Real.exp_add, Real.exp_sub, Real.exp_sum]
+  have h2 : Real.exp ((ExpLog.ofNat (Fintype.card ι - 1) : ℝ) * ExpLog.log (ExpLog.ofNat 2))
+      = 2 ^ (Fintype.card ι - 1) := by
+    show Real.exp (((Fintype.card ι - 1 : ℕ) : ℝ) * Real.log ((2 : ℕ) : ℝ)) = _
+    rw [← Real.log_pow, Real.exp_log (by positivity)]; norm_num
+  have hf : Real.exp (Real.log ((Fintype.card ι - 1)! : ℝ)) = ((Fintype.card ι - 1)! : ℝ) :=
+    Real.exp_log (by positivity)
+  have hg : Real.exp (ExpLog.log (bdWInf b d ρ - (1 - 1 / bdF b d ρ R)))
+      = bdWInf b d ρ - bdW b d ρ R := Real.exp_log hgap
+  have hp : Real.exp ((ExpLog.ofNat (Fintype.card ι) : ℝ) * ExpLog.log (bdWInf b d ρ))
+      = bdWInf b d ρ ^ Fintype.card ι := by
+    show Real.exp (((Fintype.card ι : ℕ) : ℝ) * Real.log (bdWInf b d ρ)) = _
+    rw [← Real.log_pow, Real.exp_log (by positivity)]
+  have hj : ∀ j, Real.exp (ExpLog.log (ρ * b * ExpLog.exp ((b - d) * x j))
+        - (ExpLog.log (bdF b d ρ (x j)) + ExpLog.log (bdF b d ρ (x j))))
+      = bdF' b d ρ (x j) / bdF b d ρ (x j) ^ 2 := by
+    intro j
+    have hFj := hF _ (hxpos j).le
+    simp only [ExpLog.log, ExpLog.exp]
+    rw [Real.exp_sub, Real.exp_add, Real.exp_log (by positivity), Real.exp_log hFj, bdF']
+    ring
+  rw [h2, hf, hg, hp, Finset.prod_congr rfl fun j _ => hj j]
+  ring
+
+end BDTaxa
+
 /-! ### Felsenstein's likelihood -/
 
 section Lik
@@ -539,6 +644,16 @@ theorem coalescent_dens_eq [Nonempty ι] (θ : Spec.PositiveReal) {t : HTree ℝ
     (Spec.coalescent fun _ : ι => (⟨0, le_rfl⟩ : Spec.NonNegativeReal)).dens θ (toTime t hw)
       = ENNReal.ofReal (Real.exp (logCoalescent θ.1 t)) :=
   treeDens_eq θ.2 hw ht hd hpos
+
+/-- **The density of the binding of `BirthDeath(birthRate = b, deathRate = d, samplingProbability =
+ρ, taxa)`** at the tree `t` is `exp (logBDTaxa b d ρ t)`. -/
+theorem birthDeathTaxa_dens_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (b : Spec.PositiveReal)
+    (d : Spec.NonNegativeReal) (ρ : Spec.PosProbability) {t : HTree ℝ ι}
+    (hw : WF t) (ht : tipSet t = Finset.univ) (hd : (toOriented t).DistinctHeights)
+    (hpos : ∀ h ∈ nodeHeights t, 0 < h) :
+    (Spec.birthDeathTaxa hn).dens (b, d, ρ) (toTime t hw)
+      = ENNReal.ofReal (Real.exp (logBDTaxa b.1 d.1 ρ.1 t)) :=
+  bdTaxaDens_eq hn b.2 ρ.2.1 hw ht hd hpos
 
 end Bindings
 

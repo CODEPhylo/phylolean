@@ -179,8 +179,8 @@ lake build
 | `Substitution` | `TreeChain` | the substitution process on a tree: the law of the states at the vertices (`chainPMF`), root from `π` and each child from `P (branch)` given its parent; the law of the data at the tips is Felsenstein's likelihood (`chainPMF_map_leafState`), and the likelihoods of all the possible data sum to `1` |
 | `Exec` | `Tree`, `HeatBath` | time-trees as data, generic in the number type, and heat-bath subtree prune and regraft as a program (core Lean only, no Mathlib) |
 | `Exec` | `Correct` | over the real numbers the program returns a well-formed tree and its matrix of heights is `reattach` of the input |
-| `Exec` | `Density`, `Newick` | reference log-densities as programs, generic in the number type (core Lean only): `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)` with the taxa at the present, the heights below the root under `BirthDeath(…, rootAge)`, and Felsenstein's pruning with given transition probabilities (`f81P` for the equal-input model); a Newick reader |
-| `Exec` | `DensityCorrect` | **over the real numbers the programs are the logarithms of the library's densities** on a well-formed tree on all the taxa with distinct positive node heights: the node heights in increasing order are the heights in order of rank (`sortedHeights_eq_ofFn`), so `yuleTaxaDens`, `treeDens θ 0 0` and the root-age density `rootDens` are `exp` of the programs (`yuleTaxaDens_eq`, `treeDens_eq`, `rootDens_bdDepth_eq`), and pruning is the library's likelihood (`likelihood_eq`, `likelihood_f81_eq`); stated for the bindings' densities (`yule_dens_eq`, `coalescent_dens_eq`) |
+| `Exec` | `Density`, `Newick` | reference log-densities as programs, generic in the number type (core Lean only): `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)` with the taxa at the present, `BirthDeath(…, taxa)` conditioned on the number of taxa only (`logBDTaxa`), the heights below the root under `BirthDeath(…, rootAge)`, and Felsenstein's pruning with given transition probabilities (`f81P` for the equal-input model); a Newick reader |
+| `Exec` | `DensityCorrect` | **over the real numbers the programs are the logarithms of the library's densities** on a well-formed tree on all the taxa with distinct positive node heights: the node heights in increasing order are the heights in order of rank (`sortedHeights_eq_ofFn`), so `yuleTaxaDens`, `treeDens θ 0 0`, `bdTaxaDens` and the root-age density `rootDens` are `exp` of the programs (`yuleTaxaDens_eq`, `treeDens_eq`, `bdTaxaDens_eq`, `rootDens_bdDepth_eq`; `bdW_lt_bdWInf`, `W(t) < W∞`, keeps the birth-death density positive for every rate), and pruning is the library's likelihood (`likelihood_eq`, `likelihood_f81_eq`); stated for the bindings' densities (`yule_dens_eq`, `coalescent_dens_eq`, `birthDeathTaxa_dens_eq`) |
 | `Spec` | `Distribution` | **PhyloSpec distributions**: PhyloSpec's numeric types, and `PSDistribution`, a reference measure with a finite density measurable jointly in the arguments and the value and a probability law at every argument, as a Markov kernel; the joint law of arguments and value has the product density (`compProd_eq_withDensity`); overloads by reparameterisation (`comap`) |
 | `Spec` | `Attr` | the `@[phylospec "component" "args" "data"]` attribute, tagging the Lean definition that gives an overload of a PhyloSpec component its meaning, for `lake exe phylospec-map`; an argument whose value is a nested generator is `name=generator(args)`; `@[phylospec_law binding "where" "reference" "normaliser"]` on the theorem stating a binding's law, with prose on its notation, reference measure and normaliser; and `@[phylospec_display binding]` on a proved theorem stating its density in textbook form, from whose statement the formula on the site is generated |
 | `Spec` | `Latex`, `LatexTest` | **the LaTeX printer for the display theorems**: a walk of the statement's term over a fixed table of notations (arithmetic, `exp`, `∑`/`∏` with explicit bounds from the index set, binomials, counts `#{a : P}`, cases, integrals, casts dropped, a short list of named functions), with parentheses from the structure of the term; a head symbol that is not in the table is an error, so nothing unreadable or unproved is shown; the same walk writes the term as a Python expression, for `scripts/check-phylospec-display.py`; tests of the printer (`#guard_msgs`) |
@@ -255,7 +255,8 @@ one whose types the Lean types equal by name is taken.
 ## Reference densities for engine tests
 
 `lake exe phylospec-ref` (`PhyloSpecRef.lean`) prints, as JSON, reference log-densities on three,
-four and five taxa for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`, the heights
+four and five taxa for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`,
+`BirthDeath(…, taxa)` (a case with death rate above birth rate included), the heights
 below the root under `BirthDeath(…, rootAge)`, and `PhyloCTMC(tree, qMatrix)` with the equal-input
 rate matrix, each with the binding (`binding`) and the theorem of `Exec/DensityCorrect.lean` that
 makes it the log of the binding's density; the navigator shows them as worked examples. For the
@@ -268,11 +269,12 @@ lengths (`logCoalescentDated`, `coalescent_dated_dens_eq` in `Exec/DatedCorrect.
 is proved positive on every such tree, `Coalescent/Support.lean`). Rounding, the Newick reader and
 the parsing of sequences are not verified.
 Single cases (refused, with the reason, when the tree does not meet the theorem's hypotheses:
-repeated tips, a child not below its parent, two nodes at one height; `yule` and
+repeated tips, a child not below its parent, two nodes at one height; `yule`, `birthDeath` and
 `birthDeathRootAge` also refuse tips that are not at the present):
 
     lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"         # oriented and unoriented
     lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"   # tips at ages 0, 0.5, 0.5
+    lake exe phylospec-ref birthDeath 2 0.5 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"   # birth, death, sampling probability
     lake exe phylospec-ref f81 1.3333333333333333 0.25,0.25,0.25,0.25 "((A:1,B:1):0.5,C:1.5);" A=ACGT,B=ACGA,C=TCGA
 
 The equal-input matrix is the library's `μ (Π - I)`, not normalised: Jukes-Cantor at one expected

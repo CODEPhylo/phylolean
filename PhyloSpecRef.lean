@@ -7,6 +7,7 @@ import PhyloLean.Exec.Newick
     lake exe phylospec-ref                       -- the fixed suite, as JSON
     lake exe phylospec-ref yule <b> <newick>
     lake exe phylospec-ref coalescent <θ> <newick>              -- the tip ages read off the tree
+    lake exe phylospec-ref birthDeath <b> <d> <ρ> <newick>
     lake exe phylospec-ref birthDeathRootAge <b> <d> <ρ> <newick>
     lake exe phylospec-ref f81 <μ> <π_A,π_C,π_G,π_T> <newick> <seqs>   -- seqs: A=ACGT,B=ACGA,...
 
@@ -30,6 +31,7 @@ space.
 | `logYule` | `yule_dens_eq` | `Yule(birthRate, taxa)`, the density on tree space |
 | `logCoalescent` | `coalescent_dens_eq` | `Coalescent(populationSize, taxa)`, taxa at the present |
 | `logCoalescentDated` | `coalescent_dated_dens_eq` (`Exec/DatedCorrect.lean`) | `Coalescent(populationSize, taxa)`, the sampling ages of the taxa the heights of the leaves |
+| `logBDTaxa` | `birthDeathTaxa_dens_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, conditioned on the number of taxa only, for every rate (`d ≥ b` included) |
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
 
@@ -187,7 +189,11 @@ def suite : List String := Id.run do
       out := out ++ [entry "phylospec.distributions.tree.Coalescent" "PhyloLean.Spec.coalescent"
         [("populationSize", num θ)] name nw "PhyloLean.HTree.coalescent_dens_eq" (logCoalescent θ t)
         (some (orientedLog t (logCoalescent θ t), "PhyloLean.Spec.coalescentOriented"))]
-    for (b, d, ρ) in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0)] do
+    for (b, d, ρ) in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0), (0.5, 2.0, 0.5)] do
+      out := out ++ [entry "phylospec.distributions.tree.BirthDeath" "PhyloLean.Spec.birthDeathTaxa"
+        [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ)]
+        name nw "PhyloLean.HTree.birthDeathTaxa_dens_eq" (logBDTaxa b d ρ t)
+        (some (orientedLog t (logBDTaxa b d ρ t), "PhyloLean.Spec.birthDeathTaxaOriented"))]
       out := out ++ [entry "phylospec.distributions.tree.BirthDeath"
         "PhyloLean.Spec.birthDeathRootAge"
         [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ),
@@ -232,6 +238,10 @@ def main (args : List String) : IO UInt32 := do
     if let some e := checkTree t then IO.eprintln s!"refused: {e}"; return 1
     if (leafHeights t).any (· < 0) then IO.eprintln "a tip age is negative"; return 1
     both t (logCoalescentDated (fl θ) t); return 0
+  | ["birthDeath", b, d, ρ, nw] =>
+    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
+    both t (logBDTaxa (fl b) (fl d) (fl ρ) t); return 0
   | ["birthDeathRootAge", b, d, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
@@ -243,5 +253,5 @@ def main (args : List String) : IO UInt32 := do
       | _ => none
     IO.println (num (logF81 (fl μ) (piVec ((p.splitOn ",").map fl)) seqs t)); return 0
   | _ =>
-    IO.eprintln "usage: phylospec-ref [yule b newick | coalescent θ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
+    IO.eprintln "usage: phylospec-ref [yule b newick | coalescent θ newick | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
     return 1

@@ -378,6 +378,10 @@ def main(map_path, ref_path):
         if b + "_F" in ds:
             F["F"] = lambda t: ev(ds[b + "_F"]["py"], {**V, "t": t}, F)
             F["dF"] = lambda t: ev(ds[b + "_F'"]["py"], {**V, "t": t}, F)
+        if b + "_W" in ds:
+            F["W"] = lambda t: ev(ds[b + "_W"]["py"], {**V, "t": t}, F)
+        if b + "_Winf" in ds:
+            F["Winf"] = lambda: ev(ds[b + "_Winf"]["py"], V, F)
         d = ds[b + "_density"]
         if d["kind"] == "density":  # the heights below the root
             V["y"] = lambda j: x[j]
