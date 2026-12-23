@@ -380,10 +380,13 @@ def main(map_path, ref_path):
         V = {names[k]: v for k, v in a.items() if k in names and not isinstance(v, str)}
         V["n"] = n
         cuts = []
-        if b == "exponentialCoalescent":
-            N0, g = re.match(r"exponentialPopulationFunction\(populationSize=([^,]+), "
-                             r"growthRate=([^)]+)\)", a["populationSize"]).groups()
+        if b in ("exponentialCoalescent", "exponentialAsymCoalescent"):
+            N0, g, NA = re.match(r"exponentialPopulationFunction\(populationSize=([^,]+), "
+                                 r"growthRate=([^,)]+)(?:, ancestralPopulationSize=([^)]+))?\)",
+                                 a["populationSize"]).groups()
             V.update({"N₀": float(N0), "g": float(g)})
+            if NA is not None:
+                V["N_A"] = float(NA)
         if b == "skylineCoalescent":
             cuts = a["changeTimes"]
             V["θ"] = lambda i, th=a["populationSizes"]: th[i]
@@ -1154,8 +1157,8 @@ def main(map_path, ref_path):
         "exponentialCoalescent": {"N₀": 1.3, "g": 0.4},
         "exponentialAsymCoalescent": {"N₀": 1.3, "g": 0.4, "N_A": 0.2},
         "logisticCoalescent": {"t₅₀": 0.6, "K": 1.7, "g": 0.9},
-        "expansionCoalescent": {"N_C": 1.1, "g": 0.7, "t_x": 0.5},
-        "expansionAsymCoalescent": {"N_C": 1.1, "g": 0.7, "t_x": 0.5, "N_A": 0.3},
+        "exponentialPlateauCoalescent": {"N_C": 1.1, "g": 0.7, "t_x": 0.5},
+        "exponentialPlateauAsymCoalescent": {"N_C": 1.1, "g": 0.7, "t_x": 0.5, "N_A": 0.3},
         "skylineCoalescent": {"θ": lambda i: [0.9, 0.4, 1.6][i]},
     }
     change = [0.35, 1.1]  # the skyline's change times

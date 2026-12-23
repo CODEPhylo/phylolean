@@ -22,8 +22,8 @@ the tree:
 | `Coalescent(exponentialPopulationFunction(populationSize, growthRate))` | `exponentialCoalescent s` | `PositiveReal × ℝ` |
 | `Coalescent(exponentialPopulationFunction(…, ancestralPopulationSize))` | `exponentialAsymCoalescent s` | `ExpAsymArgs`: `g ≥ 0` or `N_A ≤ N₀` |
 | `Coalescent(logisticPopulationFunction(inflectionAge, carryingCapacity, growthRate))` | `logisticCoalescent s` | `NonNegativeReal × PositiveReal × ℝ` |
-| `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge))` | `expansionCoalescent s` | `PositiveReal × ℝ × NonNegativeReal` |
-| `Coalescent(expansionPopulationFunction(…, ancestralPopulationSize))` | `expansionAsymCoalescent s` | `ExpansionAsymArgs`: `g ≥ 0` or `N_A ≤ N_C` |
+| `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge))` | `exponentialPlateauCoalescent s` | `PositiveReal × ℝ × NonNegativeReal` |
+| `Coalescent(expansionPopulationFunction(…, ancestralPopulationSize))` | `exponentialPlateauAsymCoalescent s` | `ExponentialPlateauAsymArgs`: `g ≥ 0` or `N_A ≤ N_C` |
 | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, `k + 1` epochs | `skylineCoalescent k s` | `SkylineArgs k`: increasing change times |
 | `Coalescent(compoundPopulationFunction(…))`, any `SizeFun` | `coalescentCond f s 0` | law level only |
 
@@ -35,12 +35,12 @@ coalescences, so no population function of time: it is `classicSkylineCoalescent
 the conditioning. The one exclusion is an ancestral size above the present one with a negative
 growth rate, `N_A > N₀`, `g < 0`: that size reaches `0` at a finite age
 (`exponentialAsym_eq_zero_of_neg`) and is no size at all, so the arguments are the subtypes
-`ExpAsymArgs` and `ExpansionAsymArgs` with `g ≥ 0 ∨ N_A ≤ N₀`. PhyloSpec's own constraints
-(`growthRate > 0` and `N_A < N_C` for the expansion) are stronger than needed and not imposed.
+`ExpAsymArgs` and `ExponentialPlateauAsymArgs` with `g ≥ 0 ∨ N_A ≤ N₀`. PhyloSpec's own constraints
+(`growthRate > 0` and `N_A < N_C` for `expansionPopulationFunction`) are stronger than needed and not imposed.
 
 **Engines** compute `popDens` without the factor `1 / popNorm`. For `g ≥ 0` (and for the logistic
 and skyline sizes, and every `PopFun`) `popNorm = 1` and the two agree; for an exponential or
-expansion size with `g < 0` they differ by `popNorm < 1`, a function of the parameters.
+exponential-plateau size with `g < 0` they differ by `popNorm < 1`, a function of the parameters.
 
 **Tagged** with `@[phylospec]`, the population function as a nested generator, as in
 `"populationSize=phylospec.functions.coalescent.exponentialPopulationFunction(populationSize,…)"`:
@@ -342,17 +342,21 @@ theorem logisticCoalescent_law (s : ι → NonNegativeReal) (a : NonNegativeReal
       (PopFun.logistic a.1.1 a.2.1.1 a.2.2 a.2.1.2).timeChange (fun i => (s i : ℝ)) 0 :=
   popCoalescent_law_popFun _ _ s _ rfl
 
-/-! ### Expansion -/
+/-! ### Exponential plateau: PhyloSpec's `expansionPopulationFunction`
+
+Named here for its history forward in time, exponential growth and then a plateau. Expansion, as
+GENIE and BEAST X defined it, is exponential growth from an ancestral size: `exponentialAsymCoalescent`
+above (CODEPhylo/phylospec#222). -/
 
 /-- **`Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate = g,
 transitionAge = x))`**, for any real `g`. -/
 @[phylospec "phylospec.distributions.tree.Coalescent"
   "populationSize=phylospec.functions.coalescent.\
     expansionPopulationFunction(populationSize,growthRate,transitionAge)" "taxa"]
-noncomputable def expansionCoalescent (s : ι → NonNegativeReal) :
+noncomputable def exponentialPlateauCoalescent (s : ι → NonNegativeReal) :
     PSDistribution (PositiveReal × ℝ × NonNegativeReal) (TimeTree ι) :=
   popCoalescent (fun a : PositiveReal × ℝ × NonNegativeReal =>
-      SizeFun.expansion a.1.1 a.2.1 a.2.2.1 a.1.2)
+      SizeFun.exponentialPlateau a.1.1 a.2.1 a.2.2.1 a.1.2)
     (by
       show Measurable fun z : (PositiveReal × ℝ × NonNegativeReal) × ℝ =>
         (z.1.1.1 : ℝ) * Real.exp (-z.1.2.1 * max (z.2 - z.1.2.2.1) 0)
@@ -366,7 +370,7 @@ noncomputable def expansionCoalescent (s : ι → NonNegativeReal) :
         measurable_const))))
     s
 
-@[phylospec_law expansionCoalescent
+@[phylospec_law exponentialPlateauCoalescent
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
     (`rankHeights`), each above the sampling ages of the tips below it; the formula holds at every
@@ -383,7 +387,7 @@ noncomputable def expansionCoalescent (s : ι → NonNegativeReal) :
     coalescence (`popDens`, `popStepDens_eq`); `popDens_eq_intervals` turns it into the sum over
     intervals. Random: the ranked tree and the heights; given: the parameters of $N$ and the
     sampling ages. $N_C > 0$ is the size from the present back to the transition age $t_x \ge 0$,
-    and $g \in \mathbb R$ the growth rate beyond it (`SizeFun.expansion`); $(u - t_x)^+ = \max(u -
+    and $g \in \mathbb R$ the growth rate beyond it (`SizeFun.exponentialPlateau`); $(u - t_x)^+ = \max(u -
     t_x, 0)$."
   r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
     dx_{n-2}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
@@ -396,23 +400,23 @@ noncomputable def expansionCoalescent (s : ι → NonNegativeReal) :
     $P(T_{\mathrm{MRCA}} < I_\infty)$ under the standard coalescent with the tips at the ages
     $I(s_a)$ (`popNorm_eq`), and with every tip at the present $Z = P(E_1 + \dots + E_{n-1} <
     I_\infty)$, the $E_j$ independent exponential with the rates $\binom{n-j+1}{2}$
-    (`popNorm_eq_coalWaits`). Here: $g \ge 0$ gives $Z = 1$ (`expansionCoalescent_law_of_nonneg`);
+    (`popNorm_eq_coalWaits`). Here: $g \ge 0$ gives $Z = 1$ (`exponentialPlateauCoalescent_law_of_nonneg`);
     with $g < 0$ the size grows without bound into the past, $I_\infty < \infty$ and $Z < 1$."]
-theorem expansionCoalescent_law (s : ι → NonNegativeReal)
+theorem exponentialPlateauCoalescent_law (s : ι → NonNegativeReal)
     (a : PositiveReal × ℝ × NonNegativeReal) :
-    (expansionCoalescent s).law a
-      = coalescentCond (SizeFun.expansion a.1.1 a.2.1 a.2.2.1 a.1.2) (fun i => (s i : ℝ)) 0 :=
+    (exponentialPlateauCoalescent s).law a
+      = coalescentCond (SizeFun.exponentialPlateau a.1.1 a.2.1 a.2.2.1 a.1.2) (fun i => (s i : ℝ)) 0 :=
   popCoalescent_law _ _ s a
 
-theorem expansionCoalescent_law_of_nonneg (s : ι → NonNegativeReal)
+theorem exponentialPlateauCoalescent_law_of_nonneg (s : ι → NonNegativeReal)
     (a : PositiveReal × ℝ × NonNegativeReal) (hg : 0 ≤ a.2.1) :
-    (expansionCoalescent s).law a = treePrior
-      (PopFun.expansion a.1.1 a.2.1 a.2.2.1 a.1.2 hg).timeChange (fun i => (s i : ℝ)) 0 :=
+    (exponentialPlateauCoalescent s).law a = treePrior
+      (PopFun.exponentialPlateau a.1.1 a.2.1 a.2.2.1 a.1.2 hg).timeChange (fun i => (s i : ℝ)) 0 :=
   popCoalescent_law_popFun _ _ s _ rfl
 
-/-- The arguments of the expansion population function with an ancestral size:
+/-- The arguments of the exponential-plateau population function with an ancestral size:
 `(N_C, g, x, N_A)` with `g ≥ 0` or `N_A ≤ N_C`. -/
-abbrev ExpansionAsymArgs : Type :=
+abbrev ExponentialPlateauAsymArgs : Type :=
   {a : PositiveReal × ℝ × NonNegativeReal × PositiveReal // 0 ≤ a.2.1 ∨ a.2.2.2.1 ≤ a.1.1}
 
 /-- **`Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate = g,
@@ -420,30 +424,30 @@ transitionAge = x, ancestralPopulationSize = N_A))`**. -/
 @[phylospec "phylospec.distributions.tree.Coalescent"
   "populationSize=phylospec.functions.coalescent.\
     expansionPopulationFunction(populationSize,growthRate,transitionAge,ancestralPopulationSize)" "taxa"]
-noncomputable def expansionAsymCoalescent (s : ι → NonNegativeReal) :
-    PSDistribution ExpansionAsymArgs (TimeTree ι) :=
-  popCoalescent (fun a : ExpansionAsymArgs =>
-      SizeFun.expansionAsym a.1.1.1 a.1.2.1 a.1.2.2.1.1 a.1.2.2.2.1 a.1.1.2 a.1.2.2.2.2 a.2)
+noncomputable def exponentialPlateauAsymCoalescent (s : ι → NonNegativeReal) :
+    PSDistribution ExponentialPlateauAsymArgs (TimeTree ι) :=
+  popCoalescent (fun a : ExponentialPlateauAsymArgs =>
+      SizeFun.exponentialPlateauAsym a.1.1.1 a.1.2.1 a.1.2.2.1.1 a.1.2.2.2.1 a.1.1.2 a.1.2.2.2.2 a.2)
     (by
-      show Measurable fun z : ExpansionAsymArgs × ℝ => z.1.1.2.2.2.1 +
+      show Measurable fun z : ExponentialPlateauAsymArgs × ℝ => z.1.1.2.2.2.1 +
         (z.1.1.1.1 - z.1.1.2.2.2.1) * Real.exp (-z.1.1.2.1 * max (z.2 - z.1.1.2.2.1.1) 0)
-      have h0 : Measurable fun z : ExpansionAsymArgs × ℝ => z.1.1 :=
+      have h0 : Measurable fun z : ExponentialPlateauAsymArgs × ℝ => z.1.1 :=
         measurable_subtype_coe.comp measurable_fst
-      have hA : Measurable fun z : ExpansionAsymArgs × ℝ => (z.1.1.2.2.2.1 : ℝ) :=
+      have hA : Measurable fun z : ExponentialPlateauAsymArgs × ℝ => (z.1.1.2.2.2.1 : ℝ) :=
         measurable_subtype_coe.comp (measurable_snd.comp (measurable_snd.comp
           (measurable_snd.comp h0)))
-      have hN : Measurable fun z : ExpansionAsymArgs × ℝ => (z.1.1.1.1 : ℝ) :=
+      have hN : Measurable fun z : ExponentialPlateauAsymArgs × ℝ => (z.1.1.1.1 : ℝ) :=
         measurable_subtype_coe.comp (measurable_fst.comp h0)
-      have hg : Measurable fun z : ExpansionAsymArgs × ℝ => z.1.1.2.1 :=
+      have hg : Measurable fun z : ExponentialPlateauAsymArgs × ℝ => z.1.1.2.1 :=
         measurable_fst.comp (measurable_snd.comp h0)
-      have hx : Measurable fun z : ExpansionAsymArgs × ℝ => (z.1.1.2.2.1.1 : ℝ) :=
+      have hx : Measurable fun z : ExponentialPlateauAsymArgs × ℝ => (z.1.1.2.2.1.1 : ℝ) :=
         measurable_subtype_coe.comp (measurable_fst.comp (measurable_snd.comp
           (measurable_snd.comp h0)))
       exact hA.add ((hN.sub hA).mul (Real.measurable_exp.comp (hg.neg.mul
         ((measurable_snd.sub hx).max measurable_const)))))
     s
 
-@[phylospec_law expansionAsymCoalescent
+@[phylospec_law exponentialPlateauAsymCoalescent
   r"$t$ is a time-tree on the $n$ taxa, sampled at the ages $s_a \ge 0$ (data, `taxa`): a labelled
     ranked tree and the coalescence heights $x_0 < x_1 < \dots < x_{n-2}$ in order of rank
     (`rankHeights`), each above the sampling ages of the tips below it; the formula holds at every
@@ -461,7 +465,7 @@ noncomputable def expansionAsymCoalescent (s : ι → NonNegativeReal) :
     intervals. Random: the ranked tree and the heights; given: the parameters of $N$ and the
     sampling ages. $N_C > 0$ is the size from the present back to the transition age $t_x \ge 0$,
     $N_A > 0$ the ancestral size and $g \in \mathbb R$ the growth rate, with $g \ge 0$ or $N_A \le
-    N_C$ (`ExpansionAsymArgs`); $(u - t_x)^+ = \max(u - t_x, 0)$."
+    N_C$ (`ExponentialPlateauAsymArgs`); $(u - t_x)^+ = \max(u - t_x, 0)$."
   r"`refMeasure s`: the sum over the labelled ranked trees of Lebesgue measure $dx_0 \cdots
     dx_{n-2}$ on the heights in order of rank that are valid for the sampling ages, carried to tree
     space."
@@ -476,9 +480,9 @@ noncomputable def expansionAsymCoalescent (s : ι → NonNegativeReal) :
     (`popNorm_eq_coalWaits`). Here: $g \ge 0$ or $N_A = N_C$ gives a bounded size and $Z = 1$; with
     $g < 0$ and $N_A < N_C$ the size grows without bound into the past, $I_\infty < \infty$ and $Z <
     1$."]
-theorem expansionAsymCoalescent_law (s : ι → NonNegativeReal) (a : ExpansionAsymArgs) :
-    (expansionAsymCoalescent s).law a = coalescentCond
-      (SizeFun.expansionAsym a.1.1.1 a.1.2.1 a.1.2.2.1.1 a.1.2.2.2.1 a.1.1.2 a.1.2.2.2.2 a.2)
+theorem exponentialPlateauAsymCoalescent_law (s : ι → NonNegativeReal) (a : ExponentialPlateauAsymArgs) :
+    (exponentialPlateauAsymCoalescent s).law a = coalescentCond
+      (SizeFun.exponentialPlateauAsym a.1.1.1 a.1.2.1 a.1.2.2.1.1 a.1.2.2.2.1 a.1.1.2 a.1.2.2.2.2 a.2)
       (fun i => (s i : ℝ)) 0 :=
   popCoalescent_law _ _ s a
 

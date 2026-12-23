@@ -14,6 +14,9 @@ coalescent completes with probability 1 and this is the density of the PhyloSpec
 * `exponentialCoalescent_dens_eq`: `Coalescent(exponentialPopulationFunction(populationSize,
   growthRate), taxa)` at a growth rate `g ≥ 0`. With `g < 0` the coalescent need not complete, the
   binding divides by the probability that it does, and the program is not its log.
+* `exponentialAsymCoalescent_dens_eq`: Expansion, `Coalescent(exponentialPopulationFunction(
+  populationSize, growthRate, ancestralPopulationSize), taxa)` at `g ≥ 0`, the intensity in closed
+  form (`integral_inv_expansion`).
 * `skylineCoalescent_dens_eq`: `SkylineCoalescent(populationSizes, changeTimes, taxa)`, the
   intensity piecewise linear (`skyIntensity_eq`).
 -/
@@ -138,6 +141,76 @@ theorem exponentialCoalescent_dens_eq (N₀ : Spec.PositiveReal) {g : ℝ} (hg :
   rw [hZ, inv_one, one_mul, he]
   exact popDens_dated_eq _ (fun _ _ => rfl) (fun _ hu => expIntensity_eq N₀.2 hu) hw ht hd
     (fun a => by rw [ages, ← hs a]; exact (s a).2) hpos
+
+/-! ### Expansion: exponential growth from an ancestral size -/
+
+/-- `∫₀ᵗ du / (N_A + (N₀ - N_A) e^{-g u}) = log ((N_A e^{g t} + N₀ - N_A) / N₀) / (g N_A)`. -/
+theorem integral_inv_expansion {N₀ g N_A : ℝ} (hN₀ : 0 < N₀) (hA : 0 < N_A) (hg : 0 < g)
+    {t : ℝ} (ht : 0 ≤ t) :
+    ∫ u in (0 : ℝ)..t, (N_A + (N₀ - N_A) * Real.exp (-g * u))⁻¹
+      = Real.log ((N_A * Real.exp (g * t) + (N₀ - N_A)) / N₀) / (g * N_A) := by
+  have hpos : ∀ u, 0 ≤ u → 0 < N_A * Real.exp (g * u) + (N₀ - N_A) := by
+    intro u hu
+    have : 1 ≤ Real.exp (g * u) := Real.one_le_exp (mul_nonneg hg.le hu)
+    nlinarith
+  have hsize : ∀ u, 0 ≤ u → 0 < N_A + (N₀ - N_A) * Real.exp (-g * u) := fun u hu =>
+    SizeFun.asym_pos hN₀ hA (Or.inl hg.le) hu
+  have hderiv : ∀ u ∈ Set.uIcc 0 t, HasDerivAt
+      (fun u => Real.log (N_A * Real.exp (g * u) + (N₀ - N_A)) / (g * N_A))
+      ((N_A + (N₀ - N_A) * Real.exp (-g * u))⁻¹) u := by
+    intro u hu
+    rw [Set.uIcc_of_le ht] at hu
+    have h1 : HasDerivAt (fun u => N_A * Real.exp (g * u) + (N₀ - N_A))
+        (N_A * (Real.exp (g * u) * g)) u := by
+      have := ((hasDerivAt_id u).const_mul g).exp.const_mul N_A
+      simpa using this.add_const (N₀ - N_A)
+    have h2 := (h1.log (hpos u hu.1).ne').div_const (g * N_A)
+    convert h2 using 1
+    have he : Real.exp (-g * u) = (Real.exp (g * u))⁻¹ := by rw [neg_mul, Real.exp_neg]
+    have hE := Real.exp_pos (g * u)
+    rw [he]
+    have h3 := hpos u hu.1
+    field_simp
+  have hint : IntervalIntegrable (fun u => (N_A + (N₀ - N_A) * Real.exp (-g * u))⁻¹) volume 0 t := by
+    refine ContinuousOn.intervalIntegrable ?_
+    rw [Set.uIcc_of_le ht]
+    have hc : Continuous fun u : ℝ => N_A + (N₀ - N_A) * Real.exp (-g * u) := by fun_prop
+    exact ContinuousOn.inv₀ hc.continuousOn fun u hu => (hsize u hu.1).ne'
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hderiv hint]
+  simp only [mul_zero, Real.exp_zero, mul_one]
+  rw [show N_A + (N₀ - N_A) = N₀ by ring, ← sub_div, ← Real.log_div (hpos t ht).ne' hN₀.ne']
+
+theorem expansionIntensity_eq {N₀ g N_A : ℝ} (hN₀ : 0 < N₀) (hA : 0 < N_A) (hg : 0 ≤ g)
+    {u : ℝ} (hu : 0 ≤ u) :
+    expansionIntensity N₀ g N_A u
+      = (SizeFun.exponentialAsym N₀ g N_A hN₀ hA (Or.inl hg)).intensity u := by
+  unfold expansionIntensity
+  rw [SizeFun.intensity_eq _ hu]
+  by_cases h : g = 0
+  · subst h
+    simp [ExpLog.beq, div_eq_mul_inv]
+  · have : ExpLog.beq g 0 = false := by simp [ExpLog.beq, h]
+    rw [this]
+    simp only [Bool.false_eq_true, ↓reduceIte, SizeFun.exponentialAsym_N]
+    exact (integral_inv_expansion hN₀ hA (lt_of_le_of_ne hg (Ne.symm h)) hu).symm
+
+/-- **The density of the binding of `Coalescent(exponentialPopulationFunction(populationSize = N₀,
+growthRate = g, ancestralPopulationSize = N_A), taxa)`**, Expansion, with `g ≥ 0` and the sampling
+ages `s` the heights of the leaves of `t`, at `t`, is `exp (logExpansionCoalescent N₀ g N_A t)`. -/
+theorem exponentialAsymCoalescent_dens_eq (N₀ : Spec.PositiveReal) {g : ℝ} (hg : 0 ≤ g)
+    (N_A : Spec.PositiveReal) (s : ι → Spec.NonNegativeReal) {t : HTree ℝ ι} (hw : WF t)
+    (ht : tipSet t = Finset.univ) (hd : (toOriented t).DistinctHeights)
+    (hs : ∀ a, (s a : ℝ) = gen t a a) (hpos : ∀ h ∈ nodeHeights t, 0 ≤ h) :
+    (Spec.exponentialAsymCoalescent s).dens ⟨(N₀, g, N_A), Or.inl hg⟩ (toTime t hw)
+      = ENNReal.ofReal (Real.exp (logExpansionCoalescent N₀.1 g N_A.1 t)) := by
+  have he : (fun a => (s a : ℝ)) = ages t := funext hs
+  set f := SizeFun.exponentialAsym N₀.1 g N_A.1 N₀.2 N_A.2 (Or.inl hg) with hf
+  show (popNorm f (fun a => (s a : ℝ)) 0)⁻¹ * popDens f (fun a => (s a : ℝ)) 0 (toTime t hw) = _
+  have hZ : popNorm f (fun a => (s a : ℝ)) 0 = 1 :=
+    popNorm_popFun (PopFun.exponentialAsym N₀.1 g N_A.1 N₀.2 N_A.2 hg) _ 0
+  rw [hZ, inv_one, one_mul, he]
+  exact popDens_dated_eq f (fun _ _ => rfl) (fun _ hu => expansionIntensity_eq N₀.2 N_A.2 hg hu)
+    hw ht hd (fun a => by rw [ages, ← hs a]; exact (s a).2) hpos
 
 /-! ### The skyline with change times -/
 

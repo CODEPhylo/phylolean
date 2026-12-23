@@ -18,6 +18,7 @@ densities read the heights in order of rank.
 | `logCoalescentDated θ t` | `treeDens θ s 0`, PhyloSpec's `Coalescent(populationSize, taxa)` with the sampling ages `s` the heights of the leaves |
 | `logPopCoalescent N I t` | `popDens f s 0`, the coalescent with the population size `N` and intensity `I`, sampling ages the heights of the leaves; PhyloSpec's `Coalescent(populationSize = a population function, taxa)` when the intensity diverges |
 | `logExponentialCoalescent N₀ g t` | PhyloSpec's `Coalescent(exponentialPopulationFunction(N₀, g), taxa)`, `g ≥ 0` |
+| `logExpansionCoalescent N₀ g N_A t` | PhyloSpec's `Coalescent(exponentialPopulationFunction(N₀, g, ancestralPopulationSize = N_A), taxa)`, `g ≥ 0`: Expansion |
 | `logSkylineCoalescent θ c t` | PhyloSpec's `SkylineCoalescent(populationSizes = θ, changeTimes = c, taxa)` |
 | `logBDTaxa b d ρ t` | `bdTaxaDens b d ρ`, PhyloSpec's `BirthDeath(birthRate, deathRate, samplingProbability, taxa)` |
 | `logBDRoot b d ρ t` | the density of the heights below the root in `bdRootPrior b d ρ R`, `R` the root height: PhyloSpec's `BirthDeath(…, rootAge = R)` |
@@ -148,6 +149,19 @@ def expIntensity (N₀ g u : α) : α :=
 = g), taxa)`** for `g ≥ 0`. -/
 def logExponentialCoalescent (N₀ g : α) (t : HTree α ι) : α :=
   logPopCoalescent (expSize N₀ g) (expIntensity N₀ g) t
+
+/-- The Expansion population size `N_A + (N₀ - N_A) e^{-g u}` at the age `u`: exponential growth
+from the ancestral size `N_A`. -/
+def expansionSize (N₀ g N_A u : α) : α := N_A + (N₀ - N_A) * exp (-g * u)
+
+/-- Its intensity: `u / N₀` at `g = 0`, `log ((N_A e^{g u} + N₀ - N_A) / N₀) / (g N_A)` otherwise. -/
+def expansionIntensity (N₀ g N_A u : α) : α :=
+  if beq g 0 then u / N₀ else log ((N_A * exp (g * u) + (N₀ - N_A)) / N₀) / (g * N_A)
+
+/-- **`log` of PhyloSpec's `Coalescent(exponentialPopulationFunction(populationSize = N₀, growthRate
+= g, ancestralPopulationSize = N_A), taxa)`** for `g ≥ 0`: Expansion, as in GENIE and BEAST X. -/
+def logExpansionCoalescent (N₀ g N_A : α) (t : HTree α ι) : α :=
+  logPopCoalescent (expansionSize N₀ g N_A) (expansionIntensity N₀ g N_A) t
 
 /-- The skyline size at the age `u`: `θ_i`, `i` the number of change times at or before `u`. -/
 def skySizeAt (θ c : List α) (u : α) : α := θ.getD (countLe u c) 0

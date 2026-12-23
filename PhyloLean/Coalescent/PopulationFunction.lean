@@ -28,13 +28,13 @@ PhyloSpec's population functions, with their sizes at the age `u`:
 | `exponentialPopulationFunction(…, ancestralPopulationSize)` | `exponentialAsym N₀ g N_A` | `N_A + (N₀ - N_A) e^{-g u}` |
 | `logisticPopulationFunction(inflectionAge, carryingCapacity, growthRate)` | `logistic t₅₀ K g` | `K / (1 + e^{g (u - t₅₀)})` |
 | `expansionPopulationFunction(populationSize, growthRate, transitionAge)` | `expansion N_C g x` | `N_C e^{-g (u - x)⁺}` |
-| `expansionPopulationFunction(…, ancestralPopulationSize)` | `expansionAsym N_C g x N_A` | `N_A + (N_C - N_A) e^{-g (u - x)⁺}` |
+| `expansionPopulationFunction(…, ancestralPopulationSize)` | `exponentialPlateauAsym N_C g x N_A` | `N_A + (N_C - N_A) e^{-g (u - x)⁺}` |
 | `compoundPopulationFunction(functions, changeTimes)` | `compound f c` | `f_i(u)` on the `i`-th epoch, `i` the number of change times `≤ u` |
 | `SkylineCoalescent(populationSizes, changeTimes)` | `skyline θ c` | `θ_i` on the `i`-th epoch |
 
 The `SizeFun` versions take any real growth rate (with `g ≥ 0` or `N_A ≤ N₀` when there is an
 ancestral size, see below); the `PopFun` versions need the intensity to diverge: `g ≥ 0` for the
-exponential and expansion sizes, any `g` for the logistic (`N ≤ K`), and for a compound the oldest
+exponential and exponential-plateau sizes, any `g` for the logistic (`N ≤ K`), and for a compound the oldest
 piece (`compound_tendsto_iff`): a negative growth rate is harmless in an epoch that an older one
 follows. The pieces of a compound are evaluated at the age itself, not shifted to the start of their
 epoch.
@@ -358,43 +358,46 @@ noncomputable def exponentialAsym (N₀ g N_A : ℝ) (hN₀ : 0 < N₀) (hA : 0 
     (h : 0 ≤ g ∨ N_A ≤ N₀) (u : ℝ) :
     (exponentialAsym N₀ g N_A hN₀ hA h).N u = N_A + (N₀ - N_A) * Real.exp (-g * u) := rfl
 
-/-- PhyloSpec's `expansionPopulationFunction(populationSize = N_C, growthRate = g,
-transitionAge = x)`: `N_C` up to the age `x`, then `N_C e^{-g (u - x)}`. -/
-noncomputable def expansion (N_C g x : ℝ) (hC : 0 < N_C) : SizeFun :=
+/-- **The exponential-plateau size**, PhyloSpec's `expansionPopulationFunction(populationSize = N_C,
+growthRate = g, transitionAge = x)`: `N_C` up to the age `x`, then `N_C e^{-g (u - x)}`; forward in
+time, exponential growth and then a plateau at `N_C`. It is not named after PhyloSpec's component:
+Expansion, in GENIE and BEAST X where it was defined, is exponential growth from an ancestral size,
+which is `exponentialAsym` (CODEPhylo/phylospec#222). -/
+noncomputable def exponentialPlateau (N_C g x : ℝ) (hC : 0 < N_C) : SizeFun :=
   ofContinuous (fun u => N_C * Real.exp (-g * max (u - x) 0)) (by fun_prop) fun _ _ =>
     mul_pos hC (Real.exp_pos _)
 
-@[simp] theorem expansion_N (N_C g x : ℝ) (hC : 0 < N_C) (u : ℝ) :
-    (expansion N_C g x hC).N u = N_C * Real.exp (-g * max (u - x) 0) := rfl
+@[simp] theorem exponentialPlateau_N (N_C g x : ℝ) (hC : 0 < N_C) (u : ℝ) :
+    (exponentialPlateau N_C g x hC).N u = N_C * Real.exp (-g * max (u - x) 0) := rfl
 
-theorem expansion_N_of_le {N_C g x : ℝ} (hC : 0 < N_C) {u : ℝ} (hu : u ≤ x) :
-    (expansion N_C g x hC).N u = N_C := by
+theorem exponentialPlateau_N_of_le {N_C g x : ℝ} (hC : 0 < N_C) {u : ℝ} (hu : u ≤ x) :
+    (exponentialPlateau N_C g x hC).N u = N_C := by
   simp [max_eq_right (sub_nonpos.2 hu)]
 
-theorem expansion_N_of_ge {N_C g x : ℝ} (hC : 0 < N_C) {u : ℝ} (hu : x ≤ u) :
-    (expansion N_C g x hC).N u = N_C * Real.exp (-g * (u - x)) := by
+theorem exponentialPlateau_N_of_ge {N_C g x : ℝ} (hC : 0 < N_C) {u : ℝ} (hu : x ≤ u) :
+    (exponentialPlateau N_C g x hC).N u = N_C * Real.exp (-g * (u - x)) := by
   simp [max_eq_left (sub_nonneg.2 hu)]
 
 /-- PhyloSpec's `expansionPopulationFunction(…, ancestralPopulationSize = N_A)`: `N_C` up to the
 age `x`, then `N_A + (N_C - N_A) e^{-g (u - x)}`. -/
-noncomputable def expansionAsym (N_C g x N_A : ℝ) (hC : 0 < N_C) (hA : 0 < N_A)
+noncomputable def exponentialPlateauAsym (N_C g x N_A : ℝ) (hC : 0 < N_C) (hA : 0 < N_A)
     (h : 0 ≤ g ∨ N_A ≤ N_C) : SizeFun :=
   ofContinuous (fun u => N_A + (N_C - N_A) * Real.exp (-g * max (u - x) 0)) (by fun_prop)
     fun _ _ => asym_pos hC hA h (le_max_right _ _)
 
-@[simp] theorem expansionAsym_N (N_C g x N_A : ℝ) (hC : 0 < N_C) (hA : 0 < N_A)
+@[simp] theorem exponentialPlateauAsym_N (N_C g x N_A : ℝ) (hC : 0 < N_C) (hA : 0 < N_A)
     (h : 0 ≤ g ∨ N_A ≤ N_C) (u : ℝ) :
-    (expansionAsym N_C g x N_A hC hA h).N u
+    (exponentialPlateauAsym N_C g x N_A hC hA h).N u
       = N_A + (N_C - N_A) * Real.exp (-g * max (u - x) 0) := rfl
 
-theorem expansionAsym_N_of_le {N_C g x N_A : ℝ} (hC : 0 < N_C) (hA : 0 < N_A)
+theorem exponentialPlateauAsym_N_of_le {N_C g x N_A : ℝ} (hC : 0 < N_C) (hA : 0 < N_A)
     (h : 0 ≤ g ∨ N_A ≤ N_C) {u : ℝ} (hu : u ≤ x) :
-    (expansionAsym N_C g x N_A hC hA h).N u = N_C := by
+    (exponentialPlateauAsym N_C g x N_A hC hA h).N u = N_C := by
   simp [max_eq_right (sub_nonpos.2 hu)]
 
-theorem expansionAsym_N_of_ge {N_C g x N_A : ℝ} (hC : 0 < N_C) (hA : 0 < N_A)
+theorem exponentialPlateauAsym_N_of_ge {N_C g x N_A : ℝ} (hC : 0 < N_C) (hA : 0 < N_A)
     (h : 0 ≤ g ∨ N_A ≤ N_C) {u : ℝ} (hu : x ≤ u) :
-    (expansionAsym N_C g x N_A hC hA h).N u = N_A + (N_C - N_A) * Real.exp (-g * (u - x)) := by
+    (exponentialPlateauAsym N_C g x N_A hC hA h).N u = N_A + (N_C - N_A) * Real.exp (-g * (u - x)) := by
   simp [max_eq_left (sub_nonneg.2 hu)]
 
 end SizeFun
@@ -426,25 +429,25 @@ noncomputable def exponentialAsym (N₀ g N_A : ℝ) (hN₀ : 0 < N₀) (hA : 0 
     (u : ℝ) : (exponentialAsym N₀ g N_A hN₀ hA hg).N u = N_A + (N₀ - N_A) * Real.exp (-g * u) :=
   rfl
 
-/-- The expansion population function, `g ≥ 0`. -/
-noncomputable def expansion (N_C g x : ℝ) (hC : 0 < N_C) (hg : 0 ≤ g) : PopFun :=
-  (SizeFun.expansion N_C g x hC).toPopFunOfLe N_C fun u _ => by
+/-- The exponential-plateau population function, `g ≥ 0`. -/
+noncomputable def exponentialPlateau (N_C g x : ℝ) (hC : 0 < N_C) (hg : 0 ≤ g) : PopFun :=
+  (SizeFun.exponentialPlateau N_C g x hC).toPopFunOfLe N_C fun u _ => by
     have : Real.exp (-g * max (u - x) 0) ≤ 1 :=
       Real.exp_le_one_iff.2 (by nlinarith [le_max_right (u - x) 0])
-    simp only [SizeFun.expansion_N]
+    simp only [SizeFun.exponentialPlateau_N]
     nlinarith
 
-@[simp] theorem expansion_N (N_C g x : ℝ) (hC : 0 < N_C) (hg : 0 ≤ g) (u : ℝ) :
-    (expansion N_C g x hC hg).N u = N_C * Real.exp (-g * max (u - x) 0) := rfl
+@[simp] theorem exponentialPlateau_N (N_C g x : ℝ) (hC : 0 < N_C) (hg : 0 ≤ g) (u : ℝ) :
+    (exponentialPlateau N_C g x hC hg).N u = N_C * Real.exp (-g * max (u - x) 0) := rfl
 
-/-- The expansion population function with an ancestral size, `g ≥ 0`. -/
-noncomputable def expansionAsym (N_C g x N_A : ℝ) (hC : 0 < N_C) (hA : 0 < N_A) (hg : 0 ≤ g) :
+/-- The exponential-plateau population function with an ancestral size, `g ≥ 0`. -/
+noncomputable def exponentialPlateauAsym (N_C g x N_A : ℝ) (hC : 0 < N_C) (hA : 0 < N_A) (hg : 0 ≤ g) :
     PopFun :=
-  (SizeFun.expansionAsym N_C g x N_A hC hA (Or.inl hg)).toPopFunOfLe (max N_C N_A)
+  (SizeFun.exponentialPlateauAsym N_C g x N_A hC hA (Or.inl hg)).toPopFunOfLe (max N_C N_A)
     fun _ _ => SizeFun.asym_le hg (le_max_right _ _)
 
-@[simp] theorem expansionAsym_N (N_C g x N_A : ℝ) (hC : 0 < N_C) (hA : 0 < N_A) (hg : 0 ≤ g)
-    (u : ℝ) : (expansionAsym N_C g x N_A hC hA hg).N u
+@[simp] theorem exponentialPlateauAsym_N (N_C g x N_A : ℝ) (hC : 0 < N_C) (hA : 0 < N_A) (hg : 0 ≤ g)
+    (u : ℝ) : (exponentialPlateauAsym N_C g x N_A hC hA hg).N u
       = N_A + (N_C - N_A) * Real.exp (-g * max (u - x) 0) := rfl
 
 end PopFun

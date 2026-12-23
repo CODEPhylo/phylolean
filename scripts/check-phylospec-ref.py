@@ -87,6 +87,16 @@ def exponential(N0, g, h):
     return popcoalescent(lambda u: N0 * math.exp(-g * u),
                          lambda u: u / N0 if g == 0 else math.expm1(g * u) / (g * N0), h)
 
+def expansion(N0, g, NA, h, steps=4000):
+    """Expansion, N(u) = N_A + (N₀ - N_A) e^{-g u}: the intensity by Simpson's rule, not by the
+    closed form the Lean program uses."""
+    N = lambda u: NA + (N0 - NA) * math.exp(-g * u)
+    def I(t):
+        if t == 0: return 0.0
+        hh = t / steps
+        return hh / 3 * (1 / N(0) + 1 / N(t) + sum((4 if i % 2 else 2) / N(i * hh) for i in range(1, steps)))
+    return popcoalescent(N, I, h)
+
 def skyline(theta, c, h):
     lo, hi = [0.0] + c, c + [math.inf]
     N = lambda u: theta[sum(1 for x in c if x <= u)]
@@ -139,9 +149,9 @@ for e in ref:
     h = heights(parse(e["newick"])); a = e["arguments"]; name = e["distribution"].split(".")[-1]
     if name == "Yule": v = yule(a["birthRate"], h)
     elif name == "Coalescent" and isinstance(a["populationSize"], str):
-        N0, g = re.match(r"exponentialPopulationFunction\(populationSize=([^,]+), growthRate=([^)]+)\)",
-                         a["populationSize"]).groups()
-        v = exponential(float(N0), float(g), h)
+        N0, g, NA = re.match(r"exponentialPopulationFunction\(populationSize=([^,]+), growthRate=([^,)]+)"
+                             r"(?:, ancestralPopulationSize=([^)]+))?\)", a["populationSize"]).groups()
+        v = exponential(float(N0), float(g), h) if NA is None else expansion(float(N0), float(g), float(NA), h)
     elif name == "Coalescent": v = coalescent(a["populationSize"], h)
     elif name == "SkylineCoalescent": v = skyline(a["populationSizes"], a["changeTimes"], h)
     elif name == "BirthDeath" and "rootAge" not in a: v = bdtaxa(a["birthRate"], a["deathRate"], a["samplingProbability"], h)

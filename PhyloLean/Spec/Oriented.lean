@@ -248,7 +248,8 @@ noncomputable def birthDeathOriginOriented :=
   (birthDeathOrigin (ι := ι)).oriented (fun _ => 0) (fun _ => le_rfl) rfl
 
 /-- `Coalescent(populationSize: PopulationFunction, taxa)` on oriented trees, for any measurable
-family of population sizes: the constant, exponential, logistic, expansion and skyline bindings
+family of population sizes: the constant, exponential, Expansion (exponential with an ancestral size), logistic,
+exponential-plateau and skyline bindings
 are cases of `popCoalescent`. -/
 noncomputable def popCoalescentOriented {Φ : Type*} [MeasurableSpace Φ] (F : Φ → SizeFun)
     (hF : Measurable fun z : Φ × ℝ => (F z.1).N z.2) (s : ι → NonNegativeReal) :=
