@@ -63,6 +63,29 @@ def ev(expr, V, F):
     return eval(expr, {"math": math, "V": V, "F": F})
 
 
+def completion(c, us, steps=20000):
+    """The probability that the standard coalescent with the tips at the intensities `us` completes
+    before the intensity c, the number of lineages integrated by Runge-Kutta steps."""
+    n = len(us)
+    rate = [k * (k - 1) / 2 for k in range(n + 2)]
+    f = lambda p: [-rate[k] * p[k] + (rate[k + 1] * p[k + 1] if k < n else 0.0) for k in range(n + 1)]
+    def go(p, d):
+        hh = d / steps
+        for _ in range(steps):
+            k1 = f(p); k2 = f([a + hh / 2 * b for a, b in zip(p, k1)])
+            k3 = f([a + hh / 2 * b for a, b in zip(p, k2)]); k4 = f([a + hh * b for a, b in zip(p, k3)])
+            p = [a + hh / 6 * (b + 2 * q + 2 * r + s) for a, b, q, r, s in zip(p, k1, k2, k3, k4)]
+        return p
+    p = [0.0] * (n + 1); p[sum(1 for u in us if u <= 0)] = 1.0
+    left, t = sum(1 for u in us if u > 0), 0.0
+    for u in sorted(set(u for u in us if u > 0)):
+        if u >= c: return sum(p[k] for k in range(n + 1) if k + left <= 1)
+        m = us.count(u)
+        p = go(p, u - t); p = [0.0] * m + p[:n + 1 - m]; left -= m; t = u
+    p = go(p, c - t)
+    return p[0] + p[1]
+
+
 def events(s, x):
     """tau, m, k of Coalescent/Intervals.lean: eventTime, eventCount, intervalLineages."""
     pts = sorted(set([0.0] + list(s) + list(x)))
@@ -414,6 +437,10 @@ def main(map_path, ref_path):
             F["Z"] = lambda: 1.0
             F["N"] = lambda u: ev(ds[b + "_N"]["py"], {**V, "u": u}, F)
             F["I"] = lambda t: ev(ds[b + "_I"]["py"], {**V, "t": t}, F)
+            if b == "exponentialCoalescent" and V["g"] < 0:
+                # the intensity has the limit 1 / (-g N₀): Z is the probability of completing before it
+                zc = completion(1 / (-V["g"] * V["N₀"]), [F["I"](s) for s in ages])
+                F["Z"] = lambda zc=zc: zc
         tau, mm, k = events(ages, x)
         F.update(tau=tau, m=lambda: mm, k=k)
         if "intervalLineages_display" in ds:  # E, m, tau, k from their generated definitions

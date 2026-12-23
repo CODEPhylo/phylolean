@@ -110,6 +110,8 @@ import PhyloLean.CoalescentSPR.Invariance
 import PhyloLean.CoalescentSPR.Kernel
 import PhyloLean.CoalescentSPR.Posterior
 import PhyloLean.CoalescentSPR.Reversible
+import PhyloLean.Exec.Completion
+import PhyloLean.Exec.CompletionCorrect
 import PhyloLean.Exec.Correct
 import PhyloLean.Exec.Density
 import PhyloLean.Exec.DensityCorrect

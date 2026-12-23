@@ -13,8 +13,9 @@ node heights, the sampling ages the heights of the leaves. When the intensity of
 coalescent completes with probability 1 and this is the density of the PhyloSpec binding:
 
 * `exponentialCoalescent_dens_eq`: `Coalescent(exponentialPopulationFunction(populationSize,
-  growthRate), taxa)` at a growth rate `g ≥ 0`. With `g < 0` the coalescent need not complete, the
-  binding divides by the probability that it does, and the program is not its log.
+  growthRate), taxa)` at a growth rate `g ≥ 0`. With `g < 0` the coalescent need not complete and the
+  binding divides by the probability that it does: `exponentialCoalescent_dens_eq_of_neg`
+  (`Exec/CompletionCorrect.lean`).
 * `exponentialAsymCoalescent_dens_eq`: Expansion, `Coalescent(exponentialPopulationFunction(
   populationSize, growthRate, ancestralPopulationSize), taxa)` at `g ≥ 0`, the intensity in closed
   form (`integral_inv_expansion`).

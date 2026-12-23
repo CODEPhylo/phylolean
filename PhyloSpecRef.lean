@@ -1,4 +1,5 @@
 import PhyloLean.Exec.Density
+import PhyloLean.Exec.Completion
 import PhyloLean.Exec.Newick
 
 /-!
@@ -37,7 +38,8 @@ space.
 | `logYule` | `yule_dens_eq` | `Yule(birthRate, taxa)`, the density on tree space |
 | `logCoalescent` | `coalescent_dens_eq` | `Coalescent(populationSize, taxa)`, taxa at the present |
 | `logCoalescentDated` | `coalescent_dated_dens_eq` (`Exec/DatedCorrect.lean`) | `Coalescent(populationSize, taxa)`, the sampling ages of the taxa the heights of the leaves |
-| `logExponentialCoalescent` | `exponentialCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` at a growth rate `≥ 0`, dated tips included; with a negative growth rate the binding divides by the probability of completion and the program is refused |
+| `logExponentialCoalescent` | `exponentialCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` at a growth rate `≥ 0`, dated tips included |
+| `logExponentialCoalescentNeg` | `exponentialCoalescent_dens_eq_of_neg` (`Exec/CompletionCorrect.lean`) | the same at a growth rate `< 0`, where the coalescent need not complete: the density divided by the probability `Z` that it does (`completionProb`, `popNorm_eq_completionProb`). **Small trees only**: `Z` is a sum of exponentials with coefficients of alternating sign, computed here in floating point with an absolute error below `1e-14` (measured against exact arithmetic with up to 150 taxa at the present), so its relative error is about `1e-14 / Z` and grows as `Z` falls (a short horizon `1 / (-g N₀)` against many taxa); the command refuses when `Z < 1e-6` |
 | `logExpansionCoalescent` | `exponentialAsymCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | Expansion, exponential growth from an ancestral size as in GENIE and BEAST X: `Coalescent(exponentialPopulationFunction(populationSize, growthRate, ancestralPopulationSize), taxa)` at a growth rate `≥ 0`, dated tips included |
 | `logLogisticCoalescent` | `logisticCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `Coalescent(logisticPopulationFunction(inflectionAge, carryingCapacity, growthRate), taxa)`, every growth rate, dated tips included |
 | `logExponentialPlateauCoalescent`, `logExponentialPlateauAsymCoalescent` | `exponentialPlateauCoalescent_dens_eq`, `exponentialPlateauAsymCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | PhyloSpec's `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge[, ancestralPopulationSize]), taxa)`, exponential growth and then a plateau, at a growth rate `≥ 0`, dated tips included |
@@ -234,6 +236,14 @@ def suite : List String := Id.run do
           ", growthRate=" ++ num g ++ ")"))] ++ taxa) name nw
         "PhyloLean.HTree.exponentialCoalescent_dens_eq" v
         (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
+    for (N₀, g) in [(1.3, -0.5)] do
+      let v := logExponentialCoalescentNeg N₀ g t
+      out := out ++ [entry "phylospec.distributions.tree.Coalescent"
+        "PhyloLean.Spec.exponentialCoalescent"
+        ([("populationSize", jstr ("exponentialPopulationFunction(populationSize=" ++ num N₀ ++
+          ", growthRate=" ++ num g ++ ")"))] ++ taxa) name nw
+        "PhyloLean.HTree.exponentialCoalescent_dens_eq_of_neg" v
+        (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
     for (N₀, g, N_A) in [(1.3, 0.4, 0.2), (0.8, 1.2, 2.0)] do
       let v := logExpansionCoalescent N₀ g N_A t
       out := out ++ [entry "phylospec.distributions.tree.Coalescent"
@@ -320,9 +330,17 @@ def main (args : List String) : IO UInt32 := do
     if (leafHeights t).any (· < 0) then IO.eprintln "a tip age is negative"; return 1
     if !(fl N₀ > 0) then IO.eprintln "refused: the population size is not positive"; return 1
     if !(fl g ≥ 0) then
-      IO.eprintln "refused: with a negative growth rate the coalescent need not complete, the \
-        density is divided by the probability that it does, and this program is not its log"
-      return 1
+      -- the coalescent need not complete: the density is divided by the probability Z that it does
+      let z : Float := completionProb (1 / (-(fl g) * fl N₀))
+        ((leafHeights t).map (expIntensity (fl N₀) (fl g)))
+      if !(z ≥ 1e-6) then
+        IO.eprintln s!"refused: the probability of completion is {z}; it is computed in floating \
+          point with an absolute error of about 1e-14, so its relative error is about 1e-14 / Z: \
+          refused below 1e-6. This reference is for small trees"
+        return 1
+      IO.eprintln s!"probability of completion Z = {num z} (floating point, absolute error about \
+        1e-14, relative error about 1e-14 / Z: small trees only)"
+      both t (logExponentialCoalescentNeg (fl N₀) (fl g) t); return 0
     both t (logExponentialCoalescent (fl N₀) (fl g) t); return 0
   | ["expansionCoalescent", N₀, g, N_A, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1

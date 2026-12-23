@@ -111,11 +111,38 @@ def numeric(N, h, kink=None):
         return simpson(lambda u: 1 / N(u), 0, t)
     return popcoalescent(N, I, h)
 
+def completion(c, us, steps=20000):
+    """The probability that the standard coalescent with the tips at the intensities `us` completes
+    before the intensity c: the vector of probabilities of the number of lineages, integrated by
+    Runge-Kutta steps between sampling times, not by the closed form the Lean program uses."""
+    n = len(us)
+    rate = [k * (k - 1) / 2 for k in range(n + 2)]
+    f = lambda p: [-rate[k] * p[k] + (rate[k + 1] * p[k + 1] if k < n else 0.0) for k in range(n + 1)]
+    def go(p, d):
+        hh = d / steps
+        for _ in range(steps):
+            k1 = f(p); k2 = f([a + hh / 2 * b for a, b in zip(p, k1)])
+            k3 = f([a + hh / 2 * b for a, b in zip(p, k2)]); k4 = f([a + hh * b for a, b in zip(p, k3)])
+            p = [a + hh / 6 * (b + 2 * q + 2 * r + s) for a, b, q, r, s in zip(p, k1, k2, k3, k4)]
+        return p
+    p = [0.0] * (n + 1); p[sum(1 for u in us if u <= 0)] = 1.0
+    left, t = sum(1 for u in us if u > 0), 0.0
+    for u in sorted(set(u for u in us if u > 0)):
+        if u >= c: return sum(p[k] for k in range(n + 1) if k + left <= 1)
+        m = us.count(u)
+        p = go(p, u - t); p = [0.0] * m + p[:n + 1 - m]; left -= m; t = u
+    p = go(p, c - t)
+    return p[0] + p[1]
+
 def population_function(spec, h):
     name, body = re.match(r"(\w+)\((.*)\)", spec).groups()
     p = {k: float(v) for k, v in re.findall(r"(\w+)=([^,)]+)", body)}
     if name == "exponentialPopulationFunction" and "ancestralPopulationSize" not in p:
-        return exponential(p["populationSize"], p["growthRate"], h)
+        N0, g = p["populationSize"], p["growthRate"]
+        if g < 0:   # the coalescent need not complete: divide by the probability that it does
+            us = [math.expm1(g * l[2]) / (g * N0) for l in leaves(h)]
+            return exponential(N0, g, h) - math.log(completion(1 / (-g * N0), us))
+        return exponential(N0, g, h)
     if name == "exponentialPopulationFunction":
         return expansion(p["populationSize"], p["growthRate"], p["ancestralPopulationSize"], h)
     if name == "logisticPopulationFunction":
