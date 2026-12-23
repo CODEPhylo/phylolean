@@ -38,7 +38,9 @@ The normalisers are those of `fbdOriginAgesNorm_eq_rec`, `fbdRootAgesNorm_eq_rec
 with distinct nonzero values and at least one sample at the present.
 
 **Small trees only.** `Ψ` is kept by its coefficients in `y`, and its value is a sum of terms of
-alternating sign; in floating point the cancellation grows with the number of fossils.
+alternating sign; in floating point every digit is lost beyond about twenty taxa. These programs
+are the ones the proofs are about; `Exec/FBDStable` computes the same values without cancellation,
+for trees of any size, and is what `phylospec-ref` runs.
 -/
 
 namespace PhyloLean

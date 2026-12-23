@@ -38,24 +38,29 @@ number of taxa and not on their ages (below). Each case also has
 `logDensity + logNormaliser` is the log of the product of the tree's factors, of which an engine's
 density of the tree and the ages jointly is made.
 
-- **Proved, given the origin and with the origin integrated out**: over the real numbers the
-  program's value is the density of the law (`saPrior`, `fbdAgesLaw`) with respect to the reference
-  measure `saRef d` on labelled unoriented sampled-ancestor trees, at the tree the Newick string
-  stands for (`fbdOriginAges_eq`, `fbdAges_eq` in `Exec/FBDTreeCorrect.lean`), for positive rates,
-  `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present. The
-  normaliser is a value of a polynomial of the ages built by a recursion, and the program's value
-  is the mass (`fbdOriginNorm_eq`, `fbdAgesNorm_eq` in `Exec/FBDCorrect.lean`, from
-  `fbdOriginAgesNorm_eq_rec` and `fbdAgesNorm_eq_rec`); the product of the tree's factors is the
-  library's density at the tree (`saDens_eq`, `fbdAgesDens_eq`).
-- **Given the root age, the normaliser only** (`fbdRootNorm_eq`, from `fbdRootAgesNorm_eq_rec`).
-  That the product of the tree's factors is the library's density at the tree is not proved for
-  this form: `saRootMeasure` is not written as a density against `saRef d`. The factors are those
-  of the two proved forms without the factor of the root.
+- **Proved, all three**: over the real numbers the program's value is the density of the law with
+  respect to its reference measure on labelled unoriented sampled-ancestor trees, at the tree the
+  Newick string stands for (`fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq` in
+  `Exec/FBDStableTreeCorrect.lean`), for positive rates, `0 < ρ ≤ 1`, distinct node heights,
+  distinct fossil ages and a sample at the present. Given the origin and with the origin
+  integrated out the reference measure is `saRef d`. Given the root age `R` the law has the root
+  at `R` and no density against `saRef d`: its reference measure is `saRootRef d R`, the trees
+  with the root at `R` and Lebesgue measure on the heights below it
+  (`saRootMeasure_eq_withDensity`, `saRootPrior_eq_withDensity` in
+  `BirthDeath/SampledAncestorsRootRef.lean`). The normaliser is a value of a polynomial of the
+  ages built by a recursion, and the program's value is the mass (`fbdOriginNorm_eq`,
+  `fbdRootNorm_eq`, `fbdAgesNorm_eq` in `Exec/FBDCorrect.lean`); the product of the tree's factors
+  is the library's density at the tree (`saDens_eq`, `saRootTreeDens_eq`, `fbdAgesDens_eq` in
+  `Exec/FBDTreeCorrect.lean`).
+- **Trees of any size**: the polynomial is expanded about the point where its value is wanted and
+  kept by the logs of its coefficients, all positive, so nothing cancels or overflows
+  (`Exec/FBDStable.lean`); over the real numbers these programs have the values of those of
+  `Exec/FBD.lean`, which keep the coefficients about `0` and lose every digit beyond about twenty
+  taxa (`Exec/FBDStableCorrect.lean`). Rounding is not verified: against the same recursion in
+  60-digit arithmetic the programs agree to `1e-10` on trees of up to 2000 taxa, in two seconds.
 - **Checked numerically, all three**: `scripts/fbd_ages_check.py` recomputes every case, with the
   normaliser from an equation over the number of lineages instead of the recursion, and agrees to
   `1e-12`; BEAST 3 and RevBayes give the same product to `1e-15` (below).
-- **Small trees only**: the polynomial is kept by its coefficients and evaluated in floating
-  point, with cancellation that grows with the number of fossils.
 
 **PhyloSpec's `FossilizedBirthDeath`.** The same trees carry the two laws PhyloSpec's component is
 bound to, in which the number of taxa is given and the sampling ages are random, so the value is

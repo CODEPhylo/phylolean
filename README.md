@@ -33,9 +33,7 @@ The theorems are about the real numbers. Not verified:
   are accurate for small trees only ([reference densities](docs/reference-densities.md));
 - the Newick reader, the parsing of sequences and the random numbers;
 - the reference programs for PhyloSpec's `FossilizedBirthDeath` (the number of taxa given, the
-  ages random); and, for the fossilized birth-death prior given the ages and the root age, that
-  the program's product of factors is the library's density (its normaliser is proved): both
-  checked numerically;
+  ages random): checked numerically;
 - the checks in `scripts/`, which test what is displayed and computed; the theorems are the
   guarantee.
 
