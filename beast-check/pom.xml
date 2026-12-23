@@ -15,6 +15,8 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <beast.version>2.8.0-rc5</beast.version>
+        <!-- not on Maven Central: installed by install-popfunc.sh, built from source -->
+        <popfunc.version>0.1.0-SNAPSHOT</popfunc.version>
     </properties>
 
     <dependencies>
@@ -22,6 +24,11 @@
             <groupId>io.github.compevol</groupId>
             <artifactId>beast-base</artifactId>
             <version>${beast.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>io.github.linguaphylo</groupId>
+            <artifactId>popfunc-beast</artifactId>
+            <version>${popfunc.version}</version>
         </dependency>
     </dependencies>
 

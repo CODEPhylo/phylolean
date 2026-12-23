@@ -46,6 +46,11 @@ jobs:
           java-version: "25"
           cache: maven
 
+      # PopFunc's population functions for BEAST 3 are not on Maven Central: built from source at
+      # the commit pinned in the script
+      - name: PopFunc from source
+        run: beast-check/install-popfunc.sh
+
       - name: BEAST 3 tree priors against the reference densities
         run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
 

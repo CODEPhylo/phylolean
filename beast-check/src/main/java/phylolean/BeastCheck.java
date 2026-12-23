@@ -4,6 +4,7 @@ import beast.base.evolution.tree.Tree;
 import beast.base.evolution.tree.TreeIntervals;
 import beast.base.evolution.tree.TreeParser;
 import beast.base.evolution.tree.coalescent.Coalescent;
+import beast.base.spec.domain.NonNegativeInt;
 import beast.base.spec.domain.NonNegativeReal;
 import beast.base.spec.domain.PositiveInt;
 import beast.base.spec.domain.PositiveReal;
@@ -14,9 +15,13 @@ import beast.base.spec.evolution.speciation.YuleModel;
 import beast.base.spec.evolution.tree.coalescent.BayesianSkyline;
 import beast.base.spec.evolution.tree.coalescent.ConstantPopulation;
 import beast.base.spec.evolution.tree.coalescent.ExponentialGrowth;
+import beast.base.spec.inference.parameter.IntScalarParam;
 import beast.base.spec.inference.parameter.IntSimplexParam;
 import beast.base.spec.inference.parameter.RealScalarParam;
 import beast.base.spec.inference.parameter.RealVectorParam;
+
+import popfunc.beast.evolution.populationmodel.ExpansionGrowth;
+import popfunc.beast.evolution.populationmodel.LogisticGrowth;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -86,6 +91,20 @@ public final class BeastCheck {
                 + "divide by Z, which depends on the parameters and the sampling ages, so its density "
                 + "integrates to Z < 1.");
         EXPECTED.put("SkylineCoalescent(populationSizes, groupSizes) vs BayesianSkyline", UNORIENTED);
+        // PopFunc (LinguaPhylo/PopFunc), built from source at the commit in install-popfunc.sh
+        EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs Coalescent(PopFunc ExponentialGrowth)",
+                UNORIENTED);
+        String negPopFunc =
+                "Coalescent(exponentialPopulationFunction, growthRate < 0) vs Coalescent(PopFunc ExponentialGrowth)";
+        EXPECTED.put(negPopFunc, DIFFERS);
+        NOTES.put(negPopFunc, "As with ExponentialGrowth of beast-base: BEAST = unoriented + log Z.");
+        EXPECTED.put("Expansion: Coalescent(exponentialPopulationFunction, ancestralPopulationSize) "
+                + "vs Coalescent(PopFunc ExponentialGrowth, NA)", UNORIENTED);
+        EXPECTED.put("Coalescent(logisticPopulationFunction) vs Coalescent(PopFunc LogisticGrowth)", UNORIENTED);
+        EXPECTED.put("exponential plateau: Coalescent(expansionPopulationFunction) "
+                + "vs Coalescent(PopFunc ExpansionGrowth)", UNORIENTED);
+        EXPECTED.put("exponential plateau: Coalescent(expansionPopulationFunction, ancestralPopulationSize) "
+                + "vs Coalescent(PopFunc ExpansionGrowth)", UNORIENTED);
     }
 
     record Row(String family, String tree, int n, double unoriented, double oriented, double beast) {}
@@ -131,6 +150,47 @@ public final class BeastCheck {
                         p.initByName("popSize", pos(q.get("populationSize")),
                                 "growthRate", new RealScalarParam<>(g, Real.INSTANCE));
                         v = coalescent(tree, p);
+                        // PopFunc's ExponentialGrowth, the same function
+                        popfunc.beast.evolution.populationmodel.ExponentialGrowth pf =
+                                new popfunc.beast.evolution.populationmodel.ExponentialGrowth();
+                        pf.initByName("N0", pos(q.get("populationSize")),
+                                "GrowthRate", new RealScalarParam<>(g, Real.INSTANCE));
+                        rows.add(new Row("Coalescent(exponentialPopulationFunction, growthRate "
+                                + (g < 0 ? "< 0" : "≥ 0") + ") vs Coalescent(PopFunc ExponentialGrowth)",
+                                (String) c.get("tree"), tree.getLeafNodeCount(),
+                                (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"),
+                                coalescent(tree, pf)));
+                    } else if (f.startsWith("exponentialPopulationFunction")) {
+                        family = "Expansion: Coalescent(exponentialPopulationFunction, ancestralPopulationSize) "
+                                + "vs Coalescent(PopFunc ExponentialGrowth, NA)";
+                        popfunc.beast.evolution.populationmodel.ExponentialGrowth pf =
+                                new popfunc.beast.evolution.populationmodel.ExponentialGrowth();
+                        pf.initByName("N0", pos(q.get("populationSize")),
+                                "GrowthRate", new RealScalarParam<>(q.get("growthRate"), Real.INSTANCE),
+                                "NA", pos(q.get("ancestralPopulationSize")),
+                                "I_na", new IntScalarParam<>(1, NonNegativeInt.INSTANCE));
+                        v = coalescent(tree, pf);
+                    } else if (f.startsWith("logisticPopulationFunction") && q.get("growthRate") < 0) {
+                        skipped.merge("Coalescent(logisticPopulationFunction, growthRate < 0) (PopFunc's "
+                                + "LogisticGrowth has b ≥ 0)", 1, Integer::sum);
+                    } else if (f.startsWith("logisticPopulationFunction")) {
+                        family = "Coalescent(logisticPopulationFunction) vs Coalescent(PopFunc LogisticGrowth)";
+                        LogisticGrowth pf = new LogisticGrowth();
+                        pf.initByName("t50", new RealScalarParam<>(q.get("inflectionAge"), NonNegativeReal.INSTANCE),
+                                "nCarryingCapacity", pos(q.get("carryingCapacity")),
+                                "b", new RealScalarParam<>(q.get("growthRate"), NonNegativeReal.INSTANCE));
+                        v = coalescent(tree, pf);
+                    } else if (f.startsWith("expansionPopulationFunction")) {
+                        boolean na = q.containsKey("ancestralPopulationSize");
+                        family = "exponential plateau: Coalescent(expansionPopulationFunction"
+                                + (na ? ", ancestralPopulationSize" : "") + ") vs Coalescent(PopFunc ExpansionGrowth)";
+                        ExpansionGrowth pf = new ExpansionGrowth();
+                        // NA is a required input, used only when I_na = 1
+                        pf.initByName("NC", pos(q.get("populationSize")), "r", pos(q.get("growthRate")),
+                                "x", new RealScalarParam<>(q.get("transitionAge"), Real.INSTANCE),
+                                "NA", pos(na ? q.get("ancestralPopulationSize") : 1.0),
+                                "I_na", new IntScalarParam<>(na ? 1 : 0, NonNegativeInt.INSTANCE));
+                        v = coalescent(tree, pf);
                     } else {
                         skipped.merge("Coalescent(" + f.replaceAll("\\(.*", "")
                                 + (q.containsKey("ancestralPopulationSize") ? ", ancestralPopulationSize" : "")
@@ -218,7 +278,7 @@ public final class BeastCheck {
                 System.out.println("  !! expected: " + (want == null ? "nothing recorded for this family" : want));
             }
         }
-        System.out.println("\nReference cases with no BEAST 3 class in beast-base, not compared:");
+        System.out.println("\nReference cases with no BEAST 3 class in beast-base or PopFunc, not compared:");
         skipped.forEach((k, n) -> System.out.println("  " + k + ": " + n + " cases"));
         if (moved) System.out.println("\nA family is not in its recorded state.");
         if (strict && moved) System.exit(1);

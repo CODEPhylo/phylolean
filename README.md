@@ -302,11 +302,15 @@ substitution per unit time is `μ = 4/3` with uniform `π`.
 ## BEAST 3 against the reference densities
 
 `beast-check/` is a Maven project that depends on BEAST 3 from Maven Central
-(`io.github.compevol:beast-base`, version `2.8.0-rc5`; Java 25). It evaluates BEAST's tree priors
-on the trees of the reference suite and reports each log-density with its difference from the
-oriented and the unoriented reference:
+(`io.github.compevol:beast-base`, version `2.8.0-rc5`; Java 25) and on PopFunc
+([LinguaPhylo/PopFunc](https://github.com/LinguaPhylo/PopFunc)), the BEAST 3 package of population
+functions, which is not on Maven Central and is built from source at the commit pinned in
+`beast-check/install-popfunc.sh`. It evaluates BEAST's tree priors on the trees of the reference
+suite and reports each log-density with its difference from the oriented and the unoriented
+reference:
 
     lake exe phylospec-ref > ref.json
+    beast-check/install-popfunc.sh
     mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
 
 A family of cases agrees with a reference when every difference is below `1e-9`, and differs by a
@@ -319,6 +323,10 @@ reference is noticed. With BEAST 2.8.0-rc5:
 | `Coalescent(populationSize, taxa)`, taxa at the present or dated | `Coalescent` with `ConstantPopulation` | agrees with the unoriented reference |
 | `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)`, `growthRate ≥ 0` | `Coalescent` with `ExponentialGrowth` | agrees with the unoriented reference |
 | the same, `growthRate < 0` | `Coalescent` with `ExponentialGrowth` | **differs**: BEAST is the unoriented reference plus `log Z`, `Z` the probability that the coalescent completes. BEAST does not divide by `Z`, which depends on the parameters and the sampling ages, so its density integrates to `Z < 1` |
+| `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` | PopFunc `ExponentialGrowth` | as `ExponentialGrowth` of `beast-base`: agrees at `growthRate ≥ 0`, the unoriented reference plus `log Z` at `growthRate < 0` |
+| Expansion: the same with `ancestralPopulationSize` | PopFunc `ExponentialGrowth` with `NA` | agrees with the unoriented reference |
+| `Coalescent(logisticPopulationFunction(…), taxa)`, `growthRate ≥ 0` | PopFunc `LogisticGrowth` | agrees with the unoriented reference |
+| exponential plateau: `Coalescent(expansionPopulationFunction(…), taxa)`, with or without `ancestralPopulationSize` | PopFunc `ExpansionGrowth` | agrees with the unoriented reference |
 | `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `BayesianSkyline` | agrees with the unoriented reference |
 | `Yule(birthRate, taxa)` | `YuleModel` | differs by a constant: BEAST is the oriented reference plus `log (n-1)!` |
 | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, `deathRate < birthRate` | `BirthDeathGernhard08Model` | differs by a constant: BEAST is the oriented reference plus `log (n-1)!` |
@@ -337,10 +345,10 @@ not evidence: `1.5` at 5 taxa, about `e^290` at 100. Sampling under one prior wi
 taxa is unaffected. The priors conditioned on the root age are laws on a different space (the
 heights below a given root) and are not comparable with the others as they stand.
 
-Not compared, for want of a class in `beast-base`: `BirthDeath` with `deathRate ≥ birthRate`
-(BEAST's `birthDiffRate` is positive), Expansion, the logistic and exponential-plateau population
-functions, and the skyline with change times. The fossilized birth-death bindings have no
-reference values yet.
+Not compared, for want of a class in `beast-base` or PopFunc: `BirthDeath` with
+`deathRate ≥ birthRate` (BEAST's `birthDiffRate` is positive), the logistic function at a negative
+growth rate (PopFunc's `b` is non-negative), and the skyline with change times. The fossilized
+birth-death bindings have no reference values yet.
 
 ## BEAST X against the reference densities
 
