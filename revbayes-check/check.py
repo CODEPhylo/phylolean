@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """RevBayes's tree priors against phylolean's reference densities.
 
-Usage: check.py reference-densities.json path/to/rb [--strict]
+Usage: check.py reference-densities.json path/to/rb [--strict] [--json report.json] [--build NOTE]
 
 Writes a Rev script that builds each tree prior of the reference suite (`lake exe phylospec-ref`)
 for which RevBayes has a distribution, clamps the reference tree and prints `lnProbability()`,
@@ -151,8 +151,9 @@ def vec(xs):
 
 def main():
     if len(sys.argv) < 3:
-        sys.exit("usage: check.py reference-densities.json path/to/rb [--strict]")
+        sys.exit("usage: check.py reference-densities.json path/to/rb [--strict] [--json report.json]")
     strict = "--strict" in sys.argv[3:]
+    json_path = sys.argv[sys.argv.index("--json") + 1] if "--json" in sys.argv[3:] else None
     cases = json.load(open(sys.argv[1]))
     work = tempfile.mkdtemp(prefix="revbayes-check-")
     head = ['setOption("outputPrecision", 17)']
@@ -251,9 +252,13 @@ def main():
             e = re.search(r"Error:\s*(.*)", out)
             r["error"] = e.group(1).strip() if e else "no output"
     version = subprocess.run([sys.argv[2], "--version"], capture_output=True, text=True).stdout.strip()
-    print(version.splitlines()[0] if version else "RevBayes (version not printed)")
+    version = version.splitlines()[0] if version else ""
+    if "--build" in sys.argv[3:]:     # what the binary was built from, when it is not a release
+        version += " (" + sys.argv[sys.argv.index("--build") + 1] + ")"
+    print("RevBayes " + (version or "(version not printed)"))
 
     moved = False
+    report = []
     families = {}
     for r in rows:
         families.setdefault(r["family"], []).append(r)
@@ -277,6 +282,11 @@ def main():
             state = DIFFERS
         expected = EXPECTED.get(family, "nothing recorded for this family")
         print("  => " + state)
+        report.append({"family": family,
+                       "state": {UNORIENTED: "unoriented", ORIENTED: "oriented", DIFFERS: "differs",
+                                 NO_VALUE: "novalue"}[state],
+                       "detail": expected[len(state) + 2:] if expected.startswith(state + ", ") else "",
+                       "cases": len(rs), "note": NOTES.get(family, "")})
         if not expected.startswith(state):
             moved = True
             print("  !! expected: " + expected)
@@ -288,6 +298,14 @@ def main():
         print("\nReference cases with no distribution used here in RevBayes, not compared:")
         for what, k in skipped.items():
             print("  %s: %d cases" % (what, k))
+    if json_path:
+        import datetime
+        with open(json_path, "w", encoding="utf-8") as h:
+            json.dump({"engine": "RevBayes", "version": version, "date": datetime.date.today().isoformat(),
+                       "families": report,
+                       "skipped": [{"what": what, "cases": k} for what, k in skipped.items()]},
+                      h, ensure_ascii=False, indent=1)
+            h.write("\n")
     if moved:
         print("\nA family is not in its recorded state.")
     sys.exit(1 if strict and moved else 0)

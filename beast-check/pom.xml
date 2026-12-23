@@ -15,8 +15,10 @@
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <beast.version>2.8.0-rc5</beast.version>
-        <!-- not on Maven Central: installed by install-popfunc.sh, built from source -->
+        <!-- not on Maven Central: installed by install-popfunc.sh, built from source at this commit
+             of https://github.com/LinguaPhylo/PopFunc -->
         <popfunc.version>0.1.0-SNAPSHOT</popfunc.version>
+        <popfunc.commit>cb755fce768e1c32aed8df965ef8950afcf57165</popfunc.commit>
     </properties>
 
     <dependencies>
@@ -40,6 +42,10 @@
                 <version>3.5.0</version>
                 <configuration>
                     <mainClass>phylolean.BeastCheck</mainClass>
+                    <systemProperties>
+                        <systemProperty><key>beast.version</key><value>${beast.version}</value></systemProperty>
+                        <systemProperty><key>popfunc.commit</key><value>${popfunc.commit}</value></systemProperty>
+                    </systemProperties>
                 </configuration>
             </plugin>
         </plugins>

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Engines · PhyloLean</title>
+<meta name="description" content="Tree priors in BEAST 3, BEAST X and RevBayes against PhyloLean's reference densities: which agree, which differ by a constant, which differ.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="./"><span>Phylo</span>Lean</a>
+  <nav>
+    <a href="./">Introduction</a>
+    <a href="tree-spaces.html">Tree spaces</a>
+    <a href="navigator.html">Navigator</a>
+    <a href="engines.html" aria-current="page">Engines</a>
+    <a href="https://github.com/CODEPhylo/phylolean">GitHub</a>
+    <a href="https://phylospec.com">PhyloSpec</a>
+  </nav>
+</header>
+
+<main class="prose wide">
+<h1>Engines</h1>
+
+<p class="lede">The tree priors of three inference engines, evaluated on the trees of the
+<a href="data/reference-densities.json" download>reference suite</a> and compared with the reference
+log-densities, which are proved in Lean to be the logs of the densities of the PhyloSpec
+distributions.</p>
+
+<p>Each engine's class is built directly and asked for the log-density of a fixed tree. A cell says
+how the engine's value relates to the reference on labelled trees, for every case of that row:</p>
+
+<ul class="legend">
+  <li><span class="eng unoriented"><span class="state">agrees</span></span> the engine's value is the
+  reference log-density, to <code>1e-9</code>. The engines count a labelled tree once, whichever way
+  its nodes are drawn (the unoriented density of the <a href="tree-spaces.html">tree spaces</a> page).</li>
+  <li><span class="eng constant"><span class="state">off by a constant</span></span> the difference
+  depends only on the number of taxa. Sampling under that prior alone is unaffected; a marginal
+  likelihood, and so a comparison or an average of tree priors, is multiplied by the constant.</li>
+  <li><span class="eng differs"><span class="state">differs</span></span> the difference depends on
+  the tree or the parameters.</li>
+  <li><span class="eng novalue"><span class="state">no value</span></span> the engine stops with an
+  error.</li>
+</ul>
+
+<table class="engines">
+  <tr><th>Tree prior</th><!--HEAD--></tr>
+<!--BODY--></table>
+
+<p>The BEAST 3 column is computed by every build of this site, with BEAST from Maven Central and
+PopFunc built from source. The BEAST X and RevBayes columns are recorded runs, kept in
+<a href="<!--SOURCE-->/engines"><code>engines/</code></a>, of the checks in
+<a href="<!--SOURCE-->/beastx-check"><code>beastx-check/</code></a> and
+<a href="<!--SOURCE-->/revbayes-check"><code>revbayes-check/</code></a>; the BEAST 3 check is
+<a href="<!--SOURCE-->/beast-check"><code>beast-check/</code></a>.</p>
+
+<h2>Notes, engine by engine</h2>
+<!--SECTIONS-->
+</main>
+
+<footer class="site">PhyloLean is part of the <a href="https://github.com/CODEPhylo">CODEPhylo</a> project, alongside PhyloSpec.</footer>
+</body>
+</html>

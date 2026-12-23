@@ -48,7 +48,7 @@ import java.util.regex.Pattern;
  * {@code c} has its marginal likelihood multiplied by {@code c}. Over unoriented trees every mass
  * is divided by {@code 2^(n-1)}, and the ratios between priors are the same.
  *
- * <p>Usage: {@code BeastCheck reference-densities.json [--strict]}. With {@code --strict} the exit
+ * <p>Usage: {@code BeastCheck reference-densities.json [--strict] [--json report.json]}. With {@code --strict} the exit
  * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}.
  */
 public final class BeastCheck {
@@ -111,10 +111,12 @@ public final class BeastCheck {
 
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
-            System.err.println("usage: BeastCheck reference-densities.json [--strict]");
+            System.err.println("usage: BeastCheck reference-densities.json [--strict] [--json report.json]");
             System.exit(2);
         }
-        boolean strict = args.length > 1 && args[1].equals("--strict");
+        List<String> options = List.of(args).subList(1, args.length);
+        boolean strict = options.contains("--strict");
+        String jsonPath = options.contains("--json") ? options.get(options.indexOf("--json") + 1) : null;
         Object json = new Json(Files.readString(Path.of(args[0]))).value();
         List<Row> rows = new ArrayList<>();
         Map<String, Integer> skipped = new LinkedHashMap<>();
@@ -246,6 +248,7 @@ public final class BeastCheck {
         Map<String, List<Row>> families = new LinkedHashMap<>();
         for (Row r : rows) families.computeIfAbsent(r.family, k -> new ArrayList<>()).add(r);
         boolean moved = false;
+        List<String> report = new ArrayList<>();
         for (var e : families.entrySet()) {
             System.out.println("\n" + e.getKey());
             System.out.printf("  %-7s %2s %22s %22s %22s %14s %14s%n", "tree", "n", "BEAST", "oriented",
@@ -265,6 +268,11 @@ public final class BeastCheck {
             boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOL);
             String state = worstO < TOL ? ORIENTED : worstU < TOL ? UNORIENTED : constant ? CONSTANT : DIFFERS;
             System.out.println("  => " + state);
+            report.add("{\"family\": " + quote(e.getKey()) + ", \"state\": "
+                    + quote(state.equals(ORIENTED) ? "oriented" : state.equals(UNORIENTED) ? "unoriented"
+                            : state.equals(CONSTANT) ? "constant" : "differs")
+                    + ", \"cases\": " + e.getValue().size()
+                    + ", \"note\": " + quote(NOTES.getOrDefault(e.getKey(), "")) + "}");
             if (!state.equals(DIFFERS)) {
                 // the reference integrates to 1 over oriented trees, so this is BEAST's total mass there
                 StringBuilder sb = new StringBuilder("     total mass of BEAST's density over oriented trees:");
@@ -280,6 +288,15 @@ public final class BeastCheck {
         }
         System.out.println("\nReference cases with no BEAST 3 class in beast-base or PopFunc, not compared:");
         skipped.forEach((k, n) -> System.out.println("  " + k + ": " + n + " cases"));
+        if (jsonPath != null) {
+            List<String> skips = new ArrayList<>();
+            skipped.forEach((k, n) -> skips.add("{\"what\": " + quote(k) + ", \"cases\": " + n + "}"));
+            Files.writeString(Path.of(jsonPath), "{\"engine\": " + quote("BEAST 3")
+                    + ", \"version\": " + quote(System.getProperty("beast.version", "") + ", PopFunc " + System.getProperty("popfunc.commit", ""))
+                    + ", \"date\": " + quote(java.time.LocalDate.now().toString())
+                    + ",\n \"families\": [\n  " + String.join(",\n  ", report)
+                    + "],\n \"skipped\": [\n  " + String.join(",\n  ", skips) + "]}\n");
+        }
         if (moved) System.out.println("\nA family is not in its recorded state.");
         if (strict && moved) System.exit(1);
     }
@@ -294,6 +311,11 @@ public final class BeastCheck {
 
     static RealScalarParam<PositiveReal> pos(double x) {
         return new RealScalarParam<>(x, PositiveReal.INSTANCE);
+    }
+
+    /** A JSON string literal. */
+    static String quote(String s) {
+        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
     }
 
     static double num(Map<String, Object> a, String k) {

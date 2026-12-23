@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble the PhyloLean site (https://codephylo.github.io/phylolean/).
 
-    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF]
+    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF] [--engines REPORT...]
 
 MAP is `phylolean-map.json` (`lake exe phylospec-map`), CHECK the JSON written by
 `scripts/check-phylospec-map.py MAP LIBRARY --json CHECK`, REF the reference log-densities of
@@ -12,7 +12,9 @@ constraint, docstring, source line, its law with the source of its theorem and o
 its prose quotes) with the checker's notes, failures and findings for it, and the reference
 log-densities of REF whose `binding` it is, as worked examples, each with the source of its
 theorem; and the library's size, counted from the sources. REF is also copied to
-`OUT/data/reference-densities.json`, for engines to download.
+`OUT/data/reference-densities.json`, for engines to download. Each REPORT is the JSON written by
+one of the engine checks (`beast-check`, `beastx-check`, `revbayes-check`, with `--json`); from
+them `OUT/engines.html` is written, the table of tree priors by engine.
 """
 import json
 import os
@@ -54,7 +56,97 @@ def theorem_lines():
     return found
 
 
-def main(map_path, check_path, out, commit, ref_path=None):
+# The rows of the engines table: a label, and the pattern of the PhyloSpec side of a family of cases
+ENGINE_ROWS = [
+    ("Coalescent, constant size", r"^Coalescent\(populationSize"),
+    ("Coalescent, exponential growth, rate ≥ 0", r"exponentialPopulationFunction, growthRate ≥ 0"),
+    ("Coalescent, exponential growth, rate < 0", r"exponentialPopulationFunction, growthRate < 0"),
+    ("Coalescent, Expansion: exponential growth from an ancestral size", r"^Expansion"),
+    ("Coalescent, logistic growth", r"logisticPopulationFunction"),
+    ("Coalescent, exponential growth to a plateau", r"expansionPopulationFunction\)"),
+    ("the same, from an ancestral size", r"expansionPopulationFunction, ancestralPopulationSize"),
+    ("Skyline coalescent, group sizes", r"groupSizes"),
+    ("Skyline coalescent, change times", r"changeTimes"),
+    ("Yule", r"^Yule"),
+    ("Birth-death", r"^BirthDeath\(…, taxa\)"),
+    ("Birth-death given the root age", r"^BirthDeath\(…, rootAge\)"),
+]
+ENGINE_STATES = {"unoriented": "agrees", "oriented": "agrees with the oriented density",
+                 "constant": "off by a constant", "differs": "differs", "novalue": "no value"}
+CONVENTION = ", a coalescence at a change time"
+
+
+def esc(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def engines_page(report_paths, commit):
+    """The page of tree priors by engine, from the reports of the engine checks."""
+    reports = [json.load(open(p, encoding="utf-8")) for p in report_paths]
+    cells = {}      # (row, engine) -> [(label, state, detail)]
+    notes = {}      # engine -> [(label, note)]
+    unmatched = []
+    for rep in reports:
+        for f in rep["families"]:
+            left, _, right = f["family"].partition(" vs ")
+            convention = CONVENTION in f["family"]
+            right = right.replace(CONVENTION, "")
+            # a qualifier after the PhyloSpec call, such as ", deathRate = birthRate"
+            depth, end = 0, len(left)
+            for i, ch in enumerate(left):
+                depth += {"(": 1, ")": -1}.get(ch, 0)
+                if ch == ")" and depth == 0:
+                    end = i + 1
+                    break
+            label = right + (" (" + left[end:].lstrip(", ") + ")" if left[end:].strip(", ") else "")
+            if f.get("note"):
+                entry = (label + (", a coalescence at a change time" if convention else ""), f["note"])
+                if entry[1] not in [n for _, n in notes.setdefault(rep["engine"], [])]:
+                    notes[rep["engine"]].append(entry)
+            if convention:
+                continue
+            row = next((name for name, pattern in ENGINE_ROWS if re.search(pattern, left)), None)
+            if row is None:
+                unmatched.append(f["family"])
+                continue
+            entry = (label, f["state"], f.get("detail", ""))
+            if entry not in cells.setdefault((row, rep["engine"]), []):
+                cells[(row, rep["engine"])].append(entry)
+    if unmatched:
+        sys.exit("render-site: families with no row in the engines table: " + "; ".join(unmatched))
+
+    def cell(row, engine):
+        entries = cells.get((row, engine))
+        if not entries:
+            return '<td class="none">not compared</td>'
+        return "<td>" + "".join(
+            f'<div class="eng {state}"><span class="state">{ENGINE_STATES[state]}'
+            f'{", " + esc(detail) if detail else ""}</span> <code>{esc(label)}</code></div>'
+            for label, state, detail in entries) + "</td>"
+
+    def version(v):     # a commit hash, shortened
+        return re.sub(r"\b([0-9a-f]{7})[0-9a-f]{33}\b", r"\1", v)
+
+    head = "".join(f'<th>{esc(r["engine"])}<span class="version">{esc(version(r["version"]))}<br>checked {esc(r["date"])}</span></th>'
+                   for r in reports)
+    body = "".join(f"<tr><td>{esc(name)}</td>" + "".join(cell(name, r["engine"]) for r in reports) + "</tr>\n"
+                   for name, _ in ENGINE_ROWS)
+    sections = ""
+    for r in reports:
+        sections += f'<h3>{esc(r["engine"])}</h3>\n'
+        if notes.get(r["engine"]):
+            sections += "<ul>\n" + "".join(f"<li><code>{esc(label)}</code>: {esc(note)}</li>\n"
+                                           for label, note in notes[r["engine"]]) + "</ul>\n"
+        if r["skipped"]:
+            sections += "<p>Not compared:</p>\n<ul>\n" + "".join(
+                f'<li>{esc(s["what"])}</li>\n' for s in r["skipped"]) + "</ul>\n"
+    with open(os.path.join(ROOT, "site", "engines.template.html"), encoding="utf-8") as h:
+        page = h.read()
+    return (page.replace("<!--HEAD-->", head).replace("<!--BODY-->", body).replace("<!--SECTIONS-->", sections)
+            .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
+
+
+def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
     m = json.load(open(map_path, encoding="utf-8"))
     check = json.load(open(check_path, encoding="utf-8"))
     entries = {e["lean"]: e for e in m["entries"]}
@@ -151,6 +243,10 @@ def main(map_path, check_path, out, commit, ref_path=None):
     if os.path.exists(out):
         shutil.rmtree(out)
     shutil.copytree(os.path.join(ROOT, "site"), out)
+    os.remove(os.path.join(out, "engines.template.html"))
+    if engine_reports:
+        with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
+            h.write(engines_page(engine_reports, commit))
     os.makedirs(os.path.join(out, "data"), exist_ok=True)
     if ref_path:
         # the reference log-densities, for engines to download
@@ -170,4 +266,10 @@ if __name__ == "__main__":
     a = sys.argv[1:]
     commit = a[a.index("--commit") + 1] if "--commit" in a else None
     ref_path = a[a.index("--ref") + 1] if "--ref" in a else None
-    main(a[0], a[1], a[2], commit, ref_path)
+    engines = []
+    if "--engines" in a:
+        for x in a[a.index("--engines") + 1:]:
+            if x.startswith("--"):
+                break
+            engines.append(x)
+    main(a[0], a[1], a[2], commit, ref_path, engines)

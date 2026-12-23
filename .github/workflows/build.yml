@@ -52,7 +52,7 @@ jobs:
         run: beast-check/install-popfunc.sh
 
       - name: BEAST 3 tree priors against the reference densities
-        run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
+        run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beast3.json"
 
       # Fails if a tagged binding has no law theorem, or its theorem does not mention it, or it has
       # no display theorem, or the printer has no notation for a symbol of a display theorem
@@ -93,7 +93,8 @@ jobs:
       - name: Assemble the site
         run: |
           python3 scripts/render-site.py phylolean-map.json check.json _site \
-            --commit ${{ github.sha }} --ref ref.json
+            --commit ${{ github.sha }} --ref ref.json \
+            --engines beast3.json engines/beastx.json engines/revbayes.json
 
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

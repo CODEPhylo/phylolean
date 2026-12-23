@@ -35,6 +35,9 @@
                 <version>3.5.0</version>
                 <configuration>
                     <mainClass>phylolean.BeastXCheck</mainClass>
+                    <systemProperties>
+                        <systemProperty><key>beastx.version</key><value>${beastx.version}</value></systemProperty>
+                    </systemProperties>
                 </configuration>
             </plugin>
         </plugins>

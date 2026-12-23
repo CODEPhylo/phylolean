@@ -40,7 +40,7 @@ import java.util.regex.Pattern;
  * labelled oriented trees, so {@code exp(BEAST - oriented)} is the total mass of BEAST's density
  * there.
  *
- * <p>Usage: {@code BeastXCheck reference-densities.json [--strict]}. With {@code --strict} the exit
+ * <p>Usage: {@code BeastXCheck reference-densities.json [--strict] [--json report.json]}. With {@code --strict} the exit
  * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}.
  */
 public final class BeastXCheck {
@@ -114,10 +114,12 @@ public final class BeastXCheck {
 
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
-            System.err.println("usage: BeastXCheck reference-densities.json [--strict]");
+            System.err.println("usage: BeastXCheck reference-densities.json [--strict] [--json report.json]");
             System.exit(2);
         }
-        boolean strict = args.length > 1 && args[1].equals("--strict");
+        List<String> options = List.of(args).subList(1, args.length);
+        boolean strict = options.contains("--strict");
+        String jsonPath = options.contains("--json") ? options.get(options.indexOf("--json") + 1) : null;
         Object json = new Json(Files.readString(Path.of(args[0]))).value();
         List<Row> rows = new ArrayList<>();
         Map<String, Integer> skipped = new LinkedHashMap<>();
@@ -245,6 +247,7 @@ public final class BeastXCheck {
         Map<String, List<Row>> families = new LinkedHashMap<>();
         for (Row r : rows) families.computeIfAbsent(r.family, k -> new ArrayList<>()).add(r);
         boolean moved = false;
+        List<String> report = new ArrayList<>();
         for (var e : families.entrySet()) {
             System.out.println("\n" + e.getKey());
             System.out.printf("  %-7s %2s %22s %22s %22s %14s %14s%n", "tree", "n", "BEAST", "oriented",
@@ -264,6 +267,11 @@ public final class BeastXCheck {
             boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOL);
             String state = worstO < TOL ? ORIENTED : worstU < TOL ? UNORIENTED : constant ? CONSTANT : DIFFERS;
             System.out.println("  => " + state);
+            report.add("{\"family\": " + quote(e.getKey()) + ", \"state\": "
+                    + quote(state.equals(ORIENTED) ? "oriented" : state.equals(UNORIENTED) ? "unoriented"
+                            : state.equals(CONSTANT) ? "constant" : "differs")
+                    + ", \"cases\": " + e.getValue().size()
+                    + ", \"note\": " + quote(NOTES.getOrDefault(e.getKey(), "")) + "}");
             if (!state.equals(DIFFERS)) {
                 // the reference integrates to 1 over oriented trees, so this is BEAST's total mass there
                 StringBuilder sb = new StringBuilder("     total mass of BEAST's density over oriented trees:");
@@ -280,6 +288,15 @@ public final class BeastXCheck {
         System.out.println("\nReference cases with no class used here in BEAST X, not compared:");
         skipped.forEach((k, n) -> System.out.println("  " + k + ": " + n + " cases"));
         importedTreeProbe();
+        if (jsonPath != null) {
+            List<String> skips = new ArrayList<>();
+            skipped.forEach((k, n) -> skips.add("{\"what\": " + quote(k) + ", \"cases\": " + n + "}"));
+            Files.writeString(Path.of(jsonPath), "{\"engine\": " + quote("BEAST X")
+                    + ", \"version\": " + quote(System.getProperty("beastx.version", ""))
+                    + ", \"date\": " + quote(java.time.LocalDate.now().toString())
+                    + ",\n \"families\": [\n  " + String.join(",\n  ", report)
+                    + "],\n \"skipped\": [\n  " + String.join(",\n  ", skips) + "]}\n");
+        }
         if (moved) System.out.println("\nA family is not in its recorded state.");
         if (strict && moved) System.exit(1);
     }
@@ -326,6 +343,11 @@ public final class BeastXCheck {
 
     static double speciation(Tree tree, BirthDeathGernhard08Model model) {
         return new SpeciationLikelihood(new DefaultTreeModel(tree), model, "speciation").getLogLikelihood();
+    }
+
+    /** A JSON string literal. */
+    static String quote(String s) {
+        return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n") + "\"";
     }
 
     static double num(Map<String, Object> a, String k) {

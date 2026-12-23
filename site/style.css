@@ -105,3 +105,19 @@ main.prose { max-width: 700px; margin: 0 auto; padding: 8rem 1rem 4rem; font-fam
 .fine { font-family: var(--sans); font-size: .85rem; color: var(--muted); line-height: 1.5; margin: -1rem 0 1.5rem; }
 .cta { display: inline-block; font-family: var(--sans); background: var(--accent); color: var(--on-accent); padding: .6rem 1.1rem; border-radius: 8px; text-decoration: none; font-weight: 600; }
 footer.site { max-width: 700px; margin: 0 auto; padding: 2rem 1rem 3rem; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--border); }
+
+/* the engines table: a wider page, and a state label in each cell */
+main.prose.wide { max-width: 1100px; }
+.prose table.engines { font-size: .85rem; table-layout: fixed; }
+.prose table.engines th:first-child { width: 19%; }
+.prose table.engines th .version { display: block; font-weight: 400; color: var(--muted); font-size: .78rem; line-height: 1.35; }
+.prose table.engines td.none { color: var(--muted); }
+.prose .eng { margin: 0 0 .35rem; line-height: 1.45; }
+.prose .eng code { font-size: .78rem; overflow-wrap: anywhere; }
+.prose .eng .state { display: inline-block; padding: 0 .4rem; border-radius: 3px; font-weight: 600; font-size: .78rem; border: 1px solid var(--border); }
+.prose .eng.unoriented .state, .prose .eng.oriented .state { color: var(--accent); border-color: var(--accent); }
+.prose .eng.constant .state { color: var(--text); background: var(--accent-light); }
+.prose .eng.differs .state, .prose .eng.novalue .state { color: var(--fail); border-color: var(--fail); background: var(--fail-light); }
+.prose ul.legend { list-style: none; padding-left: 0; font-family: var(--sans); font-size: .92rem; }
+.prose ul.legend li { margin: .4rem 0; }
+.prose ul.legend .eng { display: inline; }

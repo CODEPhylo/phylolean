@@ -299,6 +299,19 @@ repeated tips, a child not below its parent, two nodes at one height; `yule`, `b
 The equal-input matrix is the library's `μ (Π - I)`, not normalised: Jukes-Cantor at one expected
 substitution per unit time is `μ = 4/3` with uniform `π`.
 
+## Engines against the reference densities
+
+The [Engines](https://codephylo.github.io/phylolean/engines.html) page of the site is the table of
+tree priors by engine: for each prior and each of BEAST 3, BEAST X and RevBayes, whether the engine
+agrees with the reference, differs by a constant in the number of taxa, differs, or gives no value.
+It is written by `scripts/render-site.py --engines` from the JSON reports of the three checks below
+(`--json`). The BEAST 3 report is made by every build; the BEAST X and RevBayes reports are recorded
+runs, `engines/beastx.json` and `engines/revbayes.json`, to be made again when those engines change:
+
+    mvn -q -f beastx-check/pom.xml compile exec:java \
+        -Dexec.args="$PWD/ref.json --strict --json $PWD/engines/beastx.json"
+    python3 revbayes-check/check.py ref.json path/to/rb --strict --json engines/revbayes.json
+
 ## BEAST 3 against the reference densities
 
 `beast-check/` is a Maven project that depends on BEAST 3 from Maven Central

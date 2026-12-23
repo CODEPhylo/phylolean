@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # PopFunc (https://github.com/LinguaPhylo/PopFunc), the BEAST 3 package of population functions, is
-# not on Maven Central: build its popfunc-beast module from source at a pinned commit and install
+# not on Maven Central: build its popfunc-beast module from source at the commit pinned in pom.xml and install
 # it in the local Maven repository, where beast-check/pom.xml finds it as
 # io.github.linguaphylo:popfunc-beast:0.1.0-SNAPSHOT.
 set -euo pipefail
 
-POPFUNC_COMMIT=cb755fce768e1c32aed8df965ef8950afcf57165
+# the commit is the popfunc.commit property of pom.xml
+POPFUNC_COMMIT=$(sed -n 's|.*<popfunc.commit>\(.*\)</popfunc.commit>.*|\1|p' "$(dirname "$0")/pom.xml")
 
 dir=$(mktemp -d)
 trap 'rm -rf "$dir"' EXIT
