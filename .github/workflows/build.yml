@@ -37,6 +37,18 @@ jobs:
           lake exe phylospec-ref > ref.json
           python3 scripts/check-phylospec-ref.py ref.json
 
+      # BEAST 3 (io.github.compevol:beast-base, from Maven Central) on the trees of the reference
+      # suite: fails when a family of cases leaves its recorded state (agrees with the oriented or
+      # the unoriented reference, differs by a constant in the number of taxa, or differs)
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+
+      - name: BEAST 3 tree priors against the reference densities
+        run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
+
       # Fails if a tagged binding has no law theorem, or its theorem does not mention it, or it has
       # no display theorem, or the printer has no notation for a symbol of a display theorem
       - name: Export the PhyloSpec mapping, with the laws and the generated formulas

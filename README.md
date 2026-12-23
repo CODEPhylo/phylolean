@@ -299,6 +299,47 @@ repeated tips, a child not below its parent, two nodes at one height; `yule`, `b
 The equal-input matrix is the library's `μ (Π - I)`, not normalised: Jukes-Cantor at one expected
 substitution per unit time is `μ = 4/3` with uniform `π`.
 
+## BEAST 3 against the reference densities
+
+`beast-check/` is a Maven project that depends on BEAST 3 from Maven Central
+(`io.github.compevol:beast-base`, version `2.8.0-rc5`; Java 25). It evaluates BEAST's tree priors
+on the trees of the reference suite and reports each log-density with its difference from the
+oriented and the unoriented reference:
+
+    lake exe phylospec-ref > ref.json
+    mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
+
+A family of cases agrees with a reference when every difference is below `1e-9`, and differs by a
+constant when the difference depends only on the number of taxa. With `--strict` the check fails
+when a family leaves the state recorded in `BeastCheck.java`, so a change in BEAST or in a
+reference is noticed. With BEAST 2.8.0-rc5:
+
+| PhyloSpec | BEAST 3 | Result |
+|---|---|---|
+| `Coalescent(populationSize, taxa)`, taxa at the present or dated | `Coalescent` with `ConstantPopulation` | agrees with the unoriented reference |
+| `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)`, `growthRate ≥ 0` | `Coalescent` with `ExponentialGrowth` | agrees with the unoriented reference |
+| the same, `growthRate < 0` | `Coalescent` with `ExponentialGrowth` | **differs**: BEAST is the unoriented reference plus `log Z`, `Z` the probability that the coalescent completes. BEAST does not divide by `Z`, which depends on the parameters and the sampling ages, so its density integrates to `Z < 1` |
+| `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `BayesianSkyline` | agrees with the unoriented reference |
+| `Yule(birthRate, taxa)` | `YuleModel` | differs by a constant: BEAST is the oriented reference plus `log (n-1)!` |
+| `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, `deathRate < birthRate` | `BirthDeathGernhard08Model` | differs by a constant: BEAST is the oriented reference plus `log (n-1)!` |
+| `BirthDeath(…, rootAge)` | `BirthDeathGernhard08Model`, `conditionalOnRoot` | differs by a constant: BEAST is the oriented reference, the density of the heights below the root age, plus `log (n! (n-1))` |
+
+**The total masses differ, which matters for averaging over tree priors.** The oriented reference
+integrates to 1 over labelled oriented trees, so `exp(BEAST - oriented)` is the total mass of
+BEAST's density there: `2^(n-1)` for the coalescent priors, `(n-1)!` for `YuleModel` and
+`BirthDeathGernhard08Model`, and `2^(n-1) Z` for exponential growth at a negative rate. (Over
+unoriented trees each is divided by `2^(n-1)`; the ratios are the same.) A prior with total mass
+`c` has its marginal likelihood multiplied by `c`, so a comparison or an average of `YuleModel`
+against a coalescent prior in BEAST carries a factor `(n-1)! / 2^(n-1)` in favour of Yule that is
+not evidence: `1.5` at 5 taxa, about `e^290` at 100. Sampling under one prior with a fixed number of
+taxa is unaffected. The priors conditioned on the root age are laws on a different space (the
+heights below a given root) and are not comparable with the others as they stand.
+
+Not compared, for want of a class in `beast-base`: `BirthDeath` with `deathRate ≥ birthRate`
+(BEAST's `birthDiffRate` is positive), Expansion, the logistic and exponential-plateau population
+functions, and the skyline with change times. The fossilized birth-death bindings have no
+reference values yet.
+
 ## Code that runs
 
 `Exec/HeatBath.lean` is the heat-bath move written as an ordinary program, generic in the type of

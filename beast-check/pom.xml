@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>io.github.codephylo</groupId>
+    <artifactId>phylolean-beast-check</artifactId>
+    <version>0.1.0</version>
+    <name>phylolean BEAST 3 reference check</name>
+    <description>Evaluates BEAST 3's tree priors on the trees of phylolean's reference suite and
+        compares them with the reference log-densities.</description>
+
+    <properties>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <beast.version>2.8.0-rc5</beast.version>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>io.github.compevol</groupId>
+            <artifactId>beast-base</artifactId>
+            <version>${beast.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <mainClass>phylolean.BeastCheck</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
