@@ -20,7 +20,7 @@ and by the uniqueness of bounded solutions (`eq_of_eq_integral_riccati`)
 sample through time with probability `1 - z`. With `G` it gives `E[z^N; some sample at the present]
 = G - G₀`, the generating function of the numbers of samples of the fossilized birth-death process
 conditioned on an extant sample, whose integral over the origin is the normaliser of
-`FossilizedBirthDeath` without a root age (#39).
+the law conditioned on the number of taxa (`FBDTaxaNorm`, #39).
 
 | Object | Meaning |
 |---|---|

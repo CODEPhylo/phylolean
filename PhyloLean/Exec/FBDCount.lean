@@ -1,11 +1,11 @@
 import PhyloLean.Exec.FBD
 
 /-!
-# PhyloSpec's `FossilizedBirthDeath`, as programs
+# The fossilized birth-death laws given the number of taxa, as programs
 
-PhyloSpec's `FossilizedBirthDeath` conditions on the number of taxa and not on their ages: the
-tree and the sampling ages are random. `Exec/FBD` has the laws given the ages; here are the two
-laws PhyloSpec's component is bound to (`Spec/Bindings`), without removal, on a tree with sampled
+The number of taxa is given and the tree and the sampling ages are random. `Exec/FBD` has the laws
+given the ages, which PhyloSpec's `FossilizedBirthDeath` is bound to; here are the two laws given the
+number of taxa (`Spec/Bindings`, not PhyloSpec bindings), without removal, on a tree with sampled
 ancestors written as leaves on branches of length zero:
 
 * `logFBDRootCount λ μ ψ ρ t`: given the root age `R`, the height of the tree, and the number
@@ -22,8 +22,8 @@ The densities are those of the tree and the ages jointly, on labelled unoriented
 trees. The normalisers are coefficients of power series in `z`: the closed forms are evaluated in
 truncated power series (`sMul`, `sInv`, `sSqrt`, `sExp`, `sLog`, by the usual recurrences).
 
-**Not proved**: that these programs compute the densities of the bindings. They are checked
-numerically against the densities displayed for the bindings (`@[phylospec_display]`, proved), with
+**Not proved**: that these programs compute the densities of the laws. They are checked
+numerically against the densities displayed for the laws (`@[law_display]`, proved), with
 the coefficients by a discrete Fourier transform (`scripts/fbd_count_check.py`).
 
 **Small trees only**: the recurrences are quadratic in `n` on lists and subtract; in floating
@@ -141,7 +141,8 @@ def fbdTaxaCountNorm (lam mu psi rho : α) (n : Nat) : α :=
 
 /-! ### The densities -/
 
-/-- **`log` of PhyloSpec's `FossilizedBirthDeath` given the root age** (`fossilizedBirthDeath`),
+/-- **`log` of the fossilized birth-death density given the root age and the number of taxa**
+(`fossilizedBirthDeath`),
 the root age the height of the root, a branching: the density of the tree and the sampling ages on
 labelled unoriented sampled-ancestor trees. -/
 def logFBDRootCount (lam mu psi rho : α) (t : HTree α ι) : α :=
@@ -149,7 +150,7 @@ def logFBDRootCount (lam mu psi rho : α) (t : HTree α ι) : α :=
     + ofNat 2 * log (fbdG lam mu psi rho (height t)) - logFact (leafCount t)
     - log (fbdRootCountNorm lam mu psi rho (height t) (leafCount t))
 
-/-- **`log` of PhyloSpec's `FossilizedBirthDeath` without a root age** (`fossilizedBirthDeathTaxa`),
+/-- **`log` of the fossilized birth-death density given the number of taxa** (`fossilizedBirthDeathTaxa`),
 the origin integrated out: the density of the tree and the sampling ages on labelled unoriented
 sampled-ancestor trees. -/
 def logFBDTaxaCount (lam mu psi rho : α) (t : HTree α ι) : α :=

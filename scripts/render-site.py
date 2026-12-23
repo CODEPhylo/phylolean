@@ -76,9 +76,9 @@ ENGINE_ROWS = [
     ("Birth-death", r"^BirthDeath\(…, taxa\)", "birthDeathTaxa"),
     ("Birth-death given the root age", r"^BirthDeath\(…, rootAge\)", "birthDeathRootAge"),
     ("Fossilized birth-death given the taxa and their ages, origin given",
-     r"^FossilizedBirthDeath given the taxa and ages, origin", "fossilizedBirthDeathTaxa"),
+     r"^FossilizedBirthDeath given the taxa and ages, origin", "fbdGivenAgesTaxa"),
     ("the same, root age given", r"^FossilizedBirthDeath given the taxa and ages, rootAge",
-     "fossilizedBirthDeath"),
+     "fbdGivenAges"),
 ]
 # the areas of the references page, by the module of the declaration that carries the attribute
 AREAS = [
@@ -263,7 +263,7 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
     def tree_space(e):
         """How a binding that is a law on trees stands to oriented trees, the stated space
         (PhyloLean/Spec/Oriented.lean): `density`, a `PSDistribution` on time-trees, which has the
-        oriented form `PSDistribution.oriented`; `ancestors`, a kernel into sampled-ancestor trees;
+        oriented form `PSDistribution.oriented`; `ancestors`, a law on sampled-ancestor trees;
         `rootAge`, a kernel into time-trees; None for a law that is not on trees."""
         t = (e.get("leanType") or "").split("→")[-1]
         if "PhyloLean.TimeTree" in t:

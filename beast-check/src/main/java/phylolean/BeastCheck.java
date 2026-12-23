@@ -56,6 +56,8 @@ public final class BeastCheck {
 
     static final double TOL = 1e-9;
 
+    static final String FOSSIL_AGES = "FossilizedBirthDeath given the taxa and ages, ";
+    static final String FOSSIL_AGES_VS = " vs SABirthDeathModel(conditionOnFossilAges";
     /** What each family is expected to do; the check fails under --strict when a family moves. */
     static final Map<String, String> EXPECTED = new LinkedHashMap<>();
 
@@ -109,6 +111,10 @@ public final class BeastCheck {
                 + "vs Coalescent(PopFunc ExpansionGrowth)", UNORIENTED);
         EXPECTED.put("exponential plateau: Coalescent(expansionPopulationFunction, ancestralPopulationSize) "
                 + "vs Coalescent(PopFunc ExpansionGrowth)", UNORIENTED);
+        // sampled-ancestors with conditionOnFossilAges (CompEvol/sampled-ancestors#31): the law itself
+        for (String f : List.of("taxa" + FOSSIL_AGES_VS + ")", "rootAge" + FOSSIL_AGES_VS + ", conditionOnRoot)",
+                "origin" + FOSSIL_AGES_VS + ", origin)"))
+            EXPECTED.put(FOSSIL_AGES + f, ORIENTED);
         // sampled-ancestors (CompEvol/sampled-ancestors)
         for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
                 "origin vs SABirthDeathModel(conditionOnRhoSampling)",
@@ -125,6 +131,27 @@ public final class BeastCheck {
                     + "branching and without the n! labellings. With the taxa and their ages fixed it is "
                     + "not normalised over the trees: its mass depends on the rates.");
         }
+    }
+
+
+    /** Whether the sampled-ancestors on the class path has conditionOnFossilAges
+     * (CompEvol/sampled-ancestors#31); without it those families are not compared. */
+    static final boolean HAS_FOSSIL_AGES = new SABirthDeathModel().getInputs().containsKey("conditionOnFossilAges");
+
+    /** SABirthDeathModel conditioned on the taxa and their ages: given the root age, given the
+     * origin, or with the origin integrated out. */
+    static double fossilAges(Tree tree, double lam, double mu, double psi, double rho, boolean root, Double origin) {
+        SABirthDeathModel m = new SABirthDeathModel();
+        List<Object> in = new ArrayList<>(List.of("tree", tree, "birthRate", pos(lam),
+                "deathRate", new RealScalarParam<>(mu, NonNegativeReal.INSTANCE),
+                "samplingRate", new RealScalarParam<>(psi, NonNegativeReal.INSTANCE),
+                "removalProbability", new RealScalarParam<>(0.0, UnitInterval.INSTANCE),
+                "rho", new RealScalarParam<>(rho, UnitInterval.INSTANCE),
+                "conditionOnSampling", false, "conditionOnRhoSampling", false,
+                "conditionOnFossilAges", true, "conditionOnRoot", root));
+        if (origin != null) in.addAll(List.of("origin", pos(origin)));
+        m.initByName(in.toArray());
+        return m.calculateLogP();
     }
 
     record Row(String family, String tree, int n, double unoriented, double oriented, double beast) {}
@@ -252,7 +279,7 @@ public final class BeastCheck {
                                 tree.getLeafNodeCount(), (Double) c.get("logDensity"),
                                 (Double) c.get("logDensityOriented"), l.calculateLogP()));
                     }
-                } else if (dist.equals("FossilizedBirthDeathGivenAges")
+                } else if ((dist.equals("FossilizedBirthDeath") || dist.equals("FossilizedBirthDeathGivenOrigin"))
                         && (a.containsKey("origin") || a.containsKey("rootAge"))) {
                     // SABirthDeathModel is a density of the tree and the sampling ages jointly, given
                     // survival; the reference is the law of the tree given the ages. The density of
@@ -295,6 +322,19 @@ public final class BeastCheck {
                                 (String) c.get("tree"), n, (Double) c.get("logDensity"),
                                 (Double) c.get("logDensityOriented"), m.calculateLogP() - logAges));
                     }
+                    if (HAS_FOSSIL_AGES)
+                        rows.add(new Row(FOSSIL_AGES + (root ? "rootAge" : "origin") + FOSSIL_AGES_VS
+                                + (root ? ", conditionOnRoot)" : ", origin)"), (String) c.get("tree"), n,
+                                (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"),
+                                fossilAges(tree, lam, mu, psi, rho, root, root ? null : t0)));
+                } else if (HAS_FOSSIL_AGES && dist.equals("FossilizedBirthDeath")
+                        && a.containsKey("speciationRate")) {
+                    // the origin integrated out
+                    rows.add(new Row(FOSSIL_AGES + "taxa" + FOSSIL_AGES_VS + ")", (String) c.get("tree"),
+                            tree.getLeafNodeCount(), (Double) c.get("logDensity"),
+                            (Double) c.get("logDensityOriented"),
+                            fossilAges(tree, num(a, "speciationRate"), num(a, "extinctionRate"),
+                                    num(a, "serialSamplingRate"), num(a, "samplingProbability"), false, null)));
                 } else {
                     skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
                 }

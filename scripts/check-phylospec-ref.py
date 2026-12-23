@@ -225,13 +225,14 @@ def f81(mu, pi, seqs, h):
 ref = json.load(open(sys.argv[1])); worst = 0.0
 for e in ref:
     h = heights(parse(e["newick"])); a = e["arguments"]; name = e["distribution"].split(".")[-1]
-    if name == "FossilizedBirthDeathGivenAges":
+    if name in ("FossilizedBirthDeath", "FossilizedBirthDeathGivenOrigin"):
+        # given the taxa and their ages (PhyloSpec's law with or without a root age, and given the origin):
         # the normaliser by integrating over the number of lineages (scripts/fbd_ages_check.py)
         v = fbd_ages_check.log_density(
             (a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"], a["samplingProbability"]),
             fbd_ages_check.parse(e["newick"]), fbd_ages_check.FORMS[e["binding"]], a.get("origin"))[0]
-    elif name == "FossilizedBirthDeath":
-        # PhyloSpec's law, the ages random: the normaliser as a coefficient of the closed form by a
+    elif name == "FossilizedBirthDeathGivenCount":
+        # the number of taxa given, the ages random: the normaliser as a coefficient of the closed form by a
         # discrete Fourier transform, or of the origin integral by quadrature (scripts/fbd_count_check.py)
         v = fbd_count_check.reference_log_density(
             e["binding"].split(".")[-1], a["speciationRate"], a["extinctionRate"],

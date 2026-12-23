@@ -5,7 +5,9 @@ import PhyloLean.Exec.Density
 
 The fossilized birth-death prior on a sampled-ancestor tree, **given the taxa and their sampling
 ages**: the law a sampler targets when the dated taxa are fixed and it moves the topology, the
-branching times and which fossils are sampled ancestors. Written with the core library only and
+branching times and which fossils are sampled ancestors. PhyloSpec's `FossilizedBirthDeath` is bound
+to the forms given the root age (`fbdGivenAges`) and with the origin integrated out
+(`fbdGivenAgesTaxa`). Written with the core library only and
 generic in the numbers `α`, as `Exec/Density.lean`, so that it runs over `Float`.
 
 **The tree.** An `HTree α ι` in the form of the universal tree space (`BirthDeath/OrientedSA`): a
@@ -26,7 +28,7 @@ number of samples at the present, each fossil age `s`, youngest first, maps
 |---|---|---|
 | `logFBDOriginAges` | `saPrior`, given the origin `T` | `1 / Ψ'(u(T))` |
 | `logFBDRootAges` | `saRootPrior` (`fbdGivenAges`), given the root age `R`, the root a branching, not counted among the `j` | `1 / Ψ''(u(R))` |
-| `logFBDAges` | `fbdAgesLaw`, the origin integrated out | `λ Ḡ(x_top) / Ψ(λ Ḡ(0))`, `Ḡ(h) = ∫_h^∞ g` |
+| `logFBDAges` | `fbdAgesLaw` (`fbdGivenAgesTaxa`), the origin integrated out | `λ Ḡ(x_top) / Ψ(λ Ḡ(0))`, `Ḡ(h) = ∫_h^∞ g` |
 
 `logFBDOriginNorm`, `logFBDRootNorm` and `logFBDAgesNorm` are the logs of the normalisers
 themselves, the masses `Z_T(d)`, `Z_R(d)`, `Z_∞(d)` of the labelled unoriented trees with the ages

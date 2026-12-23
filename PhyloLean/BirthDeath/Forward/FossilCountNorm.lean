@@ -5,7 +5,7 @@ import PhyloLean.BirthDeath.Forward.FBDGivenTaxa
 /-!
 # The normaliser of the fossilized birth-death law conditioned on the taxa
 
-`FossilizedBirthDeath` conditioned on the taxa (`FBDGivenTaxa`, #40) has mass
+The fossilized birth-death law conditioned on the taxa (`FBDGivenTaxa`, #40) has mass
 `Z_{k,m}/C(k + m, m)`, with `k` fossils, `m` extant samples, and
 
   `Z_{k,m} = ∫₀^∞ P_T(K = k, M = m) dT`
@@ -371,11 +371,11 @@ section Labelled
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
 
-/-- **The mass of `FossilizedBirthDeath` conditioned on the taxa, times `C(n, m)`, is
+/-- **The mass of the fossilized birth-death law conditioned on the taxa, times `C(n, m)`, is
 `Z_{n - m, m}`**, `n = card ι`, `m = card E ≥ 1`. -/
 @[cites gavryushkina2014 gernhard2008
-  "the fossilized birth–death law conditioned on the taxa (PhyloSpec's `FossilizedBirthDeath` \
-  with the fossil ages as data, CODEPhylo/phylospec#207): the extant labels fixed, the fossil \
+  "the fossilized birth–death law conditioned on the taxa, the fossil ages \
+  random (CODEPhylo/phylospec#207): the extant labels fixed, the fossil \
   ages and which fossils are sampled ancestors random, the origin integrated out; exchangeable \
   in the labels, mass `Z_{k,m}/C(n, m)`, finite and positive, a probability measure with its \
   density"

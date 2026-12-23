@@ -50,7 +50,9 @@ the same thing. A component's name and arguments don't settle that on their own.
   <li><b>What is conditioned on?</b> A fossilized birth-death prior “conditioned on the number of taxa
   and the root age” is a different law from BEAST's sampled-ancestor model, and from the prior given
   every sampling age. They give different posteriors
-  (<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>).</li>
+  (<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>). Here
+  <code>FossilizedBirthDeath</code> is the law given the taxa and their ages, with the root age or
+  with the origin integrated out.</li>
   <li><b>Which argument values are valid?</b> A coalescent with exponential growth and a negative
   growth rate does not coalesce with probability one. Its likelihood is defective unless it is
   conditioned on full coalescence

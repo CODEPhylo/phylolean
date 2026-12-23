@@ -221,4 +221,43 @@ initialize registerBuiltinAttribute {
     | _ => Lean.Elab.throwUnsupportedSyntax
 }
 
+/-! ### The display theorems of a law that is not a PhyloSpec binding
+
+    @[law_display fossilizedBirthDeath]
+    theorem fossilizedBirthDeath_density … : fossilizedBirthDeath (…) = …
+
+as `@[phylospec_display]`, for a definition of the library that is not tagged `@[phylospec]`: a law
+that PhyloSpec has no component for, or an alternative reading of one. `lake exe phylospec-map`
+prints the statements with the same printer, under the key `laws` of the map, so the scripts check
+the printed formulas as they check those of the bindings. -/
+
+/-- The display theorems of the definitions that are not PhyloSpec bindings. -/
+initialize lawDisplayExt : SimplePersistentEnvExtension PSDisplay (Array PSDisplay) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := Array.push
+    addImportedFn := fun as => as.foldl (· ++ ·) #[]
+  }
+
+/-- `@[law_display law …]` on a theorem stating the density of `law`, a definition that is not
+tagged `@[phylospec]`, in textbook form, or the definition of a symbol that its density names. -/
+syntax (name := lawDisplayAttr) "law_display" (ppSpace ident)+ : attr
+
+initialize registerBuiltinAttribute {
+  name := `lawDisplayAttr
+  descr := "a proved statement of the density of a law that is not a @[phylospec] definition"
+  applicationTime := .afterTypeChecking
+  add := fun thm stx _kind => do
+    match stx with
+    | `(attr| law_display $bs:ident*) =>
+      let env ← getEnv
+      unless (env.find? thm).any (fun c => c matches .thmInfo _) do
+        throwError "@[law_display]: {thm} is not a theorem"
+      for b in bs do
+        let binding ← Elab.realizeGlobalConstNoOverloadWithInfo b
+        if (phylospecExt.getState (← getEnv)).any (·.decl == binding) then
+          throwError "@[law_display]: {binding} is tagged @[phylospec]: use phylospec_display"
+        modifyEnv fun env => lawDisplayExt.addEntry env { thm, binding }
+    | _ => Lean.Elab.throwUnsupportedSyntax
+}
+
 end PhyloLean.Spec

@@ -17,7 +17,12 @@ coordinates) and `P(t)` are computed here by hand.
 
 1. **Reference cases** (`lake exe phylospec-ref`): the log of the generated density against
    `logDensity`, for the bindings that have cases and a display theorem. The coalescent cases
-   include serially sampled tips, the ages read off the branch lengths.
+   include serially sampled tips, the ages read off the branch lengths. `FossilizedBirthDeath` (the
+   taxa and their ages given), both overloads: every symbol from its own generated line, and the
+   normaliser `Z` from the generated recursion of the polynomials `Psi_i`, in exact rational
+   arithmetic with `Psi_i'` differentiated here, compared with `logNormaliser` too. The laws given
+   the number of taxa (`laws` in the map) by `scripts/fbd_count_check.py`. A case whose law has no
+   display theorem is listed; for a law that has a PhyloSpec binding that is an error.
 2. **Dated tips**: random histories with sampling ages; the log of the generated density of each
    coalescent binding against the per-coalescence form the library defines the density by
    (`stepDens`, `popStepDens`): `prod_j N(x_j)^-1 exp(-sum_q (I(x_j) - I(start q))^+)` over the
@@ -33,9 +38,11 @@ import os
 import random
 import re
 import sys
+from fractions import Fraction
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import fbd_ages_check  # noqa: E402
 import fbd_count_check  # noqa: E402
 
 TOL = 1e-9
@@ -382,9 +389,100 @@ def displays(entry):
     return {d["theorem"].split(".")[-1]: d for d in entry["law"]["display"]}
 
 
+class Poly:
+    """A polynomial in y with rational coefficients, to evaluate the generated recursion exactly."""
+
+    def __init__(self, c):
+        self.c = [Fraction(a) for a in c]
+
+    @staticmethod
+    def of(a):
+        return a if isinstance(a, Poly) else Poly([a])
+
+    def __add__(self, o):
+        a, b = self.c, Poly.of(o).c
+        n = max(len(a), len(b))
+        return Poly([(a[i] if i < len(a) else 0) + (b[i] if i < len(b) else 0) for i in range(n)])
+
+    def __neg__(self):
+        return Poly([-a for a in self.c])
+
+    def __sub__(self, o):
+        return self + -Poly.of(o)
+
+    def __rsub__(self, o):
+        return Poly.of(o) - self
+
+    def __mul__(self, o):
+        a, b = self.c, Poly.of(o).c
+        out = [Fraction(0)] * (len(a) + len(b) - 1)
+        for i, x in enumerate(a):
+            for j, y in enumerate(b):
+                out[i + j] += x * y
+        return Poly(out)
+
+    def __pow__(self, k):
+        out = Poly([1])
+        for _ in range(k):
+            out = out * self
+        return out
+
+    __radd__, __rmul__ = __add__, __mul__
+
+    def diff(self):
+        return Poly([i * a for i, a in enumerate(self.c)][1:] or [0])
+
+    def __call__(self, x):
+        out = Fraction(0)
+        for a in reversed(self.c):
+            out = out * Fraction(x) + a
+        return float(out)
+
+
+def fbd_ages_case(ds, name, V, tree):
+    """The log of the generated density of `name`, the fossilized birth-death law given the taxa and
+    their ages, at a sampled-ancestor tree, and the log of the generated normaliser. From the tree
+    come the ages d_i of the taxa, the heights y_j of the vertices in order of rank (below the root
+    when the root age is given), the set A of sampled ancestors and the rank r(i) of the vertex of
+    each; every other symbol is evaluated from its generated line."""
+    root = "R" in V
+    taxa, nodes = (fbd_count_check.coordinates if root else fbd_count_check.taxa_coordinates)(tree)
+    n = len(taxa)
+    anc = {i for i, (_, a) in enumerate(taxa) if a}
+    rank = {i: nodes.index((taxa[i][0], 1)) for i in anc}
+    V = {**V, "n": n, "ι": range(n), "A": anc, "d": lambda i: taxa[i][0], "y": lambda j: nodes[j][0]}
+    F = {}
+    # a display shared by several bindings keeps the name of the first
+    by = {}
+    for thm, d in ds.items():
+        by[thm.split("_", 1)[1]] = d["py"]
+    line = lambda key, **extra: ev(by[key], {**V, **extra}, F)
+    for py, key in (("c1", "c1"), ("c2", "c2"), ("Z", "Z"), ("m", "m"), ("k", "k")):
+        F[py] = lambda key=key: line(key)
+    for py, key, var in (("B", "B", "t"), ("dB", "B'", "t"), ("p0", "p0", "t"), ("g", "g", "t"),
+                         ("w", "w", "s"), ("u", "u", "t"), ("gbar", "gbar", "h"), ("s", "s", "i"),
+                         ("a", "a", "i"), ("b", "b", "j")):
+        F[py] = lambda x, key=key, var=var: line(key, **{var: x})
+    F["r"] = lambda i: rank[i]
+    if not root:
+        F["M"] = lambda: line("M")
+    # Psi_0, ..., Psi_k as polynomials: the generated lines at the indeterminate y
+    y = Poly([0, 1])
+    F["dPsi"] = lambda i, x: psi[i].diff() if isinstance(x, Poly) else psi[i].diff()(x)
+    F["ddPsi"] = lambda i, x: psi[i].diff().diff()(x)
+    F["Psi"] = lambda i, x: psi[i](x)
+    psi = [Poly.of(line("Psi0", y=y))]
+    for i in range(F["k"]()):
+        psi.append(line("Psi", y=y, i=i))
+    # the vertex of a sampled ancestor is at its age: the generated alpha_{r(i)}
+    assert all(line("alpha", i=i) == nodes[rank[i]][0] for i in anc)
+    return math.log(line("density")), math.log(F["Z"]())
+
+
 def main(map_path, ref_path):
     m = json.load(open(map_path, encoding="utf-8"))
     entries = {e["lean"].split(".")[-1]: e for e in m["entries"]}
+    laws = fbd_count_check.law_displays(m)
     bad = 0
     count = 0
 
@@ -402,13 +500,32 @@ def main(map_path, ref_path):
     for c in json.load(open(ref_path, encoding="utf-8")):
         b = c["binding"].split(".")[-1]
         ds = displays(entries[b]) if b in entries else {}
-        if not ds:
-            print(f"--  {b} ({c['tree']}): no display theorem, skipped")
+        if not ds and b not in laws:
+            if c["distribution"].startswith("phylospec."):
+                bad += 1
+                print(f"BAD {b} ({c['tree']}): a PhyloSpec case with no display theorem")
+            else:
+                print(f"--  {b} ({c['tree']}): no display theorem, skipped")
             continue
-        if b in ("fossilizedBirthDeath", "fossilizedBirthDeathTaxa"):
+        if b in ("fbdGivenAges", "fbdGivenAgesTaxa"):
+            a = c["arguments"]
+            lam, mu = a["speciationRate"], a["extinctionRate"]
+            rest = {"ψ": a["serialSamplingRate"], "ρ": a["samplingProbability"]}
+            if "rootAge" in a:
+                rest["R"] = a["rootAge"]
+            tree = fbd_count_check.from_newick(c["newick"])
+            overloads = [(b, {"λ": lam, "μ": mu})]
+            if mu < lam:  # the turnover is below 1
+                overloads.append((b + "DivTurnover", {"r": lam - mu, "ε": mu / lam}))
+            for name, rates in overloads:
+                got, log_z = fbd_ages_case(displays(entries[name]), name, {**rates, **rest}, tree)
+                compare(f"{name} {c['tree']} (λ={lam})", got, c["logDensity"])
+                compare(f"{name} {c['tree']} (λ={lam}), log Z", log_z, c["logNormaliser"])
+            continue
+        if b in laws:
             a = c["arguments"]
             compare(f"{b} {c['tree']} (λ={a['speciationRate']})", fbd_count_check.reference_display(
-                entries, b, a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"],
+                laws, b, a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"],
                 a["samplingProbability"], c["newick"]), c["logDensity"])
             continue
         if b == "phyloCTMC":

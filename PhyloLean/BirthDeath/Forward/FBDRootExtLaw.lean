@@ -307,7 +307,7 @@ theorem fbdRootExtNorm_pos (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < rho) {R :
 
 /-! ### The law -/
 
-/-- **`FossilizedBirthDeath` given the root age `R`, conditioned on `m` extant samples and a sample
+/-- **The fossilized birth-death law given the root age `R`, conditioned on `m` extant samples and a sample
 on each side of the root**: the root-age law's unnormalised mass on `extCountTree m`, over `Zₘ(R)`. -/
 noncomputable def fbdRootExtLaw (lam mu psi rho r R : ℝ) (m : ℕ) : Measure FBDTree :=
   (ENNReal.ofReal (fbdRootExtNorm lam mu psi rho r R m))⁻¹ •
@@ -405,7 +405,7 @@ theorem fbdOriginExtMass_univ (T : ℝ) {m : ℕ} (hm : m ≠ 0) :
     have := ha.1.symm.trans hb.1
     omega
 
-/-- **`FossilizedBirthDeath` given the origin `T`, conditioned on `m` extant samples**: the
+/-- **The fossilized birth-death law given the origin `T`, conditioned on `m` extant samples**: the
 labelled law at `T` on the trees with exactly `m` extant samples, over
 `P_T(M = m) = K (1 - u) u^{m-1}`. -/
 noncomputable def fbdOriginExtLaw (T : ℝ) (m : ℕ) : Measure FBDExtSpace :=

@@ -4,8 +4,9 @@ import PhyloLean.BirthDeath.Forward.FossilCountFixed
 /-!
 # The fossilized birth-death law conditioned on the taxa and the ages
 
-`FossilizedBirthDeath` conditioned on the taxa (`FBDGivenTaxa`, `FBDGivenTaxaRoot`, #40) with the
-fossil ages observed as well: the `n` labelled samples `ι`, the extant labels `E` (`m = card E`),
+The law PhyloSpec's `FossilizedBirthDeath` is bound to (`Spec/Bindings`: `fbdGivenAges` with the root
+age, `fbdGivenAgesTaxa` with the origin integrated out). It is the law conditioned on the taxa
+(`FBDGivenTaxa`, `FBDGivenTaxaRoot`, #40) with the fossil ages observed as well: the `n` labelled samples `ι`, the extant labels `E` (`m = card E`),
 and the ages `d` of the `k = n - m` fossils are fixed; random are the topology, the branching
 times, and which fossils are sampled ancestors. It is the conditional law (the disintegration) of
 the law conditioned on the taxa given the ages, in each of the three forms.
@@ -701,8 +702,8 @@ theorem fbdGivenTaxaPiece_univ_eq_lintegral (hl : 0 < lam) (hpsi : 0 < psi) {E :
 the ages, with density `2^{n-1}/n! · Z_∞(d)` over the mass, times the law conditioned on the taxa
 and the ages. -/
 @[cites gavryushkina2014
-  "the law conditioned on the taxa and the fossil ages (PhyloSpec's `FossilizedBirthDeath` with \
-  the ages conditioned on), in all three forms, finite and positive, and the factorisation: the \
+  "the law conditioned on the taxa and the fossil ages (PhyloSpec's `FossilizedBirthDeath`, \
+  given the root age or with the origin integrated out), in all three forms, finite and positive, and the factorisation: the \
   law conditioned on the taxa is `p(ages)` times the law conditioned on the taxa and ages"
   "Sources: Gavryushkina, Welch, Stadler and Drummond 2014, for the density given the sampling \
   times. derived here: given the origin and the root age these are the existing `saPrior` and \

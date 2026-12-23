@@ -4,7 +4,7 @@ import PhyloLean.BirthDeath.Forward.FBDRootExtLaw
 /-!
 # The fossilized birth-death law conditioned on the taxa, given the origin or the root age
 
-The two forms of `FossilizedBirthDeath` conditioned on the taxa (CODEPhylo/phylospec#207, #40) with
+The two forms of the law conditioned on the taxa (CODEPhylo/phylospec#207, #40) with
 the age of the tree fixed instead of integrated out (`FBDGivenTaxa`). The labelled samples `ι`,
 `n = card ι`, and the extant labels `E`, `m = card E`, are fixed; `k = n - m` samples are fossils,
 and their ages and which of them are sampled ancestors are random.
@@ -274,7 +274,7 @@ theorem fbdOriginTaxaPiece_univ_pos (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < 
   rw [← h] at hpos
   exact pos_of_ne_zero fun h0 => by simp [h0] at hpos
 
-/-- **`FossilizedBirthDeath` conditioned on the taxa, given the origin `T`**: the labelled law of
+/-- **The fossilized birth-death law conditioned on the taxa, given the origin `T`**: the labelled law of
 one lineage at `T` on `taxaSet E`, divided by its mass `P_T(N = n, M = m) / C(n, m)`. -/
 noncomputable def fbdOriginTaxaLaw (T : ℝ) (E : Finset ι) : Measure ((ι → ℝ) × SATree ι) :=
   (fbdOriginTaxaPiece hp T E univ)⁻¹ • fbdOriginTaxaPiece hp T E
@@ -378,7 +378,7 @@ noncomputable def fbdRootTaxaPiece (R : ℝ) (E : Finset ι) : Measure ((ι → 
     saRootJoint (ι := ι) lam mu psi rho r R).restrict (taxaSet E)
 
 variable (lam mu psi rho r) in
-/-- **`FossilizedBirthDeath` conditioned on the taxa, given the root age `R`**, the root a
+/-- **The fossilized birth-death law conditioned on the taxa, given the root age `R`**, the root a
 bifurcation with a sample on each side: the root-age law on `taxaSet E`, divided by its mass
 `Z_{n-m,m}(R) / C(n, m)`. -/
 noncomputable def fbdRootTaxaLaw (R : ℝ) (E : Finset ι) : Measure ((ι → ℝ) × SATree ι) :=

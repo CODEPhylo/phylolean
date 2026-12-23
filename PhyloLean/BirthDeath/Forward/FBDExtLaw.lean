@@ -4,7 +4,7 @@ import PhyloLean.BirthDeath.Forward.FBDTaxaDensity
 /-!
 # The fossilized birth-death law conditioned on the number of extant samples
 
-`FossilizedBirthDeath` as proposed in #40 (CODEPhylo/phylospec#207): one lineage starts at an
+An alternative to the PhyloSpec binding (#40, CODEPhylo/phylospec#207): one lineage starts at an
 origin `T` with the improper uniform prior on `(0, ∞)` and runs the process with removal
 probability `r`; the outcome is conditioned on `m ≥ 1` samples at the present, and the fossils,
 their number and which of them are sampled ancestors, stay random. The samples are labelled
@@ -187,7 +187,7 @@ theorem measurable_sigmaMk_ext (k : ℕ) :
 noncomputable def fbdExtMass (m : ℕ) : Measure FBDExtSpace :=
   Measure.sum fun k => (fbdExtPiece hp m (Fin (k + 1))).map fun p => (⟨k, p⟩ : FBDExtSpace)
 
-/-- **`FossilizedBirthDeath` conditioned on `m` extant samples, the origin integrated out**:
+/-- **The fossilized birth-death law conditioned on `m` extant samples, the origin integrated out**:
 `fbdExtMass` divided by `Zₘ`. -/
 noncomputable def fbdExtLaw (m : ℕ) : Measure FBDExtSpace :=
   (fbdExtNorm hp m)⁻¹ • fbdExtMass hp m

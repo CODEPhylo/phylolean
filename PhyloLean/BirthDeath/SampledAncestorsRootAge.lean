@@ -16,9 +16,9 @@ branching vertex: a ranked tree carries `A` below its root (`FitsAncestorsRoot`)
 `A` and no ancestor's parent is the root (with every taxon younger than `R`, no ancestor can be).
 It is the conditional law of the forward process given the sampling times and a birth at the root
 at `R` (`BirthDeath/Forward/RootSA`, `lintegral_bdsrLabelled_eq_saRootPrior`).
-At `r = 0` this is the fossilized birth-death prior given the sampling ages (`Spec/Bindings`,
-`fbdGivenAges`); PhyloSpec's `FossilizedBirthDeath` with `rootAge` is the law given the root age and
-the number of samples, which does not condition on the ages (CODEPhylo/phylolean#15).
+At `r = 0` this is the law PhyloSpec's `FossilizedBirthDeath` with `rootAge` is bound to, conditioned
+on the root age, the taxa and their ages (`Spec/Bindings`, `fbdGivenAges`). The law given the root age
+and the number of samples, the ages random, is `fbdTreeLaw` (`Forward/RootCountSA`).
 
 | Object | Meaning |
 |---|---|

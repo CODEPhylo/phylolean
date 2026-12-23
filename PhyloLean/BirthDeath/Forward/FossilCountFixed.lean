@@ -4,7 +4,7 @@ import PhyloLean.BirthDeath.Forward.FBDGivenTaxaRoot
 /-!
 # The fossil-count generating functions given the origin or the root age
 
-The closed forms behind the two forms of `FossilizedBirthDeath` conditioned on the taxa with the
+The closed forms behind the two forms of the fossilized birth-death law conditioned on the taxa with the
 age of the tree fixed (`FBDGivenTaxaRoot`, #40), as generating functions in the number of fossils,
 `z ∈ [0, 1)`, which determine the coefficients.
 

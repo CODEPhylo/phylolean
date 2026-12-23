@@ -1,3 +1,4 @@
+import PhyloLean.Spec.Bindings
 import PhyloLean.Exec.FBDTreeCorrect
 import PhyloLean.Exec.FBDStableCorrect
 
@@ -14,6 +15,7 @@ names for its values.
 |---|---|
 | `fbdOriginAgesS_eq` | `exp (logFBDOriginAgesS λ μ ψ ρ T t) = saDens … T d p / saMeasure … T d univ`, the density of `saPrior` |
 | `fbdRootAgesS_eq` | `exp (logFBDRootAgesS λ μ ψ ρ t) = saRootTreeDens … d p / saRootMeasure … d R univ`, the density of `saRootPrior` against `saRootRef d R`, `R` the height of `t` |
+| `fbdGivenAgesTaxa_dens_eq` | the same as the density of the PhyloSpec binding `fbdGivenAgesTaxa` |
 | `fbdAgesS_eq` | `exp (logFBDAgesS λ μ ψ ρ t) = fbdAgesDens … d p / fbdAgesMeasure … d univ`, the density of `fbdAgesLaw` |
 -/
 
@@ -70,6 +72,21 @@ theorem fbdAgesS_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) 
     rw [leafHeights_eq_map_tips hl.2 hage, hl.1]
   rw [logFBDAgesS_eq hlam hmu hpsi hrho hrho1 ht hd0 hinj hm]
   exact fbdAges_eq hn hlam hmu hpsi hrho hrho1 hl hdist hage hd0 hdR hinj hm
+
+/-- **The stable program with the origin integrated out is the density of PhyloSpec's
+`FossilizedBirthDeath` without a root age**, `fbdGivenAgesTaxa` (`fbdAgesS_eq`). -/
+theorem fbdGivenAgesTaxa_dens_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) («λ» μ ψ : Spec.PositiveReal)
+    (ρ : Spec.PosProbability) {t : HTree ℝ ι} {d : ι → Spec.NonNegativeReal}
+    (h0 : ∃ i, (d i : ℝ) = 0) (hl : Legal (toOriented t))
+    (hdist : (toOriented t).DistinctHeights) (hage : ∀ p ∈ leafPairs t, (d p.1 : ℝ) = p.2)
+    (hdR : ∀ i, (d i : ℝ) ≤ height t)
+    (hinj : ∀ i j, (d i : ℝ) = d j → (d i : ℝ) ≠ 0 → i = j) :
+    (Spec.fbdGivenAgesTaxa d h0).dens («λ», μ, ψ, ρ) (OrientedSATree.forget ⟨toOriented t, hl⟩)
+      = ENNReal.ofReal (Real.exp (logFBDAgesS («λ» : ℝ) μ ψ ρ t)) := by
+  have hm : 1 ≤ extantNum fun i => (d i : ℝ) := by
+    obtain ⟨i, hi⟩ := h0
+    exact Finset.card_pos.2 ⟨i, Finset.mem_filter.2 ⟨Finset.mem_univ i, hi⟩⟩
+  exact (fbdAgesS_eq hn «λ».2 μ.2 ψ.2 ρ.2.1 ρ.2.2 hl hdist hage (fun i => (d i).2) hdR hinj hm).symm
 
 end HTree
 

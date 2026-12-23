@@ -21,7 +21,8 @@ uniform prior
 `u(∞) = 1` for `λ ≥ μ' = μ + r ψ` (`Zₘ = 1/(λ m)`, `fbdExtNorm_eq_of_le`) and `λ ρ/(λ ρ + μ' - λ)`
 otherwise. So the fossilized birth-death law conditioned on the number of extant samples, with the
 fossils random and the origin integrated out, is proper for all rates (`fbdExtNorm_pos`,
-`fbdExtNorm_ne_top`): the law proposed for PhyloSpec's `FossilizedBirthDeath` (#40).
+`fbdExtNorm_ne_top`): an alternative to the law PhyloSpec's `FossilizedBirthDeath` is bound to
+(`Spec/Bindings`), which is conditioned on the taxa and their ages (#40).
 
 | Object | Meaning |
 |---|---|
@@ -368,8 +369,8 @@ theorem hasDerivAt_extU {lam mu' rho h : ℝ} (hl : 0 ≤ lam) (hr : 0 ≤ rho) 
   field_simp
   ring
 
-/-- **The normaliser of `FossilizedBirthDeath` conditioned on `m` extant samples, with the origin
-integrated out**: `Zₘ = ∫₀^∞ P_T(M = m) dT`. -/
+/-- **The normaliser of the fossilized birth-death law conditioned on `m` extant samples, with the
+origin integrated out**: `Zₘ = ∫₀^∞ P_T(M = m) dT`. -/
 noncomputable def fbdExtNorm (m : ℕ) : ℝ≥0∞ :=
   ∫⁻ T in Ioi 0, bdsrLaw hp T (Planar.extantCount ⁻¹' {m})
 

@@ -4,7 +4,8 @@ import PhyloLean.BirthDeath.Forward.LabelledSA
 /-!
 # The fossilized birth-death law on the taxa, the origin integrated out
 
-`FossilizedBirthDeath(…, taxa)` without a root age (#39). One lineage starts at an origin `T`
+The law conditioned on the number of taxa, the ages random (#39); PhyloSpec's `FossilizedBirthDeath`
+is bound to the law conditioned on the ages as well (`FBDGivenAges`). One lineage starts at an origin `T`
 with the improper uniform prior on `(0, ∞)`, and runs the process with removal probability `r`
 (`ProcessSA`). The outcome is conditioned on `n = card ι` samples, at least one of them at the
 present, and the samples are labelled uniformly at random. The law is on `(ι → ℝ) × SATree ι`,
@@ -110,7 +111,7 @@ noncomputable def fbdTaxaMass : Measure ((ι → ℝ) × SATree ι) :=
     ∑ e : Fin (Fintype.card ι - 1 + 1) ≃ ι,
       (fbdTaxaJoint hp (Fintype.card ι - 1 + 1)).map fun x => saLabelledOf e x.2
 
-/-- **The law `FossilizedBirthDeath(…, taxa)`**, the origin integrated out: `fbdTaxaMass` divided
+/-- **The fossilized birth-death law on the number of taxa**, the origin integrated out: `fbdTaxaMass` divided
 by its mass `Zₙ`. -/
 noncomputable def fbdTaxaLaw : Measure ((ι → ℝ) × SATree ι) :=
   (fbdTaxaNorm hp (Fintype.card ι))⁻¹ • fbdTaxaMass (ι := ι) hp

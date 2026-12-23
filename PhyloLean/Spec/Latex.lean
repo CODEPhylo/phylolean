@@ -29,6 +29,7 @@ Only Lean is imported (Mathlib's constants are named, not referenced), so the ex
 | `∑ j ∈ s, f j`, `∏ j ∈ s, f j` | `\sum`/`\prod` with the binder's name and **explicit bounds**: `Finset.univ` on `Fin n` and `Finset.range n` are `j = 0, …, n - 1`; `Finset.Icc a b` is `j = a, …, b`; `Finset.Ico a b` is `j = a, …, b - 1`; `Finset.Iic b` is `j = 0, …, b`; `Finset.univ` on a type variable `α` is `j ∈ α`. The body is parenthesised when it is a sum or a negation |
 | `#{a ∈ s \| P a}` (`Finset.card` of `Finset.filter`) | `\#\{a : P\}`, the domain `s` read as the bounds of a sum |
 | `#s`, `insert a s`, `s ∪ t`, `s.image f` | `\#s`, `\{a\} \cup s`, `s \cup t`, `\{f(k) : k ∈ s\}` (over a whole type, `\{s_a : a ∈ ι\}` or `\{x_j : j = 0, …, n - 2\}`) |
+| `s.filter P`, `(s.filter P).image f` | `\{a : P\}`, `\{f(a) : P\}`, the domain `s` not shown when it is a whole type |
 | `(s.sort (· ≤ ·)).getD i d` | `\mathrm{sort}(s)_i`, the `i`-th smallest element |
 | `∫⁻ t, f t ∂μ` | `\int f(t) \, \mathrm{d}μ(t)`, not evaluated in Python |
 | `∫ u in a..b, f u` | `\int_{a}^{b} f \, du` |
@@ -531,6 +532,20 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
       tex := "\\begin{cases} " ++ a.tex ++ " & \\text{if } " ++ pOut.tex ++ " \\\\ " ++ b.tex ++
         " & \\text{otherwise} \\end{cases}",
       py := "(" ++ a.py ++ " if " ++ pOut.py ++ " else " ++ b.py ++ ")", prec := 5 }
+  | `Finset.filter, #[α, p, _, dom] =>
+    -- a finite set given by a condition: `{a : P a}`
+    let p ← whnfR p
+    unless p.isLambda do throwError "phylospec display: the condition of a filter is not a fun: {p}"
+    unless dom.consumeMData.isAppOf `Finset.univ do
+      throwError "phylospec display: a filter of {dom}, not of a whole type ({α})"
+    lambdaBoundedTelescope p 1 fun as body => do
+      let a ← go cfg as[0]!
+      let (_, _, pyRange) ← rangeOut cfg dom a
+      let c ← propOut cfg body
+      let an := (← as[0]!.fvarId!.getUserName).eraseMacroScopes.toString
+      return { tex := "\\left\\{" ++ a.tex ++ " : " ++ c.tex ++ "\\right\\}",
+               py := "{_j for _j in " ++ pyRange ++ " if (lambda V: " ++ c.py ++ ")({**V, " ++
+                 pyStr an ++ ": _j})}", prec := 100 }
   | `Finset.image, #[α, _, _, f, t] =>
     -- `s.image f`: the set `{f(k) : k ∈ s}`; over all of a type, `{s_a : a ∈ ι}` or
     -- `{x_j : j = 0, …, n - 2}`, the bound variable named after the function's
@@ -546,6 +561,10 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
       let (dom, pyDom) ← if t.consumeMData.isAppOf `Finset.univ then do
           let (lo, hi, py) ← rangeOut cfg t xo
           pure ((if hi.isEmpty then lo else lo ++ ", \\dots, " ++ hi), py)
+        else if let (`Finset.filter, #[_, p, _, _]) := t.consumeMData.getAppFnArgs then do
+          -- `{f(a) : P a}`
+          let c ← propOut cfg (mkApp (← whnfR p) x).headBeta
+          pure (c.tex, (← go cfg t).py)
         else do
           let t ← go cfg t
           pure (xo.tex ++ " \\in " ++ t.tex, t.py)
@@ -746,7 +765,12 @@ partial def measureOut (cfg : Config) (e : Expr) : MetaM String := do
   | (`MeasureTheory.Measure.prod, #[_, _, _, _, μ, ν]) =>
     return "\\left(" ++ (← measureOut cfg μ) ++ "\\right) \\otimes " ++ (← measureOut cfg ν)
   | (`MeasureTheory.Measure.pi, #[ι', _, _, _, μs]) =>
-    withLocalDeclD `i ι' fun i => do
+    if let (`Fin, #[n]) := (← whnfR ι').getAppFnArgs then
+      -- a product over the ranks `j = 0, …, n - 1`
+      let hi ← predOut cfg n
+      withLocalDeclD `j ι' fun j => do
+        return "\\bigotimes_{j = 0}^{" ++ hi.tex ++ "} " ++ (← measureOut cfg (mkApp μs j))
+    else withLocalDeclD `i ι' fun i => do
       return "\\bigotimes_{i \\in \\iota} " ++ (← measureOut cfg (mkApp μs i))
   | (`MeasureTheory.Measure.dirac, #[_, _, a]) => return "\\delta_{" ++ (← go cfg a).tex ++ "}"
   | (`HAdd.hAdd, #[_, _, _, _, a, b]) =>
@@ -813,6 +837,12 @@ what each symbol is.
 | `fbdTaxaNorm hp k`, `bdsGTail λ μ ψ ρ h` | `Z_k`, the normaliser of the fossilized birth-death law without a root age at `k` taxa, and `\bar g(h)`, the origin's factor `g` integrated over the origins above `h` |
 | `taxaAge τ A z i`, `taxaHeight z j`, `taxaTipAge z i`, `taxaRootHeight z` | `d_i`, `y_j`, `x_i` and `M`, the sampling age, the height of the vertex of rank `j`, the age coordinate and the height of the root vertex, at the coordinates `z` of a tree without a root age |
 | `taxaJointMap A τ z`, `FitsAncestors τ A`, `taxaSupport A τ`, `taxaValid τ A z` | `Φ_{A,τ}(z)`, `fits(τ, A)`, `D_{A,τ}` and `valid_{τ,A}(z)`, as for the root-age law |
+| `fbdRootAgesNorm λ μ ψ ρ r R d`, `fbdAgesNorm λ μ ψ ρ r d` | `Z`, the mass over the trees with the ages `d`, given the root age or with the origin integrated out |
+| `agesPsi λ μ ψ ρ d i y`, `agesPsi'`, `agesPsi''` | `Ψ_i(y)`, `Ψ_i'(y)`, `Ψ_i''(y)`, the polynomial of the ages after the `i` youngest fossils and its derivatives |
+| `agesU λ μ ψ ρ t`, `fossilAge d i`, `fossilNum d`, `extantNum d` | `u(t)`, `s_i`, the `i`-th youngest fossil age, `k` and `m`, the numbers of fossil and of extant taxa |
+| `saHeightMeasure d A τ`, `saRootHeightMeasure d A τ`, `ancestorAge d A τ j` | `ν_{A,τ}`, the reference measure of the heights at the ages `d`, and `α_j`, the age of the sampled ancestor at the vertex of rank `j` |
+| `saTreeOf d A τ y`, `saTreeOfRoot d A τ R y`, `agesRootHeight y` | `Φ_{A,τ}(y)`, the tree with the heights `y`, and `M`, the height of the root vertex |
+| `agesSupport d A τ`, `agesRootSupport d A τ R`, `agesValid d A τ y`, `agesRootValid d A τ R y` | `D_{A,τ}` and `valid_{A,τ}(y)`, at the ages `d` |
 | `bdsC1At λ μ ψ`, `bdsC2At λ μ ψ ρ` | `c_1(λ, μ, ψ)`, `c_2(λ, μ, ψ, ρ)`, the constants at the parameters written out |
 | `weightedProportion w x i`, `weightedDirichletJacobian w m` | `q_i`, the point of the simplex that `WeightedDirichlet` maps to `x`, and `c`, the Jacobian of its density on the hyperplane |
 | `y ∈ posIncr k`, `∃ j, P j` | `0 < y_0 < ⋯ < y_{k-1}`, `P_j for some j` |
@@ -912,6 +942,25 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.FitsAncestors, ⟨"\\mathrm{fits}", "fits", #[.arg, .arg]⟩),
   (`PhyloLean.taxaSupport, ⟨"D", "D", #[.sub, .sub]⟩),
   (`PhyloLean.Spec.taxaValid, ⟨"\\mathrm{valid}", "valid", #[.sub, .sub, .arg]⟩),
+  (`PhyloLean.fbdRootAgesNorm, ⟨"Z", "Z", #[.hide, .hide, .hide, .hide, .hide, .hide, .hide]⟩),
+  (`PhyloLean.fbdAgesNorm, ⟨"Z", "Z", #[.hide, .hide, .hide, .hide, .hide, .hide]⟩),
+  (`PhyloLean.agesPsi, ⟨"\\Psi", "Psi", #[.hide, .hide, .hide, .hide, .hide, .sub, .arg]⟩),
+  (`PhyloLean.agesPsi', ⟨"\\Psi'", "dPsi", #[.hide, .hide, .hide, .hide, .hide, .sub, .arg]⟩),
+  (`PhyloLean.agesPsi'', ⟨"\\Psi''", "ddPsi", #[.hide, .hide, .hide, .hide, .hide, .sub, .arg]⟩),
+  (`PhyloLean.agesU, ⟨"u", "u", #[.hide, .hide, .hide, .hide, .arg]⟩),
+  (`PhyloLean.fossilAge, ⟨"s", "s", #[.hide, .sub]⟩),
+  (`PhyloLean.fossilNum, ⟨"k", "k", #[.hide]⟩),
+  (`PhyloLean.extantNum, ⟨"m", "m", #[.hide]⟩),
+  (`PhyloLean.saHeightMeasure, ⟨"\\nu", "nu", #[.hide, .sub, .sub]⟩),
+  (`PhyloLean.saRootHeightMeasure, ⟨"\\nu", "nu", #[.hide, .sub, .sub]⟩),
+  (`PhyloLean.ancestorAge, ⟨"\\alpha", "alpha", #[.hide, .hide, .hide, .sub]⟩),
+  (`PhyloLean.saTreeOf, ⟨"\\Phi", "Phi", #[.hide, .sub, .sub, .arg]⟩),
+  (`PhyloLean.saTreeOfRoot, ⟨"\\Phi", "Phi", #[.hide, .sub, .sub, .hide, .arg]⟩),
+  (`PhyloLean.agesRootHeight, ⟨"M", "M", #[.hide]⟩),
+  (`PhyloLean.agesSupport, ⟨"D", "D", #[.hide, .sub, .sub]⟩),
+  (`PhyloLean.agesRootSupport, ⟨"D", "D", #[.hide, .sub, .sub, .hide]⟩),
+  (`PhyloLean.Spec.agesValid, ⟨"\\mathrm{valid}", "valid", #[.hide, .sub, .sub, .arg]⟩),
+  (`PhyloLean.Spec.agesRootValid, ⟨"\\mathrm{valid}", "valid", #[.hide, .sub, .sub, .hide, .arg]⟩),
   (`PhyloLean.Spec.bdsC1At, ⟨"c_1", "c1at", #[.arg, .arg, .arg]⟩),
   (`PhyloLean.Spec.bdsC2At, ⟨"c_2", "c2at", #[.arg, .arg, .arg, .arg]⟩),
   (`PhyloLean.Spec.weightedProportion, ⟨"q", "qw", #[.hide, .hide, .sub]⟩),

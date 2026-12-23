@@ -20,9 +20,9 @@ import PhyloLean.Exec.Newick
     lake exe phylospec-ref birthDeath <b> <d> <ρ> <newick>
     lake exe phylospec-ref birthDeathRootAge <b> <d> <ρ> <newick>
     lake exe phylospec-ref fbdOriginAges <λ> <μ> <ψ> <ρ> <T> <newick>  -- a sampled ancestor: a leaf on a branch of length 0
-    lake exe phylospec-ref fbdRootAges <λ> <μ> <ψ> <ρ> <newick>
-    lake exe phylospec-ref fbdAges <λ> <μ> <ψ> <ρ> <newick>
-    lake exe phylospec-ref fbdRootCount <λ> <μ> <ψ> <ρ> <newick>       -- PhyloSpec's FossilizedBirthDeath, the root age the height
+    lake exe phylospec-ref fbdRootAges <λ> <μ> <ψ> <ρ> <newick>        -- PhyloSpec's FossilizedBirthDeath, the root age the height
+    lake exe phylospec-ref fbdAges <λ> <μ> <ψ> <ρ> <newick>            -- PhyloSpec's FossilizedBirthDeath without a root age
+    lake exe phylospec-ref fbdRootCount <λ> <μ> <ψ> <ρ> <newick>       -- the number of taxa given, the ages random; the root age the height
     lake exe phylospec-ref fbdTaxaCount <λ> <μ> <ψ> <ρ> <newick>       -- the same without a root age
     lake exe phylospec-ref f81 <μ> <π_A,π_C,π_G,π_T> <newick> <seqs>   -- seqs: A=ACGT,B=ACGA,...
 
@@ -56,8 +56,8 @@ space.
 | `logBDTaxa` | `birthDeathTaxa_dens_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, conditioned on the number of taxa only, for every rate (`d ≥ b` included) |
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
-| `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` (`Exec/FBDStable.lean`) | `fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq` (`Exec/FBDStableTreeCorrect.lean`) | the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`). Not a PhyloSpec distribution: `FossilizedBirthDeath` conditions on the number of taxa, not on their ages. **The value is proved** to be the density of the law against its reference measure on labelled unoriented sampled-ancestor trees (`saRef d`; given the root age `saRootRef d R`, the trees with the root at `R`), for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Trees of any size**: the normaliser is a value of a polynomial of the ages, computed from the logs of its coefficients about the point where it is wanted, all positive, so nothing cancels or overflows (`Exec/FBDStable.lean`; against 60-digit arithmetic it agrees to `1e-10` at 2000 taxa) |
-| `logFBDRootCount`, `logFBDTaxaCount` (`Exec/FBDCount.lean`) | none: checked numerically against the displayed densities `fossilizedBirthDeath_density`, `fossilizedBirthDeathTaxa_density` | PhyloSpec's `FossilizedBirthDeath(…, rootAge, taxa)` and `FossilizedBirthDeath(…, taxa)`: the number of taxa given, the ages random; the density of the tree and the ages jointly. The normalisers are coefficients of power series, from truncated power series. **Small trees only** |
+| `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` (`Exec/FBDStable.lean`) | `fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` (`Exec/FBDStableTreeCorrect.lean`) | PhyloSpec's `FossilizedBirthDeath(…, rootAge, taxa)` and `FossilizedBirthDeath(…, taxa)`: the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, the binding `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`, the binding `fbdGivenAgesTaxa`). Given the origin it is not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenOrigin`). **The value is proved** to be the density of the law against its reference measure on labelled unoriented sampled-ancestor trees (`saRef d`; given the root age `saRootRef d R`, the trees with the root at `R`), for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Trees of any size**: the normaliser is a value of a polynomial of the ages, computed from the logs of its coefficients about the point where it is wanted, all positive, so nothing cancels or overflows (`Exec/FBDStable.lean`; against 60-digit arithmetic it agrees to `1e-10` at 2000 taxa) |
+| `logFBDRootCount`, `logFBDTaxaCount` (`Exec/FBDCount.lean`) | none: checked numerically against the displayed densities `fossilizedBirthDeath_density`, `fossilizedBirthDeathTaxa_density` | not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenCount`): the fossilized birth-death law with the number of taxa given and the ages random, with a root age (`fossilizedBirthDeath`) or without (`fossilizedBirthDeathTaxa`); the density of the tree and the ages jointly. The normalisers are coefficients of power series, from truncated power series. **Small trees only** |
 
 Not verified: this file (the Newick reader, the parsing of numbers and sequences, the sum of the
 logs over sites) and floating point rounding. The heights are read from the branch lengths with the
@@ -381,35 +381,35 @@ def suite : List String := Id.run do
       let rates := [("speciationRate", num l), ("extinctionRate", num m),
         ("serialSamplingRate", num p), ("samplingProbability", num ρ)]
       let taxa := [("taxa", jstr (agesString t))]
-      let dist := "phylolean.FossilizedBirthDeathGivenAges"
+      let spec := "phylospec.distributions.tree.FossilizedBirthDeath"
       if (checkSATree false t).isNone then
         let v := logFBDOriginAgesS l m p ρ 2.5 t
-        out := out ++ [entry dist "PhyloLean.saPrior" (rates ++ [("origin", num 2.5)] ++ taxa)
+        out := out ++ [entry "phylolean.FossilizedBirthDeathGivenOrigin" "PhyloLean.saPrior" (rates ++ [("origin", num 2.5)] ++ taxa)
           name nw "PhyloLean.HTree.fbdOriginAgesS_eq" v
           (some (orientedLog t v, "PhyloLean.orientLaw_saPrior"))
           (some (logFBDOriginNormS l m p ρ 2.5 t))]
         let v := logFBDAgesS l m p ρ t
-        out := out ++ [entry dist "PhyloLean.fbdAgesLaw" (rates ++ taxa) name nw
-          "PhyloLean.HTree.fbdAgesS_eq" v
+        out := out ++ [entry spec "PhyloLean.Spec.fbdGivenAgesTaxa" (rates ++ taxa) name nw
+          "PhyloLean.HTree.fbdGivenAgesTaxa_dens_eq" v
           (some (orientedLog t v, "PhyloLean.orientLaw_fbdAgesLaw"))
           (some (logFBDAgesNormS l m p ρ t))]
       if (checkSATree true t).isNone then
         let v := logFBDRootAgesS l m p ρ t
-        out := out ++ [entry dist "PhyloLean.Spec.fbdGivenAges"
+        out := out ++ [entry spec "PhyloLean.Spec.fbdGivenAges"
           (rates ++ [("rootAge", num t.height)] ++ taxa) name nw
           "PhyloLean.HTree.fbdRootAgesS_eq" v
           (some (orientedLog t v, "PhyloLean.map_forget_orientLaw_saRootPrior"))
           (some (logFBDRootNormS l m p ρ t))]
-      -- PhyloSpec's FossilizedBirthDeath: the number of taxa given, the ages random
+      -- the number of taxa given, the ages random
       let names := [("taxa", jstr (", ".intercalate t.tips))]
-      let spec := "phylospec.distributions.tree.FossilizedBirthDeath"
-      let unproved := "not proved: checked numerically against the density displayed for the binding"
+      let count := "phylolean.FossilizedBirthDeathGivenCount"
+      let unproved := "not proved: checked numerically against the displayed density of the law"
       if (checkSATree true t).isNone then
-        out := out ++ [entry spec "PhyloLean.Spec.fossilizedBirthDeath"
+        out := out ++ [entry count "PhyloLean.Spec.fossilizedBirthDeath"
           (rates ++ [("rootAge", num t.height)] ++ names) name nw "" (logFBDRootCount l m p ρ t)
           none none (some unproved)]
       if (checkSATree false t).isNone then
-        out := out ++ [entry spec "PhyloLean.Spec.fossilizedBirthDeathTaxa" (rates ++ names) name nw ""
+        out := out ++ [entry count "PhyloLean.Spec.fossilizedBirthDeathTaxa" (rates ++ names) name nw ""
           (logFBDTaxaCount l m p ρ t) none none (some unproved)]
   return out
 

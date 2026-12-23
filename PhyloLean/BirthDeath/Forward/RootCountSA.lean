@@ -7,7 +7,8 @@ The law given the root age and the number of samples (CODEPhylo/phylolean#15): t
 samples and the heights of its vertices, of two independent lineages of the process with removal
 probability `r` started at the root age `R`, conditioned on a sample on each side of the root and
 on `n` samples in all. It is the root-age law (`fbdRootLaw` of `RootLawSA`) conditioned on the number of
-samples, and PhyloSpec's `FossilizedBirthDeath` at `r = 0`.
+samples. At `r = 0` it is `fossilizedBirthDeath` of `Spec/Bindings`; PhyloSpec's `FossilizedBirthDeath`
+is bound to this law conditioned on the ages as well, `fbdGivenAges`.
 
 **The space.** The samples are labelled by `ι`, uniformly at random, `n = card ι`. The law
 `fbdLaw` is on `(ι → ℝ) × SATree ι`, the sampling ages and the sampled-ancestor tree; `fbdTreeLaw`

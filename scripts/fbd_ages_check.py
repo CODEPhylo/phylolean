@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Numerical check of the fossilized birth-death reference values given the taxa and their ages
-(`logFBDOriginAges`, `logFBDRootAges`, `logFBDAges` of PhyloLean/Exec/FBD.lean), by a route that
-shares nothing with the programs but the functions g and p0.
+"""Numerical check of the fossilized birth-death reference values given the taxa and their ages:
+PhyloSpec's `FossilizedBirthDeath` with a root age (`fbdGivenAges`) and without (`fbdGivenAgesTaxa`),
+and the law given the origin (`saPrior`); the programs `logFBDRootAgesS`, `logFBDAgesS`,
+`logFBDOriginAgesS` of PhyloLean/Exec/FBDStable.lean. The route shares nothing with the programs but
+the functions g and p0.
 
     python3 scripts/fbd_ages_check.py ref.json
 
@@ -199,7 +201,7 @@ def log_density(V, t, form, T=None):
 
 
 FORMS = {"PhyloLean.saPrior": "origin", "PhyloLean.Spec.fbdGivenAges": "root",
-         "PhyloLean.fbdAgesLaw": "integrated"}
+         "PhyloLean.Spec.fbdGivenAgesTaxa": "integrated"}
 
 
 def main():

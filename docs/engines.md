@@ -73,8 +73,8 @@ mass depends on the rates, as it must when the ages are treated as data.
 Not compared, for want of a class in `beast-base`, PopFunc or sampled-ancestors: `BirthDeath` with
 `deathRate ≥ birthRate` (BEAST's `birthDiffRate` is positive), the logistic function at a negative
 growth rate (PopFunc's `b` is non-negative), the skyline with change times, and the fossilized
-birth-death prior with the origin integrated out (`SABirthDeathModel` is given an origin or
-conditions on the root).
+birth-death prior with the origin integrated out, PhyloSpec's `FossilizedBirthDeath` without a root
+age (`SABirthDeathModel` is given an origin or conditions on the root).
 
 ## BEAST X against the reference densities
 

@@ -250,7 +250,7 @@ public final class BeastXCheck {
                             rows.add(new Row(family, name, n, un, or, speciation(tree, m)));
                         }
                     }
-                } else if (dist.equals("FossilizedBirthDeathGivenAges") && a.containsKey("origin")
+                } else if (dist.equals("FossilizedBirthDeathGivenOrigin")
                         && !((String) c.get("newick")).matches(".*:0(\\.0*)?[,)].*")) {
                     // a tree with no sampled ancestor: NewBirthDeathSerialSamplingModel at treatment
                     // probability 0 is a density of the tree and the sampling ages jointly; the density
@@ -277,7 +277,7 @@ public final class BeastXCheck {
                                 + "NewBirthDeathSerialSamplingModel(r = 0" + (condition ? ", conditioned" : "")
                                 + "), trees with no sampled ancestor", name, n, un, or, v - logAges));
                     }
-                } else if (dist.equals("FossilizedBirthDeathGivenAges")) {
+                } else if (dist.equals("FossilizedBirthDeath") || dist.equals("FossilizedBirthDeathGivenOrigin")) {
                     skipped.merge("the fossilized birth-death prior given the taxa and ages, on a tree with a sampled "
                             + "ancestor or given the root age (NewBirthDeathSerialSamplingModel has every sample a tip "
                             + "and is given an origin)", 1, Integer::sum);

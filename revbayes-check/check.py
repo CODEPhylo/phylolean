@@ -245,7 +245,7 @@ def main():
                 shift = 0.0 if cond == "nTaxa" else log_prob_n(b, d, rho, t, n, cond == "survival")
                 add((BD_EQ if b == d else BD) % cond, c, 'dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, condition="%s", %s)'
                     % (rev(b), rev(d), rev(rho), rev(t), cond, taxa), shift)
-        elif dist == "FossilizedBirthDeathGivenAges" and ("origin" in a or "rootAge" in a):
+        elif (dist == "FossilizedBirthDeathGivenOrigin" or dist == "FossilizedBirthDeath" and "rootAge" in a):
             lam, mu, psi, rho = (a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"],
                                  a["samplingProbability"])
             root = "rootAge" in a

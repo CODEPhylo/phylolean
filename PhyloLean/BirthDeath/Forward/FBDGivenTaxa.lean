@@ -3,9 +3,11 @@ import PhyloLean.BirthDeath.Forward.FBDExtLaw
 /-!
 # The fossilized birth-death law conditioned on the taxa
 
-`FossilizedBirthDeath` as proposed in CODEPhylo/phylospec#207 (phylolean #40): the taxa are fixed,
+The law with the ages random (CODEPhylo/phylospec#207, phylolean #40), for which PhyloSpec has no
+signature: its `FossilizedBirthDeath` is bound to this law conditioned on the ages as well
+(`FBDGivenAges`). The taxa are fixed,
 `E` of them extant and the rest fossils, and the tree, including the fossil ages and which fossils
-are sampled ancestors, is random. Observed fossil ages are then data. One lineage starts at an
+are sampled ancestors, is random. One lineage starts at an
 origin `T` with the improper uniform prior on `(0, ∞)`, and the samples are labelled uniformly at
 random.
 
@@ -178,7 +180,7 @@ theorem fbdGivenTaxaPiece_univ_ne_top (hl : 0 < lam) (hrho : 0 < rho) {E : Finse
   rw [hk]
   exact fbdExtNorm_ne_top hp hl hrho k
 
-/-- **`FossilizedBirthDeath` conditioned on the taxa**, `E` extant, the origin integrated out: the
+/-- **The fossilized birth-death law conditioned on the taxa**, `E` extant, the origin integrated out: the
 piece divided by its mass. -/
 noncomputable def fbdGivenTaxaLaw (E : Finset ι) : Measure ((ι → ℝ) × SATree ι) :=
   (fbdGivenTaxaPiece hp E univ)⁻¹ • fbdGivenTaxaPiece hp E

@@ -208,7 +208,7 @@
    "cases": 6
   },
   {
-   "what": "FossilizedBirthDeathGivenAges(speciationRate, extinctionRate, serialSamplingRate, samplingProbability, taxa)",
+   "what": "FossilizedBirthDeath(speciationRate, extinctionRate, serialSamplingRate, samplingProbability, taxa)",
    "cases": 14
   }
  ]

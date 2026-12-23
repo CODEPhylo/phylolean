@@ -21,7 +21,7 @@ bounded solutions (`eq_of_eq_integral_riccati`), is
 (`bdsrExtPgf_eq_extantPgf`), for every `λ, μ, ψ ≥ 0`, `r ∈ [0, 1]`, `ρ ∈ [0, 1]` and `y ∈ [0, 1]`:
 `φ` covers the critical case `δ = 0` (`φ(h) = h`) with no case split. This is the generating
 function of the number of extant samples of the fossilized birth-death process, whose fossils stay
-random; conditioning on it is `FossilizedBirthDeath` as proposed in #40.
+random; conditioning on it is the law of `FBDExtLaw` (#40).
 
 | Object | Meaning |
 |---|---|

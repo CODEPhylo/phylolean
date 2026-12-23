@@ -24,6 +24,8 @@ Loads the environment of the built library and writes, for each definition tagge
 
 | `sources` | the literature of the binding: the entries of `references.bib` that its definition, its law theorem or its display theorems cite (`@[cites]`, `PhyloLean/Cites.lean`), each with its `key`, `label` (author and year), `reference` and `doi` |
 
+the laws of the library that are not PhyloSpec bindings but have display theorems (`@[law_display]`),
+under `laws`: `lean`, `doc`, `module`, `line` and `display`, as above;
 and the distribution overloads of PhyloSpec that phylolean does not formalise, with the reason
 (`unformalised`), the deliberate narrowings of PhyloSpec's domains, with the reason (`accepted`),
 every `@[cites]` attribute of the library (`citations`: the declarations, the keys, the result and
@@ -95,10 +97,6 @@ def accepted : List (String × String × String) := [
     "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
   ("birthDeathRootAgeDivTurnover", "rootAge : PositiveReal",
     "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
-  ("fossilizedBirthDeath", "rootAge : PositiveReal",
-    "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
-  ("fossilizedBirthDeathDivTurnover", "rootAge : PositiveReal",
-    "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
   ("birthDeathRootAge", "samplingProbability : PosProbability",
     "samplingProbability = 0 samples no tips, so conditioning on the sampled tree is conditioning on an event of probability 0 (CODEPhylo/phylospec#206)"),
   ("birthDeathRootAgeDivTurnover", "samplingProbability : PosProbability",
@@ -111,13 +109,17 @@ def accepted : List (String × String × String) := [
     "samplingProbability = 0 samples no tips, so conditioning on the number of sampled tips is conditioning on an event of probability 0 (CODEPhylo/phylospec#206)"),
   ("birthDeathTaxaDivTurnover", "turnover : Turnover",
     "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),
-  ("fossilizedBirthDeathDivTurnover", "turnover : PosTurnover",
+  ("fbdGivenAges", "rootAge : PositiveReal",
+    "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
+  ("fbdGivenAgesDivTurnover", "rootAge : PositiveReal",
+    "rootAge = 0 conditions on a tree of height 0: no tree with two or more tips has it, so there is no conditional law; PhyloSpec's NonNegativeReal should be PositiveReal (CODEPhylo/phylospec#206)"),
+  ("fbdGivenAgesDivTurnover", "turnover : PosTurnover",
     "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),
-  ("fossilizedBirthDeathTaxa", "samplingProbability : PosProbability",
-    "samplingProbability = 0 samples nothing at the present, and the law without a root age is conditioned on at least one extant sample (without it the law is improper for every rate: a lineage started arbitrarily long ago can die out and still leave the fossils), so it conditions on an event of probability 0"),
-  ("fossilizedBirthDeathTaxaDivTurnover", "samplingProbability : PosProbability",
-    "samplingProbability = 0 samples nothing at the present, and the law without a root age is conditioned on at least one extant sample (without it the law is improper for every rate: a lineage started arbitrarily long ago can die out and still leave the fossils), so it conditions on an event of probability 0"),
-  ("fossilizedBirthDeathTaxaDivTurnover", "turnover : Turnover",
+  ("fbdGivenAgesTaxa", "samplingProbability : PosProbability",
+    "samplingProbability = 0 samples nothing at the present, where at least one taxon has its age (0): without a root age the law is conditioned on an extant taxon"),
+  ("fbdGivenAgesTaxaDivTurnover", "samplingProbability : PosProbability",
+    "samplingProbability = 0 samples nothing at the present, where at least one taxon has its age (0): without a root age the law is conditioned on an extant taxon"),
+  ("fbdGivenAgesTaxaDivTurnover", "turnover : PosTurnover",
     "turnover ≥ 1 makes the birth rate r / (1 − turnover) infinite or negative (CODEPhylo/phylospec#206)"),
   ("exponentialAsymCoalescent", "(0 ≤ populationSize.growthRate ∨ populationSize.ancestralPopulationSize ≤ populationSize.populationSize) (Lean constraint)",
     "g < 0 with an ancestral size above the present size is the founder case, in which the size reaches zero in the past; it is a proper coalescent but deliberately not bound: with an ancestral size, BEAST X's Expansion has g ≥ 0 (CODEPhylo/phylospec#205)"),
@@ -327,6 +329,38 @@ def resolveQuoted (env : Environment) (q : String) : Option Name :=
     let m := ns ++ n
     if env.contains m then some m else none
 
+/-- A display theorem, printed. -/
+def displayJson (env : Environment) (ctx : Core.Context) (d : PSDisplay) : IO Json := do
+  let (j, _) ← (do
+      let some ci := env.find? d.thm | throwError "unknown theorem {d.thm}"
+      let (stmt, disp) ← MetaM.run' do
+        let disp ← try
+            Latex.display { named := Latex.namedFunctions } ci.type
+          catch ex => throwError "{d.thm}: {← ex.toMessageData.toString}"
+        return (← ppStr ci.type, disp)
+      let src ← declSource env d.thm
+      return Json.mkObj [("theorem", d.thm.toString), ("statement", stmt),
+        ("module", src.getObjValD "module"), ("line", src.getObjValD "line"),
+        ("latex", disp.latex), ("py", disp.py), ("kind", disp.kind),
+        ("measure", disp.measure)]).toIO ctx { env }
+  return j
+
+/-- The context in which statements are printed: the library's namespaces open. -/
+def printCtx : Core.Context :=
+  { fileName := "<phylospec-map>"
+    fileMap := default
+    currNamespace := `PhyloLean.Spec
+    openDecls := [.simple `PhyloLean [], .simple `MeasureTheory [], .simple `ProbabilityTheory []] }
+
+/-- A law that is not a PhyloSpec binding, with its display theorems (`@[law_display]`). -/
+def alternativeJson (env : Environment) (displays : Array PSDisplay) (decl : Name) : IO Json := do
+  let doc ← findDocString? env decl
+  let (src, _) ← (declSource env decl).toIO printCtx { env }
+  let dj ← (displays.filter (·.binding == decl)).mapM (displayJson env printCtx)
+  return Json.mkObj [("lean", decl.toString), ("doc", toJson doc),
+    ("module", src.getObjValD "module"), ("line", src.getObjValD "line"),
+    ("display", Json.arr dj)]
+
 /-- The law of `e.decl`: its theorem, checked to mention the definition. -/
 def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw)
     (displays : Array PSDisplay) : IO Json := do
@@ -334,12 +368,7 @@ def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw)
   let some l := ls[0]? | throw <| IO.userError s!"{e.decl} has no @[phylospec_law] theorem"
   if ls.size > 1 then
     throw <| IO.userError s!"{e.decl} has {ls.size} @[phylospec_law] theorems: {ls.map (·.thm)}"
-  -- the statement printed with the library's namespaces open
-  let ctx : Core.Context :=
-    { fileName := "<phylospec-map>"
-      fileMap := default
-      currNamespace := `PhyloLean.Spec
-      openDecls := [.simple `PhyloLean [], .simple `MeasureTheory [], .simple `ProbabilityTheory []] }
+  let ctx := printCtx
   let ((stmt, mentions, src, names), _) ← (do
       let some ci := env.find? l.thm | throwError "unknown theorem {l.thm}"
       let (stmt, mentions) ← MetaM.run' do
@@ -357,21 +386,7 @@ def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw)
   let pending := (pendingDisplay.find? (·.1 == e.decl)).map (·.2)
   if ds.isEmpty && pending.isNone then
     throw <| IO.userError s!"{e.decl} has no @[phylospec_display] theorem"
-  let mut dj : Array Json := #[]
-  for d in ds do
-    let (j, _) ← (do
-        let some ci := env.find? d.thm | throwError "unknown theorem {d.thm}"
-        let (stmt, disp) ← MetaM.run' do
-          let disp ← try
-              Latex.display { named := Latex.namedFunctions } ci.type
-            catch ex => throwError "{d.thm}: {← ex.toMessageData.toString}"
-          return (← ppStr ci.type, disp)
-        let src ← declSource env d.thm
-        return Json.mkObj [("theorem", d.thm.toString), ("statement", stmt),
-          ("module", src.getObjValD "module"), ("line", src.getObjValD "line"),
-          ("latex", disp.latex), ("py", disp.py), ("kind", disp.kind),
-          ("measure", disp.measure)]).toIO ctx { env }
-    dj := dj.push j
+  let dj ← ds.mapM (displayJson env ctx)
   let some m := mentions | throw <| IO.userError (s!"the law theorem {l.thm} of {e.decl} " ++
     s!"mentions neither {e.decl} nor a constant it unfolds to")
   return Json.mkObj [
@@ -564,11 +579,18 @@ unsafe def main (args : List String) : IO UInt32 := do
   let js ← match ← (entries.mapM (entryJson env laws displays cites bib)).toBaseIO with
     | .ok js => pure js
     | .error err => IO.eprintln s!"phylospec-map: {err}"; return 1
+  -- the laws that are not PhyloSpec bindings
+  let alts := lawDisplayExt.getState env
+  let altNames := alts.foldl (init := #[]) fun out d =>
+    if out.contains d.binding then out else out.push d.binding
+  let lj ← match ← (altNames.mapM (alternativeJson env alts)).toBaseIO with
+    | .ok lj => pure lj
+    | .error err => IO.eprintln s!"phylospec-map: {err}"; return 1
   let ac := accepted.map fun (d, a, r) =>
     Json.mkObj [("lean", d), ("atom", a), ("reason", r)]
   let un := unformalised.map fun (c, a, r) =>
     Json.mkObj [("component", c), ("arguments", toJson a), ("reason", r)]
-  IO.FS.writeFile out ((Json.mkObj [("library", "phylolean"), ("entries", Json.arr js),
+  IO.FS.writeFile out ((Json.mkObj [("library", "phylolean"), ("entries", Json.arr js), ("laws", Json.arr lj),
     ("unformalised", Json.arr un.toArray), ("accepted", Json.arr ac.toArray),
     ("citations", Json.arr cj), ("references", Json.arr (bib.map (·.json)))]).pretty ++ "\n")
   IO.println s!"wrote {js.size} entries to {out}"

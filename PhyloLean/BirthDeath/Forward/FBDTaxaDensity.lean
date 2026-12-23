@@ -327,7 +327,7 @@ theorem lintegral_saIntegrand_origin (hc1 : 0 < bdsC1 lam mu psi)
 variable (hp : BdsrParams lam mu psi rho r)
 
 open Classical in
-/-- **The density of `FossilizedBirthDeath` without a root age, the origin integrated out**: for
+/-- **The density of the fossilized birth-death law on the number of taxa, the origin integrated out**: for
 `λ, ψ > 0`, against fixed reference measures (`pi (saTipRef A)` on the sampling ages, Lebesgue
 measure on the heights in order of rank, for each ancestor set `A` and ranked tree `τ` carrying
 it), with the integrand `taxaIntegrand`: sampling ages `≥ 0`, valid heights, `saTaxa`, the factor

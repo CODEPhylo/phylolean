@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Numerical check of law (B) of the fossilized birth-death process: conditioned on the root age
-and on the number of samples (CODEPhylo/phylolean#15), PhyloSpec's `FossilizedBirthDeath`.
+and on the number of samples, the ages random (CODEPhylo/phylolean#15), and of the same law without
+a root age. They are laws of the library (`fossilizedBirthDeath`, `fossilizedBirthDeathTaxa`), not
+the PhyloSpec bindings, which condition on the ages of the taxa as well: their display theorems are
+under `laws` in the map (`@[law_display]`).
 
     python3 scripts/fbd_count_check.py [phylolean-map.json]
 
@@ -209,7 +212,7 @@ def display_log_density(ds, name, V, tree):
         """The birth-death-sampling functions at the parameters V, in the module `mod` (`math`,
         or `cmath` for the generating function at complex z)."""
         F = {}
-        # a display shared by both bindings keeps the name of the first (fossilizedBirthDeath_a)
+        # a display shared by both parameterisations keeps the name of the first (fossilizedBirthDeath_a)
         line = lambda key: (ds.get(name + "_" + key) or ds["fossilizedBirthDeath_" + key])["py"]
         ev = lambda key, extra=None: eval(line(key),
                                           {"math": mod, "V": {**V, **(extra or {})}, "F": F})
@@ -255,7 +258,7 @@ def display_log_density(ds, name, V, tree):
 
 
 # --------------------------------------------------------------------------------------------
-# The reference suite (lake exe phylospec-ref): PhyloSpec's FossilizedBirthDeath
+# The reference suite (lake exe phylospec-ref): phylolean.FossilizedBirthDeathGivenCount
 # --------------------------------------------------------------------------------------------
 
 def from_newick(newick):
@@ -290,11 +293,18 @@ def reference_log_density(binding, lam, mu, psi, rho, newick):
     return taxa_hand_log_density(tree, lam, mu, psi, rho, Zn)
 
 
-def reference_display(entries, binding, lam, mu, psi, rho, newick):
-    """The same from the density displayed for the binding (phylolean-map.json), every named
-    function from its own generated line."""
+def law_displays(m):
+    """The display theorems of the laws that are not PhyloSpec bindings (`laws` in the map), by the
+    short name of the law and of the theorem."""
+    return {l["lean"].split(".")[-1]: {d["theorem"].split(".")[-1]: d for d in l["display"]}
+            for l in m["laws"]}
+
+
+def reference_display(laws, binding, lam, mu, psi, rho, newick):
+    """The same from the density displayed for the law (phylolean-map.json, `law_displays`), every
+    named function from its own generated line."""
     tree = from_newick(newick)
-    ds = {d["theorem"].split(".")[-1]: d for d in entries[binding]["law"]["display"]}
+    ds = laws[binding]
     V = {"λ": lam, "μ": mu, "ψ": psi, "ρ": rho}
     if binding == "fossilizedBirthDeath":
         return display_log_density(ds, binding, {**V, "R": tree[1]}, tree)[0]
@@ -503,9 +513,9 @@ def main():
     if len(sys.argv) > 1:
         print("5. the displayed formula")
         m = json.load(open(sys.argv[1], encoding="utf-8"))
-        entries = {e["lean"].split(".")[-1]: e for e in m["entries"]}
+        laws = law_displays(m)
         for name in ("fossilizedBirthDeath", "fossilizedBirthDeathDivTurnover"):
-            ds = {d["theorem"].split(".")[-1]: d for d in entries[name]["law"]["display"]}
+            ds = laws[name]
             for lam, mu, psi, rho, _ in params[:3]:
                 for label, tree in TREES:
                     if rho == 0 and any(a == 0 and anc == 0 for a, anc in coordinates(tree)[0]):
@@ -547,7 +557,7 @@ def main():
             (2.0, 0.0, 0.5, 0.5),  # at mu = 0, rho = 1 no lineage dies unsampled: w = 0 at a fossil
         ]
         m = json.load(open(sys.argv[1], encoding="utf-8"))
-        entries = {e["lean"].split(".")[-1]: e for e in m["entries"]}
+        laws = law_displays(m)
         for lam, mu, psi, rho in taxa_params:
             tag = f"lam={lam} mu={mu} psi={psi} rho={rho}"
             Zq = taxa_norm_quad(lam, mu, psi, rho)
@@ -556,7 +566,7 @@ def main():
             check(f"{tag}: Z_2 by the origin integral vs the density integrated", Zq[2],
                   taxa_Z2_density(lam, mu, psi, rho), 1e-7)
             for name in ("fossilizedBirthDeathTaxa", "fossilizedBirthDeathTaxaDivTurnover"):
-                ds = {d["theorem"].split(".")[-1]: d for d in entries[name]["law"]["display"]}
+                ds = laws[name]
                 if name == "fossilizedBirthDeathTaxa":
                     V = {"λ": lam, "μ": mu, "ψ": psi, "ρ": rho}
                 else:

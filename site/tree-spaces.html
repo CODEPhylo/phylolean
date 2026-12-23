@@ -115,8 +115,8 @@ with the orientation uniform:</p>
   are not densities on tree space. Oriented uniformly they are, on each oriented ranked tree, the
   density of the heights below the root over <span class="math">2^{n-1}</span>
   (<code>orientLaw_rootIidPrior</code>).</li>
-  <li>Not yet carried over as bindings: the fossilized birth–death bindings. The transfer is proved
-  for the laws given the ages and given the taxa (<code>Forward/OrientedSALaws</code>).</li>
+  <li>Not yet carried over as bindings: the fossilized birth–death bindings, conditioned on the taxa
+  and their ages. The transfer is proved for their laws (<code>Forward/OrientedSALaws</code>).</li>
 </ul>
 
 <h2>Fossilized birth–death laws as densities on subspaces</h2>
@@ -135,7 +135,7 @@ coordinates are fixed, such as the fossil ages, it is a density in those coordin
 <table>
   <tr><th>Subspace <span class="math">S</span></th><th>Law</th></tr>
   <tr><td><span class="math">S_{E,F}</span>: extant labels <span class="math">E</span>, fossil labels <span class="math">F</span>, fossil ages free</td><td>conditioned on the taxa</td></tr>
-  <tr><td><span class="math">S_{E,F,a}</span>: the same with the fossil ages fixed at <span class="math">a</span>, a slice of <span class="math">S_{E,F}</span></td><td>conditioned on the taxa and ages</td></tr>
+  <tr><td><span class="math">S_{E,F,a}</span>: the same with the fossil ages fixed at <span class="math">a</span>, a slice of <span class="math">S_{E,F}</span></td><td>conditioned on the taxa and ages: PhyloSpec's <code>FossilizedBirthDeath</code></td></tr>
   <tr><td><span class="math">S_n</span>: <span class="math">n</span> labels, any split into extant and fossil</td><td>conditioned on the total count</td></tr>
   <tr><td><span class="math">S_m</span>: <span class="math">m</span> extant labels, any number of fossils</td><td>conditioned on the extant count</td></tr>
   <tr><td><span class="math">U</span></td><td>the full process</td></tr>
@@ -254,7 +254,7 @@ support of the fossilized birth–death process.</p>
   trees with the ages fixed, the fossilized birth–death density integrates to an <span class="math">O(k^2)</span> polynomial
   recursion over the <span class="math">k</span> fossils (<code>fbdOriginAgesNorm_eq_rec</code>, <code>fbdAgesNorm_eq_rec</code>,
   <code>fbdRootAgesNorm_eq_rec</code>). That is the normaliser of the fossilized birth–death law
-  conditioned on the taxa and their ages.</li>
+  conditioned on the taxa and their ages, PhyloSpec's <code>FossilizedBirthDeath</code>.</li>
   <li>The fossilized birth–death density is derived from the forward process (<code>Forward/LabelledSA</code>),
   with laws conditioned on the taxa, on the taxa and ages, given the origin or the root age, or
   with the origin integrated out (<a href="https://github.com/CODEPhylo/phylolean/issues/40">#40</a>).</li>

@@ -5,7 +5,7 @@ import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 /-!
 # The origin integrated out: the normaliser of the fossilized birth-death law on the taxa
 
-`FossilizedBirthDeath(…, taxa)` without a root age (#39): one lineage starts at an origin `T`, the
+The law conditioned on the number of taxa, the ages random (#39): one lineage starts at an origin `T`, the
 origin has the improper uniform prior on `(0, ∞)` (Gernhard 2008, as `birthDeathTaxa`), and the
 process with removal probability `r` (`ProcessSA`) is conditioned on `n` samples, **at least one of
 them at the present**. Its normaliser is
@@ -201,7 +201,8 @@ theorem lintegral_extantPgf (hl : 0 < lam) (hpsi : 0 < psi) {z : ℝ} (hz0 : 0 �
       ((ae_restrict_iff' measurableSet_Ioi).2 (Eventually.of_forall hnn)), heq]
   rfl
 
-/-- **The normaliser of `FossilizedBirthDeath` without a root age**:
+/-- **The normaliser of the fossilized birth-death law on the number of taxa**, the origin integrated
+out:
 `Zₙ = ∫₀^∞ P_T(N = n, some sample at the present) dT`. -/
 noncomputable def fbdTaxaNorm (n : ℕ) : ℝ≥0∞ :=
   ∫⁻ T in Ioi 0, bdsrLaw hp T ({a : Planar | a.count = n} ∩ Planar.noExtantᶜ)

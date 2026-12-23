@@ -147,7 +147,7 @@ theorem maxAge_eq_taxaRootHeight {A : Finset ι} {τ : RankedTree ι} (hfit : Fi
 variable (hp : BdsrParams lam mu psi rho 0)
 
 open Classical in
-/-- **The law of `FossilizedBirthDeath` without a root age, written out.** For `λ, ψ > 0`: for each
+/-- **The fossilized birth-death law on the number of taxa, the origin integrated out, written out.** For `λ, ψ > 0`: for each
 set `A` of sampled ancestors and each ranked tree `τ` carrying it, the sampling ages of the tips
 (against `δ₀ + Leb`) and the heights `y` of the `n - 1` vertices (against Lebesgue measure; a
 sampled ancestor's age is the height of its vertex) have the density

@@ -31,16 +31,16 @@ leaf on a branch of length zero, with the fossilized birth-death prior given the
 sampling ages, without removal: the law a sampler targets when the dated taxa are fixed and it
 moves the topology, the branching times and which fossils are sampled ancestors. It comes in three
 forms: given the origin (`saPrior`), given the root age (`saRootPrior`, the kernel `fbdGivenAges`),
-and with the origin integrated out (`fbdAgesLaw`). Its `distribution` is
-`phylolean.FossilizedBirthDeathGivenAges`: PhyloSpec's `FossilizedBirthDeath` conditions on the
-number of taxa and not on their ages (below). Each case also has
+and with the origin integrated out (`fbdAgesLaw`, the binding `fbdGivenAgesTaxa`). The last two are
+PhyloSpec's `FossilizedBirthDeath`, with and without `rootAge`; PhyloSpec has no argument for the
+origin, and the first has the `distribution` `phylolean.FossilizedBirthDeathGivenOrigin`. Each case also has
 `logNormaliser`, the log of the mass of the labelled unoriented trees with those ages, so that
 `logDensity + logNormaliser` is the log of the product of the tree's factors, of which an engine's
 density of the tree and the ages jointly is made.
 
 - **Proved, all three**: over the real numbers the program's value is the density of the law with
   respect to its reference measure on labelled unoriented sampled-ancestor trees, at the tree the
-  Newick string stands for (`fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq` in
+  Newick string stands for (`fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` in
   `Exec/FBDStableTreeCorrect.lean`), for positive rates, `0 < ρ ≤ 1`, distinct node heights,
   distinct fossil ages and a sample at the present. Given the origin and with the origin
   integrated out the reference measure is `saRef d`. Given the root age `R` the law has the root
@@ -60,11 +60,13 @@ density of the tree and the ages jointly is made.
   60-digit arithmetic the programs agree to `1e-10` on trees of up to 2000 taxa, in two seconds.
 - **Checked numerically, all three**: `scripts/fbd_ages_check.py` recomputes every case, with the
   normaliser from an equation over the number of lineages instead of the recursion, and agrees to
-  `1e-12`; BEAST 3 and RevBayes give the same product to `1e-15` (below).
+  `1e-12`; `scripts/check-phylospec-display.py` evaluates the density and the normaliser displayed
+  for the bindings, the recursion of `Ψ` in exact arithmetic, and agrees to `1e-9`; BEAST 3 and
+  RevBayes give the same product to `1e-15`, given the origin or the root age (below).
 
-**PhyloSpec's `FossilizedBirthDeath`.** The same trees carry the two laws PhyloSpec's component is
-bound to, in which the number of taxa is given and the sampling ages are random, so the value is
-the density of the tree and the ages jointly: given the root age (`fossilizedBirthDeath`, the
+**Given the number of taxa.** The same trees carry two alternative laws, not PhyloSpec bindings
+(`phylolean.FossilizedBirthDeathGivenCount`), in which the number of taxa is given and the sampling
+ages are random, so the value is the density of the tree and the ages jointly: given the root age (`fossilizedBirthDeath`, the
 root a branching with a sample on each side), and without a root age, the origin integrated out
 (`fossilizedBirthDeathTaxa`). The factors of the tree are those above, with `2^{n-1}/n!`; the
 normalisers are coefficients of power series in `z`, `Z_n(R) = ∑ q_i q_{n-i}` with
@@ -72,9 +74,9 @@ normalisers are coefficients of power series in `z`, `Z_n(R) = ∑ q_i q_{n-i}` 
 `Z_n = [zⁿ] log((1 + c₂(ψ(1-z), ρ)) / (1 + c₂(ψ(1-z), ρ(1-z)))) / λ`, which the programs
 (`Exec/FBDCount.lean`) get by evaluating the closed forms in truncated power series.
 
-- **Not proved**: that the programs compute the densities of the bindings. No theorem is named for
+- **Not proved**: that the programs compute the densities of the laws. No theorem is named for
   these cases.
-- **Checked numerically**: against the density displayed for each binding, which is proved
+- **Checked numerically**: against the density displayed for each law, which is proved
   (`fossilizedBirthDeath_density`, `fossilizedBirthDeathTaxa_density`), each of its named functions
   evaluated from its own generated line and the coefficients by a discrete Fourier transform, to
   `1e-9` (`scripts/check-phylospec-display.py`); and by hand, the root-age form to `1e-15` and the
@@ -83,7 +85,7 @@ normalisers are coefficients of power series in `z`, `Z_n(R) = ∑ q_i q_{n-i}` 
 - **No engine has these laws** in a released class: `SABirthDeathModel` and `dnFBDP` do not
   condition on the number of taxa.
 - **No oriented value** is given, the law on oriented trees not being stated in the library for
-  these two bindings: every sampled-ancestor tree on `n` taxa has `2^(n-1)` orientations
+  these two: every sampled-ancestor tree on `n` taxa has `2^(n-1)` orientations
   (`ncard_fibre`), so it would be the value less `(n - 1) log 2`. The engine checks read only the
   cases with an oriented value, and pass these by.
 - **Small trees only**: the recurrences of the power series subtract, and lose accuracy in floating
@@ -103,9 +105,9 @@ repeated tips, a child not below its parent, two nodes at one height; `yule`, `b
     lake exe phylospec-ref birthDeath 2 0.5 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"   # birth, death, sampling probability
     lake exe phylospec-ref f81 1.3333333333333333 0.25,0.25,0.25,0.25 "((A:1,B:1):0.5,C:1.5);" A=ACGT,B=ACGA,C=TCGA
     lake exe phylospec-ref fbdOriginAges 1.5 0.5 0.4 0.7 2.5 "((A:0.6,B:0.0):0.9,C:1.5);"   # speciation, extinction, sampling rate, sampling probability, origin; B a sampled ancestor of A
-    lake exe phylospec-ref fbdRootAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"         # given the root age, the height of the root
-    lake exe phylospec-ref fbdAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"             # the origin integrated out
-    lake exe phylospec-ref fbdRootCount 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"        # PhyloSpec's FossilizedBirthDeath: the tree and the ages, given the root age and the number of taxa
+    lake exe phylospec-ref fbdRootAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"         # PhyloSpec's FossilizedBirthDeath with a root age: given the root age, the height of the root
+    lake exe phylospec-ref fbdAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"             # PhyloSpec's FossilizedBirthDeath without a root age: the origin integrated out
+    lake exe phylospec-ref fbdRootCount 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"        # the tree and the ages, given the root age and the number of taxa
     lake exe phylospec-ref fbdTaxaCount 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"        # the same without a root age
 
 The equal-input matrix is the library's `μ (Π - I)`, not normalised: Jukes-Cantor at one expected
