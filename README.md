@@ -179,8 +179,9 @@ lake build
 | `Substitution` | `TreeChain` | the substitution process on a tree: the law of the states at the vertices (`chainPMF`), root from `π` and each child from `P (branch)` given its parent; the law of the data at the tips is Felsenstein's likelihood (`chainPMF_map_leafState`), and the likelihoods of all the possible data sum to `1` |
 | `Exec` | `Tree`, `HeatBath` | time-trees as data, generic in the number type, and heat-bath subtree prune and regraft as a program (core Lean only, no Mathlib) |
 | `Exec` | `Correct` | over the real numbers the program returns a well-formed tree and its matrix of heights is `reattach` of the input |
-| `Exec` | `Density`, `Newick` | reference log-densities as programs, generic in the number type (core Lean only): `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)` with the taxa at the present, `BirthDeath(…, taxa)` conditioned on the number of taxa only (`logBDTaxa`), the heights below the root under `BirthDeath(…, rootAge)`, and Felsenstein's pruning with given transition probabilities (`f81P` for the equal-input model); a Newick reader |
+| `Exec` | `Density`, `Newick` | reference log-densities as programs, generic in the number type (core Lean only): `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)` with the taxa at the present, the coalescent with a population size `N` and intensity `I` (`logPopCoalescent`), with exponential growth (`logExponentialCoalescent`) and the skyline with change times (`logSkylineCoalescent`), `BirthDeath(…, taxa)` conditioned on the number of taxa only (`logBDTaxa`), the heights below the root under `BirthDeath(…, rootAge)`, and Felsenstein's pruning with given transition probabilities (`f81P` for the equal-input model); a Newick reader |
 | `Exec` | `DensityCorrect` | **over the real numbers the programs are the logarithms of the library's densities** on a well-formed tree on all the taxa with distinct positive node heights: the node heights in increasing order are the heights in order of rank (`sortedHeights_eq_ofFn`), so `yuleTaxaDens`, `treeDens θ 0 0`, `bdTaxaDens` and the root-age density `rootDens` are `exp` of the programs (`yuleTaxaDens_eq`, `treeDens_eq`, `bdTaxaDens_eq`, `rootDens_bdDepth_eq`; `bdW_lt_bdWInf`, `W(t) < W∞`, keeps the birth-death density positive for every rate), and pruning is the library's likelihood (`likelihood_eq`, `likelihood_f81_eq`); stated for the bindings' densities (`yule_dens_eq`, `coalescent_dens_eq`, `birthDeathTaxa_dens_eq`) |
+| `Exec` | `PopCorrect` | **the reference log-densities of the coalescent with a population function**: `logPopCoalescent N I` is the log of `popDens f` on a well-formed tree on all the taxa with distinct node heights, the sampling ages the heights of the leaves, when `N` and `I` are the size and the intensity of `f` at nonnegative ages (`popDens_dated_eq`); when the intensity diverges the coalescent completes with probability 1 and this is the binding's density: `Coalescent(exponentialPopulationFunction(…))` at a growth rate `g ≥ 0` (`exponentialCoalescent_dens_eq`; with `g < 0` the binding divides by the probability of completion and the program is not its log) and `SkylineCoalescent(populationSizes, changeTimes)` (`skylineCoalescent_dens_eq`), whose intensity is piecewise linear (`skyIntensity_eq`) |
 | `Spec` | `Distribution` | **PhyloSpec distributions**: PhyloSpec's numeric types, and `PSDistribution`, a reference measure with a finite density measurable jointly in the arguments and the value and a probability law at every argument, as a Markov kernel; the joint law of arguments and value has the product density (`compProd_eq_withDensity`); overloads by reparameterisation (`comap`) |
 | `Spec` | `Attr` | the `@[phylospec "component" "args" "data"]` attribute, tagging the Lean definition that gives an overload of a PhyloSpec component its meaning, for `lake exe phylospec-map`; an argument whose value is a nested generator is `name=generator(args)`; `@[phylospec_law binding "where" "reference" "normaliser"]` on the theorem stating a binding's law, with prose on its notation, reference measure and normaliser; and `@[phylospec_display binding]` on a proved theorem stating its density in textbook form, from whose statement the formula on the site is generated |
 | `Spec` | `Latex`, `LatexTest` | **the LaTeX printer for the display theorems**: a walk of the statement's term over a fixed table of notations (arithmetic, `exp`, `∑`/`∏` with explicit bounds from the index set, binomials, counts `#{a : P}`, cases, integrals, casts dropped, a short list of named functions), with parentheses from the structure of the term; a head symbol that is not in the table is an error, so nothing unreadable or unproved is shown; the same walk writes the term as a Python expression, for `scripts/check-phylospec-display.py`; tests of the printer (`#guard_msgs`) |
@@ -256,6 +257,8 @@ one whose types the Lean types equal by name is taken.
 
 `lake exe phylospec-ref` (`PhyloSpecRef.lean`) prints, as JSON, reference log-densities on three,
 four and five taxa for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`,
+`Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` at a growth rate
+`≥ 0`, `SkylineCoalescent(populationSizes, changeTimes, taxa)`,
 `BirthDeath(…, taxa)` (a case with death rate above birth rate included), the heights
 below the root under `BirthDeath(…, rootAge)`, and `PhyloCTMC(tree, qMatrix)` with the equal-input
 rate matrix, each with the binding (`binding`) and the theorem of `Exec/DensityCorrect.lean` that
@@ -265,8 +268,10 @@ the binding, and `logDensityOriented`, on labelled oriented trees, the space a t
 on, which is `logDensity - (n - 1) log 2` and the density of `orientedBinding`
 (`Spec/Oriented.lean`). The
 coalescent cases include trees with serially sampled tips, the sampling ages read off the branch
-lengths (`logCoalescentDated`, `coalescent_dated_dens_eq` in `Exec/DatedCorrect.lean`; the density
-is proved positive on every such tree, `Coalescent/Support.lean`). Rounding, the Newick reader and
+lengths (`logCoalescentDated`, `coalescent_dated_dens_eq` in `Exec/DatedCorrect.lean`; the
+population functions in `Exec/PopCorrect.lean`; the density
+is proved positive on every such tree, `Coalescent/Support.lean`). A one-epoch skyline and
+exponential growth at rate `0` give the values of `Coalescent` at that size. Rounding, the Newick reader and
 the parsing of sequences are not verified.
 Single cases (refused, with the reason, when the tree does not meet the theorem's hypotheses:
 repeated tips, a child not below its parent, two nodes at one height; `yule`, `birthDeath` and
@@ -274,6 +279,8 @@ repeated tips, a child not below its parent, two nodes at one height; `yule`, `b
 
     lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"         # oriented and unoriented
     lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"   # tips at ages 0, 0.5, 0.5
+    lake exe phylospec-ref exponentialCoalescent 1.3 0.4 "((A:1.0,B:0.5):0.5,C:1.0);"   # size at the present, growth rate ≥ 0
+    lake exe phylospec-ref skylineCoalescent 0.9,0.4,1.6 0.35,1.1 "((A:1.0,B:0.5):0.5,C:1.0);"   # sizes, change times
     lake exe phylospec-ref birthDeath 2 0.5 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"   # birth, death, sampling probability
     lake exe phylospec-ref f81 1.3333333333333333 0.25,0.25,0.25,0.25 "((A:1,B:1):0.5,C:1.5);" A=ACGT,B=ACGA,C=TCGA
 

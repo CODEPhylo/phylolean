@@ -1,0 +1,261 @@
+import PhyloLean.Exec.DatedCorrect
+import PhyloLean.Spec.PopulationFunctions
+import PhyloLean.Spec.Display
+
+/-!
+# The reference log-densities of the coalescent with a population function
+
+`logPopCoalescent N I t` (`Exec/Density.lean`) is, over the real numbers, the logarithm of the
+coalescent density `popDens f` with the size `f`, when `N` and `I` are the size and the intensity of
+`f` at nonnegative ages (`popDens_dated_eq`): on a well-formed tree on all the tips with distinct
+node heights, the sampling ages the heights of the leaves. When the intensity of `f` diverges the
+coalescent completes with probability 1 and this is the density of the PhyloSpec binding:
+
+* `exponentialCoalescent_dens_eq`: `Coalescent(exponentialPopulationFunction(populationSize,
+  growthRate), taxa)` at a growth rate `g ≥ 0`. With `g < 0` the coalescent need not complete, the
+  binding divides by the probability that it does, and the program is not its log.
+* `skylineCoalescent_dens_eq`: `SkylineCoalescent(populationSizes, changeTimes, taxa)`, the
+  intensity piecewise linear (`skyIntensity_eq`).
+-/
+
+open Finset MeasureTheory
+open scoped ENNReal Nat
+
+set_option linter.deprecated false
+
+namespace PhyloLean
+
+namespace HTree
+
+variable {ι : Type} [DecidableEq ι]
+
+/-- The events of a tree with nonnegative sampling ages and node heights are nonnegative. -/
+theorem eventTimes_nonneg {t : HTree ℝ ι} (hw : WF t) (hs : ∀ a, 0 ≤ gen t a a)
+    (hpos : ∀ h ∈ nodeHeights t, 0 ≤ h) : ∀ a ∈ eventTimes t, 0 ≤ a := by
+  intro a ha
+  unfold eventTimes at ha
+  rw [mem_dedupSorted, List.mem_mergeSort, List.mem_cons, List.mem_append] at ha
+  rcases ha with rfl | ha | ha
+  · exact le_rfl
+  · rw [leafHeights_eq_map hw, List.mem_map] at ha
+    obtain ⟨b, -, rfl⟩ := ha
+    exact hs b
+  · exact hpos a ha
+
+theorem intervalSumI_eq_sum (I : ℝ → ℝ) (t : HTree ℝ ι) : ∀ L : List ℝ,
+    intervalSumI I t L = ∑ i ∈ Finset.range (L.length - 1),
+      (((lineagesAt t (L.getD i 0)).choose 2 : ℕ) : ℝ) * (I (L.getD (i + 1) 0) - I (L.getD i 0))
+  | [] => by simp [intervalSumI]
+  | [_] => by simp [intervalSumI]
+  | a :: b :: l => by
+    rw [intervalSumI, intervalSumI_eq_sum I t (b :: l)]
+    simp only [List.length_cons, Nat.add_sub_cancel]
+    rw [Finset.sum_range_succ', Nat.choose_two_right, add_comm]
+    simp only [List.getD_cons_succ, List.getD_cons_zero]
+    rfl
+
+section Rank
+
+variable [Fintype ι]
+
+/-- **`intervalSumI I t (eventTimes t)` is `∑_{i<m} C(k_i, 2) (I(τ_{i+1}) - I(τ_i))`**, `I` the
+intensity of `f` at nonnegative ages. -/
+theorem intervalSumI_eq (f : SizeFun) {I : ℝ → ℝ} (hI : ∀ u, 0 ≤ u → I u = f.intensity u)
+    {t : HTree ℝ ι} (hw : WF t) (ht : tipSet t = Finset.univ)
+    (hd : (toOriented t).DistinctHeights) (hnn : ∀ a ∈ eventTimes t, 0 ≤ a) :
+    intervalSumI I t (eventTimes t) = ∑ i ∈ Finset.range (eventCount (ages t) (xs t)),
+      ((intervalLineages (ages t) (xs t) i).choose 2 : ℝ) *
+        (f.intensity (eventTime (ages t) (xs t) (i + 1))
+          - f.intensity (eventTime (ages t) (xs t) i)) := by
+  rw [intervalSumI_eq_sum]
+  rw [eventTimes_eq_sort hw ht hd] at hnn ⊢
+  rw [length_sort_eventPoints, Nat.add_sub_cancel]
+  refine Finset.sum_congr rfl fun i hi => ?_
+  have hi' := Finset.mem_range.1 hi
+  have hlen := length_sort_eventPoints (s := ages t) (x := xs t)
+  have h1 : 0 ≤ ((eventPoints (ages t) (xs t)).sort (· ≤ ·)).getD (i + 1) 0 := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
+    exact hnn _ (List.getElem_mem _)
+  have h0 : 0 ≤ ((eventPoints (ages t) (xs t)).sort (· ≤ ·)).getD i 0 := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega), Option.getD_some]
+    exact hnn _ (List.getElem_mem _)
+  rw [hI _ h1, hI _ h0, lineagesAt_eq hw ht hd]
+  rfl
+
+variable [Nonempty ι]
+
+/-- **`logPopCoalescent` is the log of the coalescent density with the size `f`**, the sampling
+ages the heights of the leaves: on a well-formed tree on all the tips with distinct node heights and
+nonnegative leaf and node heights, `popDens f s 0` is `exp (logPopCoalescent N I t)`, when `N` and
+`I` are the size and the intensity of `f` at nonnegative ages. -/
+theorem popDens_dated_eq (f : SizeFun) {N I : ℝ → ℝ} (hN : ∀ u, 0 ≤ u → N u = f.N u)
+    (hI : ∀ u, 0 ≤ u → I u = f.intensity u) {t : HTree ℝ ι} (hw : WF t)
+    (ht : tipSet t = Finset.univ) (hd : (toOriented t).DistinctHeights)
+    (hs : ∀ a, 0 ≤ ages t a) (hpos : ∀ h ∈ nodeHeights t, 0 ≤ h) :
+    popDens f (ages t) 0 (toTime t hw) = ENNReal.ofReal (Real.exp (logPopCoalescent N I t)) := by
+  have hne : popDens f (ages t) 0 (toTime t hw) ≠ 0 :=
+    popDens_ne_zero_of_sampledAt f hs ⟨ht, hd, fun _ => rfl⟩
+  rw [popDens_eq_intervals f hs _ hne]
+  congr 1
+  unfold logPopCoalescent
+  rw [show rankHeights (toTime t hw).toGen (Fintype.card ι - 1) = xs t from rfl,
+    ← intervalSumI_eq f hI hw ht hd (eventTimes_nonneg hw hs hpos), sortedHeights_eq_ofFn hw ht hd,
+    sumL_map_ofFn, Real.exp_add, ← Finset.sum_neg_distrib, Real.exp_sum]
+  congr 1
+  refine Finset.prod_congr rfl fun j _ => ?_
+  have hx := hpos _ (rankHeights_mem hw ht hd j)
+  simp only [ExpLog.log]
+  rw [hN _ hx, Real.exp_neg, Real.exp_log (f.N_pos hx)]
+
+/-! ### Exponential growth -/
+
+theorem expIntensity_eq {N₀ g : ℝ} (hN₀ : 0 < N₀) {u : ℝ} (hu : 0 ≤ u) :
+    expIntensity N₀ g u = (SizeFun.exponential N₀ g hN₀).intensity u := by
+  unfold expIntensity
+  by_cases h : g = 0
+  · subst h
+    rw [SizeFun.intensity_eq _ hu]
+    simp [ExpLog.beq, div_eq_mul_inv]
+  · have : ExpLog.beq g 0 = false := by simp [ExpLog.beq, h]
+    rw [this, SizeFun.intensity_exponential hN₀ h hu]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    rfl
+
+/-- **The density of the binding of `Coalescent(exponentialPopulationFunction(populationSize = N₀,
+growthRate = g), taxa)`** with `g ≥ 0` and the sampling ages `s` the heights of the leaves of `t`,
+at `t`, is `exp (logExponentialCoalescent N₀ g t)`. -/
+theorem exponentialCoalescent_dens_eq (N₀ : Spec.PositiveReal) {g : ℝ} (hg : 0 ≤ g)
+    (s : ι → Spec.NonNegativeReal) {t : HTree ℝ ι} (hw : WF t) (ht : tipSet t = Finset.univ)
+    (hd : (toOriented t).DistinctHeights) (hs : ∀ a, (s a : ℝ) = gen t a a)
+    (hpos : ∀ h ∈ nodeHeights t, 0 ≤ h) :
+    (Spec.exponentialCoalescent s).dens (N₀, g) (toTime t hw)
+      = ENNReal.ofReal (Real.exp (logExponentialCoalescent N₀.1 g t)) := by
+  have he : (fun a => (s a : ℝ)) = ages t := funext hs
+  show (popNorm (SizeFun.exponential N₀.1 g N₀.2) (fun a => (s a : ℝ)) 0)⁻¹
+    * popDens (SizeFun.exponential N₀.1 g N₀.2) (fun a => (s a : ℝ)) 0 (toTime t hw) = _
+  have hZ : popNorm (SizeFun.exponential N₀.1 g N₀.2) (fun a => (s a : ℝ)) 0 = 1 :=
+    popNorm_popFun (PopFun.exponential N₀.1 g N₀.2 hg) _ 0
+  rw [hZ, inv_one, one_mul, he]
+  exact popDens_dated_eq _ (fun _ _ => rfl) (fun _ hu => expIntensity_eq N₀.2 hu) hw ht hd
+    (fun a => by rw [ages, ← hs a]; exact (s a).2) hpos
+
+/-! ### The skyline with change times -/
+
+section Skyline
+
+variable {k : ℕ}
+
+theorem countLe_ofFn (c : Fin k → ℝ) (u : ℝ) :
+    countLe u (List.ofFn c) = (epoch c u : ℕ) := by
+  unfold countLe
+  rw [List.ofFn_eq_map, List.filter_map, List.length_map,
+    length_filter_eq_card (List.nodup_finRange k) (by ext; simp)]
+  simp [epoch, ExpLog.ble]
+
+theorem skySizeAt_ofFn (θ : Fin (k + 1) → ℝ) (c : Fin k → ℝ) (u : ℝ) :
+    skySizeAt (List.ofFn θ) (List.ofFn c) u = θ (epoch c u) := by
+  unfold skySizeAt
+  rw [countLe_ofFn, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp; exact Nat.lt_succ_iff.1 (epoch c u).2),
+    Option.getD_some, List.getElem_ofFn]
+
+/-- The intensity of the skyline from `lo`, in the epoch `j`, to `u`. -/
+theorem skyIntensityFrom_eq (θ : Fin (k + 1) → ℝ) (hθ : ∀ i, 0 < θ i) (c : Fin k → ℝ)
+    (hc : StrictMono c) : ∀ (m j : ℕ) (_ : j + m = k) (lo u : ℝ),
+      (∀ i : Fin k, i.1 < j → c i ≤ lo) → (∀ i : Fin k, j ≤ i.1 → lo ≤ c i) → lo ≤ u → 0 ≤ lo →
+      skyIntensityFrom lo ((List.ofFn θ).drop j) ((List.ofFn c).drop j) u
+        = ∫ v in lo..u, (SizeFun.skyline θ hθ c).rate v := by
+  intro m
+  induction m with
+  | zero =>
+    intro j hj lo u h1 _ hu h0
+    obtain rfl : j = k := by omega
+    have e1 : (List.ofFn θ).drop j = [θ (Fin.last j)] := by
+      rw [List.drop_eq_getElem_cons (by simp), List.getElem_ofFn, List.drop_of_length_le (by simp)]
+      rfl
+    have e2 : (List.ofFn c).drop j = [] := List.drop_of_length_le (by simp)
+    rw [e1, e2]
+    show (u - lo) / θ (Fin.last j) = _
+    rw [intervalIntegral.integral_congr (g := fun _ => (θ (Fin.last j))⁻¹) fun v hv => by
+      rw [Set.uIcc_of_le hu] at hv
+      show (SizeFun.skyline θ hθ c).rate v = _
+      rw [SizeFun.rate_of_nonneg _ (h0.trans hv.1), SizeFun.skyline_N,
+        epoch_eq_last fun i => (h1 i i.2).trans hv.1]]
+    rw [intervalIntegral.integral_const, smul_eq_mul, div_eq_mul_inv]
+  | succ m ih =>
+    intro j hj lo u h1 h2 hu h0
+    have hjk : j < k := by omega
+    have e1 : (List.ofFn θ).drop j = θ ⟨j, by omega⟩ :: (List.ofFn θ).drop (j + 1) := by
+      rw [List.drop_eq_getElem_cons (by simp; omega), List.getElem_ofFn]
+    have e2 : (List.ofFn c).drop j = c ⟨j, hjk⟩ :: (List.ofFn c).drop (j + 1) := by
+      rw [List.drop_eq_getElem_cons (by simp; omega), List.getElem_ofFn]
+    rw [e1, e2]
+    set cj := c ⟨j, hjk⟩ with hcj
+    have hlo : lo ≤ cj := h2 ⟨j, hjk⟩ le_rfl
+    -- below `cj` the size is `θ_j`
+    have hrate : ∀ v, lo ≤ v → v < cj →
+        (SizeFun.skyline θ hθ c).rate v = (θ ⟨j, by omega⟩)⁻¹ := by
+      intro v hv hvc
+      rw [SizeFun.rate_of_nonneg _ (h0.trans hv), SizeFun.skyline_N]
+      congr 2
+      exact Fin.ext (epoch_of_lt ⟨j, hjk⟩ hc (fun i hi => (h1 i hi).trans hv) hvc)
+    show (if ExpLog.ble cj u then (cj - lo) / θ ⟨j, by omega⟩
+        + skyIntensityFrom cj ((List.ofFn θ).drop (j + 1)) ((List.ofFn c).drop (j + 1)) u
+      else (u - lo) / θ ⟨j, by omega⟩) = _
+    by_cases hcu : cj ≤ u
+    · have : ExpLog.ble cj u = true := by simp [ExpLog.ble, hcu]
+      rw [this, if_pos rfl, ih (j + 1) (by omega) cj u
+        (fun i hi => hc.monotone (show i ≤ ⟨j, hjk⟩ from Fin.mk_le_mk.2 (by omega)))
+        (fun i hi => hc.monotone (show (⟨j, hjk⟩ : Fin k) ≤ i from Fin.mk_le_mk.2 (by omega)))
+        hcu (h0.trans hlo),
+        ← intervalIntegral.integral_add_adjacent_intervals
+          ((SizeFun.skyline θ hθ c).intervalIntegrable_rate lo cj)
+          ((SizeFun.skyline θ hθ c).intervalIntegrable_rate cj u)]
+      congr 1
+      rw [intervalIntegral.integral_congr_ae (g := fun _ => (θ ⟨j, by omega⟩)⁻¹) (by
+        filter_upwards [compl_mem_ae_iff.2 (measure_singleton cj)] with v hv hmem
+        rw [Set.uIoc_of_le hlo] at hmem
+        exact hrate v hmem.1.le (lt_of_le_of_ne hmem.2 hv))]
+      rw [intervalIntegral.integral_const, smul_eq_mul, div_eq_mul_inv]
+    · have : ExpLog.ble cj u = false := by simp [ExpLog.ble, hcu]
+      rw [this]
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      rw [intervalIntegral.integral_congr (g := fun _ => (θ ⟨j, by omega⟩)⁻¹) fun v hv => by
+        rw [Set.uIcc_of_le hu] at hv
+        exact hrate v hv.1 (hv.2.trans_lt (not_le.1 hcu))]
+      rw [intervalIntegral.integral_const, smul_eq_mul, div_eq_mul_inv]
+
+/-- **`skyIntensity` is the intensity of the skyline** with positive increasing change times. -/
+theorem skyIntensity_eq (θ : Fin (k + 1) → ℝ) (hθ : ∀ i, 0 < θ i) (c : Fin k → ℝ)
+    (hc : StrictMono c) (hc0 : ∀ i, 0 ≤ c i) {u : ℝ} (hu : 0 ≤ u) :
+    skyIntensity (List.ofFn θ) (List.ofFn c) u = (SizeFun.skyline θ hθ c).intensity u :=
+  skyIntensityFrom_eq θ hθ c hc k 0 (by omega) 0 u (fun i hi => absurd hi (by omega))
+    (fun i _ => hc0 i) hu le_rfl
+
+/-- **The density of the binding of `SkylineCoalescent(populationSizes = θ, changeTimes = c, taxa)`**
+with the sampling ages `s` the heights of the leaves of `t`, at `t`, is
+`exp (logSkylineCoalescent θ c t)`. -/
+theorem skylineCoalescent_dens_eq (θ : Fin (k + 1) → Spec.PositiveReal)
+    (c : Fin k → Spec.PositiveReal) (hc : StrictMono fun i => (c i : ℝ))
+    (s : ι → Spec.NonNegativeReal) {t : HTree ℝ ι} (hw : WF t) (ht : tipSet t = Finset.univ)
+    (hd : (toOriented t).DistinctHeights) (hs : ∀ a, (s a : ℝ) = gen t a a)
+    (hpos : ∀ h ∈ nodeHeights t, 0 ≤ h) :
+    (Spec.skylineCoalescent k s).dens ⟨(θ, c), hc⟩ (toTime t hw)
+      = ENNReal.ofReal (Real.exp (logSkylineCoalescent (List.ofFn fun i => (θ i : ℝ))
+          (List.ofFn fun i => (c i : ℝ)) t)) := by
+  have he : (fun a => (s a : ℝ)) = ages t := funext hs
+  set f := SizeFun.skyline (fun i => (θ i : ℝ)) (fun i => (θ i).2) fun i => (c i : ℝ) with hf
+  show (popNorm f (fun a => (s a : ℝ)) 0)⁻¹ * popDens f (fun a => (s a : ℝ)) 0 (toTime t hw) = _
+  have hZ : popNorm f (fun a => (s a : ℝ)) 0 = 1 :=
+    popNorm_popFun (PopFun.skyline (fun i => (θ i : ℝ)) (fun i => (θ i).2) fun i => (c i : ℝ)) _ 0
+  rw [hZ, inv_one, one_mul, he]
+  exact popDens_dated_eq f (fun u _ => skySizeAt_ofFn _ _ u)
+    (fun u hu => skyIntensity_eq _ _ _ hc (fun i => (c i).2.le) hu) hw ht hd
+    (fun a => by rw [ages, ← hs a]; exact (s a).2) hpos
+
+end Skyline
+
+end Rank
+
+end HTree
+
+end PhyloLean

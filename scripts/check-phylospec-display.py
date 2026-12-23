@@ -48,6 +48,17 @@ def integral(f, a, b, n=2000):
     return s * h / 3
 
 
+def pieces(f, a, b, cuts, n=40):
+    """The integral of a function that is smooth between the points `cuts`: the midpoint rule on
+    each piece, which never evaluates at a jump."""
+    pts = [a] + [c for c in sorted(cuts) if a < c < b] + [b]
+    total = 0.0
+    for lo, hi in zip(pts, pts[1:]):
+        h = (hi - lo) / n
+        total += h * sum(f(lo + (i + 0.5) * h) for i in range(n))
+    return total
+
+
 def ev(expr, V, F):
     return eval(expr, {"math": math, "V": V, "F": F})
 
@@ -365,12 +376,29 @@ def main(map_path, ref_path):
                     c["logDensity"])
             continue
         x, n, _ = newick_heights(c["newick"])
-        V = {names[k]: v for k, v in c["arguments"].items() if k != "taxa"}
+        a = c["arguments"]
+        V = {names[k]: v for k, v in a.items() if k in names and not isinstance(v, str)}
         V["n"] = n
+        cuts = []
+        if b == "exponentialCoalescent":
+            N0, g = re.match(r"exponentialPopulationFunction\(populationSize=([^,]+), "
+                             r"growthRate=([^)]+)\)", a["populationSize"]).groups()
+            V.update({"N₀": float(N0), "g": float(g)})
+        if b == "skylineCoalescent":
+            cuts = a["changeTimes"]
+            V["θ"] = lambda i, th=a["populationSizes"]: th[i]
         ages = [0.0] * n
         if "taxa" in c["arguments"]:  # dated tips: the heights below the root's farthest tip
             x, ages = newick_dated(c["newick"])
         F = {"integral": integral, "x": lambda j: x[j]}
+        if b == "skylineCoalescent":  # the size has jumps: integrate between the change times
+            F["integral"] = lambda f, lo, hi, cuts=cuts: pieces(f, lo, hi, cuts)
+            F["e"] = symbol(ds, "skylineCoalescent_e", "u",
+                            {"k": len(cuts), "c": lambda i, cuts=cuts: cuts[i]}, F)
+        if b + "_N" in ds:  # a population function: N and I from their generated definitions, Z = 1
+            F["Z"] = lambda: 1.0
+            F["N"] = lambda u: ev(ds[b + "_N"]["py"], {**V, "u": u}, F)
+            F["I"] = lambda t: ev(ds[b + "_I"]["py"], {**V, "t": t}, F)
         tau, mm, k = events(ages, x)
         F.update(tau=tau, m=lambda: mm, k=k)
         if "intervalLineages_display" in ds:  # E, m, tau, k from their generated definitions

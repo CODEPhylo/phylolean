@@ -7,6 +7,8 @@ import PhyloLean.Exec.Newick
     lake exe phylospec-ref                       -- the fixed suite, as JSON
     lake exe phylospec-ref yule <b> <newick>
     lake exe phylospec-ref coalescent <θ> <newick>              -- the tip ages read off the tree
+    lake exe phylospec-ref exponentialCoalescent <N₀> <g> <newick>
+    lake exe phylospec-ref skylineCoalescent <θ0,θ1,…> <c0,…> <newick>
     lake exe phylospec-ref birthDeath <b> <d> <ρ> <newick>
     lake exe phylospec-ref birthDeathRootAge <b> <d> <ρ> <newick>
     lake exe phylospec-ref f81 <μ> <π_A,π_C,π_G,π_T> <newick> <seqs>   -- seqs: A=ACGT,B=ACGA,...
@@ -31,6 +33,8 @@ space.
 | `logYule` | `yule_dens_eq` | `Yule(birthRate, taxa)`, the density on tree space |
 | `logCoalescent` | `coalescent_dens_eq` | `Coalescent(populationSize, taxa)`, taxa at the present |
 | `logCoalescentDated` | `coalescent_dated_dens_eq` (`Exec/DatedCorrect.lean`) | `Coalescent(populationSize, taxa)`, the sampling ages of the taxa the heights of the leaves |
+| `logExponentialCoalescent` | `exponentialCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` at a growth rate `≥ 0`, dated tips included; with a negative growth rate the binding divides by the probability of completion and the program is refused |
+| `logSkylineCoalescent` | `skylineCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, dated tips included |
 | `logBDTaxa` | `birthDeathTaxa_dens_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, conditioned on the number of taxa only, for every rate (`d ≥ b` included) |
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
@@ -81,6 +85,8 @@ def num (x : Float) : String :=
   if x.isNaN || x.isInf then "null" else if x == 0 then "0.0" else cutSig 20 (exactDecimal x)
 
 def jstr (s : String) : String := "\"" ++ s ++ "\""
+
+def numList (xs : List Float) : String := "[" ++ ", ".intercalate (xs.map num) ++ "]"
 
 def nucIndex : Char → Option (Fin 4)
   | 'A' => some 0 | 'C' => some 1 | 'G' => some 2 | 'T' => some 3
@@ -208,6 +214,25 @@ def suite : List String := Id.run do
         [("qMatrix", jstr ("f81(mu=" ++ num μ ++ ", pi=" ++ toString p ++ ")")),
           ("alignment", jstr (toString seqs))]
         name nw "PhyloLean.HTree.likelihood_f81_eq" (logF81 μ (piVec p) seqs t)]
+  for (name, nw, dated) in (trees.map fun (a, b) => (a, b, false))
+      ++ datedTrees.map fun (a, b) => (a, b, true) do
+    let some t := parseNewick nw | continue
+    let taxa := if dated = true then [("taxa", jstr (agesString t))] else []
+    for (N₀, g) in [(1.3, 0.4), (0.8, 0.0)] do
+      let v := logExponentialCoalescent N₀ g t
+      out := out ++ [entry "phylospec.distributions.tree.Coalescent"
+        "PhyloLean.Spec.exponentialCoalescent"
+        ([("populationSize", jstr ("exponentialPopulationFunction(populationSize=" ++ num N₀ ++
+          ", growthRate=" ++ num g ++ ")"))] ++ taxa) name nw
+        "PhyloLean.HTree.exponentialCoalescent_dens_eq" v
+        (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
+    for (θs, cs) in [([0.9, 0.4, 1.6], [0.35, 1.1]), ([1.5], [])] do
+      let v := logSkylineCoalescent θs cs t
+      out := out ++ [entry "phylospec.distributions.tree.SkylineCoalescent"
+        "PhyloLean.Spec.skylineCoalescent"
+        ([("populationSizes", numList θs), ("changeTimes", numList cs)] ++ taxa) name nw
+        "PhyloLean.HTree.skylineCoalescent_dens_eq" v
+        (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
   for (name, nw) in datedTrees do
     let some t := parseNewick nw | continue
     for θ in [0.7, 1.5] do
@@ -238,6 +263,28 @@ def main (args : List String) : IO UInt32 := do
     if let some e := checkTree t then IO.eprintln s!"refused: {e}"; return 1
     if (leafHeights t).any (· < 0) then IO.eprintln "a tip age is negative"; return 1
     both t (logCoalescentDated (fl θ) t); return 0
+  | ["exponentialCoalescent", N₀, g, nw] =>
+    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    if let some e := checkTree t then IO.eprintln s!"refused: {e}"; return 1
+    if (leafHeights t).any (· < 0) then IO.eprintln "a tip age is negative"; return 1
+    if !(fl N₀ > 0) then IO.eprintln "refused: the population size is not positive"; return 1
+    if !(fl g ≥ 0) then
+      IO.eprintln "refused: with a negative growth rate the coalescent need not complete, the \
+        density is divided by the probability that it does, and this program is not its log"
+      return 1
+    both t (logExponentialCoalescent (fl N₀) (fl g) t); return 0
+  | ["skylineCoalescent", θ, c, nw] =>
+    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    if let some e := checkTree t then IO.eprintln s!"refused: {e}"; return 1
+    if (leafHeights t).any (· < 0) then IO.eprintln "a tip age is negative"; return 1
+    let θs := (θ.splitOn ",").map fl
+    let cs := if c == "-" then [] else (c.splitOn ",").map fl
+    if θs.length != cs.length + 1 then
+      IO.eprintln "refused: there must be one more population size than change times"; return 1
+    if !(θs.all (· > 0)) then IO.eprintln "refused: a population size is not positive"; return 1
+    if !((0.0 :: cs).zip cs).all (fun (a, b) => a < b) then
+      IO.eprintln "refused: the change times are not positive and increasing"; return 1
+    both t (logSkylineCoalescent θs cs t); return 0
   | ["birthDeath", b, d, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
@@ -253,5 +300,5 @@ def main (args : List String) : IO UInt32 := do
       | _ => none
     IO.println (num (logF81 (fl μ) (piVec ((p.splitOn ",").map fl)) seqs t)); return 0
   | _ =>
-    IO.eprintln "usage: phylospec-ref [yule b newick | coalescent θ newick | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
+    IO.eprintln "usage: phylospec-ref [yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
     return 1

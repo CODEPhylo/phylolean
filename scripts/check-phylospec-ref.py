@@ -66,6 +66,33 @@ def coalescent(theta, h):
         birth[id(v)] = sigma; t0 = sigma
     return lp
 
+def popcoalescent(N, I, h):
+    """The coalescent with the size N and the intensity I, coalescence by coalescence as the library
+    defines the density (`popStepDens`): -log N(σ) - Σ_q (I(σ) - I(start q))⁺ over the pairs."""
+    nodes = []
+    def collect(n):
+        if n[0] == "n": nodes.append(n); collect(n[2]); collect(n[3])
+    collect(h)
+    birth = {id(l): l[2] for l in leaves(h)}
+    lp, t0 = 0.0, 0.0
+    for v in sorted(nodes, key=lambda n: n[1]):
+        sigma, bs = v[1], list(birth.values())
+        starts = [max(t0, bs[i], bs[j]) for i in range(len(bs)) for j in range(i + 1, len(bs))]
+        lp += -math.log(N(sigma)) - sum(max(I(sigma) - I(a), 0.0) for a in starts)
+        del birth[id(v[2])], birth[id(v[3])]
+        birth[id(v)] = sigma; t0 = sigma
+    return lp
+
+def exponential(N0, g, h):
+    return popcoalescent(lambda u: N0 * math.exp(-g * u),
+                         lambda u: u / N0 if g == 0 else math.expm1(g * u) / (g * N0), h)
+
+def skyline(theta, c, h):
+    lo, hi = [0.0] + c, c + [math.inf]
+    N = lambda u: theta[sum(1 for x in c if x <= u)]
+    I = lambda u: sum(max(0.0, min(u, b) - a) / th for a, b, th in zip(lo, hi, theta))
+    return popcoalescent(N, I, h)
+
 def bdroot(b, d, rho, h):
     x = sorted(internal(h)); n = len(x) + 1; R = x[-1]
     F = lambda t: 1 + rho * b * t if b == d else 1 + rho * b * (math.exp((b - d) * t) - 1) / (b - d)
@@ -111,7 +138,12 @@ ref = json.load(open(sys.argv[1])); worst = 0.0
 for e in ref:
     h = heights(parse(e["newick"])); a = e["arguments"]; name = e["distribution"].split(".")[-1]
     if name == "Yule": v = yule(a["birthRate"], h)
+    elif name == "Coalescent" and isinstance(a["populationSize"], str):
+        N0, g = re.match(r"exponentialPopulationFunction\(populationSize=([^,]+), growthRate=([^)]+)\)",
+                         a["populationSize"]).groups()
+        v = exponential(float(N0), float(g), h)
     elif name == "Coalescent": v = coalescent(a["populationSize"], h)
+    elif name == "SkylineCoalescent": v = skyline(a["populationSizes"], a["changeTimes"], h)
     elif name == "BirthDeath" and "rootAge" not in a: v = bdtaxa(a["birthRate"], a["deathRate"], a["samplingProbability"], h)
     elif name == "BirthDeath": v = bdroot(a["birthRate"], a["deathRate"], a["samplingProbability"], h)
     else:

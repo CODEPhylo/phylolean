@@ -16,6 +16,9 @@ densities read the heights in order of rank.
 | `logYule b t` | `yuleTaxaDens b`, PhyloSpec's `Yule(birthRate, taxa)`: `n!/R · e^{-b x_top} · ∏ b e^{-b x_j}` |
 | `logCoalescent θ t` | `treeDens θ 0 0`, PhyloSpec's `Coalescent(populationSize, taxa)` with the tips at the present |
 | `logCoalescentDated θ t` | `treeDens θ s 0`, PhyloSpec's `Coalescent(populationSize, taxa)` with the sampling ages `s` the heights of the leaves |
+| `logPopCoalescent N I t` | `popDens f s 0`, the coalescent with the population size `N` and intensity `I`, sampling ages the heights of the leaves; PhyloSpec's `Coalescent(populationSize = a population function, taxa)` when the intensity diverges |
+| `logExponentialCoalescent N₀ g t` | PhyloSpec's `Coalescent(exponentialPopulationFunction(N₀, g), taxa)`, `g ≥ 0` |
+| `logSkylineCoalescent θ c t` | PhyloSpec's `SkylineCoalescent(populationSizes = θ, changeTimes = c, taxa)` |
 | `logBDTaxa b d ρ t` | `bdTaxaDens b d ρ`, PhyloSpec's `BirthDeath(birthRate, deathRate, samplingProbability, taxa)` |
 | `logBDRoot b d ρ t` | the density of the heights below the root in `bdRootPrior b d ρ R`, `R` the root height: PhyloSpec's `BirthDeath(…, rootAge = R)` |
 | `logLik P π y t` | Felsenstein's likelihood at one site with transition probabilities `P` |
@@ -117,6 +120,53 @@ heights of the leaves: `-(n - 1) log θ - (1/θ) ∑_{i<m} C(k_i, 2) (τ_{i+1} -
 intervals between consecutive events (`0`, the sampling ages and the coalescences). -/
 def logCoalescentDated (θ : α) (t : HTree α ι) : α :=
   -(ofNat (leafCount t - 1) * log θ) + -(intervalSum t (eventTimes t) / θ)
+
+/-- `∑_i C(k_i, 2) (I(τ_{i+1}) - I(τ_i))` over consecutive entries `τ_i, τ_{i+1}` of the list, `k_i`
+the lineages just after `τ_i`. -/
+def intervalSumI (I : α → α) (t : HTree α ι) : List α → α
+  | [] => 0
+  | [_] => 0
+  | a :: b :: l =>
+    ofNat (lineagesAt t a * (lineagesAt t a - 1) / 2) * (I b - I a) + intervalSumI I t (b :: l)
+
+/-- **`log` of the coalescent density with the population size `N` and the intensity
+`I(u) = ∫₀ᵘ dv / N(v)`**, the sampling ages the heights of the leaves:
+`-∑_j log N(x_j) - ∑_{i<m} C(k_i, 2) (I(τ_{i+1}) - I(τ_i))`. It is the log of PhyloSpec's
+`Coalescent(populationSize = a population function, taxa)` when the intensity diverges, so that the
+coalescent completes with probability 1. -/
+def logPopCoalescent (N I : α → α) (t : HTree α ι) : α :=
+  -(sumL ((sortedHeights t).map fun h => log (N h))) + -(intervalSumI I t (eventTimes t))
+
+/-- The exponential population size `N₀ e^{-g u}` at the age `u`. -/
+def expSize (N₀ g u : α) : α := N₀ * exp (-g * u)
+
+/-- Its intensity: `u / N₀` at `g = 0`, `(e^{g u} - 1) / (g N₀)` otherwise. -/
+def expIntensity (N₀ g u : α) : α :=
+  if beq g 0 then u / N₀ else (exp (g * u) - 1) / (g * N₀)
+
+/-- **`log` of PhyloSpec's `Coalescent(exponentialPopulationFunction(populationSize = N₀, growthRate
+= g), taxa)`** for `g ≥ 0`. -/
+def logExponentialCoalescent (N₀ g : α) (t : HTree α ι) : α :=
+  logPopCoalescent (expSize N₀ g) (expIntensity N₀ g) t
+
+/-- The skyline size at the age `u`: `θ_i`, `i` the number of change times at or before `u`. -/
+def skySizeAt (θ c : List α) (u : α) : α := θ.getD (countLe u c) 0
+
+/-- `∫ dv / N(v)` from `lo` to `u` for the skyline whose current size is the head of the sizes and
+whose remaining change times, all at or after `lo`, are the list. -/
+def skyIntensityFrom : α → List α → List α → α → α
+  | lo, θ :: θs, c :: cs, u =>
+    if ble c u then (c - lo) / θ + skyIntensityFrom c θs cs u else (u - lo) / θ
+  | lo, [θ], [], u => (u - lo) / θ
+  | _, _, _, _ => 0
+
+/-- The skyline intensity `I(u) = ∫₀ᵘ dv / N(v)`: piecewise linear. -/
+def skyIntensity (θ c : List α) (u : α) : α := skyIntensityFrom 0 θ c u
+
+/-- **`log` of PhyloSpec's `SkylineCoalescent(populationSizes = θ, changeTimes = c, taxa)`**: the
+size is `θ_i` between the change times `c_{i-1}` and `c_i`. -/
+def logSkylineCoalescent (θ c : List α) (t : HTree α ι) : α :=
+  logPopCoalescent (skySizeAt θ c) (skyIntensity θ c) t
 
 /-- `1 + ρ b ∫₀ᵗ e^{(b - d) s} ds`. -/
 def bdFx (b d ρ t : α) : α :=
