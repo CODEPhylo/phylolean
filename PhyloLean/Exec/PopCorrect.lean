@@ -17,6 +17,10 @@ coalescent completes with probability 1 and this is the density of the PhyloSpec
 * `exponentialAsymCoalescent_dens_eq`: Expansion, `Coalescent(exponentialPopulationFunction(
   populationSize, growthRate, ancestralPopulationSize), taxa)` at `g ≥ 0`, the intensity in closed
   form (`integral_inv_expansion`).
+* `logisticCoalescent_dens_eq`: `Coalescent(logisticPopulationFunction(…), taxa)`, every growth rate.
+* `exponentialPlateauCoalescent_dens_eq`, `exponentialPlateauAsymCoalescent_dens_eq`: PhyloSpec's
+  `expansionPopulationFunction`, exponential growth and then a plateau, at `g ≥ 0`
+  (`plateauIntensity_eq`).
 * `skylineCoalescent_dens_eq`: `SkylineCoalescent(populationSizes, changeTimes, taxa)`, the
   intensity piecewise linear (`skyIntensity_eq`).
 -/
@@ -210,6 +214,133 @@ theorem exponentialAsymCoalescent_dens_eq (N₀ : Spec.PositiveReal) {g : ℝ} (
     popNorm_popFun (PopFun.exponentialAsym N₀.1 g N_A.1 N₀.2 N_A.2 hg) _ 0
   rw [hZ, inv_one, one_mul, he]
   exact popDens_dated_eq f (fun _ _ => rfl) (fun _ hu => expansionIntensity_eq N₀.2 N_A.2 hg hu)
+    hw ht hd (fun a => by rw [ages, ← hs a]; exact (s a).2) hpos
+
+/-! ### Logistic growth -/
+
+theorem logisticIntensity_eq (t₅₀ g : ℝ) {K : ℝ} (hK : 0 < K) {u : ℝ} (hu : 0 ≤ u) :
+    logisticIntensity t₅₀ K g u = (SizeFun.logistic t₅₀ K g hK).intensity u := by
+  unfold logisticIntensity
+  rw [SizeFun.intensity_eq _ hu]
+  by_cases h : g = 0
+  · subst h
+    have := integral_inv_logistic_size_zero K t₅₀ u
+    simp only [SizeFun.logistic_N]
+    rw [this]
+    simp only [ExpLog.beq, decide_true, if_true]
+    ring
+  · have : ExpLog.beq g 0 = false := by simp [ExpLog.beq, h]
+    rw [this]
+    simp only [Bool.false_eq_true, ↓reduceIte, SizeFun.logistic_N]
+    exact (integral_inv_logistic_size K t₅₀ h u).symm
+
+/-- **The density of the binding of `Coalescent(logisticPopulationFunction(inflectionAge = t₅₀,
+carryingCapacity = K, growthRate = g), taxa)`**, for every growth rate, with the sampling ages `s`
+the heights of the leaves of `t`, at `t`, is `exp (logLogisticCoalescent t₅₀ K g t)`. -/
+theorem logisticCoalescent_dens_eq (t₅₀ : Spec.NonNegativeReal) (K : Spec.PositiveReal) (g : ℝ)
+    (s : ι → Spec.NonNegativeReal) {t : HTree ℝ ι} (hw : WF t) (ht : tipSet t = Finset.univ)
+    (hd : (toOriented t).DistinctHeights) (hs : ∀ a, (s a : ℝ) = gen t a a)
+    (hpos : ∀ h ∈ nodeHeights t, 0 ≤ h) :
+    (Spec.logisticCoalescent s).dens (t₅₀, K, g) (toTime t hw)
+      = ENNReal.ofReal (Real.exp (logLogisticCoalescent t₅₀.1 K.1 g t)) := by
+  have he : (fun a => (s a : ℝ)) = ages t := funext hs
+  set f := SizeFun.logistic t₅₀.1 K.1 g K.2 with hf
+  show (popNorm f (fun a => (s a : ℝ)) 0)⁻¹ * popDens f (fun a => (s a : ℝ)) 0 (toTime t hw) = _
+  have hZ : popNorm f (fun a => (s a : ℝ)) 0 = 1 := popNorm_popFun (PopFun.logistic t₅₀.1 K.1 g K.2) _ 0
+  rw [hZ, inv_one, one_mul, he]
+  exact popDens_dated_eq f (fun _ _ => rfl) (fun _ hu => logisticIntensity_eq _ _ K.2 hu)
+    hw ht hd (fun a => by rw [ages, ← hs a]; exact (s a).2) hpos
+
+/-! ### Growth, then a plateau -/
+
+theorem plateauSize_eq (N₁ : ℝ → ℝ) (x u : ℝ) : plateauSize N₁ x u = N₁ (max (u - x) 0) := by
+  unfold plateauSize
+  by_cases h : u ≤ x
+  · have : ExpLog.ble u x = true := by simp [ExpLog.ble, h]
+    rw [this, if_pos rfl, max_eq_right (by linarith)]
+  · have : ExpLog.ble u x = false := by simp [ExpLog.ble, h]
+    rw [this, max_eq_left (by linarith)]
+    simp
+
+/-- **The intensity of a size that grew along `f₁` and has been at its plateau since the age `x`.** -/
+theorem plateauIntensity_eq (f f₁ : SizeFun) {x : ℝ} (hx : 0 ≤ x)
+    (hN : ∀ u, 0 ≤ u → f.N u = f₁.N (max (u - x) 0)) {I₁ : ℝ → ℝ}
+    (hI : ∀ w, 0 ≤ w → I₁ w = f₁.intensity w) {u : ℝ} (hu : 0 ≤ u) :
+    plateauIntensity f₁.N I₁ x u = f.intensity u := by
+  unfold plateauIntensity
+  have hflat : ∀ v, 0 ≤ v → v ≤ x → f.rate v = (f₁.N 0)⁻¹ := fun v h0 hv => by
+    rw [SizeFun.rate_of_nonneg _ h0, hN v h0, max_eq_right (by linarith)]
+  by_cases h : u ≤ x
+  · have : ExpLog.ble u x = true := by simp [ExpLog.ble, h]
+    rw [this, if_pos rfl]
+    show _ = ∫ v in (0 : ℝ)..u, f.rate v
+    rw [intervalIntegral.integral_congr (g := fun _ => (f₁.N 0)⁻¹) fun v hv => by
+      rw [Set.uIcc_of_le hu] at hv
+      exact hflat v hv.1 (hv.2.trans h)]
+    rw [intervalIntegral.integral_const, smul_eq_mul, sub_zero, div_eq_mul_inv]
+  · have hxu : x ≤ u := (not_le.1 h).le
+    have : ExpLog.ble u x = false := by simp [ExpLog.ble, h]
+    rw [this]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    show _ = ∫ v in (0 : ℝ)..u, f.rate v
+    rw [← intervalIntegral.integral_add_adjacent_intervals (f.intervalIntegrable_rate 0 x)
+      (f.intervalIntegrable_rate x u)]
+    congr 1
+    · rw [intervalIntegral.integral_congr (g := fun _ => (f₁.N 0)⁻¹) fun v hv => by
+        rw [Set.uIcc_of_le hx] at hv
+        exact hflat v hv.1 hv.2]
+      rw [intervalIntegral.integral_const, smul_eq_mul, sub_zero, div_eq_mul_inv]
+    · have h1 : ∫ v in x..u, f.rate v = ∫ v in x..u, (f₁.N (v - x))⁻¹ :=
+        intervalIntegral.integral_congr fun v hv => by
+          rw [Set.uIcc_of_le hxu] at hv
+          show f.rate v = _
+          rw [SizeFun.rate_of_nonneg _ (hx.trans hv.1), hN v (hx.trans hv.1),
+            max_eq_left (sub_nonneg.2 hv.1)]
+      have h2 : ∫ v in x..u, (f₁.N (v - x))⁻¹ = ∫ w in (0 : ℝ)..(u - x), (f₁.N w)⁻¹ := by
+        rw [intervalIntegral.integral_comp_sub_right (fun v => (f₁.N v)⁻¹) x, sub_self]
+      rw [hI _ (sub_nonneg.2 hxu), SizeFun.intensity_eq _ (sub_nonneg.2 hxu), h1, h2]
+
+/-- **The density of the binding of `Coalescent(expansionPopulationFunction(populationSize = N_C,
+growthRate = g, transitionAge = x), taxa)`**, the exponential plateau, with `g ≥ 0` and the
+sampling ages `s` the heights of the leaves of `t`, at `t`, is
+`exp (logExponentialPlateauCoalescent N_C g x t)`. -/
+theorem exponentialPlateauCoalescent_dens_eq (N_C : Spec.PositiveReal) {g : ℝ} (hg : 0 ≤ g)
+    (x : Spec.NonNegativeReal) (s : ι → Spec.NonNegativeReal) {t : HTree ℝ ι} (hw : WF t)
+    (ht : tipSet t = Finset.univ) (hd : (toOriented t).DistinctHeights)
+    (hs : ∀ a, (s a : ℝ) = gen t a a) (hpos : ∀ h ∈ nodeHeights t, 0 ≤ h) :
+    (Spec.exponentialPlateauCoalescent s).dens (N_C, g, x) (toTime t hw)
+      = ENNReal.ofReal (Real.exp (logExponentialPlateauCoalescent N_C.1 g x.1 t)) := by
+  have he : (fun a => (s a : ℝ)) = ages t := funext hs
+  set f := SizeFun.exponentialPlateau N_C.1 g x.1 N_C.2 with hf
+  show (popNorm f (fun a => (s a : ℝ)) 0)⁻¹ * popDens f (fun a => (s a : ℝ)) 0 (toTime t hw) = _
+  have hZ : popNorm f (fun a => (s a : ℝ)) 0 = 1 :=
+    popNorm_popFun (PopFun.exponentialPlateau N_C.1 g x.1 N_C.2 hg) _ 0
+  rw [hZ, inv_one, one_mul, he]
+  exact popDens_dated_eq f (fun u _ => plateauSize_eq _ _ u)
+    (fun _ hu => plateauIntensity_eq f (SizeFun.exponential N_C.1 g N_C.2) x.2 (fun _ _ => rfl)
+      (fun _ hw => expIntensity_eq N_C.2 hw) hu)
+    hw ht hd (fun a => by rw [ages, ← hs a]; exact (s a).2) hpos
+
+/-- **The density of the binding of `Coalescent(expansionPopulationFunction(populationSize = N_C,
+growthRate = g, transitionAge = x, ancestralPopulationSize = N_A), taxa)`** with `g ≥ 0` and the
+sampling ages `s` the heights of the leaves of `t`, at `t`, is
+`exp (logExponentialPlateauAsymCoalescent N_C g x N_A t)`. -/
+theorem exponentialPlateauAsymCoalescent_dens_eq (N_C : Spec.PositiveReal) {g : ℝ} (hg : 0 ≤ g)
+    (x : Spec.NonNegativeReal) (N_A : Spec.PositiveReal) (s : ι → Spec.NonNegativeReal)
+    {t : HTree ℝ ι} (hw : WF t) (ht : tipSet t = Finset.univ)
+    (hd : (toOriented t).DistinctHeights) (hs : ∀ a, (s a : ℝ) = gen t a a)
+    (hpos : ∀ h ∈ nodeHeights t, 0 ≤ h) :
+    (Spec.exponentialPlateauAsymCoalescent s).dens ⟨(N_C, g, x, N_A), Or.inl hg⟩ (toTime t hw)
+      = ENNReal.ofReal (Real.exp (logExponentialPlateauAsymCoalescent N_C.1 g x.1 N_A.1 t)) := by
+  have he : (fun a => (s a : ℝ)) = ages t := funext hs
+  set f := SizeFun.exponentialPlateauAsym N_C.1 g x.1 N_A.1 N_C.2 N_A.2 (Or.inl hg) with hf
+  show (popNorm f (fun a => (s a : ℝ)) 0)⁻¹ * popDens f (fun a => (s a : ℝ)) 0 (toTime t hw) = _
+  have hZ : popNorm f (fun a => (s a : ℝ)) 0 = 1 :=
+    popNorm_popFun (PopFun.exponentialPlateauAsym N_C.1 g x.1 N_A.1 N_C.2 N_A.2 hg) _ 0
+  rw [hZ, inv_one, one_mul, he]
+  exact popDens_dated_eq f (fun u _ => plateauSize_eq _ _ u)
+    (fun _ hu => plateauIntensity_eq f (SizeFun.exponentialAsym N_C.1 g N_A.1 N_C.2 N_A.2 (Or.inl hg))
+      x.2 (fun _ _ => rfl) (fun _ hw => expansionIntensity_eq N_C.2 N_A.2 hg hw) hu)
     hw ht hd (fun a => by rw [ages, ← hs a]; exact (s a).2) hpos
 
 /-! ### The skyline with change times -/

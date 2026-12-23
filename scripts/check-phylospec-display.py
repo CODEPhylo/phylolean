@@ -380,13 +380,22 @@ def main(map_path, ref_path):
         V = {names[k]: v for k, v in a.items() if k in names and not isinstance(v, str)}
         V["n"] = n
         cuts = []
-        if b in ("exponentialCoalescent", "exponentialAsymCoalescent"):
-            N0, g, NA = re.match(r"exponentialPopulationFunction\(populationSize=([^,]+), "
-                                 r"growthRate=([^,)]+)(?:, ancestralPopulationSize=([^)]+))?\)",
-                                 a["populationSize"]).groups()
-            V.update({"N₀": float(N0), "g": float(g)})
-            if NA is not None:
-                V["N_A"] = float(NA)
+        kink = None
+        if isinstance(a.get("populationSize"), str):  # a population function, by its PhyloSpec name
+            body = a["populationSize"].split("(", 1)[1]
+            p = {k: float(v) for k, v in re.findall(r"(\w+)=([^,)]+)", body)}
+            sym = {"exponentialCoalescent": {"populationSize": "N₀", "growthRate": "g"},
+                   "exponentialAsymCoalescent": {"populationSize": "N₀", "growthRate": "g",
+                                                 "ancestralPopulationSize": "N_A"},
+                   "logisticCoalescent": {"inflectionAge": "t₅₀", "carryingCapacity": "K",
+                                          "growthRate": "g"},
+                   "exponentialPlateauCoalescent": {"populationSize": "N_C", "growthRate": "g",
+                                                    "transitionAge": "t_x"},
+                   "exponentialPlateauAsymCoalescent": {"populationSize": "N_C", "growthRate": "g",
+                                                        "transitionAge": "t_x",
+                                                        "ancestralPopulationSize": "N_A"}}[b]
+            V.update({sym[k]: v for k, v in p.items()})
+            kink = p.get("transitionAge")
         if b == "skylineCoalescent":
             cuts = a["changeTimes"]
             V["θ"] = lambda i, th=a["populationSizes"]: th[i]
@@ -398,6 +407,9 @@ def main(map_path, ref_path):
             F["integral"] = lambda f, lo, hi, cuts=cuts: pieces(f, lo, hi, cuts)
             F["e"] = symbol(ds, "skylineCoalescent_e", "u",
                             {"k": len(cuts), "c": lambda i, cuts=cuts: cuts[i]}, F)
+        if kink is not None:  # the size has a kink at the transition age: integrate on each side
+            F["integral"] = lambda f, lo, hi, kink=kink: (
+                integral(f, lo, kink) + integral(f, kink, hi) if lo < kink < hi else integral(f, lo, hi))
         if b + "_N" in ds:  # a population function: N and I from their generated definitions, Z = 1
             F["Z"] = lambda: 1.0
             F["N"] = lambda u: ev(ds[b + "_N"]["py"], {**V, "u": u}, F)

@@ -19,6 +19,8 @@ densities read the heights in order of rank.
 | `logPopCoalescent N I t` | `popDens f s 0`, the coalescent with the population size `N` and intensity `I`, sampling ages the heights of the leaves; PhyloSpec's `Coalescent(populationSize = a population function, taxa)` when the intensity diverges |
 | `logExponentialCoalescent N₀ g t` | PhyloSpec's `Coalescent(exponentialPopulationFunction(N₀, g), taxa)`, `g ≥ 0` |
 | `logExpansionCoalescent N₀ g N_A t` | PhyloSpec's `Coalescent(exponentialPopulationFunction(N₀, g, ancestralPopulationSize = N_A), taxa)`, `g ≥ 0`: Expansion |
+| `logLogisticCoalescent t₅₀ K g t` | PhyloSpec's `Coalescent(logisticPopulationFunction(t₅₀, K, g), taxa)`, every `g` |
+| `logExponentialPlateauCoalescent N_C g x t`, `logExponentialPlateauAsymCoalescent N_C g x N_A t` | PhyloSpec's `Coalescent(expansionPopulationFunction(N_C, g, transitionAge = x[, ancestralPopulationSize = N_A]), taxa)`, `g ≥ 0`: exponential growth, then a plateau |
 | `logSkylineCoalescent θ c t` | PhyloSpec's `SkylineCoalescent(populationSizes = θ, changeTimes = c, taxa)` |
 | `logBDTaxa b d ρ t` | `bdTaxaDens b d ρ`, PhyloSpec's `BirthDeath(birthRate, deathRate, samplingProbability, taxa)` |
 | `logBDRoot b d ρ t` | the density of the heights below the root in `bdRootPrior b d ρ R`, `R` the root height: PhyloSpec's `BirthDeath(…, rootAge = R)` |
@@ -162,6 +164,41 @@ def expansionIntensity (N₀ g N_A u : α) : α :=
 = g, ancestralPopulationSize = N_A), taxa)`** for `g ≥ 0`: Expansion, as in GENIE and BEAST X. -/
 def logExpansionCoalescent (N₀ g N_A : α) (t : HTree α ι) : α :=
   logPopCoalescent (expansionSize N₀ g N_A) (expansionIntensity N₀ g N_A) t
+
+/-- The logistic population size `K / (1 + e^{g (u - t₅₀)})` at the age `u`. -/
+def logisticSize (t₅₀ K g u : α) : α := K / (1 + exp (g * (u - t₅₀)))
+
+/-- Its intensity: `2 u / K` at `g = 0`, `(u + (e^{g (u - t₅₀)} - e^{-g t₅₀}) / g) / K` otherwise. -/
+def logisticIntensity (t₅₀ K g u : α) : α :=
+  if beq g 0 then (u + u) / K else (u + (exp (g * (u - t₅₀)) - exp (-g * t₅₀)) / g) / K
+
+/-- **`log` of PhyloSpec's `Coalescent(logisticPopulationFunction(inflectionAge = t₅₀,
+carryingCapacity = K, growthRate = g), taxa)`**, for every growth rate. -/
+def logLogisticCoalescent (t₅₀ K g : α) (t : HTree α ι) : α :=
+  logPopCoalescent (logisticSize t₅₀ K g) (logisticIntensity t₅₀ K g) t
+
+/-- A size that grew along `N₁` and has been at its plateau `N₁ 0` since the age `x`: `N₁ 0` up to
+the age `x`, then `N₁ (u - x)`. -/
+def plateauSize (N₁ : α → α) (x u : α) : α := N₁ (if ble u x then 0 else u - x)
+
+/-- Its intensity, from the intensity `I₁` of `N₁`: `u / N₁ 0` up to `x`, then
+`x / N₁ 0 + I₁ (u - x)`. -/
+def plateauIntensity (N₁ I₁ : α → α) (x u : α) : α :=
+  if ble u x then u / N₁ 0 else x / N₁ 0 + I₁ (u - x)
+
+/-- **`log` of PhyloSpec's `Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate
+= g, transitionAge = x), taxa)`** for `g ≥ 0`: the exponential plateau, exponential growth and then
+the size `N_C` from the age `x` to the present. -/
+def logExponentialPlateauCoalescent (N_C g x : α) (t : HTree α ι) : α :=
+  logPopCoalescent (plateauSize (expSize N_C g) x)
+    (plateauIntensity (expSize N_C g) (expIntensity N_C g) x) t
+
+/-- **`log` of PhyloSpec's `Coalescent(expansionPopulationFunction(populationSize = N_C, growthRate
+= g, transitionAge = x, ancestralPopulationSize = N_A), taxa)`** for `g ≥ 0`: growth from the
+ancestral size `N_A`, then the size `N_C` from the age `x` to the present. -/
+def logExponentialPlateauAsymCoalescent (N_C g x N_A : α) (t : HTree α ι) : α :=
+  logPopCoalescent (plateauSize (expansionSize N_C g N_A) x)
+    (plateauIntensity (expansionSize N_C g N_A) (expansionIntensity N_C g N_A) x) t
 
 /-- The skyline size at the age `u`: `θ_i`, `i` the number of change times at or before `u`. -/
 def skySizeAt (θ c : List α) (u : α) : α := θ.getD (countLe u c) 0

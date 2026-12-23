@@ -97,6 +97,35 @@ def expansion(N0, g, NA, h, steps=4000):
         return hh / 3 * (1 / N(0) + 1 / N(t) + sum((4 if i % 2 else 2) / N(i * hh) for i in range(1, steps)))
     return popcoalescent(N, I, h)
 
+def simpson(f, a, b, steps=2000):
+    if a == b: return 0.0
+    hh = (b - a) / steps
+    return hh / 3 * (f(a) + f(b) + sum((4 if i % 2 else 2) * f(a + i * hh) for i in range(1, steps)))
+
+def numeric(N, h, kink=None):
+    """The coalescent with the size N, the intensity by Simpson's rule (split at a kink of N), not
+    by the closed form the Lean program uses."""
+    def I(t):
+        if kink is not None and 0 < kink < t:
+            return simpson(lambda u: 1 / N(u), 0, kink) + simpson(lambda u: 1 / N(u), kink, t)
+        return simpson(lambda u: 1 / N(u), 0, t)
+    return popcoalescent(N, I, h)
+
+def population_function(spec, h):
+    name, body = re.match(r"(\w+)\((.*)\)", spec).groups()
+    p = {k: float(v) for k, v in re.findall(r"(\w+)=([^,)]+)", body)}
+    if name == "exponentialPopulationFunction" and "ancestralPopulationSize" not in p:
+        return exponential(p["populationSize"], p["growthRate"], h)
+    if name == "exponentialPopulationFunction":
+        return expansion(p["populationSize"], p["growthRate"], p["ancestralPopulationSize"], h)
+    if name == "logisticPopulationFunction":
+        return numeric(lambda u: p["carryingCapacity"]
+                       / (1 + math.exp(p["growthRate"] * (u - p["inflectionAge"]))), h)
+    if name == "expansionPopulationFunction":   # exponential growth, then a plateau
+        NC, g, x, NA = p["populationSize"], p["growthRate"], p["transitionAge"], p.get("ancestralPopulationSize", 0.0)
+        return numeric(lambda u: NA + (NC - NA) * math.exp(-g * max(u - x, 0.0)), h, kink=x)
+    raise ValueError(spec)
+
 def skyline(theta, c, h):
     lo, hi = [0.0] + c, c + [math.inf]
     N = lambda u: theta[sum(1 for x in c if x <= u)]
@@ -149,9 +178,7 @@ for e in ref:
     h = heights(parse(e["newick"])); a = e["arguments"]; name = e["distribution"].split(".")[-1]
     if name == "Yule": v = yule(a["birthRate"], h)
     elif name == "Coalescent" and isinstance(a["populationSize"], str):
-        N0, g, NA = re.match(r"exponentialPopulationFunction\(populationSize=([^,]+), growthRate=([^,)]+)"
-                             r"(?:, ancestralPopulationSize=([^)]+))?\)", a["populationSize"]).groups()
-        v = exponential(float(N0), float(g), h) if NA is None else expansion(float(N0), float(g), float(NA), h)
+        v = population_function(a["populationSize"], h)
     elif name == "Coalescent": v = coalescent(a["populationSize"], h)
     elif name == "SkylineCoalescent": v = skyline(a["populationSizes"], a["changeTimes"], h)
     elif name == "BirthDeath" and "rootAge" not in a: v = bdtaxa(a["birthRate"], a["deathRate"], a["samplingProbability"], h)
