@@ -1,0 +1,185 @@
+# Engines against the reference densities
+
+The [Engines](https://codephylo.github.io/phylolean/engines.html) page of the site is the table of
+tree priors by engine: for each prior and each of BEAST 3, BEAST X and RevBayes, whether the engine
+agrees with the reference, differs by a constant in the number of taxa, differs, or gives no value.
+It is written by `scripts/render-site.py --engines` from the JSON reports of the three checks below
+(`--json`). The BEAST 3 report is made by every build; the BEAST X and RevBayes reports are recorded
+runs, `engines/beastx.json` and `engines/revbayes.json`, to be made again when those engines change:
+
+    mvn -q -f beastx-check/pom.xml compile exec:java \
+        -Dexec.args="$PWD/ref.json --strict --json $PWD/engines/beastx.json"
+    python3 revbayes-check/check.py ref.json path/to/rb --strict --json engines/revbayes.json
+
+## BEAST 3 against the reference densities
+
+`beast-check/` is a Maven project that depends on BEAST 3 from Maven Central
+(`io.github.compevol:beast-base`, version `2.8.0-rc5`; Java 25) and on PopFunc
+([LinguaPhylo/PopFunc](https://github.com/LinguaPhylo/PopFunc)), the BEAST 3 package of population
+functions, which is not on Maven Central and is built from source at the commit pinned in
+`beast-check/install-popfunc.sh`, and on sampled-ancestors
+([CompEvol/sampled-ancestors](https://github.com/CompEvol/sampled-ancestors), version `2.3.0-beta2`
+from Maven Central) for the fossilized birth-death prior. It evaluates BEAST's tree priors on the trees of the reference
+suite and reports each log-density with its difference from the oriented and the unoriented
+reference:
+
+    lake exe phylospec-ref > ref.json
+    beast-check/install-popfunc.sh
+    mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
+
+A family of cases agrees with a reference when every difference is below `1e-9`, and differs by a
+constant when the difference depends only on the number of taxa. With `--strict` the check fails
+when a family leaves the state recorded in `BeastCheck.java`, so a change in BEAST or in a
+reference is noticed. With BEAST 2.8.0-rc5:
+
+| PhyloSpec | BEAST 3 | Result |
+|---|---|---|
+| `Coalescent(populationSize, taxa)`, taxa at the present or dated | `Coalescent` with `ConstantPopulation` | agrees with the unoriented reference |
+| `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)`, `growthRate ≥ 0` | `Coalescent` with `ExponentialGrowth` | agrees with the unoriented reference |
+| the same, `growthRate < 0` | `Coalescent` with `ExponentialGrowth` | **differs**: BEAST is the unoriented reference plus `log Z`, `Z` the probability that the coalescent completes. BEAST does not divide by `Z`, which depends on the parameters and the sampling ages, so its density integrates to `Z < 1` |
+| `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` | PopFunc `ExponentialGrowth` | as `ExponentialGrowth` of `beast-base`: agrees at `growthRate ≥ 0`, the unoriented reference plus `log Z` at `growthRate < 0` |
+| Expansion: the same with `ancestralPopulationSize` | PopFunc `ExponentialGrowth` with `NA` | agrees with the unoriented reference |
+| `Coalescent(logisticPopulationFunction(…), taxa)`, `growthRate ≥ 0` | PopFunc `LogisticGrowth` | agrees with the unoriented reference |
+| exponential plateau: `Coalescent(expansionPopulationFunction(…), taxa)`, with or without `ancestralPopulationSize` | PopFunc `ExpansionGrowth` | agrees with the unoriented reference |
+| `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `BayesianSkyline` | agrees with the unoriented reference |
+| `Yule(birthRate, taxa)` | `YuleModel` | differs by a constant: BEAST is the oriented reference plus `log (n-1)!` |
+| `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, `deathRate < birthRate` | `BirthDeathGernhard08Model` | differs by a constant: BEAST is the oriented reference plus `log (n-1)!` |
+| `BirthDeath(…, rootAge)` | `BirthDeathGernhard08Model`, `conditionalOnRoot` | differs by a constant: BEAST is the oriented reference, the density of the heights below the root age, plus `log (n! (n-1))` |
+| `BirthDeath(…, taxa)` and `BirthDeath(…, rootAge)` | `BirthDeathGernhard08Model` with `type="labeled"` | agrees with the unoriented reference |
+| fossilized birth-death given the taxa and their ages, given the origin | `SABirthDeathModel` with `origin`, and `conditionOnSampling` or `conditionOnRhoSampling` | differs by a constant, once the density of the sampling ages is taken off: BEAST is the unoriented reference plus `log n!` plus the log-density of the ages given a sample (a sample at the present with `conditionOnRhoSampling`) |
+| the same, given the root age | `SABirthDeathModel` with `conditionOnRoot` | the same, the ages given a sample on each side of the root |
+
+**The total masses differ, which matters for averaging over tree priors.** The oriented reference
+integrates to 1 over labelled oriented trees, so `exp(BEAST - oriented)` is the total mass of
+BEAST's density there: `2^(n-1)` for the coalescent priors and for `BirthDeathGernhard08Model` with `type="labeled"`,
+`(n-1)!` for `YuleModel` (which has no `type`) and for `BirthDeathGernhard08Model` with its default
+`type="unscaled"`, and `2^(n-1) Z` for exponential growth at a negative rate. (Over
+unoriented trees each is divided by `2^(n-1)`; the ratios are the same.) A prior with total mass
+`c` has its marginal likelihood multiplied by `c`, so a comparison or an average of `YuleModel`
+against a coalescent prior in BEAST carries a factor `(n-1)! / 2^(n-1)` in favour of Yule that is
+not evidence: `1.5` at 5 taxa, about `e^290` at 100. Sampling under one prior with a fixed number of
+taxa is unaffected. The priors conditioned on the root age are laws on a different space (the
+heights below a given root) and are not comparable with the others as they stand.
+
+**`SABirthDeathModel` is a density of the tree and the sampling ages jointly**, given survival,
+where the reference is the law of the tree given the ages. The two differ by the density of the
+ages, which depends on the rates and the ages but not on the tree, and by `n!`: on every tree of
+the suite, with and without sampled ancestors, BEAST's value less that density is the unoriented
+reference plus `log n!` to `1e-14`. So trees with and without sampled ancestors are weighted as in
+the reference (BEAST has the `2` of each branching, and a sampled ancestor has none). With the
+taxa and their ages fixed, the density is not normalised over the trees the sampler visits: its
+mass depends on the rates, as it must when the ages are treated as data.
+
+Not compared, for want of a class in `beast-base`, PopFunc or sampled-ancestors: `BirthDeath` with
+`deathRate ≥ birthRate` (BEAST's `birthDiffRate` is positive), the logistic function at a negative
+growth rate (PopFunc's `b` is non-negative), the skyline with change times, and the fossilized
+birth-death prior with the origin integrated out (`SABirthDeathModel` is given an origin or
+conditions on the root).
+
+## BEAST X against the reference densities
+
+`beastx-check/` does the same for BEAST X (`beast-dev/beast-mcmc`), version 10.5.0. BEAST X is not
+on Maven Central, so its `beast.jar` (in `lib/` of the release) is first put in the local Maven
+repository:
+
+    mvn install:install-file -Dfile=BEASTv10.5.0/lib/beast.jar \
+        -DgroupId=dr -DartifactId=beast-mcmc -Dversion=10.5.0 -Dpackaging=jar
+    mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
+
+The classes are constructed directly, without XML. With BEAST X 10.5.0:
+
+| PhyloSpec | BEAST X | Result |
+|---|---|---|
+| `Coalescent(populationSize, taxa)`, taxa at the present or dated | `CoalescentLikelihood` with `ConstantPopulationModel` | agrees with the unoriented reference |
+| `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)`, `growthRate ≥ 0` | `ExponentialGrowthModel` | agrees with the unoriented reference |
+| the same, `growthRate < 0` | `ExponentialGrowthModel` | **differs**, as in BEAST 3: the unoriented reference plus `log Z` |
+| Expansion: the same with `ancestralPopulationSize` below `populationSize` | `ExpansionModel` | agrees with the unoriented reference |
+| `Coalescent(logisticPopulationFunction(…), taxa)`, every growth rate | `LogisticGrowthModel` | agrees with the unoriented reference |
+| exponential plateau: `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge), taxa)` | `ExponentialConstantModel` | **differs**: `dr.evolution.coalescent.ExpConstant` extends `ExponentialGrowth` and inherits its `getIntegral`, `(e^{r b} - e^{r a}) / (r N0)`, so on the plateau the integral of `1/N` is that of the exponential. It agrees with the reference only on trees with fewer than two lineages during the plateau |
+| `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `BayesianSkylineLikelihood`, stepwise | agrees with the unoriented reference |
+| `SkylineCoalescent(populationSizes, changeTimes, taxa)`, taxa at the present or dated | `PiecewisePopulationModel` | agrees with the unoriented reference, except on a tree with a coalescence exactly at a change time, where BEAST X takes the size on the younger side and the reference the size on the older side (a convention on a set of probability 0) |
+| `Yule(birthRate, taxa)` | `BirthDeathGernhard08Model` as the `yuleModel` element builds it (`UNSCALED`) | differs by a constant: the oriented reference plus `log (n-1)!` |
+| `BirthDeath(…, taxa)`, `deathRate < birthRate` | `BirthDeathGernhard08Model`, `UNSCALED` (the default of `birthDeathModel`) | differs by a constant: the oriented reference plus `log (n-1)!` |
+| `BirthDeath(…, rootAge)`, complete sampling | `BirthDeathGernhard08Model`, `conditionalOnRoot`, `UNSCALED` | differs by a constant: the oriented reference plus `log (n! (n-1))` |
+| `Yule` and `BirthDeath`, with `taxa` or `rootAge` | `BirthDeathGernhard08Model`, `LABELED` | agrees with the unoriented reference |
+| fossilized birth-death given the taxa and their ages, given the origin, on trees with no sampled ancestor | `NewBirthDeathSerialSamplingModel` at treatment probability `0`, with and without conditioning on a sample | differs by a constant, once the density of the sampling ages is taken off: the oriented reference plus `log n!` |
+
+So BEAST X and BEAST 3 have the same constants: total mass `2^(n-1)` over labelled oriented trees
+for the coalescent priors and for `LABELED`, `(n-1)!` for Yule and birth-death at their defaults.
+`ExpConstant`'s integral is the same in BEAST 1.10.4, BEAST X 10.6.0 and the `main` branch of
+`beast-mcmc`, and `ConstExponential` and `ExponentialSawtooth` inherit it in the same way (read in the
+source; only 10.5.0 was run).
+
+Not compared: `BirthDeath` with `deathRate ≥ birthRate`; `BirthDeath(…, rootAge)` with
+`samplingProbability < 1` (refused by BEAST X); Expansion with the ancestral size above the present
+size; the exponential plateau with an ancestral size (`ConstExpConstModel` is a different function);
+the skyline with a single size and no change time (`PiecewisePopulationModel` fails without an epoch);
+the fossilized birth-death prior on a tree with a sampled ancestor, or given the root age
+(`NewBirthDeathSerialSamplingModel` has every sample a tip and is given an origin).
+
+`NewBirthDeathSerialSamplingModel` (through `EfficientSpeciationLikelihood`) is the product of the
+rates along the tree, a density of the tree and the sampling ages jointly with neither the `2` of
+each branching nor the `1/n!` of the labellings: on the suite's three trees with fossil tips and no
+sampled ancestor (3, 4 and 5 taxa), its value less the log-density of the ages is the oriented
+reference plus `log n!`. BEAST 3's `SABirthDeathModel` has the `2`s and is the unoriented reference
+plus `log n!`; BEAST X's `BirthDeathGernhard08Model` at its default is the oriented reference plus
+`log (n-1)!`.
+The check puts tips within `1e-12` of age 0 at 0: `NewickImporter` leaves contemporaneous tips at
+heights that differ in the last bit, and on such a tree `CoalescentLikelihood` returns `-Infinity` for
+any size that is not constant, because the integral of `1/N` over an interval of length `2e-16`
+rounds to 0.
+
+## RevBayes against the reference densities
+
+`revbayes-check/check.py` does the same for RevBayes, given a built `rb`:
+
+    python3 revbayes-check/check.py ref.json path/to/rb --strict
+
+It writes a Rev script for each case (`x ~ dn…`, `x.clamp(tree)`, `x.lnProbability()`), with the
+output precision set to 17 digits. With a development build of RevBayes (it reports
+`1.5.0-preview`; `revbayes` at `d17fe42d0`, 163 commits after `v1.4.2`):
+
+| PhyloSpec | RevBayes | Result |
+|---|---|---|
+| `Coalescent(populationSize, taxa)`, taxa at the present or dated | `dnCoalescent` | agrees with the unoriented reference |
+| `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)`, `growthRate ≥ 0` | `dnCoalescentDemography` with `dfExponential` | agrees with the unoriented reference |
+| the same, `growthRate < 0` | the same | **differs**, as in BEAST: the unoriented reference plus `log Z` |
+| exponential plateau: `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge), taxa)` | `dnCoalescentDemography` with `dfConstant` then `dfExponential` | agrees with the unoriented reference |
+| `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `dnCoalescentSkyline`, `method="events"` | agrees with the unoriented reference |
+| `SkylineCoalescent(populationSizes, changeTimes, taxa)`, taxa at the present or dated | `dnCoalescentSkyline`, `method="specified"` | agrees with the unoriented reference, except on a tree with a coalescence exactly at a change time, where RevBayes, like BEAST X, takes the size on the younger side |
+| `BirthDeath(…, rootAge)`, `deathRate` below or above `birthRate`, any sampling probability | `dnBDP(rootAge)`, `condition="nTaxa"` | agrees with the unoriented reference |
+| the same | `dnBDP(rootAge)`, `condition="survival"` | agrees with the unoriented reference times the probability of `n` taxa given that both lineages at the root have sampled descendants |
+| the same | `dnBDP(rootAge)`, `condition="time"` (the default) | agrees with the unoriented reference times the probability of `n` taxa |
+| fossilized birth-death given the taxa and their ages, given the origin or the root age | `dnFBDP(originAge)` or `dnFBDP(rootAge)`, `condition="time"` | agrees with the unoriented reference times the density of the sampling ages |
+| the same | `dnFBDP`, `condition="sampling"` | agrees with the unoriented reference times the density of the sampling ages given a sample (on each side of the root, with `rootAge`) |
+| the same | `dnFBDP`, `condition="survival"` | **differs** unless `rho = 1`: the reference times the density of the ages given a sample at the present, times `rho` for each lineage at the start |
+
+So RevBayes's densities are on labelled unoriented trees throughout, birth-death included. With
+`condition="time"` or `"survival"` the density is that of the tree and of its number of taxa, which
+is the reference times `(n-1) (1-u)^2 u^(n-2)` (and `(1-p0)^2` without the survival condition),
+`u` and `p0` the usual functions of the rates, the sampling probability and the root age.
+
+`dnFBDP` is a density of the tree and the sampling ages jointly, on labelled unoriented trees, the
+`1/n!` of the labellings included: with `condition="time"` and `"sampling"` it is the reference
+times the density of the ages to `1e-15`, on trees with and without sampled ancestors. With
+`condition="survival"` it divides by `pSurvival(age, 0) = (1 - E(age)) / (1 - E(0))`, and
+`1 - E(0)` is `rho`: the probability of a sample at the present, divided by `rho`. The density is
+then `rho` times the one conditioned on a sample at the present with `originAge`, and `rho^2` times
+it with `rootAge` (differences of `log 0.7` and `2 log 0.7` at `rho = 0.7`, none at `rho = 1`); it
+integrates to `rho` or `rho^2`, so a sampler that moves `rho` is affected.
+
+Two cases give no value, in every one of 20 seeds:
+
+- `dnBDP` with `mu = lambda` stops with "Unexpected number of taxa … in tree simulation": the tree
+  drawn to initialise the node cannot be simulated.
+- `dnCoalescentDemography` with a single demographic function and dated taxa stops with "Vector index
+  out of range: 0 of 0". The same size given as two pieces with a change point is evaluated, and
+  agrees.
+
+Not compared: `Yule` and `BirthDeath` without a root age (`dnBDP` is given a root age or an origin),
+Expansion and the logistic function (RevBayes has constant, exponential and linear demographic
+functions), the exponential plateau with an ancestral size, and the fossilized birth-death prior
+with the origin integrated out (`dnFBDP` is given an origin or a root age). `dfExponential` is defined between
+its two ages only, so the exponential is given up to age 100. A case is tried with several seeds
+because `x ~ dn…` draws a tree first, and at a negative growth rate that draw can fail.
+
