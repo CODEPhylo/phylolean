@@ -64,32 +64,6 @@ density of the tree and the ages jointly is made.
   for the bindings, the recursion of `Ψ` in exact arithmetic, and agrees to `1e-9`; BEAST 3 and
   RevBayes give the same product to `1e-15`, given the origin or the root age (below).
 
-**Given the number of taxa.** The same trees carry two alternative laws, not PhyloSpec bindings
-(`phylolean.FossilizedBirthDeathGivenCount`), in which the number of taxa is given and the sampling
-ages are random, so the value is the density of the tree and the ages jointly: given the root age (`fossilizedBirthDeath`, the
-root a branching with a sample on each side), and without a root age, the origin integrated out
-(`fossilizedBirthDeathTaxa`). The factors of the tree are those above, with `2^{n-1}/n!`; the
-normalisers are coefficients of power series in `z`, `Z_n(R) = ∑ q_i q_{n-i}` with
-`q_i = [zⁱ] p₀(R; λ, μ, ψ(1-z), ρ(1-z))` and
-`Z_n = [zⁿ] log((1 + c₂(ψ(1-z), ρ)) / (1 + c₂(ψ(1-z), ρ(1-z)))) / λ`, which the programs
-(`Exec/FBDCount.lean`) get by evaluating the closed forms in truncated power series.
-
-- **Not proved**: that the programs compute the densities of the laws. No theorem is named for
-  these cases.
-- **Checked numerically**: against the density displayed for each law, which is proved
-  (`fossilizedBirthDeath_density`, `fossilizedBirthDeathTaxa_density`), each of its named functions
-  evaluated from its own generated line and the coefficients by a discrete Fourier transform, to
-  `1e-9` (`scripts/check-phylospec-display.py`); and by hand, the root-age form to `1e-15` and the
-  other to `1e-9`, the precision of the quadrature of the origin integral in the script
-  (`scripts/check-phylospec-ref.py`).
-- **No engine has these laws** in a released class: `SABirthDeathModel` and `dnFBDP` do not
-  condition on the number of taxa.
-- **No oriented value** is given, the law on oriented trees not being stated in the library for
-  these two: every sampled-ancestor tree on `n` taxa has `2^(n-1)` orientations
-  (`ncard_fibre`), so it would be the value less `(n - 1) log 2`. The engine checks read only the
-  cases with an oriented value, and pass these by.
-- **Small trees only**: the recurrences of the power series subtract, and lose accuracy in floating
-  point as the number of taxa grows.
 Single cases (refused, with the reason, when the tree does not meet the theorem's hypotheses:
 repeated tips, a child not below its parent, two nodes at one height; `yule`, `birthDeath` and
 `birthDeathRootAge` also refuse tips that are not at the present):
@@ -107,8 +81,6 @@ repeated tips, a child not below its parent, two nodes at one height; `yule`, `b
     lake exe phylospec-ref fbdOriginAges 1.5 0.5 0.4 0.7 2.5 "((A:0.6,B:0.0):0.9,C:1.5);"   # speciation, extinction, sampling rate, sampling probability, origin; B a sampled ancestor of A
     lake exe phylospec-ref fbdRootAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"         # PhyloSpec's FossilizedBirthDeath with a root age: given the root age, the height of the root
     lake exe phylospec-ref fbdAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"             # PhyloSpec's FossilizedBirthDeath without a root age: the origin integrated out
-    lake exe phylospec-ref fbdRootCount 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"        # the tree and the ages, given the root age and the number of taxa
-    lake exe phylospec-ref fbdTaxaCount 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"        # the same without a root age
 
 The equal-input matrix is the library's `μ (Π - I)`, not normalised: Jukes-Cantor at one expected
 substitution per unit time is `μ = 4/3` with uniform `π`.

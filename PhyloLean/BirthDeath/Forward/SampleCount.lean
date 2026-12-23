@@ -34,16 +34,15 @@ power series whose sum on `(0, 1)` is the closed form (`bdsProb_count_eq_of_hasS
 zeros of analytic functions). So `P(N = n)` is the `n`-th Taylor coefficient of the closed form in
 `z` at `0`. An engine can compute it by evaluating the closed form at `M > n` points on a circle
 (the closed form extends to complex `z`) and taking a discrete Fourier transform, with the radius at
-the saddle point of `G(ϱ)/ϱⁿ` so that rounding stays small relative to a small coefficient (see
-`fossilizedBirthDeath` in `Spec/Bindings.lean`); or by
+the saddle point of `G(ϱ)/ϱⁿ` so that rounding stays small relative to a small coefficient; or by
 the triangular system for the coefficients `gₖ(t)` of `G`, from the backward equation,
 `gₖ' = λ ∑ⱼ gⱼ gₖ₋ⱼ - (λ + μ + ψ) gₖ + ψ (r δₖ₁ + (1 - r) gₖ₋₁)`, `g₀(0) = 1 - ρ`, `g₁(0) = ρ`,
 `gₖ(0) = 0` for `k ≥ 2` (documented here, not proved).
 
 **The root.** Conditioned on the root at height `R`, the two subtrees are independent copies of the
 process from `R`, both with a sampled tip (`BirthDeath/Forward/Root`). The probability that they
-leave `n` samples in all, `(P_R ⊗ P_R)(join_R⁻¹ {n tips} ∩ both)` (`bdsRoot`), the normaliser of
-the law of the tree given the root age and `n`, is the coefficient of `zⁿ` in
+leave `n` samples in all, `(P_R ⊗ P_R)(join_R⁻¹ {n tips} ∩ both)` (`bdsRoot`), is the coefficient
+of `zⁿ` in
 `(G(z, R) - p₀(R))²` (`hasSum_bdsRoot_count`, `hasSum_bdsRoot_count_closed`), and summed over `n`
 it is `(1 - p₀(R))²` (`hasSum_bdsRoot_count_one`).
 
@@ -412,7 +411,7 @@ theorem tsum_bdsRootE_count (z R : ℝ) :
   rw [lintegral_prod_mul hg.aemeasurable hg.aemeasurable, sq]
   rfl
 
-/-- **The normaliser at the root**: the probability that two independent lineages at height `R`
+/-- **The number of samples from the root**: the probability that two independent lineages at height `R`
 both leave sampled tips, `n` in all, is the coefficient of `zⁿ` in `(E[z^N] - p₀(R))²`:
 `∑ₙ P(n samples, both sampled | root at R) zⁿ = (G(z, R) - p₀(R))²` for `z ∈ [0, 1]`. -/
 theorem hasSum_bdsRoot_count {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z ≤ 1) (R : ℝ) :
@@ -426,7 +425,7 @@ theorem hasSum_bdsRoot_count {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z ≤ 1) (R : ℝ)
   have := hasSum_toReal_pow hz0 hfin
   rwa [tsum_bdsRootE_count, ENNReal.toReal_pow, ← bdsPgf_sub_bdsExt hp hz1] at this
 
-/-- **The normaliser at the root, in closed form**: for `λ > 0`, `ψ > 0`, `z ∈ [0, 1)`,
+/-- **The number of samples from the root, in closed form**: for `λ > 0`, `ψ > 0`, `z ∈ [0, 1)`,
 `∑ₙ P(n samples, both sampled | root at R) zⁿ
   = (p₀(R; λ, μ + ψ z, ψ (1 - z), ρ (1 - z)) - p₀(R; λ, μ, ψ, ρ))²`. -/
 theorem hasSum_bdsRoot_count_closed (hl : 0 < lam) (hpsi : 0 < psi) {z : ℝ} (hz0 : 0 ≤ z)

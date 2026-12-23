@@ -32,18 +32,16 @@ the definitions are those of the literature is for a person to judge:
 
 The theorems are about the real numbers. Not verified:
 
-- floating point: the executables run the proved programs over `Float`, and several normalisers
-  are accurate for small trees only ([reference densities](docs/reference-densities.md));
+- floating point: the executables run the proved programs over `Float`, and the normaliser of
+  the coalescent with a negative growth rate is accurate for small trees only
+  ([reference densities](docs/reference-densities.md));
 - the Newick reader, the parsing of sequences and the random numbers;
-- the reference programs for the fossilized birth-death laws given the number of taxa, the ages
-  random: checked numerically;
 - the checks in `scripts/`, which test what is displayed and computed; the theorems are the
   guarantee.
 
 PhyloSpec's `FossilizedBirthDeath` is bound to the law conditioned on the taxa and their ages, with
-the root age or with the origin integrated out; its reference programs are proved. The laws
-conditioned on the number of taxa alone are in the library as alternatives. The law conditioned on
-the numbers of extant and fossil taxa, the ages random, is in the library too
+the root age or with the origin integrated out; its reference programs are proved. The law
+conditioned on the numbers of extant and fossil taxa, the ages random, is in the library too
 (`BirthDeath/Forward/FBDGivenTaxa`); PhyloSpec has no signature for it.
 
 ## The library

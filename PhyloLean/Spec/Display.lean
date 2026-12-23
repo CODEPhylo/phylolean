@@ -2,7 +2,6 @@ import PhyloLean.Spec.PopulationFunctions
 import PhyloLean.Spec.ClassicSkyline
 import PhyloLean.Exec.DensityCorrect
 import PhyloLean.Coalescent.Support
-import PhyloLean.BirthDeath.Forward.FBDTaxaWritten
 import PhyloLean.BirthDeath.Forward.FBDAgesWritten
 
 /-!
@@ -37,21 +36,12 @@ over the reference measure that defines it (`…_Z`, from `popNorm_eq_lintegral`
 | `yuleRootAge` | `yuleRootAge_density` | `(n-2)! 2^{n-1}/(n! (n-1)!) ∏_j b e^{-b y_j}/(1 - e^{-bR})` |
 | `birthDeathRootAge` | `birthDeathRootAge_density`, `_F`, `_F'` | `(n-2)! 2^{n-1}/(n! (n-1)!) ∏_j F'(y_j)/(F(y_j)² (1 - 1/F(R)))` |
 | `birthDeathRootAgeDivTurnover` | `birthDeathRootAgeDivTurnover_density`, `_F`, `_F'` | the same, `F` in `r`, `ε` |
-| `fbdGivenAges` | `fbdGivenAges_density`, `_Z`, `_Psi0`, `_Psi`, `_u`, `_gbar`, `_s`, `_m`, `_k`, `_D`, `_nu`, `_alpha`, and the shared `fossilizedBirthDeath_w`, `_p0`, `_g`, `_B`, `_B'`, `_c1`, `_c2`, `_a`, `_b` | `Z⁻¹ ∏_i (ψ/2 or w(d_i)) ∏_j (1 or λ g(y_j))` at the ages `d`, for each set of sampled ancestors and ranked tree; `Z = Ψ_k''(u(R))/2^{n-1}`, `Ψ_{i+1}(y) = (y - u(s_i))(ψ + w(s_i)(y - u(s_i)))Ψ_i'(y)` |
+| `fbdGivenAges` | `fbdGivenAges_density`, `_Z`, `_Psi0`, `_Psi`, `_u`, `_gbar`, `_s`, `_m`, `_k`, `_D`, `_nu`, `_alpha`, `_w`, `_p0`, `_g`, `_B`, `_B'`, `_c1`, `_c2`, `_a`, `_b` | `Z⁻¹ ∏_i (ψ/2 or w(d_i)) ∏_j (1 or λ g(y_j))` at the ages `d`, for each set of sampled ancestors and ranked tree; `Z = Ψ_k''(u(R))/2^{n-1}`, `Ψ_{i+1}(y) = (y - u(s_i))(ψ + w(s_i)(y - u(s_i)))Ψ_i'(y)` |
 | `fbdGivenAgesTaxa` | `fbdGivenAgesTaxa_density`, `_Z`, `_M`, `_D`, `_nu`, the others shared with `fbdGivenAges` | `ḡ(M) Z⁻¹ ∏_i (ψ/2 or w(d_i)) ∏_j (1 or λ g(y_j))`; `Z = Ψ_k(λ ḡ(0))/(λ 2^{n-1})` |
 | `fbdGivenAgesDivTurnover`, `fbdGivenAgesTaxaDivTurnover` | the same | the same at `λ = r/(1 - ε)`, `μ = ελ` |
 | `coalescent` | `coalescent_density` | `θ^{-(n-1)} exp(-(1/θ) ∑_{i<m} C(k_i,2) (τ_{i+1} - τ_i))` |
 | the seven coalescents with a population function | `…_density`, `…_N`, `…_I`, `…_Z` | `Z⁻¹ ∏_j N(x_j)⁻¹ exp(-∑_{i<m} C(k_i,2) (I(τ_{i+1}) - I(τ_i)))` |
 | `phyloCTMC` | `phyloCTMC_density`, `_leaf`, `_node` | `∏_k ∑_z π_z L_k(o, z)`, with the pruning recursion for `L` |
-
-**The laws conditioned on the number of taxa.** `fossilizedBirthDeath`, `fossilizedBirthDeathTaxa`
-and their diversification/turnover forms are not PhyloSpec bindings: their display theorems are tagged
-`@[law_display]`, printed under the key `laws` of the map.
-
-| Law | Display theorems | Density |
-|---|---|---|
-| `fossilizedBirthDeath` | `fossilizedBirthDeath_density`, `_Z`, `_q`, `_G`, `_d`, `_D`, `_nu`, `_nutip` and the shared symbols | `2^{n-1} g(R)²/(n! Z) ∏_i (ψ/2 or w(d_i)) ∏_j (1 or λ g(y_j))`, the ages `d_i` random |
-| `fossilizedBirthDeathTaxa` | `fossilizedBirthDeathTaxa_density`, `_Z`, `_gbar`, `_c1at`, `_c2at`, `_M`, `_d`, `_D` and the symbols | `2^{n-1} ḡ(M)/(n! Zₙ) ∏_i (ψ/2 or w(d_i)) ∏_j (1 or λ g(y_j))`, on the trees with a sample at the present; `Zₙ` the coefficient of `zⁿ` in `log((1 + c₂(λ, μ, ψ(1 - z), ρ))/(1 + c₂(λ, μ, ψ(1 - z), ρ(1 - z))))/λ` |
 
 **The coalescent with dated tips.** The sum is over the `m` intervals between consecutive events
 (`0`, the sampling ages, the coalescences), `m ≤ 2n - 1`, while the product has one factor for each
@@ -855,548 +845,105 @@ theorem fbdGivenAges_s (d : ι → NonNegativeReal)
       = (((univ.filter fun a => (d a : ℝ) ≠ 0).image fun a => (d a : ℝ)).sort (· ≤ ·)).getD i 0 :=
   fossilAge_eq_sort hinj i
 
-/-! ### Fossilized birth-death, conditioned on the root age and the number of taxa -/
-
-open Classical in
-/-- **The density of `fossilizedBirthDeath` at `(λ, μ, ψ, ρ, R)`**, conditioned on the root age and
-the number of taxa, the ages random: for each set `A` of sampled ancestors
-and each ranked tree carrying it below the root at `R`, the sampling ages `d_i` of the tips and the
-heights `0 < y_0 < … < y_{n-3} < R` of the vertices below the root have the density
-`2^{n-1} g(R)² / (n! Z) · ∏_i (ψ/2 for a sampled ancestor, w(d_i) for a tip) · ∏_j (λ g(y_j) for a
-branching)`. -/
-@[law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_density (hn : 2 ≤ Fintype.card ι) («λ» μ : PositiveReal) (ψ : PositiveReal)
-    (ρ : Probability) (R : PositiveReal) :
-    fossilizedBirthDeath (ι := ι) («λ», μ, ψ, ρ, R)
-      = (∑ A : Finset ι, ∑ τ : RankedTrees ι, if FitsAncestorsRoot τ.1 A then
-          ((((Measure.pi (saTipRef A)).prod
-              (volume : Measure (Fin (Fintype.card ι - 2) → ℝ))).restrict
-            (fbdSupport R A τ.1)).withDensity fun z => ENNReal.ofReal
-              (2 ^ (Fintype.card ι - 1) * bdsG «λ» μ ψ ρ R ^ 2
-                / (((Fintype.card ι)! : ℝ) * fbdNorm ι «λ» μ ψ ρ 0 R) *
-              (∏ i, if saAncestor A i = 1 then (ψ : ℝ) / 2
-                else saTip «λ» μ ψ ρ 0 (fbdAge τ.1 A z i)) *
-              ∏ j : Fin (Fintype.card ι - 2), if saAncestorNode τ.1 A j = 1 then 1
-                else («λ» : ℝ) * bdsG «λ» μ ψ ρ (fbdHeight z j))).map (saRootJointMap R A τ.1)
-        else 0).map Prod.snd := by
-  rw [fossilizedBirthDeath_apply]
-  exact fbdTreeLaw_eq_sum «λ».2 μ.2 ψ.2 ρ.2.1 ρ.2.2 hn R.2
-
-/-- The normaliser: `Z = ∑_{i=1}^{n-1} q_i q_{n-i}`, with `q_i` the probability that one lineage at
-the root age leaves `i` samples; it is the coefficient of `zⁿ` in `(G(z, R) - p₀(R))²`
-(`fbdNorm_eq_of_hasSum`). -/
-@[law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_Z (hn : 2 ≤ Fintype.card ι) («λ» μ : PositiveReal) (ψ : PositiveReal)
-    (ρ : Probability) (R : PositiveReal) :
-    fbdNorm ι «λ» μ ψ ρ 0 R
-      = ∑ i ∈ Finset.Ico 1 (Fintype.card ι),
-          sampleCountProb (bdsrParams_zero (lam := «λ») (mu := μ) «λ».2 (μ.2).le ψ.2 ρ.2.1 ρ.2.2) R i *
-            sampleCountProb (bdsrParams_zero (lam := «λ») (mu := μ) «λ».2 (μ.2).le ψ.2 ρ.2.1 ρ.2.2) R
-              (Fintype.card ι - i) :=
-  fbdNorm_eq_sum _ «λ».2 ψ.2 hn R.2
+/-! ### The symbols of the fossilized birth-death densities -/
 
 /-- The factor of a tip: `w(0) = 4ρ` at the present, `w(s) = ψ p₀(s) / g(s)` for a fossil. -/
-@[phylospec_display fbdGivenAges fbdGivenAgesTaxa,
-  law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_w («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (s : ℝ) :
+@[phylospec_display fbdGivenAges fbdGivenAgesTaxa]
+theorem fbdGivenAges_w («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (s : ℝ) :
     saTip «λ» μ ψ ρ 0 s
       = if s = 0 then 4 * (ρ : ℝ) else (ψ : ℝ) * bdsP0 «λ» μ ψ ρ s / bdsG «λ» μ ψ ρ s := by
   unfold saTip
   simp
 
 /-- `p₀(t) = (λ + μ + ψ - 2 B'(t)/B(t)) / (2λ)`. -/
-@[phylospec_display fbdGivenAges fbdGivenAgesTaxa,
-  law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_p0 («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
+@[phylospec_display fbdGivenAges fbdGivenAgesTaxa]
+theorem fbdGivenAges_p0 («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
     bdsP0 «λ» μ ψ ρ t
       = ((«λ» : ℝ) + μ + ψ - 2 * (bdsB' «λ» μ ψ ρ t / bdsB «λ» μ ψ ρ t)) / (2 * («λ» : ℝ)) := rfl
 
 /-- `g(t) = 1 / B(t)²`. -/
-@[phylospec_display fbdGivenAges fbdGivenAgesTaxa,
-  law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_g («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
+@[phylospec_display fbdGivenAges fbdGivenAgesTaxa]
+theorem fbdGivenAges_g («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
     bdsG «λ» μ ψ ρ t = 1 / bdsB «λ» μ ψ ρ t ^ 2 := rfl
 
 /-- `B(t) = e^{-c₁ t/2} (1 - c₂) + e^{c₁ t/2} (1 + c₂)`. -/
-@[phylospec_display fbdGivenAges fbdGivenAgesTaxa,
-  law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_B («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
+@[phylospec_display fbdGivenAges fbdGivenAgesTaxa]
+theorem fbdGivenAges_B («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
     bdsB «λ» μ ψ ρ t
       = Real.exp (-(bdsC1 «λ» μ ψ * t / 2)) * (1 - bdsC2 «λ» μ ψ ρ)
         + Real.exp (bdsC1 «λ» μ ψ * t / 2) * (1 + bdsC2 «λ» μ ψ ρ) := rfl
 
 /-- `B'(t) = c₁/2 (e^{c₁ t/2} (1 + c₂) - e^{-c₁ t/2} (1 - c₂))`. -/
-@[phylospec_display fbdGivenAges fbdGivenAgesTaxa,
-  law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_B' («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
+@[phylospec_display fbdGivenAges fbdGivenAgesTaxa]
+theorem fbdGivenAges_B' («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
     bdsB' «λ» μ ψ ρ t
       = bdsC1 «λ» μ ψ / 2 * (Real.exp (bdsC1 «λ» μ ψ * t / 2) * (1 + bdsC2 «λ» μ ψ ρ)
         - Real.exp (-(bdsC1 «λ» μ ψ * t / 2)) * (1 - bdsC2 «λ» μ ψ ρ)) := rfl
 
 /-- `c₁ = √((λ - μ - ψ)² + 4λψ)`. -/
-@[phylospec_display fbdGivenAges fbdGivenAgesTaxa,
-  law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_c1 («λ» μ : PositiveReal) (ψ : PositiveReal) :
+@[phylospec_display fbdGivenAges fbdGivenAgesTaxa]
+theorem fbdGivenAges_c1 («λ» μ : PositiveReal) (ψ : PositiveReal) :
     bdsC1 «λ» μ ψ = Real.sqrt (((«λ» : ℝ) - μ - ψ) ^ 2 + 4 * «λ» * ψ) := rfl
 
 /-- `c₂ = -(λ - μ - 2λρ - ψ) / c₁`. -/
-@[phylospec_display fbdGivenAges fbdGivenAgesTaxa,
-  law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_c2 («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) :
+@[phylospec_display fbdGivenAges fbdGivenAgesTaxa]
+theorem fbdGivenAges_c2 («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) :
     bdsC2 «λ» μ ψ ρ = -((«λ» : ℝ) - μ - 2 * «λ» * ρ - ψ) / bdsC1 «λ» μ ψ := rfl
-
-/-! #### The symbols of the fossilized birth-death density
-
-`x_i` (`fbdTipAge`) and `y_j` (`fbdHeight`) are the coordinates the density is taken in: the age of
-the taxon `i` and the height of the vertex of rank `j` below the root. Every other symbol is defined
-by a display theorem below. -/
-
-/-- **The age coordinate `x_i` of the taxon `i`**, the first block of the coordinates `z`. -/
-def fbdTipAge (z : (ι → ℝ) × (Fin (Fintype.card ι - 2) → ℝ)) (i : ι) : ℝ := z.1 i
-
-/-- **The heights fit the ranked tree**: with the root at `R`, the heights `y` (the second block of
-`z`) are those of a time-tree with the ranked tree `τ`, the sampled ancestors `A` and the sampling
-ages `d_i` (`validHeights`, `saTimes`). -/
-def fbdValid (τ : RankedTree ι) (A : Finset ι) (z : (ι → ℝ) × (Fin (Fintype.card ι - 2) → ℝ))
-    (R : ℝ) : Prop :=
-  rootHeights R z.2 ∈ validHeights (saTimes (saSubstRoot τ A z.1 z.2) A) τ
-
-/-- **The domain of the FBD density** for the ancestors `A` and the ranked tree `τ`: the sampling
-ages in `[0, R]`, heights that fit `τ`, and `0 < y_0 < ⋯ < y_{n-3} < R`. -/
-@[law_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeath_D (R : ℝ) (A : Finset ι) (τ : RankedTree ι) :
-    fbdSupport R A τ = {z | (∀ i, 0 ≤ fbdAge τ A z i ∧ fbdAge τ A z i ≤ R) ∧ fbdValid τ A z R ∧
-      rootHeights R z.2 ∈ posIncr (Fintype.card ι - 1)} := by
-  ext z
-  simp only [fbdSupport, fbdValid, fbdAge, Set.mem_setOf_eq, Set.mem_pi, Set.mem_univ,
-    Set.mem_Icc, true_implies]
-
-/-- **The reference measure of the sampling age of a taxon**: a point mass for a sampled ancestor
-(its age is the height of its vertex), and `δ_0 + Leb` on `(0, ∞)` for a tip. -/
-@[law_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover fossilizedBirthDeathTaxa
-  fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeath_nu (A : Finset ι) (i : ι) :
-    saTipRef A i = if i ∈ A then Measure.dirac 0 else bdsTipRef := rfl
-
-/-- The reference measure of the sampling age of a tip: a point mass at the present and Lebesgue
-measure on the past. -/
-@[law_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover fossilizedBirthDeathTaxa
-  fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeath_nutip : bdsTipRef = Measure.dirac 0 + volume.restrict (Set.Ioi 0) := rfl
-
-/-- **`p₀` with its parameters as arguments**, `p₀(t; λ, μ, ψ, ρ)`: the generating function `G`
-is `p₀` at substituted parameters. -/
-noncomputable def bdsP0At (t lam mu psi rho : ℝ) : ℝ := bdsP0 lam mu psi rho t
-
-/-- **`q_i` are the coefficients of `G(z, R)`**: `G(z, R) = ∑_i q_i z^i` for `z ∈ [0, 1)`, with
-`G` the generating function of the number of samples left by one lineage at the height `R`
-(`hasSum_bdsrPgf`, `bdsrPgf_eq_sampleCountPgf`). -/
-theorem sampleCountPgf_eq_tsum {lam mu psi rho : ℝ} (hp : BdsrParams lam mu psi rho 0)
-    (hl : 0 < lam) (hpsi : 0 < psi) {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z < 1) {R : ℝ} (hR : 0 ≤ R) :
-    sampleCountPgf lam mu psi rho 0 z R = ∑' i, sampleCountProb hp R i * z ^ i := by
-  rw [← bdsrPgf_eq_sampleCountPgf hp hl hpsi hz0 hz1 hR]
-  exact (hasSum_bdsrPgf hp hz0 hz1.le R).tsum_eq.symm
 
 /-- `a_i = 1` for a sampled ancestor, `0` for a tip. -/
 @[phylospec_display fbdGivenAges fbdGivenAgesDivTurnover fbdGivenAgesTaxa
-    fbdGivenAgesTaxaDivTurnover,
-  law_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover fossilizedBirthDeathTaxa
-  fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeath_a (A : Finset ι) (i : ι) :
+    fbdGivenAgesTaxaDivTurnover]
+theorem fbdGivenAges_a (A : Finset ι) (i : ι) :
     saAncestor A i = if i ∈ A then 1 else 0 := rfl
 
 /-- `b_j = 1` if the vertex of rank `j` is the parent `r(i)` of a sampled ancestor `i`, so a sampled
 ancestor rather than a branching. -/
 @[phylospec_display fbdGivenAges fbdGivenAgesDivTurnover fbdGivenAgesTaxa
-    fbdGivenAgesTaxaDivTurnover,
-  law_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover fossilizedBirthDeathTaxa
-  fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeath_b (τ : RankedTree ι) (A : Finset ι) (j : ℕ) :
+    fbdGivenAgesTaxaDivTurnover]
+theorem fbdGivenAges_b (τ : RankedTree ι) (A : Finset ι) (j : ℕ) :
     saAncestorNode τ A j = if j ∈ A.image (parentRank τ) then 1 else 0 := rfl
 
-/-- `d_i`, the sampling age of the taxon `i`: the height `y_{r(i)}` of its vertex for a sampled
-ancestor, its own coordinate `x_i` for a tip. -/
-@[law_display fossilizedBirthDeath fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeath_d (τ : RankedTree ι) (A : Finset ι)
-    (z : (ι → ℝ) × (Fin (Fintype.card ι - 2) → ℝ)) (i : ι) :
-    fbdAge τ A z i = if h : i ∈ A ∧ parentRank τ i < Fintype.card ι - 2
-      then fbdHeight z ⟨parentRank τ i, h.2⟩ else fbdTipAge z i := rfl
-
-/-- `q_i`, the probability that one lineage at the root age leaves `i` samples: the coefficients of
-`G(z, R)`, for `z ∈ [0, 1)`. -/
-@[law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_q («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (R : PositiveReal)
-    {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z < 1) :
-    sampleCountPgf ((«λ» : ℝ)) ((μ : ℝ)) ψ ρ 0 z R
-      = ∑' i, sampleCountProb (bdsrParams_zero (lam := («λ» : ℝ)) (mu := (μ : ℝ)) «λ».2 (μ.2).le ψ.2 ρ.2.1 ρ.2.2) R i
-          * z ^ i :=
-  sampleCountPgf_eq_tsum _ «λ».2 ψ.2 hz0 hz1 R.2.le
-
-/-- `G(z, t) = p₀(t; λ, μ, ψ (1 - z), ρ (1 - z))`, the generating function of the number of
-samples left by one lineage at the height `t`. -/
-@[law_display fossilizedBirthDeath]
-theorem fossilizedBirthDeath_G («λ» μ : PositiveReal) (ψ : PositiveReal) (ρ : Probability) (z t : ℝ) :
-    sampleCountPgf ((«λ» : ℝ)) ((μ : ℝ)) ψ ρ 0 z t
-      = bdsP0At t ((«λ» : ℝ)) ((μ : ℝ)) ((ψ : ℝ) * (1 - z)) ((ρ : ℝ) * (1 - z)) := by
-  simp only [sampleCountPgf, bdsP0At, zero_mul, add_zero]
-
-open Classical in
-/-- **The density of `fossilizedBirthDeathDivTurnover` at `(r, ε, ψ, ρ, R)`**, conditioned on the
-root age and the number of taxa, the ages random: for each set `A` of sampled ancestors
-and each ranked tree carrying it below the root at `R`, the sampling ages `d_i` of the tips and the
-heights `0 < y_0 < … < y_{n-3} < R` of the vertices below the root have the density
-`2^{n-1} g(R)² / (n! Z) · ∏_i (ψ/2 for a sampled ancestor, w(d_i) for a tip) · ∏_j (λ g(y_j) for a
-branching)`. -/
-@[law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_density (hn : 2 ≤ Fintype.card ι) (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal)
-    (ρ : Probability) (R : PositiveReal) :
-    fossilizedBirthDeathDivTurnover (ι := ι) (r, ε, ψ, ρ, R)
-      = (∑ A : Finset ι, ∑ τ : RankedTrees ι, if FitsAncestorsRoot τ.1 A then
-          ((((Measure.pi (saTipRef A)).prod
-              (volume : Measure (Fin (Fintype.card ι - 2) → ℝ))).restrict
-            (fbdSupport R A τ.1)).withDensity fun z => ENNReal.ofReal
-              (2 ^ (Fintype.card ι - 1) * bdsG ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ R ^ 2
-                / (((Fintype.card ι)! : ℝ) * fbdNorm ι ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ 0 R) *
-              (∏ i, if saAncestor A i = 1 then (ψ : ℝ) / 2
-                else saTip ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ 0 (fbdAge τ.1 A z i)) *
-              ∏ j : Fin (Fintype.card ι - 2), if saAncestorNode τ.1 A j = 1 then 1
-                else ((r : ℝ) / (1 - ε)) * bdsG ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ (fbdHeight z j))).map (saRootJointMap R A τ.1)
-        else 0).map Prod.snd := by
-  rw [fossilizedBirthDeathDivTurnover_apply, fossilizedBirthDeath_apply]
-  exact fbdTreeLaw_eq_sum (div_pos r.2 (by linarith [ε.2.2])) (mul_pos ε.2.1 (div_pos r.2 (by linarith [ε.2.2]))) ψ.2 ρ.2.1 ρ.2.2 hn R.2
-
-/-- The normaliser: `Z = ∑_{i=1}^{n-1} q_i q_{n-i}`, with `q_i` the probability that one lineage at
-the root age leaves `i` samples; it is the coefficient of `zⁿ` in `(G(z, R) - p₀(R))²`
-(`fbdNorm_eq_of_hasSum`). -/
-@[law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_Z (hn : 2 ≤ Fintype.card ι) (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal)
-    (ρ : Probability) (R : PositiveReal) :
-    fbdNorm ι ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ 0 R
-      = ∑ i ∈ Finset.Ico 1 (Fintype.card ι),
-          sampleCountProb (bdsrParams_zero (lam := ((r : ℝ) / (1 - ε))) (mu := ((ε : ℝ) * ((r : ℝ) / (1 - ε)))) (div_pos r.2 (by linarith [ε.2.2])) ((mul_pos ε.2.1 (div_pos r.2 (by linarith [ε.2.2])))).le ψ.2 ρ.2.1 ρ.2.2) R i *
-            sampleCountProb (bdsrParams_zero (lam := ((r : ℝ) / (1 - ε))) (mu := ((ε : ℝ) * ((r : ℝ) / (1 - ε)))) (div_pos r.2 (by linarith [ε.2.2])) ((mul_pos ε.2.1 (div_pos r.2 (by linarith [ε.2.2])))).le ψ.2 ρ.2.1 ρ.2.2) R
-              (Fintype.card ι - i) :=
-  fbdNorm_eq_sum _ (div_pos r.2 (by linarith [ε.2.2])) ψ.2 hn R.2
-
 /-- The factor of a tip: `w(0) = 4ρ` at the present, `w(s) = ψ p₀(s) / g(s)` for a fossil. -/
-@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover,
-  law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_w (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (s : ℝ) :
+@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover]
+theorem fbdGivenAgesDivTurnover_w (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (s : ℝ) :
     saTip ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ 0 s
       = if s = 0 then 4 * (ρ : ℝ) else (ψ : ℝ) * bdsP0 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ s / bdsG ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ s := by
   unfold saTip
   simp
 
 /-- `p₀(t) = (λ + μ + ψ - 2 B'(t)/B(t)) / (2λ)`. -/
-@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover,
-  law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_p0 (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
+@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover]
+theorem fbdGivenAgesDivTurnover_p0 (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
     bdsP0 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t
       = (((r : ℝ) / (1 - ε)) + ((ε : ℝ) * ((r : ℝ) / (1 - ε))) + ψ - 2 * (bdsB' ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t / bdsB ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t)) / (2 * ((r : ℝ) / (1 - ε))) := rfl
 
 /-- `g(t) = 1 / B(t)²`. -/
-@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover,
-  law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_g (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
+@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover]
+theorem fbdGivenAgesDivTurnover_g (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
     bdsG ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t = 1 / bdsB ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t ^ 2 := rfl
 
 /-- `B(t) = e^{-c₁ t/2} (1 - c₂) + e^{c₁ t/2} (1 + c₂)`. -/
-@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover,
-  law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_B (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
+@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover]
+theorem fbdGivenAgesDivTurnover_B (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
     bdsB ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t
       = Real.exp (-(bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ * t / 2)) * (1 - bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ)
         + Real.exp (bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ * t / 2) * (1 + bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ) := rfl
 
 /-- `B'(t) = c₁/2 (e^{c₁ t/2} (1 + c₂) - e^{-c₁ t/2} (1 - c₂))`. -/
-@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover,
-  law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_B' (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
+@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover]
+theorem fbdGivenAgesDivTurnover_B' (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (t : ℝ) :
     bdsB' ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t
       = bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ / 2 * (Real.exp (bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ * t / 2) * (1 + bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ)
         - Real.exp (-(bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ * t / 2)) * (1 - bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ)) := rfl
 
 /-- `c₁ = √((λ - μ - ψ)² + 4λψ)`. -/
-@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover,
-  law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_c1 (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) :
+@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover]
+theorem fbdGivenAgesDivTurnover_c1 (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) :
     bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ = Real.sqrt ((((r : ℝ) / (1 - ε)) - ((ε : ℝ) * ((r : ℝ) / (1 - ε))) - ψ) ^ 2 + 4 * ((r : ℝ) / (1 - ε)) * ψ) := rfl
 
 /-- `c₂ = -(λ - μ - 2λρ - ψ) / c₁`. -/
-@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover,
-  law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_c2 (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) :
-    bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ = -(((r : ℝ) / (1 - ε)) - ((ε : ℝ) * ((r : ℝ) / (1 - ε))) - 2 * ((r : ℝ) / (1 - ε)) * ρ - ψ) / bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ := rfl
-
-/-- `q_i`, the probability that one lineage at the root age leaves `i` samples: the coefficients of
-`G(z, R)`, for `z ∈ [0, 1)`. -/
-@[law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_q (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (R : PositiveReal)
-    {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z < 1) :
-    sampleCountPgf ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ 0 z R
-      = ∑' i, sampleCountProb (bdsrParams_zero (lam := (r : ℝ) / (1 - ε)) (mu := (ε : ℝ) * ((r : ℝ) / (1 - ε))) (div_pos r.2 (sub_pos.2 ε.2.2)) (mul_nonneg ε.2.1.le (div_pos r.2 (sub_pos.2 ε.2.2)).le) ψ.2 ρ.2.1 ρ.2.2) R i
-          * z ^ i :=
-  sampleCountPgf_eq_tsum _ (div_pos r.2 (sub_pos.2 ε.2.2)) ψ.2 hz0 hz1 R.2.le
-
-/-- `G(z, t) = p₀(t; λ, μ, ψ (1 - z), ρ (1 - z))`, the generating function of the number of
-samples left by one lineage at the height `t`. -/
-@[law_display fossilizedBirthDeathDivTurnover]
-theorem fossilizedBirthDeathDivTurnover_G (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) (z t : ℝ) :
-    sampleCountPgf ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ 0 z t
-      = bdsP0At t ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ((ψ : ℝ) * (1 - z)) ((ρ : ℝ) * (1 - z)) := by
-  simp only [sampleCountPgf, bdsP0At, zero_mul, add_zero]
-
-/-! ### Fossilized birth-death conditioned on the number of taxa, the origin integrated out -/
-
-/-! #### The symbols shared by both overloads -/
-
-/-- **The age coordinate `x_i` of the taxon `i`**, the first block of the coordinates `z` of a tree
-without a root age. -/
-def taxaTipAge (z : (ι → ℝ) × (Fin (Fintype.card ι - 1) → ℝ)) (i : ι) : ℝ := z.1 i
-
-/-- **The heights fit the ranked tree**: the heights `y` (the second block of `z`) are those of a
-time-tree with the ranked tree `τ`, the sampled ancestors `A` and the sampling ages `d_i`
-(`validHeights`, `saTimes`). -/
-def taxaValid (τ : RankedTree ι) (A : Finset ι) (z : (ι → ℝ) × (Fin (Fintype.card ι - 1) → ℝ)) :
-    Prop :=
-  z.2 ∈ validHeights (saTimes (saSubst τ A z.1 z.2) A) τ
-
-/-- **`c₁` with its parameters as arguments**, `c₁(λ, μ, ψ)`. -/
-noncomputable def bdsC1At (lam mu psi : ℝ) : ℝ := bdsC1 lam mu psi
-
-/-- **`c₂` with its parameters as arguments**, `c₂(λ, μ, ψ, ρ)`: the generating function of the
-normaliser `Z_k` is written with `c₂` at substituted parameters. -/
-noncomputable def bdsC2At (lam mu psi rho : ℝ) : ℝ := bdsC2 lam mu psi rho
-
-/-- **The domain of the density without a root age** for the ancestors `A` and the ranked tree
-`τ`: the sampling ages `≥ 0`, heights that fit `τ`, `0 < y_0 < ⋯ < y_{n-2}`, and a sample at the
-present. -/
-@[law_display fossilizedBirthDeathTaxa fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxa_D (A : Finset ι) (τ : RankedTree ι) :
-    taxaSupport A τ = {z | (∀ i, 0 ≤ taxaAge τ A z i) ∧ taxaValid τ A z ∧
-      z.2 ∈ posIncr (Fintype.card ι - 1) ∧ ∃ i, taxaAge τ A z i = 0} := rfl
-
-/-- `d_i`, the sampling age of the taxon `i`: the height `y_{r(i)}` of its vertex for a sampled
-ancestor, its own coordinate `x_i` for a tip. -/
-@[law_display fossilizedBirthDeathTaxa fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxa_d (τ : RankedTree ι) (A : Finset ι)
-    (z : (ι → ℝ) × (Fin (Fintype.card ι - 1) → ℝ)) (i : ι) :
-    taxaAge τ A z i = if h : i ∈ A ∧ parentRank τ i < Fintype.card ι - 1
-      then taxaHeight z ⟨parentRank τ i, h.2⟩ else taxaTipAge z i := rfl
-
-/-- `M`, the height of the root vertex: `y_{n-2}`, and `0` for one taxon. On the domain it is the
-largest age (`maxAge_eq_taxaRootHeight`), the lower end of the origins integrated out. -/
-@[law_display fossilizedBirthDeathTaxa fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxa_M (z : (ι → ℝ) × (Fin (Fintype.card ι - 1) → ℝ)) :
-    taxaRootHeight z = if h : 2 ≤ Fintype.card ι
-      then taxaHeight z ⟨Fintype.card ι - 2, by omega⟩ else 0 := rfl
-
-/-- `c₁(λ, μ, ψ) = √((λ - μ - ψ)² + 4λψ)`, at the parameters written out. -/
-@[law_display fossilizedBirthDeathTaxa fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxa_c1at («λ» μ ψ : ℝ) :
-    bdsC1At «λ» μ ψ = Real.sqrt ((«λ» - μ - ψ) ^ 2 + 4 * «λ» * ψ) := rfl
-
-/-- `c₂(λ, μ, ψ, ρ) = -(λ - μ - 2λρ - ψ) / c₁(λ, μ, ψ)`, at the parameters written out. -/
-@[law_display fossilizedBirthDeathTaxa fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxa_c2at («λ» μ ψ ρ : ℝ) :
-    bdsC2At «λ» μ ψ ρ = -(«λ» - μ - 2 * «λ» * ρ - ψ) / bdsC1At «λ» μ ψ := rfl
-
-/-- **The generating function of the normaliser**, as a real number. -/
-theorem tsum_fbdTaxaNorm_eq {lam mu psi rho : ℝ} (hp : BdsrParams lam mu psi rho 0)
-    (hl : 0 < lam) (hpsi : 0 < psi) {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z < 1) :
-    ∑' k, ENNReal.ofReal z ^ k * fbdTaxaNorm hp k
-      = ENNReal.ofReal (Real.log ((1 + bdsC2At lam mu (psi * (1 - z)) rho)
-          / (1 + bdsC2At lam mu (psi * (1 - z)) (rho * (1 - z)))) / lam) := by
-  rw [tsum_fbdTaxaNorm hp hl hpsi hz0 hz1, extantPgfInt]
-  simp only [bdsC2At, zero_mul, add_zero]
-
-
-open Classical in
-/-- **The density of `fossilizedBirthDeathTaxa` at `(λ, μ, ψ, ρ)`**, conditioned on the number of taxa,
-the ages random, without a root age: for each set `A` of sampled ancestors and
-each ranked tree carrying it, the sampling ages `d_i` of the tips and the heights `0 < y_0 < … <
-y_{n-2}` of the `n - 1` vertices have the density `2^{n-1} ḡ(M) / (n! Z_n) · ∏_i (ψ/2 for a
-sampled ancestor, w(d_i) for a tip) · ∏_j (λ g(y_j) for a branching)` on the trees with a sample at
-the present, `ḡ(M)` the origin's factor integrated over the origins above the root vertex. -/
-@[law_display fossilizedBirthDeathTaxa]
-theorem fossilizedBirthDeathTaxa_density («λ» : PositiveReal) (μ : NonNegativeReal) (ψ : PositiveReal)
-    (ρ : PosProbability) :
-    fossilizedBirthDeathTaxa (ι := ι) («λ», μ, ψ, ρ)
-      = (∑ A : Finset ι, ∑ τ : RankedTrees ι, if FitsAncestors τ.1 A then
-          ((((Measure.pi (saTipRef A)).prod
-              (volume : Measure (Fin (Fintype.card ι - 1) → ℝ))).restrict
-            (taxaSupport A τ.1)).withDensity fun z =>
-              2 ^ (Fintype.card ι - 1) * ENNReal.ofReal (bdsGTail («λ» : ℝ) (μ : ℝ) ψ ρ (taxaRootHeight z))
-                / (((Fintype.card ι)! : ℝ≥0∞) * fbdTaxaNorm (FBDTaxaArgs.params («λ», μ, ψ, ρ)) (Fintype.card ι)) *
-              (∏ i, ENNReal.ofReal (if saAncestor A i = 1 then (ψ : ℝ) / 2
-                else saTip («λ» : ℝ) (μ : ℝ) ψ ρ 0 (taxaAge τ.1 A z i))) *
-              ∏ j : Fin (Fintype.card ι - 1), ENNReal.ofReal (if saAncestorNode τ.1 A j = 1 then 1
-                else («λ» : ℝ) * bdsG («λ» : ℝ) (μ : ℝ) ψ ρ (taxaHeight z j))).map (taxaJointMap A τ.1)
-        else 0).map Prod.snd :=
-  fbdTaxaTreeLaw_eq_sum _ «λ».2 ψ.2
-
-/-- **The normaliser `Z_n`** is the coefficient of `zⁿ` in its generating function
-`∑_k z^k Z_k = log((1 + c₂(λ, μ, ψ(1 - z), ρ)) / (1 + c₂(λ, μ, ψ(1 - z), ρ(1 - z)))) / λ`, for
-`z ∈ [0, 1)` (`tsum_fbdTaxaNorm`). -/
-@[law_display fossilizedBirthDeathTaxa]
-theorem fossilizedBirthDeathTaxa_Z («λ» : PositiveReal) (μ : NonNegativeReal) (ψ : PositiveReal)
-    (ρ : PosProbability) {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z < 1) :
-    ∑' k, ENNReal.ofReal z ^ k * fbdTaxaNorm (FBDTaxaArgs.params («λ», μ, ψ, ρ)) k
-      = ENNReal.ofReal (Real.log ((1 + bdsC2At («λ» : ℝ) (μ : ℝ) ((ψ : ℝ) * (1 - z)) ρ)
-          / (1 + bdsC2At («λ» : ℝ) (μ : ℝ) ((ψ : ℝ) * (1 - z)) ((ρ : ℝ) * (1 - z)))) / («λ» : ℝ)) :=
-  tsum_fbdTaxaNorm_eq _ «λ».2 ψ.2 hz0 hz1
-
-/-- `ḡ(h) = 1 / (c₁ (1 + c₂) ((1 - c₂) + (1 + c₂) e^{c₁ h}))`, the origin's factor `g(T)`
-integrated over the origins `T > h` (`lintegral_bdsG_Ioi`). -/
-@[law_display fossilizedBirthDeathTaxa]
-theorem fossilizedBirthDeathTaxa_gbar («λ» : PositiveReal) (μ : NonNegativeReal) (ψ : PositiveReal)
-    (ρ : PosProbability) (h : ℝ) :
-    bdsGTail («λ» : ℝ) (μ : ℝ) ψ ρ h
-      = 1 / (bdsC1 («λ» : ℝ) (μ : ℝ) ψ * (1 + bdsC2 («λ» : ℝ) (μ : ℝ) ψ ρ) *
-          ((1 - bdsC2 («λ» : ℝ) (μ : ℝ) ψ ρ) + (1 + bdsC2 («λ» : ℝ) (μ : ℝ) ψ ρ) * Real.exp (bdsC1 («λ» : ℝ) (μ : ℝ) ψ * h))) := rfl
-
-/-- The factor of a tip: `w(0) = 4ρ` at the present, `w(s) = ψ p₀(s) / g(s)` for a fossil. -/
-@[law_display fossilizedBirthDeathTaxa]
-theorem fossilizedBirthDeathTaxa_w («λ» : PositiveReal) (μ : NonNegativeReal) (ψ : PositiveReal)
-    (ρ : PosProbability) (s : ℝ) :
-    saTip («λ» : ℝ) (μ : ℝ) ψ ρ 0 s
-      = if s = 0 then 4 * (ρ : ℝ) else (ψ : ℝ) * bdsP0 («λ» : ℝ) (μ : ℝ) ψ ρ s / bdsG («λ» : ℝ) (μ : ℝ) ψ ρ s := by
-  unfold saTip
-  simp
-
-/-- `p₀(t) = (λ + μ + ψ - 2 B'(t)/B(t)) / (2λ)`. -/
-@[law_display fossilizedBirthDeathTaxa]
-theorem fossilizedBirthDeathTaxa_p0 («λ» : PositiveReal) (μ : NonNegativeReal) (ψ : PositiveReal)
-    (ρ : PosProbability) (t : ℝ) :
-    bdsP0 («λ» : ℝ) (μ : ℝ) ψ ρ t
-      = ((«λ» : ℝ) + (μ : ℝ) + ψ - 2 * (bdsB' («λ» : ℝ) (μ : ℝ) ψ ρ t / bdsB («λ» : ℝ) (μ : ℝ) ψ ρ t)) / (2 * («λ» : ℝ)) := rfl
-
-/-- `g(t) = 1 / B(t)²`. -/
-@[law_display fossilizedBirthDeathTaxa]
-theorem fossilizedBirthDeathTaxa_g («λ» : PositiveReal) (μ : NonNegativeReal) (ψ : PositiveReal)
-    (ρ : PosProbability) (t : ℝ) :
-    bdsG («λ» : ℝ) (μ : ℝ) ψ ρ t = 1 / bdsB («λ» : ℝ) (μ : ℝ) ψ ρ t ^ 2 := rfl
-
-/-- `B(t) = e^{-c₁ t/2} (1 - c₂) + e^{c₁ t/2} (1 + c₂)`. -/
-@[law_display fossilizedBirthDeathTaxa]
-theorem fossilizedBirthDeathTaxa_B («λ» : PositiveReal) (μ : NonNegativeReal) (ψ : PositiveReal)
-    (ρ : PosProbability) (t : ℝ) :
-    bdsB («λ» : ℝ) (μ : ℝ) ψ ρ t
-      = Real.exp (-(bdsC1 («λ» : ℝ) (μ : ℝ) ψ * t / 2)) * (1 - bdsC2 («λ» : ℝ) (μ : ℝ) ψ ρ)
-        + Real.exp (bdsC1 («λ» : ℝ) (μ : ℝ) ψ * t / 2) * (1 + bdsC2 («λ» : ℝ) (μ : ℝ) ψ ρ) := rfl
-
-/-- `B'(t) = c₁/2 (e^{c₁ t/2} (1 + c₂) - e^{-c₁ t/2} (1 - c₂))`. -/
-@[law_display fossilizedBirthDeathTaxa]
-theorem fossilizedBirthDeathTaxa_B' («λ» : PositiveReal) (μ : NonNegativeReal) (ψ : PositiveReal)
-    (ρ : PosProbability) (t : ℝ) :
-    bdsB' («λ» : ℝ) (μ : ℝ) ψ ρ t
-      = bdsC1 («λ» : ℝ) (μ : ℝ) ψ / 2 * (Real.exp (bdsC1 («λ» : ℝ) (μ : ℝ) ψ * t / 2) * (1 + bdsC2 («λ» : ℝ) (μ : ℝ) ψ ρ)
-        - Real.exp (-(bdsC1 («λ» : ℝ) (μ : ℝ) ψ * t / 2)) * (1 - bdsC2 («λ» : ℝ) (μ : ℝ) ψ ρ)) := rfl
-
-/-- `c₁ = √((λ - μ - ψ)² + 4λψ)`. -/
-@[law_display fossilizedBirthDeathTaxa]
-theorem fossilizedBirthDeathTaxa_c1 («λ» : PositiveReal) (μ : NonNegativeReal) (ψ : PositiveReal)
-    (ρ : PosProbability) :
-    bdsC1 («λ» : ℝ) (μ : ℝ) ψ = Real.sqrt (((«λ» : ℝ) - (μ : ℝ) - ψ) ^ 2 + 4 * («λ» : ℝ) * ψ) := rfl
-
-/-- `c₂ = -(λ - μ - 2λρ - ψ) / c₁`. -/
-@[law_display fossilizedBirthDeathTaxa]
-theorem fossilizedBirthDeathTaxa_c2 («λ» : PositiveReal) (μ : NonNegativeReal) (ψ : PositiveReal)
-    (ρ : PosProbability) :
-    bdsC2 («λ» : ℝ) (μ : ℝ) ψ ρ = -((«λ» : ℝ) - (μ : ℝ) - 2 * («λ» : ℝ) * ρ - ψ) / bdsC1 («λ» : ℝ) (μ : ℝ) ψ := rfl
-
-open Classical in
-/-- **The density of `fossilizedBirthDeathTaxaDivTurnover` at `(r, ε, ψ, ρ)`**, conditioned on the
-number of taxa, the ages random, without a root age: for each set `A` of sampled ancestors and
-each ranked tree carrying it, the sampling ages `d_i` of the tips and the heights `0 < y_0 < … <
-y_{n-2}` of the `n - 1` vertices have the density `2^{n-1} ḡ(M) / (n! Z_n) · ∏_i (ψ/2 for a
-sampled ancestor, w(d_i) for a tip) · ∏_j (λ g(y_j) for a branching)` on the trees with a sample at
-the present, `ḡ(M)` the origin's factor integrated over the origins above the root vertex. -/
-@[law_display fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxaDivTurnover_density (r : PositiveReal) (ε : Turnover) (ψ : PositiveReal)
-    (ρ : PosProbability) :
-    fossilizedBirthDeathTaxaDivTurnover (ι := ι) (r, ε, ψ, ρ)
-      = (∑ A : Finset ι, ∑ τ : RankedTrees ι, if FitsAncestors τ.1 A then
-          ((((Measure.pi (saTipRef A)).prod
-              (volume : Measure (Fin (Fintype.card ι - 1) → ℝ))).restrict
-            (taxaSupport A τ.1)).withDensity fun z =>
-              2 ^ (Fintype.card ι - 1) * ENNReal.ofReal (bdsGTail ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ (taxaRootHeight z))
-                / (((Fintype.card ι)! : ℝ≥0∞) * fbdTaxaNorm (FBDTaxaArgs.params (ofDivTurnoverFBDTaxa (r, ε, ψ, ρ))) (Fintype.card ι)) *
-              (∏ i, ENNReal.ofReal (if saAncestor A i = 1 then (ψ : ℝ) / 2
-                else saTip ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ 0 (taxaAge τ.1 A z i))) *
-              ∏ j : Fin (Fintype.card ι - 1), ENNReal.ofReal (if saAncestorNode τ.1 A j = 1 then 1
-                else ((r : ℝ) / (1 - ε)) * bdsG ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ (taxaHeight z j))).map (taxaJointMap A τ.1)
-        else 0).map Prod.snd :=
-  fbdTaxaTreeLaw_eq_sum _ (div_pos r.2 (sub_pos.2 ε.2.2)) ψ.2
-
-/-- **The normaliser `Z_n`** is the coefficient of `zⁿ` in its generating function
-`∑_k z^k Z_k = log((1 + c₂(λ, μ, ψ(1 - z), ρ)) / (1 + c₂(λ, μ, ψ(1 - z), ρ(1 - z)))) / λ`, for
-`z ∈ [0, 1)` (`tsum_fbdTaxaNorm`). -/
-@[law_display fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxaDivTurnover_Z (r : PositiveReal) (ε : Turnover) (ψ : PositiveReal)
-    (ρ : PosProbability) {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z < 1) :
-    ∑' k, ENNReal.ofReal z ^ k * fbdTaxaNorm (FBDTaxaArgs.params (ofDivTurnoverFBDTaxa (r, ε, ψ, ρ))) k
-      = ENNReal.ofReal (Real.log ((1 + bdsC2At ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ((ψ : ℝ) * (1 - z)) ρ)
-          / (1 + bdsC2At ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ((ψ : ℝ) * (1 - z)) ((ρ : ℝ) * (1 - z)))) / ((r : ℝ) / (1 - ε))) :=
-  tsum_fbdTaxaNorm_eq _ (div_pos r.2 (sub_pos.2 ε.2.2)) ψ.2 hz0 hz1
-
-/-- `ḡ(h) = 1 / (c₁ (1 + c₂) ((1 - c₂) + (1 + c₂) e^{c₁ h}))`, the origin's factor `g(T)`
-integrated over the origins `T > h` (`lintegral_bdsG_Ioi`). -/
-@[law_display fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxaDivTurnover_gbar (r : PositiveReal) (ε : Turnover) (ψ : PositiveReal)
-    (ρ : PosProbability) (h : ℝ) :
-    bdsGTail ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ h
-      = 1 / (bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ * (1 + bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ) *
-          ((1 - bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ) + (1 + bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ) * Real.exp (bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ * h))) := rfl
-
-/-- The factor of a tip: `w(0) = 4ρ` at the present, `w(s) = ψ p₀(s) / g(s)` for a fossil. -/
-@[law_display fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxaDivTurnover_w (r : PositiveReal) (ε : Turnover) (ψ : PositiveReal)
-    (ρ : PosProbability) (s : ℝ) :
-    saTip ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ 0 s
-      = if s = 0 then 4 * (ρ : ℝ) else (ψ : ℝ) * bdsP0 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ s / bdsG ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ s := by
-  unfold saTip
-  simp
-
-/-- `p₀(t) = (λ + μ + ψ - 2 B'(t)/B(t)) / (2λ)`. -/
-@[law_display fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxaDivTurnover_p0 (r : PositiveReal) (ε : Turnover) (ψ : PositiveReal)
-    (ρ : PosProbability) (t : ℝ) :
-    bdsP0 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t
-      = (((r : ℝ) / (1 - ε)) + ((ε : ℝ) * ((r : ℝ) / (1 - ε))) + ψ - 2 * (bdsB' ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t / bdsB ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t)) / (2 * ((r : ℝ) / (1 - ε))) := rfl
-
-/-- `g(t) = 1 / B(t)²`. -/
-@[law_display fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxaDivTurnover_g (r : PositiveReal) (ε : Turnover) (ψ : PositiveReal)
-    (ρ : PosProbability) (t : ℝ) :
-    bdsG ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t = 1 / bdsB ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t ^ 2 := rfl
-
-/-- `B(t) = e^{-c₁ t/2} (1 - c₂) + e^{c₁ t/2} (1 + c₂)`. -/
-@[law_display fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxaDivTurnover_B (r : PositiveReal) (ε : Turnover) (ψ : PositiveReal)
-    (ρ : PosProbability) (t : ℝ) :
-    bdsB ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t
-      = Real.exp (-(bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ * t / 2)) * (1 - bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ)
-        + Real.exp (bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ * t / 2) * (1 + bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ) := rfl
-
-/-- `B'(t) = c₁/2 (e^{c₁ t/2} (1 + c₂) - e^{-c₁ t/2} (1 - c₂))`. -/
-@[law_display fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxaDivTurnover_B' (r : PositiveReal) (ε : Turnover) (ψ : PositiveReal)
-    (ρ : PosProbability) (t : ℝ) :
-    bdsB' ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ t
-      = bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ / 2 * (Real.exp (bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ * t / 2) * (1 + bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ)
-        - Real.exp (-(bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ * t / 2)) * (1 - bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ)) := rfl
-
-/-- `c₁ = √((λ - μ - ψ)² + 4λψ)`. -/
-@[law_display fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxaDivTurnover_c1 (r : PositiveReal) (ε : Turnover) (ψ : PositiveReal)
-    (ρ : PosProbability) :
-    bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ = Real.sqrt ((((r : ℝ) / (1 - ε)) - ((ε : ℝ) * ((r : ℝ) / (1 - ε))) - ψ) ^ 2 + 4 * ((r : ℝ) / (1 - ε)) * ψ) := rfl
-
-/-- `c₂ = -(λ - μ - 2λρ - ψ) / c₁`. -/
-@[law_display fossilizedBirthDeathTaxaDivTurnover]
-theorem fossilizedBirthDeathTaxaDivTurnover_c2 (r : PositiveReal) (ε : Turnover) (ψ : PositiveReal)
-    (ρ : PosProbability) :
+@[phylospec_display fbdGivenAgesDivTurnover fbdGivenAgesTaxaDivTurnover]
+theorem fbdGivenAgesDivTurnover_c2 (r : PositiveReal) (ε : PosTurnover) (ψ : PositiveReal) (ρ : Probability) :
     bdsC2 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ ρ = -(((r : ℝ) / (1 - ε)) - ((ε : ℝ) * ((r : ℝ) / (1 - ε))) - 2 * ((r : ℝ) / (1 - ε)) * ρ - ψ) / bdsC1 ((r : ℝ) / (1 - ε)) ((ε : ℝ) * ((r : ℝ) / (1 - ε))) ψ := rfl
 
 /-! ### The coalescent -/

@@ -7,8 +7,7 @@ import PhyloLean.BirthDeath.YuleTaxa
 import PhyloLean.BirthDeath.BDTaxa
 import PhyloLean.BirthDeath.SamplingRootAge
 import PhyloLean.BirthDeath.SampledAncestorsRootAge
-import PhyloLean.BirthDeath.Forward.RootCountSA
-import PhyloLean.BirthDeath.Forward.FBDTaxaKernel
+import PhyloLean.BirthDeath.Forward.RootAgesKernelSA
 import PhyloLean.BirthDeath.Forward.FBDAgesWritten
 import PhyloLean.Substitution.ParamLik
 
@@ -35,8 +34,6 @@ phylolean prior or likelihood it names.
 | `FossilizedBirthDeath(diversificationRate, turnover, serialSamplingRate, samplingProbability, rootAge, taxa)` | `fbdGivenAgesDivTurnover a` | `fbdGivenAges` at `λ = r / (1 - ε)`, `μ = ε λ` |
 | `FossilizedBirthDeath(speciationRate, extinctionRate, serialSamplingRate, samplingProbability, taxa)` | `fbdGivenAgesTaxa d h0` | `fbdAgesLaw λ μ ψ ρ 0 d` on sampled-ancestor trees, conditioned on the taxa and their ages `d`, one at least `0`, the origin integrated out (`fbdGivenAgesTaxa_law`) |
 | `FossilizedBirthDeath(diversificationRate, turnover, serialSamplingRate, samplingProbability, taxa)` | `fbdGivenAgesTaxaDivTurnover d h0` | `fbdGivenAgesTaxa` at `λ = r / (1 - ε)`, `μ = ε λ` |
-| none: conditioned on the root age and the number of taxa, the ages random | `fossilizedBirthDeath`, `fossilizedBirthDeathDivTurnover` (untagged) | `fbdTreeLaw λ μ ψ ρ 0 R` (`fossilizedBirthDeath_apply`) |
-| none: conditioned on the number of taxa, one at least extant, the ages random, the origin integrated out | `fossilizedBirthDeathTaxa`, `fossilizedBirthDeathTaxaDivTurnover` (untagged) | `fbdTaxaLaw` at `r = 0` (`fossilizedBirthDeathTaxa_apply`) |
 
 **Origin and root age.** `birthDeathOrigin` is conditioned on the time of origin `T`, the start of
 the process above the root, as `bdPrior` is. PhyloSpec's `rootAge` is the age of the root node:
@@ -62,18 +59,17 @@ fossil, which `taxa` carries as in `Coalescent`:
 
 The other laws are in the library and are not PhyloSpec bindings:
 
-- **conditioned on the number of taxa, the ages random**: given the root age, `fossilizedBirthDeath`;
-  with at least one extant sample and the origin integrated out, `fossilizedBirthDeathTaxa`;
 - **conditioned on the numbers of extant and of fossil taxa, the fossil ages random**
-  (`BirthDeath/Forward/FBDGivenTaxa`, `FBDGivenTaxaRoot`): PhyloSpec has no signature for it;
+  (`fbdGivenTaxaLaw` of `BirthDeath/Forward/FBDGivenTaxa`; given the root age, `FBDGivenTaxaRoot`):
+  PhyloSpec has no signature for it;
 - **conditioned on the root age alone**, the number and ages of the samples random, with a sample on
   each side of the root (BEAST's SA package; Gavryushkina et al. 2014, eq. (3)): `fbdRootLaw` of
   `BirthDeath/Forward/RootLawSA`; PhyloSpec's tree type fixes the number of taxa.
 
-All are derived from the forward process without removal. The law conditioned on the root age and
-the number of taxa is the law conditioned on the root age, conditioned further on the number of
-samples (`fossilizedBirthDeath_cond`, `fbdRootLaw_cond`), and `fbdGivenAges` is that law conditioned
-on the sampling ages (`fossilizedBirthDeath_given_ages`, `fbdLaw_eq_compProd`).
+All are derived from the forward process without removal. `fbdGivenAges` is its conditional law
+given the root age and the ages of the taxa, the taxa labelling the samples uniformly at random
+(`lintegral_bdsrRootLabelled_eq_saRootPrior`), and `fbdGivenAgesTaxa` is the conditional law given
+the ages with the origin integrated out (`lintegral_fbdGivenTaxaLaw_ages`).
 
 `fbdGivenAges` is a Markov kernel: the root height is fixed. `fbdGivenAgesTaxa` is a
 `PSDistribution`: its reference measure `saRef d` depends on the ages, which are data, and on no
@@ -82,41 +78,17 @@ argument, and its density is finite and measurable jointly in the parameters and
 the trees with those ages, by a polynomial recursion over the fossil ages (`fbdRootAgesNorm_eq_rec`,
 `fbdAgesNorm_eq_rec`).
 
-`fossilizedBirthDeath` is `fbdTreeLaw` at `r = 0` (`BirthDeath/Forward/RootCountSA`), a Markov
-kernel in `(λ, μ, ψ, ρ, R)` into sampled-ancestor trees `SATree ι`, as for the laws given the
-ages, not `TimeTree ι`: a sample can be a sampled ancestor, a vertex of degree two. A sampled-ancestor tree is a tree on all the
-`n` taxa (PhyloSpec's `Tree<numTaxa = n>`), with each sampled ancestor written as the parent of
-its own tip (the zero-length-edge representation), and it records the sampling age of every taxon
-(`fossilizedBirthDeath_ages`), which is random under it. The taxa label the `n` samples
-uniformly at random. The law is conditioned on a sample on each side of the root, as `fbdRootLaw`
-is: the
-root is a branching at the root age. Its normaliser is the probability of `n` samples with both
-sides of the root sampled, the coefficient of `zⁿ` in `(G(z, R) - p₀(R))²` with
-`G(z, R) = p₀(R; λ, μ, ψ (1 - z), ρ (1 - z))` (`fbdNorm_eq_of_hasSum`); it has no simpler closed
-form, and an engine computes it as a contour integral of the closed form (see the binding).
+The laws are on sampled-ancestor trees `SATree ι`, not `TimeTree ι`: a sample can be a sampled
+ancestor, a vertex of degree two. A sampled-ancestor tree is a tree on all the `n` taxa
+(PhyloSpec's `Tree<numTaxa = n>`), with each sampled ancestor written as the parent of its own tip
+(the zero-length-edge representation).
 
 `fbdGivenAges` is `saRootPrior` at `r = 0` (`BirthDeath/SampledAncestorsRootAge`). Its
 law differs from the removal model even on trees without sampled ancestors (a fossil tip has the
 factor `ψ p₀(s)` rather than `ψ`), and at `r = 1` the same construction is `bdsRemovalRootAge`
-(`fbdGivenAges_removal`). The extinction rate is positive in both: then `p₀ > 0` before the present
+(`fbdGivenAges_removal`). The extinction rate is positive: then `p₀ > 0` before the present
 (`bdsP0_pos`), so every fossil tip has positive probability; at `μ = 0`, `ρ = 1` a fossil could
-not be a tip. For `fossilizedBirthDeath` the normaliser is positive without that (two lineages each sampled once at
-the present, or sampled ancestors), but its positivity is proved here from the trees whose samples
-are all fossil tips, which needs `μ > 0`. The turnover of the diversification overload is in
-`(0, 1)`. The root age of `fossilizedBirthDeath` is positive: at `R = 0` there is no tree with two
-samples.
-
-`fossilizedBirthDeathTaxa` is `fbdTaxaLaw` at `r = 0` (`BirthDeath/Forward/FBDTaxaLaw`), carried
-to sampled-ancestor trees, which record the sampling ages (`fossilizedBirthDeathTaxa_ages`): one
-lineage starts at an origin with the improper uniform prior on `(0, ∞)`, conditioned on `n`
-samples with at least one at the present, the taxa labelling the samples uniformly at random.
-Conditioned on the number of samples alone the law would be improper for every rate (a lineage
-started arbitrarily long ago can die out and still leave the fossils): the extant sample anchors
-the tree in time. Its normaliser `Zₙ = ∫₀^∞ P_T(n samples, one at the present) dT` is finite and
-positive for `λ, ψ, ρ > 0` and every `μ ≥ 0` (`FBDTaxaNorm`), so the extinction rate may be `0`,
-the turnover of the diversification overload is in `[0, 1)`, and the sampling probability is in
-`(0, 1]`. It is a Markov kernel in `(λ, μ, ψ, ρ)` because its density with the origin integrated
-out (`lintegral_fbdTaxaLaw_tail`) is measurable in them (`BirthDeath/Forward/FBDTaxaKernel`).
+not be a tip. The turnover of the diversification overload is in `(0, 1)`.
 
 **Argument types.** Where the mathematics allows it, an argument type is wider than PhyloSpec's:
 `deathRate` is in `[0, ∞)` (at `0`, pure birth with sampling; the priors put no condition on the
@@ -619,8 +591,8 @@ the taxa and their ages (CODEPhylo/phylospec#207), for taxa of ages `a` (`0` for
 positive for a fossil), carried by PhyloSpec's `taxa` as in `Coalescent`. Sampling is without
 removal (removal probability `r = 0`, so sampled ancestors). A Markov kernel in the rates, the
 sampling probability and the root age, into sampled-ancestor trees `SATree ι`. It is the conditional
-law, given the ages, of the law conditioned on the root age and the number of taxa
-(`fossilizedBirthDeath_given_ages`). -/
+law of the forward process given a birth at the root age, a sample on each side of it, and the ages
+of the taxa (`lintegral_bdsrRootLabelled_eq_saRootPrior`). -/
 @[phylospec "phylospec.distributions.tree.FossilizedBirthDeath"
   "speciationRate,extinctionRate,serialSamplingRate,samplingProbability,rootAge" "taxa",
   cites stadler2010 gavryushkina2014
@@ -658,9 +630,9 @@ taxa and their ages**, `saRootPrior` at removal probability `0`. -/
     `bdsrExt_eq_bdsP0`); $g = 1/B^2$ (`bdsG`). $\Phi_{A,\tau}$ carries the heights to the tree
     (`saTreeOfRoot`). Random: $A$, the ranked tree and the heights below the root; given: $\lambda$,
     $\mu$, $\psi > 0$, $\rho \in [0, 1]$, the ages $d$ and the root age $R$, above every age.
-    Removal probability $0$: a sampled lineage continues. The law is that of the process conditioned
-    on the root age and on $n$ samples (`fbdLaw`), conditioned further on the ages of the taxa
-    (`fossilizedBirthDeath_given_ages`)."
+    Removal probability $0$: a sampled lineage continues. The law is that of the process given
+    the root age, a sample on each side of the root and the ages of the $n$ taxa
+    (`lintegral_bdsrRootLabelled_eq_saRootPrior`)."
   r"Depends on $R$ and on the ages $d$: for each set $A$ of sampled ancestors and each ranked tree
     $\tau$ carrying it below the root, $\nu_{A,\tau}$ on the heights of the vertices below the root
     (`saRootHeightMeasure`), Lebesgue measure on the height of a branching and the point mass at the
@@ -682,6 +654,12 @@ taxa and their ages**, `saRootPrior` at removal probability `0`. -/
 theorem fbdGivenAges_apply (a : ι → NonNegativeReal) (p : FBDArgs a) :
     fbdGivenAges a p = saRootPrior p.1.1.1 p.1.2.1.1 p.1.2.2.1.1 p.1.2.2.2.1.1 0
       (fun i => (a i : ℝ)) p.1.2.2.2.2.1 := rfl
+
+/-- `fbdGivenAges a` is the kernel `d ↦ saRootPrior d R` (`saRootAgesKernel`) at the ages `a`. -/
+theorem fbdGivenAges_eq_saRootAgesKernel (hn : 2 ≤ Fintype.card ι) (a : ι → NonNegativeReal)
+    (p : FBDArgs a) :
+    fbdGivenAges a p = saRootAgesKernel p.1.1.1 p.1.2.1.1 p.1.2.2.1.1 p.1.2.2.2.1.1 0 hn
+      p.1.2.2.2.2.1 fun i => (a i : ℝ) := rfl
 
 /-- With two or more taxa it is a Markov kernel. -/
 theorem isMarkovKernel_fbdGivenAges (hn : 2 ≤ Fintype.card ι)
@@ -938,383 +916,6 @@ theorem fbdGivenAgesTaxaDivTurnover_law (d : ι → NonNegativeReal) (h0 : ∃ i
     (p : FBDAgesTaxaDivArgs) :
     (fbdGivenAgesTaxaDivTurnover d h0).law p
       = (fbdGivenAgesTaxa d h0).law (ofDivTurnoverFBDAgesTaxa p) := rfl
-
-/-! ### Fossilized birth-death conditioned on the root age and the number of taxa, the ages random -/
-
-/-- The arguments of `fossilizedBirthDeath`: speciation, extinction and serial sampling rates, all
-positive as in PhyloSpec, the sampling probability `ρ` at the present (`0` allowed) and the root
-age, positive. No constraint across them: the sampling ages are random. -/
-abbrev FBDRootArgs : Type :=
-  PositiveReal × PositiveReal × PositiveReal × Probability × PositiveReal
-
-theorem measurable_fbdRootArgs_coord :
-    Measurable (fun p : FBDRootArgs => (p.1 : ℝ)) ∧ Measurable (fun p : FBDRootArgs => (p.2.1 : ℝ)) ∧
-    Measurable (fun p : FBDRootArgs => (p.2.2.1 : ℝ)) ∧
-    Measurable (fun p : FBDRootArgs => (p.2.2.2.1.1 : ℝ)) ∧
-    Measurable (fun p : FBDRootArgs => (p.2.2.2.2 : ℝ)) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> fun_prop
-
-/-- The parameters of `fossilizedBirthDeath` are those of the process without removal. -/
-theorem FBDRootArgs.params (a : FBDRootArgs) :
-    BdsrParams a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1.1 0 :=
-  bdsrParams_zero a.1.2 a.2.1.2.le a.2.2.1.2 a.2.2.2.1.2.1 a.2.2.2.1.2.2
-
-/-- **The fossilized birth-death law conditioned on the root age and the number of taxa, the ages
-random** (CODEPhylo/phylospec#207): an alternative reading of `FossilizedBirthDeath`, not the
-PhyloSpec binding, which conditions on the ages of the taxa as well (`fbdGivenAges`). Sampling without removal (removal
-probability `r = 0`, so sampled ancestors). Two independent lineages of the process start at the
-root age, conditioned on a sample on each side of the root and on `n = card ι` samples in all, the
-taxa labelling the samples uniformly at random. A Markov kernel in the rates, the sampling
-probability and the root age, into sampled-ancestor trees `SATree ι`: the tree records the
-sampling age of every taxon, which is random. -/
-@[cites gavryushkina2014 stadler2010
-  "the fossilized birth–death law conditioned on the root age and the number of samples `n` \
-  (the ages of the samples random): the density of eq. (3) for `n` samples, over the \
-  probability of `n` samples with both sides of the root sampled, the coefficient of `zⁿ` in \
-  `(G(z, R) - p₀(R))²`, `G(z, R) = p₀(R; λ, μ + r ψ z, ψ (1 - z), ρ (1 - z))` the generating \
-  function of the number of samples of one lineage; it is the law above conditioned on `n`, and \
-  given the sampling ages the tree has the law `saRootPrior`"
-  "Sources: Gavryushkina, Welch, Stadler and Drummond 2014, eq. (3), for the density; Stadler \
-  2010 for `p₀`. the density is derived here from the forward process; the conditioning on `n` \
-  at a fixed root age and its normaliser are not in the papers cited: the generating function \
-  and its coefficient are derived here (the thinning argument of `SampleCountPgf`)"
-  with PhyloLean.fbdLaw PhyloLean.fbdTreeLaw PhyloLean.fbdNorm PhyloLean.fbdNorm_eq_of_hasSum PhyloLean.fbdNorm_eq_sum PhyloLean.lintegral_fbdLaw PhyloLean.fbdRootLaw_cond PhyloLean.fbdLaw_eq_compProd,
-  cites stadler2010 heath2014 gavryushkina2014]
-noncomputable def fossilizedBirthDeath : Kernel FBDRootArgs (SATree ι) :=
-  fbdTreeKernel (remF := fun _ => 0) measurable_fbdRootArgs_coord.1
-    measurable_fbdRootArgs_coord.2.1 measurable_fbdRootArgs_coord.2.2.1
-    measurable_fbdRootArgs_coord.2.2.2.1 measurable_const measurable_fbdRootArgs_coord.2.2.2.2
-
-/-- **The law conditioned on the root age and the number of taxa**: the sampled-ancestor tree of `fbdLaw` at
-removal probability `0`.
-
-**Notation.** $t$ is a sampled-ancestor tree on the $n \ge 2$ taxa (`SATree`): the set $A$ of the taxa that
-are sampled ancestors and a time-tree on all the taxa, whose root, a branching, is at the height
-$R$ (the root age). The tree records the sampling age $d_i \in [0, R]$ of every taxon
-(`saAges`, `fbdLaw_eq_map_saAges`): a sampled ancestor is a vertex of degree two, written as the
-parent of its own tip, which is put at the dummy height $d_i - 1$ (`saTimes`). The formula is
-the density for a set $A$ and a ranked tree carrying it below the root (`FitsAncestorsRoot`),
-at the coordinates: the sampling ages $d_i$ of the taxa that are tips, and the heights $0 < y_0
-< \dots < y_{n-3} < R$ of the vertices below the root in order of rank; the sampling age of a
-sampled ancestor is the height of its vertex (`fbdAge`, `fbdHeight`). $a_i = 1$ if the taxon $i$
-is a sampled ancestor and $0$ if it is a tip (`saAncestor`); $b_j = 1$ if the vertex of rank
-$j$ is a sampled ancestor and $0$ if it is a branching (`saAncestorNode`). $w$ is the factor of
-a tip (`saTip`), $4\rho$ at the present and $\psi\,p_0(s)/g(s)$ for a fossil; a sampled
-ancestor has the factor $\psi/2$, a branching below the root $\lambda\,g(y_j)$, and the two
-lineages at the root $g(R)^2$. $p_0(t)$ is the probability that a lineage at the height $t$
-leaves no sample (`bdsP0`, `bdsrExt_eq_bdsP0`); $g = 1/B^2$ (`bdsG`). The constant $2^{n-1}/n!$
-is the $2^{n-1}$ orientations of the $n - 1$ vertices, with the $1/2$ of a sampled ancestor,
-which has none, over the $n!$ labellings: the taxa label the samples uniformly at random. So the
-density is $1/n!$ times that of the oriented tree, eq. (3) of Gavryushkina et al. (2014),
-divided by $Z$ instead of $(1 - p_0(R))^2$. Random: $A$, the ranked tree, the sampling ages and
-the heights below the root; given: $\lambda$, $\mu$, $\psi > 0$, $\rho \in [0, 1]$, $R > 0$
-and $n$. Removal probability $0$: a sampled lineage continues. The law is that of two
-independent lineages of the process started at the root age, conditioned on a sample on each
-side of the root and on $n$ samples in all (`fbdCountMass_eq_forward`). It is the law
-conditioned on the root age, `fbdRootLaw`, conditioned further on the number of samples
-(`fbdRootLaw_cond`); given the sampling ages the tree has the law `saRootPrior` of
-`fbdGivenAges` (`fbdLaw_eq_compProd`).
-
-**Reference measure.** Depends on $R$: for each set $A$ of sampled ancestors and each ranked tree carrying it below
-the root, $\delta_0 + \mathrm{Leb}$ on the sampling age of each taxon that is a tip (the point
-mass is a sample at the present; `bdsTipRef`, `saTipRef`) and Lebesgue measure $dy_0 \cdots
-dy_{n-3}$ on the heights of the vertices below the root, on the valid coordinates
-(`fbdSupport`), carried to tree space (`saRootJointMap`) and summed over $A$ and the ranked
-trees. A sampled ancestor has no free sampling age: it is the height of its vertex. With the
-root height fixed the law has no density on a reference measure that does not depend on $R$:
-the binding is a Markov kernel in its arguments, not a `PSDistribution`.
-
-**Normaliser.** $Z = P(n \text{ samples, both sides of the root sampled} \mid \text{root at } R)$ (`fbdNorm`,
-`fbdNorm_eq`): the coefficient of $z^n$ in $(G(z, R) - p_0(R))^2$, where $G(z, R) = p_0(R;
-\lambda, \mu, \psi(1 - z), \rho(1 - z))$, $p_0$ at substituted parameters, is the generating
-function of the number of samples of one lineage at the height $R$ (`sampleCountPgf`,
-`hasSum_fbdNorm`, `fbdNorm_eq_of_hasSum`). The same number is $\sum_{i=1}^{n-1} q_i\,q_{n-i}$,
-$q_i$ the coefficient of $z^i$ in $G(z, R)$ (`fbdNorm_eq_sum`, `bdsrProb_count_eq_of_hasSum`).
-It has no simpler closed form in $n$, and it depends on the parameters and on $R$, so it cannot
-be dropped in inference. An engine computes it as a contour integral of the closed form: with
-$f(z) = (G(z, R) - p_0(R))^2$, a radius $\varrho > 0$ and $M > n$ points
-$z_k = \varrho\,e^{2\pi i (k + 1/2)/M}$, $\varrho^{-n} M^{-1} \sum_{k=0}^{M-1} f(z_k)\,
-e^{-2\pi i n (k + 1/2)/M} = Z + \sum_{j \ge 1} (-1)^j Z_{n + jM}\,\varrho^{jM}$ (the half-step
-avoids $z = 1$, where the closed form is $0/0$ when $\lambda = \mu$). The aliasing is small when
-$M$ is a few times $n$, but rounding is amplified by $\varrho^{-n}$ relative to $Z$, which can
-be very small (many samples and a young root): a fixed $\varrho$ such as $1$ or $0.85$ loses
-all accuracy for large $n$. Take $\varrho$ at the saddle point, the minimiser of
-$\log f(\varrho) - n \log\varrho$ on the positive real axis below the first pole of $G$ (it may
-be above $1$), and double $M$ until two estimates agree; this gives $\log Z$ to about $10^{-9}$
-for $n$ in the thousands, at a cost of a few thousand evaluations of the closed form. The Lean statement is for real $z \in [0, 1)$; the evaluation at complex $z$ is
-checked numerically (`scripts/fbd_count_check.py`). $Z$ is at most $1$ and positive
-(`fbdNorm_le_one`, `fbdNorm_pos`), so the law is a probability measure
-(`isProbabilityMeasure_fbdTreeLaw`). -/
-theorem fossilizedBirthDeath_apply (a : FBDRootArgs) :
-    fossilizedBirthDeath (ι := ι) a
-      = fbdTreeLaw a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1.1 0 a.2.2.2.2.1 := rfl
-
-/-- With two or more taxa it is a Markov kernel. -/
-theorem isMarkovKernel_fossilizedBirthDeath (hn : 2 ≤ Fintype.card ι) :
-    IsMarkovKernel (fossilizedBirthDeath (ι := ι)) :=
-  ⟨fun a => isProbabilityMeasure_fbdTreeLaw a.params a.1.2 a.2.1.2 a.2.2.1.2 hn a.2.2.2.2.2⟩
-
-/-- **The sampling ages are a function of the tree**: the joint law of the sampling ages and the
-tree, `fbdLaw`, is the image of `fossilizedBirthDeath` under the map that reads the ages off the
-sampled-ancestor tree. -/
-theorem fossilizedBirthDeath_ages (a : FBDRootArgs) :
-    fbdLaw (ι := ι) a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1.1 0 a.2.2.2.2.1
-      = (fossilizedBirthDeath (ι := ι) a).map fun t => (saAges t, t) :=
-  fbdLaw_eq_map_saAges _ _ _ _ _ _
-
-/-- **The law given the sampling ages is the law conditioned on the root age and the number of
-taxa, conditioned on the sampling ages**: the joint law of the sampling ages and
-the tree of `fossilizedBirthDeath` is the law of the sampling ages followed by the kernel
-`d ↦ saRootPrior d R`, which at the ages `a` of the taxa is `fbdGivenAges a`
-(`fbdGivenAges_eq_saRootAgesKernel`). -/
-theorem fossilizedBirthDeath_given_ages (hn : 2 ≤ Fintype.card ι) (a : FBDRootArgs) :
-    fbdLaw (ι := ι) a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1.1 0 a.2.2.2.2.1
-      = ((fbdLaw (ι := ι) a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1.1 0 a.2.2.2.2.1).map Prod.fst) ⊗ₘ
-          saRootAgesKernel a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1.1 0 hn a.2.2.2.2.1 :=
-  fbdLaw_eq_compProd a.params a.1.2 a.2.2.1.2 hn a.2.2.2.2.2
-
-/-- `fbdGivenAges a`, the law given the sampling ages, is the kernel of `fossilizedBirthDeath_given_ages` at the sampling
-ages `a`. -/
-theorem fbdGivenAges_eq_saRootAgesKernel (hn : 2 ≤ Fintype.card ι) (a : ι → NonNegativeReal)
-    (p : FBDArgs a) :
-    fbdGivenAges a p = saRootAgesKernel p.1.1.1 p.1.2.1.1 p.1.2.2.1.1 p.1.2.2.2.1.1 0 hn
-      p.1.2.2.2.2.1 fun i => (a i : ℝ) := rfl
-
-/-- **The law conditioned on the root age and the number of taxa is the law conditioned on the
-root age, conditioned further on the number of samples**: the law of the tree with a random
-number of samples (`fbdRootLaw`, Gavryushkina et al. 2014 eq. (3)), conditioned on `k + 2`
-samples, is the joint law of the sampling ages and the tree of `fossilizedBirthDeath` on the taxa
-`Fin (k + 2)`. -/
-theorem fossilizedBirthDeath_cond (a : FBDRootArgs) (k : ℕ) :
-    (fbdRootLaw a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1.1 0 a.2.2.2.2.1)[|Set.range (FBDTree.mk k)]
-      = ((fossilizedBirthDeath (ι := Fin (k + 2)) a).map fun t => (saAges t, t)).map
-          (FBDTree.mk k) := by
-  rw [← fossilizedBirthDeath_ages]
-  exact fbdRootLaw_cond a.params a.1.2 a.2.2.1.2 a.2.2.2.2.2 k
-
-/-- The arguments of `fossilizedBirthDeathDivTurnover`: the turnover
-in `(0, 1)`, so that the speciation and extinction rates are positive. -/
-abbrev FBDRootDivArgs : Type :=
-  PositiveReal × PosTurnover × PositiveReal × Probability × PositiveReal
-
-/-- The speciation and extinction rates of a diversification rate `r = λ - μ` and a turnover
-`ε = μ / λ`. -/
-noncomputable def ofDivTurnoverFBDRoot (p : FBDRootDivArgs) : FBDRootArgs :=
-  (⟨p.1.1 / (1 - p.2.1.1), div_pos p.1.2 (by linarith [p.2.1.2.2])⟩,
-    ⟨p.2.1.1 * (p.1.1 / (1 - p.2.1.1)),
-      mul_pos p.2.1.2.1 (div_pos p.1.2 (by linarith [p.2.1.2.2]))⟩,
-    p.2.2)
-
-theorem measurable_ofDivTurnoverFBDRoot : Measurable ofDivTurnoverFBDRoot := by
-  have hr : Measurable fun p : FBDRootDivArgs => p.1.1 / (1 - p.2.1.1) :=
-    (measurable_subtype_coe.comp measurable_fst).div
-      (measurable_const.sub (measurable_subtype_coe.comp (measurable_fst.comp measurable_snd)))
-  exact (hr.subtype_mk).prodMk ((((measurable_subtype_coe.comp
-    (measurable_fst.comp measurable_snd)).mul hr).subtype_mk).prodMk
-    (measurable_snd.comp measurable_snd))
-
-/-- `fossilizedBirthDeath`, conditioned on the number of taxa and not on their ages, at the
-speciation rate `λ = r / (1 - ε)` and the extinction rate `μ = ε λ`. Not the PhyloSpec binding,
-which is `fbdGivenAgesDivTurnover`. -/
-@[cites stadler2010 heath2014 gavryushkina2014]
-noncomputable def fossilizedBirthDeathDivTurnover : Kernel FBDRootDivArgs (SATree ι) :=
-  (fossilizedBirthDeath (ι := ι)).comap ofDivTurnoverFBDRoot measurable_ofDivTurnoverFBDRoot
-
-/-- **The two parameterisations agree**: `fossilizedBirthDeathDivTurnover` at `(r, ε)` is
-`fossilizedBirthDeath` at `λ = r / (1 - ε)` and `μ = ε λ`.
-
-**Notation.** The law of `fossilizedBirthDeath` at the speciation rate $\lambda = r/(1 - \varepsilon)$ and
-the extinction rate $\mu = \varepsilon r/(1 - \varepsilon)$, those with the diversification
-rate $r = \lambda - \mu > 0$ and the turnover $\varepsilon = \mu/\lambda \in (0, 1)$
-(`ofDivTurnoverFBDRoot`). $t$ is a sampled-ancestor tree on the $n \ge 2$ taxa (`SATree`): the
-set $A$ of the taxa that are sampled ancestors and a time-tree on all the taxa, whose root, a
-branching, is at the height $R$. The tree records the sampling age $d_i \in [0, R]$ of every
-taxon (`saAges`). The formula is the density for a set $A$ and a ranked tree carrying it below
-the root, at the coordinates: the sampling ages $d_i$ of the taxa that are tips, and the
-heights $0 < y_0 < \dots < y_{n-3} < R$ of the vertices below the root in order of rank; the
-sampling age of a sampled ancestor is the height of its vertex. $a_i = 1$ if the taxon $i$ is a
-sampled ancestor (`saAncestor`); $b_j = 1$ if the vertex of rank $j$ is a sampled ancestor and
-$0$ if it is a branching (`saAncestorNode`). $w$ is the factor of a tip (`saTip`); a sampled
-ancestor has the factor $\psi/2$, a branching below the root $\lambda\,g(y_j)$, and the two
-lineages at the root $g(R)^2$. $p_0(t)$ is the probability that a lineage at the height $t$
-leaves no sample (`bdsP0`); $g = 1/B^2$ (`bdsG`). The constant $2^{n-1}/n!$ is the
-orientations over the labellings: the taxa label the samples uniformly at random. Random: $A$,
-the ranked tree, the sampling ages and the heights below the root; given: $r$, $\varepsilon$,
-$\psi > 0$, $\rho \in [0, 1]$, $R > 0$ and $n$. Removal probability $0$.
-
-**Reference measure.** Depends on $R$: for each set $A$ of sampled ancestors and each ranked tree carrying it below
-the root, $\delta_0 + \mathrm{Leb}$ on the sampling age of each taxon that is a tip
-(`bdsTipRef`, `saTipRef`) and Lebesgue measure $dy_0 \cdots dy_{n-3}$ on the heights of the
-vertices below the root, on the valid coordinates (`fbdSupport`), carried to tree space
-(`saRootJointMap`) and summed over $A$ and the ranked trees. The binding is a Markov kernel in
-its arguments, not a `PSDistribution`.
-
-**Normaliser.** $Z = P(n \text{ samples, both sides of the root sampled} \mid \text{root at } R)$ (`fbdNorm`,
-`fbdNorm_eq`): the coefficient of $z^n$ in $(G(z, R) - p_0(R))^2$, where $G(z, R) = p_0(R;
-\lambda, \mu, \psi(1 - z), \rho(1 - z))$ is the generating function of the number of samples
-of one lineage at the height $R$ (`sampleCountPgf`, `hasSum_fbdNorm`, `fbdNorm_eq_of_hasSum`),
-at $\lambda = r/(1 - \varepsilon)$, $\mu = \varepsilon\lambda$. The same number is
-$\sum_{i=1}^{n-1} q_i\,q_{n-i}$, $q_i$ the coefficient of $z^i$ in $G(z, R)$
-(`fbdNorm_eq_sum`). It depends on the parameters and on $R$, so it cannot be dropped in
-inference. An engine computes it as a contour integral of the closed form $(G(z, R) -
-p_0(R))^2$ on a circle whose radius is the saddle point (see `fossilizedBirthDeath`). $Z$ is at most $1$ and positive
-(`fbdNorm_le_one`, `fbdNorm_pos`). -/
-theorem fossilizedBirthDeathDivTurnover_apply (a : FBDRootDivArgs) :
-    fossilizedBirthDeathDivTurnover (ι := ι) a = fossilizedBirthDeath (ofDivTurnoverFBDRoot a) :=
-  rfl
-
-/-- With two or more taxa it is a Markov kernel. -/
-theorem isMarkovKernel_fossilizedBirthDeathDivTurnover (hn : 2 ≤ Fintype.card ι) :
-    IsMarkovKernel (fossilizedBirthDeathDivTurnover (ι := ι)) := by
-  have := isMarkovKernel_fossilizedBirthDeath (ι := ι) hn
-  unfold fossilizedBirthDeathDivTurnover; infer_instance
-
-/-! ### Fossilized birth-death conditioned on the number of taxa, the ages random, the origin integrated out -/
-
-/-- The arguments of `fossilizedBirthDeathTaxa`: speciation rate, extinction rate (`0` allowed),
-serial sampling rate, and the sampling probability `ρ` at the present, positive: the law is
-conditioned on at least one extant sample. -/
-abbrev FBDTaxaArgs : Type := PositiveReal × NonNegativeReal × PositiveReal × PosProbability
-
-/-- The parameters of `fossilizedBirthDeathTaxa` are those of the process without removal. -/
-theorem FBDTaxaArgs.params (a : FBDTaxaArgs) :
-    BdsrParams a.1.1 a.2.1.1 a.2.2.1.1 a.2.2.2.1 0 :=
-  bdsrParams_zero a.1.2 a.2.1.2 a.2.2.1.2 a.2.2.2.2.1.le a.2.2.2.2.2
-
-/-- **The fossilized birth-death law conditioned on the number of taxa, with at least one extant
-sample, the ages random**, the origin integrated out under the improper uniform prior: an
-alternative reading of `FossilizedBirthDeath` without a root age, not the PhyloSpec binding, which
-conditions on the ages of the taxa as well (`fbdGivenAgesTaxa`). Sampling without removal (removal probability `r = 0`, so sampled ancestors). One
-lineage of the process starts at the origin, conditioned on `n = card ι` samples with at least one
-at the present, the taxa labelling the samples uniformly at random. A Markov kernel in the rates
-and the sampling probability, into sampled-ancestor trees `SATree ι`: the tree records the
-sampling age of every taxon, which is random. -/
-@[cites stadler2010 heath2014 gavryushkina2014]
-noncomputable def fossilizedBirthDeathTaxa : Kernel FBDTaxaArgs (SATree ι) :=
-  fbdTaxaTreeKernel (lamF := fun a : FBDTaxaArgs => a.1.1) (muF := fun a => a.2.1.1)
-    (psiF := fun a => a.2.2.1.1) (rhoF := fun a => a.2.2.2.1) (remF := fun _ => 0)
-    FBDTaxaArgs.params (by fun_prop) (by fun_prop) (by fun_prop) (by fun_prop) measurable_const
-    (fun a => a.1.2) (fun a => a.2.2.1.2) fun a => a.2.2.2.2.1
-
-/-- **The law conditioned on the number of taxa, without a root age**: the sampled-ancestor tree of
-`fbdTaxaLaw` at removal probability `0`.
-
-**Notation.** $t$ is a sampled-ancestor tree on the $n \ge 1$ taxa (`SATree`): the set $A$ of the taxa that
-are sampled ancestors and a time-tree on all the taxa. The tree records the sampling age
-$d_i \ge 0$ of every taxon (`saAges`, `fbdTaxaLaw_eq_map_saAges`): a sampled ancestor is a
-vertex of degree two, written as the parent of its own tip. The law is that of one lineage of
-the process started at an origin $T$, conditioned on $n$ samples with at least one at the
-present, the taxa labelling the samples uniformly at random, and the origin integrated out
-under the improper uniform prior on $(0, \infty)$ (`fbdTaxaLaw`). Its density
-(`lintegral_fbdTaxaLaw_tail`), for a set $A$ and a ranked tree carrying it (`FitsAncestors`),
-at the sampling ages $d_i$ of the taxa that are tips and the heights $0 < x_0 < \dots <
-x_{n-2}$ of the $n - 1$ vertices in order of rank (the sampling age of a sampled ancestor is
-the height of its vertex, `saSubst`), on the trees with some $d_i = 0$ (`extantSet`), is
-$\frac{2^{n-1}}{n!\,Z_n}\,\bar g(M) \prod_i w_i \prod_j \ell_j$: $w_i = \psi/2$ for a sampled
-ancestor and $w(d_i)$ for a tip (`saTaxa`, `saTip`), $4\rho$ at the present and $\psi\,p_0(s)/
-g(s)$ for a fossil; $\ell_j = \lambda\,g(x_j)$ for a branching and $1$ for a sampled ancestor
-(`saHeightProd`). $p_0(t)$ is the probability that a lineage at the height $t$ leaves no
-sample (`bdsP0`) and $g = 1/B^2$ (`bdsG`). The origin's factor $g(T)$, with every age below
-$T$, integrates to $\bar g(M) = \int_M^\infty g = 1/(c_1 (1 + c_2)((1 - c_2) + (1 + c_2)
-e^{c_1 M}))$ (`bdsGTail`, `lintegral_origin`), $M$ the largest age (`maxAge`), the height of
-the root vertex. Random: $A$, the ranked tree, the sampling ages and the heights, the root
-included; given: $\lambda > 0$, $\mu \ge 0$, $\psi > 0$, $\rho \in (0, 1]$ and $n$. Removal
-probability $0$: a sampled lineage continues. Conditioned on $n$ samples alone the law would
-be improper for every rate (a lineage started arbitrarily long ago can die out and still leave
-the fossils); the extant sample anchors the tree in time.
-
-**Reference measure.** For each set $A$ of sampled ancestors and each ranked tree carrying it, $\delta_0 +
-\mathrm{Leb}$ on the sampling age of each taxon that is a tip (the point mass is a sample at
-the present), a point mass for a sampled ancestor (`saTipRef`), and Lebesgue measure $dx_0
-\cdots dx_{n-2}$ on the heights of the vertices, the sampled ancestors' ages read off their
-parents' heights (`saSubst`), carried to tree space and summed over $A$ and the ranked trees.
-It does not depend on the parameters. The law is this measure with the density above
-(`fbdTaxaTreeLaw_eq_sum`). The density is not yet stated as a function on
-sampled-ancestor trees, so the binding is a Markov kernel in its arguments
-(`fbdTaxaTreeKernel`, measurable in them by `measurable_fbdTaxaTreeLaw`), not a
-`PSDistribution`.
-
-**Normaliser.** $Z_n = \int_0^\infty P_T(n \text{ samples, at least one at the present})\,dT$
-(`fbdTaxaNorm`), the integral of the density over all the trees (`fbdTaxaNorm_eq_tail`). Its
-generating function is $\sum_n z^n Z_n = \log\big((1 + c_2^0(z))/(1 + c_2(z))\big)/\lambda$
-for $z \in [0, 1)$ (`tsum_fbdTaxaNorm`, `extantPgfInt`), with $c_2(z) = c_2(\lambda, \mu,
-\psi (1 - z), \rho (1 - z))$ and $c_2^0(z) = c_2(\lambda, \mu, \psi (1 - z), \rho)$: the
-origin integral of $E_T[z^N; \text{some sample at the present}] = p_0(T; \lambda, \mu,
-\psi(1 - z), \rho(1 - z)) - p_0(T; \lambda, \mu, \psi(1 - z), \rho)$ (`lintegral_extantPgf`).
-$Z_n$ is the coefficient of $z^n$. It depends on the parameters, so it cannot be dropped in
-inference. It is finite and positive for $\lambda, \psi, \rho > 0$ and every $\mu \ge 0$
-(`fbdTaxaNorm_ne_top`, `fbdTaxaNorm_pos`), so the law is a probability measure
-(`isProbabilityMeasure_fbdTaxaLaw`). -/
-theorem fossilizedBirthDeathTaxa_apply (a : FBDTaxaArgs) :
-    fossilizedBirthDeathTaxa (ι := ι) a = (fbdTaxaLaw (ι := ι) a.params).map Prod.snd := rfl
-
-instance : IsMarkovKernel (fossilizedBirthDeathTaxa (ι := ι)) := by
-  unfold fossilizedBirthDeathTaxa; infer_instance
-
-/-- **The sampling ages are a function of the tree**: the joint law of the sampling ages and the
-tree, `fbdTaxaLaw`, is the image of `fossilizedBirthDeathTaxa` under the map that
-reads the ages off the sampled-ancestor tree. -/
-theorem fossilizedBirthDeathTaxa_ages (a : FBDTaxaArgs) :
-    fbdTaxaLaw (ι := ι) a.params
-      = (fossilizedBirthDeathTaxa (ι := ι) a).map fun t => (saAges t, t) :=
-  fbdTaxaLaw_eq_map_saAges _ a.1.2 a.2.2.1.2
-
-/-- The arguments of `fossilizedBirthDeathTaxaDivTurnover`: the turnover in `[0, 1)`, so that the speciation rate is positive and the extinction
-rate nonnegative. -/
-abbrev FBDTaxaDivArgs : Type := PositiveReal × Turnover × PositiveReal × PosProbability
-
-/-- The speciation and extinction rates of a diversification rate `r = λ - μ` and a turnover
-`ε = μ / λ`. -/
-noncomputable def ofDivTurnoverFBDTaxa (p : FBDTaxaDivArgs) : FBDTaxaArgs :=
-  (⟨p.1.1 / (1 - p.2.1.1), div_pos p.1.2 (by linarith [p.2.1.2.2])⟩,
-    ⟨p.2.1.1 * (p.1.1 / (1 - p.2.1.1)),
-      mul_nonneg p.2.1.2.1 (div_pos p.1.2 (by linarith [p.2.1.2.2])).le⟩,
-    p.2.2)
-
-theorem measurable_ofDivTurnoverFBDTaxa : Measurable ofDivTurnoverFBDTaxa := by
-  have hr : Measurable fun p : FBDTaxaDivArgs => p.1.1 / (1 - p.2.1.1) :=
-    (measurable_subtype_coe.comp measurable_fst).div
-      (measurable_const.sub (measurable_subtype_coe.comp (measurable_fst.comp measurable_snd)))
-  exact (hr.subtype_mk).prodMk ((((measurable_subtype_coe.comp
-    (measurable_fst.comp measurable_snd)).mul hr).subtype_mk).prodMk
-    (measurable_snd.comp measurable_snd))
-
-/-- `fossilizedBirthDeathTaxa`, conditioned on the number of taxa and not on their ages, at the
-speciation rate `λ = r / (1 - ε)` and the extinction rate `μ = ε λ`. Not the PhyloSpec binding,
-which is `fbdGivenAgesTaxaDivTurnover`. -/
-@[cites stadler2010 heath2014 gavryushkina2014]
-noncomputable def fossilizedBirthDeathTaxaDivTurnover : Kernel FBDTaxaDivArgs (SATree ι) :=
-  (fossilizedBirthDeathTaxa (ι := ι)).comap ofDivTurnoverFBDTaxa measurable_ofDivTurnoverFBDTaxa
-
-/-- **The two parameterisations agree**: `fossilizedBirthDeathTaxaDivTurnover` at `(r, ε)` is
-`fossilizedBirthDeathTaxa` at `λ = r / (1 - ε)` and `μ = ε λ`.
-
-**Notation.** The law of `fossilizedBirthDeathTaxa` at the speciation rate $\lambda = r/(1 - \varepsilon)$
-and the extinction rate $\mu = \varepsilon r/(1 - \varepsilon)$, those with the
-diversification rate $r = \lambda - \mu > 0$ and the turnover $\varepsilon = \mu/\lambda \in
-[0, 1)$ (`ofDivTurnoverFBDTaxa`): the fossilized birth-death law conditioned on the number of
-taxa, with at least one extant sample, the origin integrated out under the improper uniform
-prior. $t$ is a sampled-ancestor tree on the $n \ge 1$ taxa (`SATree`), which records the
-sampling age of every taxon (`saAges`). Random: the sampled ancestors, the ranked tree, the
-sampling ages and the heights, the root included; given: $r$, $\varepsilon$, $\psi > 0$,
-$\rho \in (0, 1]$ and $n$. Removal probability $0$.
-
-**Reference measure.** As for `fossilizedBirthDeathTaxa`: for each set of sampled ancestors and each ranked tree
-carrying it, $\delta_0 + \mathrm{Leb}$ on the sampling age of each tip (`saTipRef`) and
-Lebesgue measure on the heights of the vertices, carried to tree space and summed. The binding
-is a Markov kernel in its arguments, not a `PSDistribution`.
-
-**Normaliser.** $Z_n = \int_0^\infty P_T(n \text{ samples, at least one at the present})\,dT$
-(`fbdTaxaNorm`) at $\lambda = r/(1 - \varepsilon)$, $\mu = \varepsilon\lambda$; its generating
-function is $\log\big((1 + c_2^0(z))/(1 + c_2(z))\big)/\lambda$ (`tsum_fbdTaxaNorm`; see
-`fossilizedBirthDeathTaxa`). It is finite and positive (`fbdTaxaNorm_ne_top`,
-`fbdTaxaNorm_pos`). -/
-theorem fossilizedBirthDeathTaxaDivTurnover_apply (a : FBDTaxaDivArgs) :
-    fossilizedBirthDeathTaxaDivTurnover (ι := ι) a
-      = fossilizedBirthDeathTaxa (ofDivTurnoverFBDTaxa a) := rfl
-
-instance : IsMarkovKernel (fossilizedBirthDeathTaxaDivTurnover (ι := ι)) := by
-  unfold fossilizedBirthDeathTaxaDivTurnover; infer_instance
 
 end BirthDeath
 

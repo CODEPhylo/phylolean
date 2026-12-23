@@ -14,8 +14,9 @@ factor by its tail integral from the root height `h`:
 
 from the antiderivative `-1 / (c₁ b (a + b e^{c₁ T}))`, `a = 1 - c₂`, `b = 1 + c₂`, since
 `e^{c₁ T / 2} B(T) = a + b e^{c₁ T}`. At `ψ = 0` it is proportional to
-`1 / (λ ρ e^{r h} + r - λ ρ)`, Gernhard's integrated origin factor. This is the first step of the
-fossilized birth-death law without a root age (#39).
+`1 / (λ ρ e^{r h} + r - λ ρ)`, Gernhard's integrated origin factor. It is the
+origin factor of the fossilized birth-death laws without a root age (`Forward/FBDTaxaDensity`,
+`Forward/FBDGivenAges`).
 
 | Object | Meaning |
 |---|---|

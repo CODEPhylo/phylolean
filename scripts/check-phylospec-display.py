@@ -20,9 +20,9 @@ coordinates) and `P(t)` are computed here by hand.
    include serially sampled tips, the ages read off the branch lengths. `FossilizedBirthDeath` (the
    taxa and their ages given), both overloads: every symbol from its own generated line, and the
    normaliser `Z` from the generated recursion of the polynomials `Psi_i`, in exact rational
-   arithmetic with `Psi_i'` differentiated here, compared with `logNormaliser` too. The laws given
-   the number of taxa (`laws` in the map) by `scripts/fbd_count_check.py`. A case whose law has no
-   display theorem is listed; for a law that has a PhyloSpec binding that is an error.
+   arithmetic with `Psi_i'` differentiated here, compared with `logNormaliser` too. A case
+   whose law has no display theorem is listed; for a law that has a PhyloSpec binding that is an
+   error.
 2. **Dated tips**: random histories with sampling ages; the log of the generated density of each
    coalescent binding against the per-coalescence form the library defines the density by
    (`stepDens`, `popStepDens`): `prod_j N(x_j)^-1 exp(-sum_q (I(x_j) - I(start q))^+)` over the
@@ -43,7 +43,6 @@ from fractions import Fraction
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fbd_ages_check  # noqa: E402
-import fbd_count_check  # noqa: E402
 
 TOL = 1e-9
 
@@ -439,6 +438,64 @@ class Poly:
         return float(out)
 
 
+def from_newick(newick):
+    """A sampled-ancestor tree of the reference suite, a sampled ancestor a leaf on a branch of
+    length zero, as a tree of fbd_root_check.py."""
+    def conv(t):
+        if t[0] == "leaf":
+            return ("tip", t[2])
+        _, h, l, r = t
+        for a, b in ((l, r), (r, l)):
+            if a[0] == "leaf" and a[2] == h:
+                return ("sa", h, conv(b))
+        return ("node", h, conv(l), conv(r))
+
+    return conv(fbd_ages_check.parse(newick))
+
+
+def root_coordinates(tree):
+    """The taxa (age, is an ancestor) and the vertices below the root in order of rank (height,
+    is a sampled ancestor) of a sampled-ancestor tree (`from_newick`)."""
+    taxa, nodes = [], []
+
+    def go(u, root):
+        if u[0] == "tip":
+            taxa.append((u[1], 0))
+        elif u[0] == "sa":
+            taxa.append((u[1], 1))
+            nodes.append((u[1], 1))
+            go(u[2], False)
+        else:
+            if not root:
+                nodes.append((u[1], 0))
+            go(u[2], False)
+            go(u[3], False)
+
+    go(tree, True)
+    return taxa, sorted(nodes)
+
+
+def taxa_coordinates(tree):
+    """The taxa (age, is an ancestor) and all the vertices in order of rank, the root included
+    (height, is a sampled ancestor), of a sampled-ancestor tree (`from_newick`) read without a root age."""
+    taxa, nodes = [], []
+
+    def go(u):
+        if u[0] == "tip":
+            taxa.append((u[1], 0))
+        elif u[0] == "sa":
+            taxa.append((u[1], 1))
+            nodes.append((u[1], 1))
+            go(u[2])
+        else:
+            nodes.append((u[1], 0))
+            go(u[2])
+            go(u[3])
+
+    go(tree)
+    return taxa, sorted(nodes)
+
+
 def fbd_ages_case(ds, name, V, tree):
     """The log of the generated density of `name`, the fossilized birth-death law given the taxa and
     their ages, at a sampled-ancestor tree, and the log of the generated normaliser. From the tree
@@ -446,7 +503,7 @@ def fbd_ages_case(ds, name, V, tree):
     when the root age is given), the set A of sampled ancestors and the rank r(i) of the vertex of
     each; every other symbol is evaluated from its generated line."""
     root = "R" in V
-    taxa, nodes = (fbd_count_check.coordinates if root else fbd_count_check.taxa_coordinates)(tree)
+    taxa, nodes = (root_coordinates if root else taxa_coordinates)(tree)
     n = len(taxa)
     anc = {i for i, (_, a) in enumerate(taxa) if a}
     rank = {i: nodes.index((taxa[i][0], 1)) for i in anc}
@@ -482,7 +539,6 @@ def fbd_ages_case(ds, name, V, tree):
 def main(map_path, ref_path):
     m = json.load(open(map_path, encoding="utf-8"))
     entries = {e["lean"].split(".")[-1]: e for e in m["entries"]}
-    laws = fbd_count_check.law_displays(m)
     bad = 0
     count = 0
 
@@ -500,7 +556,7 @@ def main(map_path, ref_path):
     for c in json.load(open(ref_path, encoding="utf-8")):
         b = c["binding"].split(".")[-1]
         ds = displays(entries[b]) if b in entries else {}
-        if not ds and b not in laws:
+        if not ds:
             if c["distribution"].startswith("phylospec."):
                 bad += 1
                 print(f"BAD {b} ({c['tree']}): a PhyloSpec case with no display theorem")
@@ -513,7 +569,7 @@ def main(map_path, ref_path):
             rest = {"ψ": a["serialSamplingRate"], "ρ": a["samplingProbability"]}
             if "rootAge" in a:
                 rest["R"] = a["rootAge"]
-            tree = fbd_count_check.from_newick(c["newick"])
+            tree = from_newick(c["newick"])
             overloads = [(b, {"λ": lam, "μ": mu})]
             if mu < lam:  # the turnover is below 1
                 overloads.append((b + "DivTurnover", {"r": lam - mu, "ε": mu / lam}))
@@ -521,12 +577,6 @@ def main(map_path, ref_path):
                 got, log_z = fbd_ages_case(displays(entries[name]), name, {**rates, **rest}, tree)
                 compare(f"{name} {c['tree']} (λ={lam})", got, c["logDensity"])
                 compare(f"{name} {c['tree']} (λ={lam}), log Z", log_z, c["logNormaliser"])
-            continue
-        if b in laws:
-            a = c["arguments"]
-            compare(f"{b} {c['tree']} (λ={a['speciationRate']})", fbd_count_check.reference_display(
-                laws, b, a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"],
-                a["samplingProbability"], c["newick"]), c["logDensity"])
             continue
         if b == "phyloCTMC":
             compare(f"{b} {c['tree']} ({c['arguments']['qMatrix']})", ctmc_case(c, ds),

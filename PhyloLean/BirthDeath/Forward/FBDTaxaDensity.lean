@@ -1,13 +1,15 @@
-import PhyloLean.BirthDeath.Forward.FBDTaxaLaw
+import PhyloLean.BirthDeath.Forward.FBDTaxaMass
 import PhyloLean.BirthDeath.SAOrigin
 
 /-!
-# The density of the fossilized birth-death law on the taxa, the origin integrated out
+# The density of the labelled fossilized birth-death trees, the origin integrated out
 
-`fbdTaxaLaw` (`FBDTaxaLaw`) has its density from the forward process as an integral over the
-origin `T` of `saMeasure` with origin `T` (`lintegral_fbdTaxaLaw`). Here the origin is integrated
-out, so that the density is written against reference measures that depend neither on the origin
-nor on the sampling ages.
+`fbdTaxaMass` (`FBDTaxaMass`) has its density from the forward process as an integral over the
+origin `T` of `saMeasure` with origin `T` (`lintegral_fbdTaxaMass_origin`). Here the origin is
+integrated out, so that the density is written against reference measures that depend neither on the
+origin nor on the sampling ages. The laws conditioned on the extant taxa or on their number are
+restrictions of `fbdTaxaMass`, and have this density over their normalisers
+(`lintegral_fbdGivenTaxaLaw_tail`, `lintegral_fbdExtLaw_tail`).
 
 **Fixed reference measures.** For the ancestors `A` and a ranked tree `τ` carrying them, the box
 integral of `saMeasure` is, after the swap of `SwapSA` (`lintegral_saHeightMeasure_swap`), an
@@ -24,9 +26,9 @@ largest age (`maxAge`), `∫_{h > 0} 1{d ≤ h, x < h} g(h) dh = bdsGTail M` (`l
   `∫_{h > 0} saIntegrand h = taxaIntegrand`,
 
 `saIntegrand` with `g(h) · 1{ages below h}` replaced by `bdsGTail` of the largest age. By Tonelli
-(`lintegral_fbdTaxaLaw_tail`):
+(`lintegral_fbdTaxaMass_tail`):
 
-  `∫ F d fbdTaxaLaw = Zₙ⁻¹ · 2 ^ (n - 1) / n! · ∑_{A, τ carrying A} ∫ ∫ taxaIntegrand (1{extant} F)
+  `∫ F d fbdTaxaMass = 2 ^ (n - 1) / n! · ∑_{A, τ carrying A} ∫ ∫ taxaIntegrand (1{extant} F)
       (saSubst τ A d y, y) dy d(pi (saTipRef A))(d)`.
 
 | Object | Meaning |
@@ -42,7 +44,7 @@ largest age (`maxAge`), `∫_{h > 0} 1{d ≤ h, x < h} g(h) dh = bdsGTail M` (`l
 | `measurable_saIntegrand_origin` | `saIntegrand` is jointly measurable in the origin and the coordinates |
 | `lintegral_origin` | `∫_{h > 0} 1{d ≤ h, x < h} g(h) dh = bdsGTail (maxAge d x)` |
 | `lintegral_saIntegrand_origin` | `∫_{h > 0} saIntegrand h = taxaIntegrand` |
-| `lintegral_fbdTaxaLaw_tail` | **the density of the law with the origin integrated out** |
+| `lintegral_fbdTaxaMass_tail` | **the density with the origin integrated out** |
 -/
 
 open MeasureTheory Set Real
@@ -70,11 +72,6 @@ theorem maxAge_le_iff {k : ℕ} (d : ι → ℝ) (x : Fin k → ℝ) (h : ℝ) :
 
 theorem maxAge_nonneg {k : ℕ} (d : ι → ℝ) (x : Fin k → ℝ) : 0 ≤ maxAge d x := by
   simp only [maxAge, Finset.le_fold_max, le_refl, true_or]
-
-theorem measurable_maxAge {k : ℕ} :
-    Measurable fun z : (ι → ℝ) × (Fin k → ℝ) => maxAge z.1 z.2 :=
-  measurable_fold_max _ (fun j => (measurable_pi_apply j).comp measurable_snd)
-    (measurable_fold_max _ (fun i => (measurable_pi_apply i).comp measurable_fst) measurable_const)
 
 /-! ### The origin integrated -/
 
@@ -327,19 +324,19 @@ theorem lintegral_saIntegrand_origin (hc1 : 0 < bdsC1 lam mu psi)
 variable (hp : BdsrParams lam mu psi rho r)
 
 open Classical in
-/-- **The density of the fossilized birth-death law on the number of taxa, the origin integrated out**: for
-`λ, ψ > 0`, against fixed reference measures (`pi (saTipRef A)` on the sampling ages, Lebesgue
-measure on the heights in order of rank, for each ancestor set `A` and ranked tree `τ` carrying
-it), with the integrand `taxaIntegrand`: sampling ages `≥ 0`, valid heights, `saTaxa`, the factor
-`bdsGTail` of the largest age in place of the origin's `g(T)`, and `∏ λ g(xⱼ)` over the
-branchings; on the trees with a sample at the present, over `Zₙ`. -/
-theorem lintegral_fbdTaxaLaw_tail (hl : 0 < lam) (hpsi : 0 < psi)
+/-- **The density of `fbdTaxaMass`, the origin integrated out**: for `λ, ψ > 0`, against fixed
+reference measures (`pi (saTipRef A)` on the sampling ages, Lebesgue measure on the heights in order
+of rank, for each ancestor set `A` and ranked tree `τ` carrying it), with the integrand
+`taxaIntegrand`: sampling ages `≥ 0`, valid heights, `saTaxa`, the factor `bdsGTail` of the largest
+age in place of the origin's `g(T)`, and `∏ λ g(xⱼ)` over the branchings; on the trees with a sample
+at the present. -/
+theorem lintegral_fbdTaxaMass_tail (hl : 0 < lam) (hpsi : 0 < psi)
     {F : (ι → ℝ) × SATree ι → ℝ≥0∞} (hF : Measurable F) :
-    ∫⁻ p, F p ∂fbdTaxaLaw hp
-      = (fbdTaxaNorm hp (Fintype.card ι))⁻¹ * (orientConst ι *
+    ∫⁻ p, F p ∂fbdTaxaMass hp
+      = orientConst ι *
           ∑ A : Finset ι, ∑ τ : RankedTrees ι, if FitsAncestors τ.1 A then
             ∫⁻ d, (∫⁻ y, taxaIntegrand lam mu psi rho r (extantSet.indicator F) A τ.1
-              (saSubst τ.1 A d y, y)) ∂Measure.pi (saTipRef A) else 0) := by
+              (saSubst τ.1 A d y, y)) ∂Measure.pi (saTipRef A) else 0 := by
   have hFi := hF.indicator (measurableSet_extantSet (ι := ι))
   have hc1 := bdsC1_pos (mu := mu) hl hpsi
   have hc2 := bdsC2_gt (mu := mu) hl hpsi hp.rho_nonneg
@@ -363,8 +360,8 @@ theorem lintegral_fbdTaxaLaw_tail (hl : 0 < lam) (hpsi : 0 < psi)
     · simp only [hc, ite_true]
       exact ((hf' A τ.1).lintegral_prod_right').lintegral_prod_right'
     · simp only [hc, ite_false]; exact measurable_const
-  rw [lintegral_fbdTaxaLaw hp hl hpsi hF]
-  congr 2
+  rw [lintegral_fbdTaxaMass_origin hp hl hpsi hF]
+  congr 1
   simp_rw [lintegral_box_saMeasure (lam := lam) (mu := mu) (psi := psi) (rho := rho) (r := r) _ hFi]
   rw [lintegral_finsetSum _ fun A _ => Finset.measurable_sum _ fun τ _ => hT A τ]
   refine Finset.sum_congr rfl fun A _ => ?_

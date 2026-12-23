@@ -38,7 +38,7 @@ Only Lean is imported (Mathlib's constants are named, not referenced), so the ex
 | casts and coercions: `Nat.cast`, `Int.cast`, `ENNReal.ofReal`, `Real.toNNReal`, `NNReal.toReal`, `ENNReal.ofNNReal`, `Subtype.val`, `Subtype.mk`, `Fin.val`, `Fin.castSucc`; `TimeTree.mk o _`, the time-tree of an oriented tree `o` | dropped |
 | `∑ k ∈ s.erase a` | `∑_{k ≠ a}` |
 | `Fin.mk a _`, `Fin.succ i`, `Fin.last n` | `a`, `i + 1`, `n` |
-| `if h : p then a else b`, `s.image f`, `∑' i, f i` | a `cases` (the proof `h` not shown), `\{f(x) : x ∈ s\}`, `\sum_{i=0}^{\infty}` |
+| `if h : p then a else b`, `s.image f` | a `cases` (the proof `h` not shown), `\{f(x) : x ∈ s\}` |
 | `(a, b)` | `a, b` |
 | `Fintype.card α`, `α` a type variable | `n` for the taxa `ι`, `K` for any other (the states) |
 | a local variable | its name: Greek letters as commands, trailing digits and `_x` as subscripts, a name of several letters upright |
@@ -71,8 +71,6 @@ inductive ArgStyle where
   | arg
   /-- In parentheses, after a bar. -/
   | cond
-  /-- In parentheses, after a semicolon: a parameter written out (`p_0(t; λ, μ, ψ, ρ)`). -/
-  | param
   deriving Inhabited, BEq, Repr
 
 /-- The notation of a named function: its symbol in LaTeX, its name in the Python output, and how
@@ -290,15 +288,6 @@ partial def propOut (cfg : Config) (e : Expr) : MetaM Out := do
       return { tex := "0 < " ++ y.tex ++ "_{0} < \\cdots < " ++ y.tex ++ "_{" ++ last.tex ++ "}",
                py := "F[\"posIncr\"](" ++ y.py ++ ")", prec := 0 }
     | _, _ => rel "\\in" "in" a c
-  | (`Exists, #[_, p]) =>
-    -- `∃ j, P j`: `P_j for some j`
-    let p ← whnfR p
-    unless p.isLambda do throwError "phylospec display: an existential over {p}"
-    lambdaBoundedTelescope p 1 fun js body => do
-      let b ← propOut cfg body
-      let jo ← go cfg js[0]!
-      return { tex := b.tex ++ " \\text{ for some } " ++ jo.tex,
-               py := "F[\"exists\"](" ++ b.py ++ ")", prec := 0 }
   | (`And, #[p, q]) =>
     -- `a < b ∧ b < c` (or `≤`) as the chain `a < b < c`
     let cmp (e : Expr) : Option (String × Expr × Expr) := match e.consumeMData.getAppFnArgs with
@@ -605,19 +594,6 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
       return { tex := "\\int " ++ b.tex ++ " \\, \\mathrm{d}" ++ m.tex ++ "\\left(" ++ t.tex ++
                  "\\right)",
                py := "F[\"lintegral\"]()", prec := 25, opn := true }
-  | `tsum, #[_, _, _, _, f, _] =>
-    -- `∑' i, f i` over the naturals: `∑_{i=0}^∞`, and `F["tsum"]` in Python
-    let f ← whnfR f
-    unless f.isLambda do throwError "phylospec display: the body of a series is not a fun: {f}"
-    lambdaBoundedTelescope f 1 fun js body => do
-      let j ← go cfg js[0]!
-      let jn := (← js[0]!.fvarId!.getUserName).eraseMacroScopes.toString
-      let b := (← go cfg body).atLeast 25
-      return {
-        tex := "\\sum_{" ++ j.tex ++ " = 0}^{\\infty} " ++ b.tex,
-        py := "F[\"tsum\"](lambda _j: (lambda V: " ++ b.py ++ ")({**V, " ++ pyStr jn ++
-          ": _j}))",
-        prec := 25 }
   | `Prod.mk, #[_, _, a, b] =>
     let a ← go cfg a
     let b ← go cfg b
@@ -650,7 +626,6 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
     let mut subs : Array Out := #[]
     let mut pars : Array Out := #[]
     let mut conds : Array Out := #[]
-    let mut params : Array Out := #[]
     let mut shown : Array Out := #[]
     for (x, st) in xs.zip nt.args do
       if st == .hide then continue
@@ -659,13 +634,12 @@ partial def go (cfg : Config) (e : Expr) : MetaM Out := do
       match st with
       | .sub => subs := subs.push o
       | .arg => pars := pars.push o
-      | .param => params := params.push o
       | _ => conds := conds.push o
     let commas (os : Array Out) := ", ".intercalate (os.map (·.tex)).toList
     let base := if subs.isEmpty then nt.tex else nt.tex ++ "_{" ++ commas subs ++ "}"
-    let inside := commas pars ++ (if params.isEmpty then "" else "; " ++ commas params) ++
+    let inside := commas pars ++
       (if conds.isEmpty then "" else " \\mid " ++ commas conds)
-    let tex := if pars.isEmpty && params.isEmpty && conds.isEmpty then base
+    let tex := if pars.isEmpty && conds.isEmpty then base
       else base ++ "\\left(" ++ inside ++ "\\right)"
     let py := "F[" ++ pyStr nt.py ++ "](" ++ ", ".intercalate (shown.map (·.py)).toList ++ ")"
     return { tex, py, prec := 100 }
@@ -689,28 +663,13 @@ by its notation. -/
 partial def setOut (cfg : Config) (e : Expr) : MetaM String := do
   let e := (← instantiateMVars e).consumeMData
   match e.getAppFnArgs with
-  | (`Set.ofPred, #[ty, p]) =>
+  | (`Set.ofPred, #[_, p]) =>
     let p ← whnfR p
     unless p.isLambda do throwError "phylospec display: a set {e} not in set-builder form"
-    match ty.consumeMData.getAppFnArgs with
-    | (`Prod, #[α, β]) =>
-      -- a set of pairs `z = (x, y)`: the coordinates named `x` and `y`
-      withLocalDeclD `x α fun x => withLocalDeclD `y β fun y => do
-        let body ← Meta.transform (mkApp p (← mkAppM ``Prod.mk #[x, y])).headBeta
-          (post := fun e => return .done <| match e.getAppFnArgs with
-            | (`Prod.fst, #[_, _, q]) => match q.getAppFnArgs with
-              | (`Prod.mk, #[_, _, a, _]) => a
-              | _ => e
-            | (`Prod.snd, #[_, _, q]) => match q.getAppFnArgs with
-              | (`Prod.mk, #[_, _, _, b]) => b
-              | _ => e
-            | _ => e)
-        return "\\left\\{\\left(x, y\\right) : " ++ (← propOut cfg body).tex ++ "\\right\\}"
-    | _ =>
-      lambdaBoundedTelescope p 1 fun ys body => do
-        let y ← go cfg ys[0]!
-        let b ← propOut cfg body
-        return "\\left\\{" ++ y.tex ++ " : " ++ b.tex ++ "\\right\\}"
+    lambdaBoundedTelescope p 1 fun ys body => do
+      let y ← go cfg ys[0]!
+      let b ← propOut cfg body
+      return "\\left\\{" ++ y.tex ++ " : " ++ b.tex ++ "\\right\\}"
   | (`Set.Ioi, #[_, _, a]) => return "\\left(" ++ (← go cfg a).tex ++ ", \\infty\\right)"
   | _ => return (← go cfg e).tex
 
@@ -742,16 +701,13 @@ partial def measureOut (cfg : Config) (e : Expr) : MetaM String := do
       (← measureOut cfg b) ++ " & \\text{otherwise} \\end{cases}"
   | (`MeasureTheory.Measure.map, #[α, _, _, _, f, μ]) =>
     let inner ← measureOut cfg μ
-    let fTex ← match f.consumeMData.getAppFnArgs with
-      | (`Prod.snd, _) => pure "\\mathrm{pr}_{2}"
-      | _ =>
-        let f' ← whnfR f
-        if f'.isLambda then
-          lambdaBoundedTelescope f' 1 fun ys body => do
-            return (← go cfg ys[0]!).tex ++ " \\mapsto " ++ (← go cfg body).tex
-        else
-          withLocalDeclD `z α fun z => do
-            return "z \\mapsto " ++ (← go cfg (mkApp f z)).tex
+    let f' ← whnfR f
+    let fTex ← if f'.isLambda then
+        lambdaBoundedTelescope f' 1 fun ys body => do
+          return (← go cfg ys[0]!).tex ++ " \\mapsto " ++ (← go cfg body).tex
+      else
+        withLocalDeclD `z α fun z => do
+          return "z \\mapsto " ++ (← go cfg (mkApp f z)).tex
     return "\\left(" ++ fTex ++ "\\right)_{*} \\left(" ++ inner ++ "\\right)"
   | (`MeasureTheory.Measure.withDensity, #[_, _, μ, f]) =>
     let f ← whnfR f
@@ -827,25 +783,19 @@ what each symbol is.
 | `bdsB λ μ ψ ρ t`, `bdsB' λ μ ψ ρ t` | `B(t)`, `B'(t)` |
 | `bdsP0 λ μ ψ ρ t`, `bdsG λ μ ψ ρ t` | `p_0(t)`, the probability that a lineage at the height `t` leaves no sample, and `g(t) = 1/B(t)²` |
 | `saTip λ μ ψ ρ r s` | `w(s)`, the factor of a tip sampled at the age `s` |
-| `fbdNorm ι λ μ ψ ρ r R` | `Z`, the probability of `n` samples, both sides of the root sampled |
-| `sampleCountProb hp R i` | `q_i`, the probability that one lineage at the height `R` leaves `i` samples |
 | `saAncestor A i` | `a_i`, `1` if the taxon `i` is a sampled ancestor and `0` if it is a tip |
 | `saAncestorNode τ A j` | `b_j`, `1` if the vertex of rank `j` is a sampled ancestor and `0` if it is a branching |
-| `fbdAge τ A z i`, `fbdHeight z j` | `d_i`, the sampling age of the taxon `i`, and `y_j`, the height of the vertex of rank `j` below the root, at the coordinates `z` |
-| `fbdTipAge z i`, `parentRank τ i` | `x_i`, the age coordinate of the taxon `i`, and `r(i)`, the rank of the vertex above it |
-| `sampleCountPgf λ μ ψ ρ r z t`, `bdsP0At t λ μ ψ ρ` | `G(z, t)`, the generating function of the number of samples of one lineage at the height `t`, and `p_0(t; λ, μ, ψ, ρ)`, `p_0` at the parameters written out |
-| `fbdTaxaNorm hp k`, `bdsGTail λ μ ψ ρ h` | `Z_k`, the normaliser of the fossilized birth-death law without a root age at `k` taxa, and `\bar g(h)`, the origin's factor `g` integrated over the origins above `h` |
-| `taxaAge τ A z i`, `taxaHeight z j`, `taxaTipAge z i`, `taxaRootHeight z` | `d_i`, `y_j`, `x_i` and `M`, the sampling age, the height of the vertex of rank `j`, the age coordinate and the height of the root vertex, at the coordinates `z` of a tree without a root age |
-| `taxaJointMap A τ z`, `FitsAncestors τ A`, `taxaSupport A τ`, `taxaValid τ A z` | `Φ_{A,τ}(z)`, `fits(τ, A)`, `D_{A,τ}` and `valid_{τ,A}(z)`, as for the root-age law |
+| `parentRank τ i` | `r(i)`, the rank of the vertex above the taxon `i` |
+| `bdsGTail λ μ ψ ρ h` | `\bar g(h)`, the factor `g` of the origin integrated over the origins above `h` |
+| `FitsAncestors τ A`, `FitsAncestorsRoot τ A` | `fits(τ, A)`: the ranked tree `τ` carries the sampled ancestors `A` |
 | `fbdRootAgesNorm λ μ ψ ρ r R d`, `fbdAgesNorm λ μ ψ ρ r d` | `Z`, the mass over the trees with the ages `d`, given the root age or with the origin integrated out |
 | `agesPsi λ μ ψ ρ d i y`, `agesPsi'`, `agesPsi''` | `Ψ_i(y)`, `Ψ_i'(y)`, `Ψ_i''(y)`, the polynomial of the ages after the `i` youngest fossils and its derivatives |
 | `agesU λ μ ψ ρ t`, `fossilAge d i`, `fossilNum d`, `extantNum d` | `u(t)`, `s_i`, the `i`-th youngest fossil age, `k` and `m`, the numbers of fossil and of extant taxa |
 | `saHeightMeasure d A τ`, `saRootHeightMeasure d A τ`, `ancestorAge d A τ j` | `ν_{A,τ}`, the reference measure of the heights at the ages `d`, and `α_j`, the age of the sampled ancestor at the vertex of rank `j` |
 | `saTreeOf d A τ y`, `saTreeOfRoot d A τ R y`, `agesRootHeight y` | `Φ_{A,τ}(y)`, the tree with the heights `y`, and `M`, the height of the root vertex |
 | `agesSupport d A τ`, `agesRootSupport d A τ R`, `agesValid d A τ y`, `agesRootValid d A τ R y` | `D_{A,τ}` and `valid_{A,τ}(y)`, at the ages `d` |
-| `bdsC1At λ μ ψ`, `bdsC2At λ μ ψ ρ` | `c_1(λ, μ, ψ)`, `c_2(λ, μ, ψ, ρ)`, the constants at the parameters written out |
 | `weightedProportion w x i`, `weightedDirichletJacobian w m` | `q_i`, the point of the simplex that `WeightedDirichlet` maps to `x`, and `c`, the Jacobian of its density on the hyperplane |
-| `y ∈ posIncr k`, `∃ j, P j` | `0 < y_0 < ⋯ < y_{k-1}`, `P_j for some j` |
+| `y ∈ posIncr k` | `0 < y_0 < ⋯ < y_{k-1}` |
 -/
 def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.rankHeights, ⟨"x", "x", #[.hide, .hide, .sub]⟩),
@@ -915,33 +865,13 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.bdsP0, ⟨"p_0", "p0", #[.hide, .hide, .hide, .hide, .arg]⟩),
   (`PhyloLean.bdsG, ⟨"g", "g", #[.hide, .hide, .hide, .hide, .arg]⟩),
   (`PhyloLean.saTip, ⟨"w", "w", #[.hide, .hide, .hide, .hide, .hide, .arg]⟩),
-  (`PhyloLean.fbdNorm, ⟨"Z", "Z", #[.hide, .hide, .hide, .hide, .hide, .hide, .hide]⟩),
-  (`PhyloLean.sampleCountProb, ⟨"q", "q", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.saAncestor, ⟨"a", "a", #[.hide, .sub]⟩),
   (`PhyloLean.saAncestorNode, ⟨"b", "b", #[.hide, .hide, .sub]⟩),
-  (`PhyloLean.fbdAge, ⟨"d", "d", #[.hide, .hide, .hide, .sub]⟩),
-  (`PhyloLean.fbdHeight, ⟨"y", "y", #[.hide, .sub]⟩),
-  (`PhyloLean.Spec.fbdTipAge, ⟨"x", "x", #[.hide, .sub]⟩),
   (`PhyloLean.parentRank, ⟨"r", "r", #[.hide, .arg]⟩),
-  (`PhyloLean.sampleCountPgf, ⟨"G", "G", #[.hide, .hide, .hide, .hide, .hide, .arg, .arg]⟩),
-  (`PhyloLean.Spec.bdsP0At, ⟨"p_0", "p0at", #[.arg, .param, .param, .param, .param]⟩),
   (`PhyloLean.treeOfHeights, ⟨"\\mathcal{T}", "tree", #[.hide, .sub, .arg]⟩),
-  (`PhyloLean.saRootJointMap, ⟨"\\Phi", "Phi", #[.hide, .sub, .sub, .arg]⟩),
   (`PhyloLean.FitsAncestorsRoot, ⟨"\\mathrm{fits}", "fits", #[.arg, .arg]⟩),
-  (`PhyloLean.saTipRef, ⟨"\\nu", "nu", #[.sub, .sub]⟩),
-  (`PhyloLean.bdsTipRef, ⟨"\\nu_{\\mathrm{tip}}", "nutip", #[]⟩),
-  (`PhyloLean.fbdSupport, ⟨"D", "D", #[.hide, .sub, .sub]⟩),
-  (`PhyloLean.Spec.fbdValid, ⟨"\\mathrm{valid}", "valid", #[.sub, .sub, .arg, .hide]⟩),
-  (`PhyloLean.fbdTaxaNorm, ⟨"Z", "Zn", #[.hide, .sub]⟩),
   (`PhyloLean.bdsGTail, ⟨"\\bar{g}", "gbar", #[.hide, .hide, .hide, .hide, .arg]⟩),
-  (`PhyloLean.taxaAge, ⟨"d", "d", #[.hide, .hide, .hide, .sub]⟩),
-  (`PhyloLean.taxaHeight, ⟨"y", "y", #[.hide, .sub]⟩),
-  (`PhyloLean.Spec.taxaTipAge, ⟨"x", "x", #[.hide, .sub]⟩),
-  (`PhyloLean.taxaRootHeight, ⟨"M", "M", #[.hide]⟩),
-  (`PhyloLean.taxaJointMap, ⟨"\\Phi", "Phi", #[.sub, .sub, .arg]⟩),
   (`PhyloLean.FitsAncestors, ⟨"\\mathrm{fits}", "fits", #[.arg, .arg]⟩),
-  (`PhyloLean.taxaSupport, ⟨"D", "D", #[.sub, .sub]⟩),
-  (`PhyloLean.Spec.taxaValid, ⟨"\\mathrm{valid}", "valid", #[.sub, .sub, .arg]⟩),
   (`PhyloLean.fbdRootAgesNorm, ⟨"Z", "Z", #[.hide, .hide, .hide, .hide, .hide, .hide, .hide]⟩),
   (`PhyloLean.fbdAgesNorm, ⟨"Z", "Z", #[.hide, .hide, .hide, .hide, .hide, .hide]⟩),
   (`PhyloLean.agesPsi, ⟨"\\Psi", "Psi", #[.hide, .hide, .hide, .hide, .hide, .sub, .arg]⟩),
@@ -961,8 +891,6 @@ def namedFunctions : List (Name × Notation) := [
   (`PhyloLean.agesRootSupport, ⟨"D", "D", #[.hide, .sub, .sub, .hide]⟩),
   (`PhyloLean.Spec.agesValid, ⟨"\\mathrm{valid}", "valid", #[.hide, .sub, .sub, .arg]⟩),
   (`PhyloLean.Spec.agesRootValid, ⟨"\\mathrm{valid}", "valid", #[.hide, .sub, .sub, .hide, .arg]⟩),
-  (`PhyloLean.Spec.bdsC1At, ⟨"c_1", "c1at", #[.arg, .arg, .arg]⟩),
-  (`PhyloLean.Spec.bdsC2At, ⟨"c_2", "c2at", #[.arg, .arg, .arg, .arg]⟩),
   (`PhyloLean.Spec.weightedProportion, ⟨"q", "qw", #[.hide, .hide, .sub]⟩),
   (`PhyloLean.Spec.weightedDirichletJacobian, ⟨"c", "cw", #[.hide, .hide]⟩)]
 

@@ -24,8 +24,6 @@ Loads the environment of the built library and writes, for each definition tagge
 
 | `sources` | the literature of the binding: the entries of `references.bib` that its definition, its law theorem or its display theorems cite (`@[cites]`, `PhyloLean/Cites.lean`), each with its `key`, `label` (author and year), `reference` and `doi` |
 
-the laws of the library that are not PhyloSpec bindings but have display theorems (`@[law_display]`),
-under `laws`: `lean`, `doc`, `module`, `line` and `display`, as above;
 and the distribution overloads of PhyloSpec that phylolean does not formalise, with the reason
 (`unformalised`), the deliberate narrowings of PhyloSpec's domains, with the reason (`accepted`),
 every `@[cites]` attribute of the library (`citations`: the declarations, the keys, the result and
@@ -354,15 +352,6 @@ def printCtx : Core.Context :=
     currNamespace := `PhyloLean.Spec
     openDecls := [.simple `PhyloLean [], .simple `MeasureTheory [], .simple `ProbabilityTheory []] }
 
-/-- A law that is not a PhyloSpec binding, with its display theorems (`@[law_display]`). -/
-def alternativeJson (env : Environment) (displays : Array PSDisplay) (decl : Name) : IO Json := do
-  let doc ← findDocString? env decl
-  let (src, _) ← (declSource env decl).toIO printCtx { env }
-  let dj ← (displays.filter (·.binding == decl)).mapM (displayJson env printCtx)
-  return Json.mkObj [("lean", decl.toString), ("doc", toJson doc),
-    ("module", src.getObjValD "module"), ("line", src.getObjValD "line"),
-    ("display", Json.arr dj)]
-
 /-- The law of `e.decl`: its theorem, checked to mention the definition. -/
 def lawJson (env : Environment) (e : PSEntry) (laws : Array PSLaw)
     (displays : Array PSDisplay) : IO Json := do
@@ -621,19 +610,12 @@ unsafe def main (args : List String) : IO UInt32 := do
   let js ← match ← (entries.mapM (entryJson env laws displays cites bib)).toBaseIO with
     | .ok js => pure js
     | .error err => IO.eprintln s!"phylospec-map: {err}"; return 1
-  -- the laws that are not PhyloSpec bindings
-  let alts := lawDisplayExt.getState env
-  let altNames := alts.foldl (init := #[]) fun out d =>
-    if out.contains d.binding then out else out.push d.binding
-  let lj ← match ← (altNames.mapM (alternativeJson env alts)).toBaseIO with
-    | .ok lj => pure lj
-    | .error err => IO.eprintln s!"phylospec-map: {err}"; return 1
   let (index, _) ← (declarationIndex env).toIO ctx { env }
   let ac := accepted.map fun (d, a, r) =>
     Json.mkObj [("lean", d), ("atom", a), ("reason", r)]
   let un := unformalised.map fun (c, a, r) =>
     Json.mkObj [("component", c), ("arguments", toJson a), ("reason", r)]
-  IO.FS.writeFile out ((Json.mkObj [("library", "phylolean"), ("entries", Json.arr js), ("laws", Json.arr lj),
+  IO.FS.writeFile out ((Json.mkObj [("library", "phylolean"), ("entries", Json.arr js),
     ("unformalised", Json.arr un.toArray), ("accepted", Json.arr ac.toArray),
     ("citations", Json.arr cj), ("references", Json.arr (bib.map (·.json))),
     ("declarations", Json.arr index)]).pretty ++ "\n")

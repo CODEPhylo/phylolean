@@ -14,14 +14,14 @@ uniformly at random.
 `FBDExtSpace = Σ k, (Fin (k + 1) → ℝ) × SATree (Fin (k + 1))` of the labelled spaces with
 `n = k + 1` samples.
 
-**The construction.** On `n` labelled samples, `fbdTaxaMass` (#39) restricted to the trees with
+**The construction.** On `n` labelled samples, `fbdTaxaMass` (`FBDTaxaMass`) restricted to the trees with
 exactly `m` sampling ages `0` (`exactExtSet m`) has mass `∫₀^∞ P_T(N = n, M = m) dT`
 (`fbdExtPiece_univ`). Summed over `n` this is `Zₘ = ∫₀^∞ P_T(M = m) dT` (`fbdExtMass_univ`), finite
 and positive for all rates (`ExtantCountNorm`), and `fbdExtLaw`, the sum divided by `Zₘ`, is a
 probability measure (`isProbabilityMeasure_fbdExtLaw`).
 
-**The density** (`lintegral_fbdExtLaw_tail`): on each `n`, the density of #39 with the origin
-integrated out (`lintegral_fbdTaxaLaw_tail`: `bdsGTail` of the root age in place of `g(T)`) on the
+**The density** (`lintegral_fbdExtLaw_tail`): on each `n`, the density of `fbdTaxaMass` with the
+origin integrated out (`lintegral_fbdTaxaMass_tail`: `bdsGTail` of the root age in place of `g(T)`) on the
 trees with exactly `m` extant samples, over `Zₘ`; and `Zₘ⁻¹ = λ m` for `λ ≥ μ + r ψ`
 (`fbdExtNorm_eq_of_le`).
 
@@ -38,7 +38,7 @@ trees with exactly `m` extant samples, over `Zₘ`; and `Zₘ⁻¹ = λ m` for `
 | `extAges_saLabelledOf` | in labelled coordinates `extAges` is the number of extant samples |
 | `fbdExtPiece_univ`, `fbdExtMass_univ` | the masses: `∫₀^∞ P_T(N = n, M = m) dT`, and `Zₘ` in all |
 | `isProbabilityMeasure_fbdExtLaw` | **the law is a probability measure**, for `λ, ρ > 0` |
-| `lintegral_fbdExtLaw_tail` | **its density with the origin integrated out**, for `λ, ψ, ρ > 0` |
+| `lintegral_fbdExtLaw_tail` | **its density with the origin integrated out**, for `λ, ψ > 0` |
 -/
 
 open MeasureTheory ProbabilityTheory Set
@@ -152,9 +152,9 @@ theorem fbdExtPiece_univ {m : ℕ} (hm : m ≠ 0) :
     ENNReal.inv_mul_cancel (by simp [Nat.factorial_ne_zero]) (by simp), one_mul, hk]
 
 open Classical in
-/-- **Integrals against a piece**, by the density of #39 with the origin integrated out, for
-`λ, ψ, ρ > 0` and `m ≥ 1`. -/
-theorem lintegral_fbdExtPiece_tail (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < rho) {m : ℕ}
+/-- **Integrals against a piece**, by the density of `fbdTaxaMass` with the origin integrated out,
+for `λ, ψ > 0` and `m ≥ 1`. -/
+theorem lintegral_fbdExtPiece_tail (hl : 0 < lam) (hpsi : 0 < psi) {m : ℕ}
     (hm : m ≠ 0) {F : (ι → ℝ) × SATree ι → ℝ≥0∞} (hF : Measurable F) :
     ∫⁻ p, F p ∂fbdExtPiece hp m ι
       = orientConst ι * ∑ A : Finset ι, ∑ τ : RankedTrees ι, if FitsAncestors τ.1 A then
@@ -162,15 +162,9 @@ theorem lintegral_fbdExtPiece_tail (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < r
             (saSubst τ.1 A d y, y)) ∂Measure.pi (saTipRef A) else 0 := by
   have hE := measurableSet_exactExtSet (ι := ι) m
   have hFi := hF.indicator hE
-  have hZ0 := (fbdTaxaNorm_pos hp hl hrho (n := Fintype.card ι) Fintype.card_pos).ne'
-  have hZt := fbdTaxaNorm_ne_top hp hl hpsi (Fintype.card ι)
-  have hmass : fbdTaxaMass (ι := ι) hp = fbdTaxaNorm hp (Fintype.card ι) • fbdTaxaLaw hp := by
-    rw [fbdTaxaLaw, smul_smul, ENNReal.mul_inv_cancel hZ0 hZt, one_smul]
   have hii : extantSet.indicator ((exactExtSet m).indicator F) = (exactExtSet m).indicator F := by
     rw [indicator_indicator, inter_eq_right.2 (exactExtSet_subset_extantSet hm)]
-  rw [fbdExtPiece, ← lintegral_indicator hE, hmass, lintegral_smul_measure,
-    smul_eq_mul, lintegral_fbdTaxaLaw_tail hp hl hpsi hFi, ← mul_assoc,
-    ENNReal.mul_inv_cancel hZ0 hZt, one_mul, hii]
+  rw [fbdExtPiece, ← lintegral_indicator hE, lintegral_fbdTaxaMass_tail hp hl hpsi hFi, hii]
 
 end Piece
 
@@ -234,11 +228,11 @@ theorem isProbabilityMeasure_fbdExtLaw (hl : 0 < lam) (hrho : 0 < rho) {m : ℕ}
     ENNReal.inv_mul_cancel (fbdExtNorm_pos hp hl hrho k).ne' (fbdExtNorm_ne_top hp hl hrho k)]⟩
 
 open Classical in
-/-- **The density of the law, with the origin integrated out**, for `λ, ψ, ρ > 0` and `m ≥ 1`: on
-the trees with `n = k + 1` samples, exactly `m` of them at the present, the density of #39
+/-- **The density of the law, with the origin integrated out**, for `λ, ψ > 0` and `m ≥ 1`: on the
+trees with `n = k + 1` samples, exactly `m` of them at the present, the density of `fbdTaxaMass`
 (`taxaIntegrand`: `bdsGTail` of the root age in place of `g(T)`, `∏ λ g(xⱼ)` over the branchings,
 the sampling factors) times `2^{n-1}/n!`, over `Zₘ` (`= 1/(λ m)` for `λ ≥ μ + r ψ`). -/
-theorem lintegral_fbdExtLaw_tail (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < rho) {m : ℕ}
+theorem lintegral_fbdExtLaw_tail (hl : 0 < lam) (hpsi : 0 < psi) {m : ℕ}
     (hm : m ≠ 0) {F : FBDExtSpace → ℝ≥0∞} (hF : Measurable F) :
     ∫⁻ x, F x ∂fbdExtLaw hp m
       = (fbdExtNorm hp m)⁻¹ * ∑' k, orientConst (Fin (k + 1)) *
@@ -249,6 +243,6 @@ theorem lintegral_fbdExtLaw_tail (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < rho
   rw [fbdExtLaw, lintegral_smul_measure, smul_eq_mul, lintegral_fbdExtMass hp m hF]
   congr 1
   exact tsum_congr fun k =>
-    lintegral_fbdExtPiece_tail hp hl hpsi hrho hm (hF.comp (measurable_sigmaMk_ext k))
+    lintegral_fbdExtPiece_tail hp hl hpsi hm (hF.comp (measurable_sigmaMk_ext k))
 
 end PhyloLean

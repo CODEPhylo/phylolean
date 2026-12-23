@@ -25,7 +25,7 @@ conditioned on the taxa is the integral of the normaliser (`fbdOriginTaxaPiece_u
 density carrying the constant `2^{n-1}/n! · g(R)²` (`lintegral_fbdRootTaxaLaw_ages`,
 `fbdRootTaxaPiece_univ_eq_lintegral`).
 
-**The origin integrated out.** The law of #39 integrates the origin against Lebesgue measure on
+**The origin integrated out.** `fbdTaxaMass` integrates the origin against Lebesgue measure on
 `(0, ∞)`; at fixed ages the measure on the trees is `∫_{T > 0} 1{d ≤ T} saMeasure T d dT`, which is
 `saRef d` with the density `∫_{T > 0} 1{d ≤ T} saDens T d dT` (`fbdAgesMeasure`,
 `lintegral_fbdAgesMeasure`), normaliser `Z_∞(d)` (`fbdAgesNorm`), law `fbdAgesLaw`

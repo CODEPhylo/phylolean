@@ -360,7 +360,7 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
                 "tree": x["tree"], "newick": x["newick"], "arguments": x["arguments"],
                 "logDensity": x["logDensity"], "theorem": x["theorem"],
                 "logDensityOriented": x.get("logDensityOriented"),
-                "orientedBinding": x.get("orientedBinding"), "note": x.get("note"),
+                "orientedBinding": x.get("orientedBinding"),
                 # linked only when the name is unambiguous in the sources
                 "theoremSource": src(*where[0]) if len(where) == 1 else None})
 

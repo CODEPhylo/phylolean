@@ -29,8 +29,8 @@ sample does not depend on `r`, since a lineage that is sampled has a sample eith
 As in `SampleCount`, `P(N = n)` are the only bounded coefficients of a power series with this sum
 on `(0, 1)` (`bdsrProb_count_eq_of_hasSum`), and two independent lineages at a root at `R` both
 leave samples, `n` in all, with probability the coefficient of `zⁿ` in `(G(z, R) - p₀(R))²`
-(`hasSum_bdsrRoot_count_closed`): **the normaliser of the law given the root age and the number of samples for the fossilized birth-death
-process** (`r = 0`) and for every `r`.
+(`hasSum_bdsrRoot_count_closed`), for the fossilized birth-death process (`r = 0`) and for every
+`r`.
 
 | Object | Meaning |
 |---|---|
@@ -494,7 +494,7 @@ theorem tsum_bdsrRootE_count (z R : ℝ) :
   rw [lintegral_prod_mul hg.aemeasurable hg.aemeasurable, sq]
   rfl
 
-/-- **The normaliser at the root**: the probability that two independent lineages at height `R`
+/-- **The number of samples from the root**: the probability that two independent lineages at height `R`
 both leave samples, `n` in all, is the coefficient of `zⁿ` in `(E[z^N] - p₀(R))²`. -/
 theorem hasSum_bdsrRoot_count {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z ≤ 1) (R : ℝ) :
     HasSum (fun n => bdsrRoot hp {a : Planar | a.count = n} R * z ^ n)
@@ -507,7 +507,7 @@ theorem hasSum_bdsrRoot_count {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z ≤ 1) (R : ℝ
   have := hasSum_toReal_pow hz0 hfin
   rwa [tsum_bdsrRootE_count, ENNReal.toReal_pow, ← bdsrPgf_sub_bdsrExt hp hz1] at this
 
-/-- **The normaliser at the root, in closed form, for removal probability `r`** (`r = 0`: the
+/-- **The number of samples from the root, in closed form, for removal probability `r`** (`r = 0`: the
 fossilized birth-death process): for `λ > 0`, `ψ > 0`, `z ∈ [0, 1)`,
 `∑ₙ P(n samples, both sampled | root at R) zⁿ
   = (p₀(R; λ, μ + r ψ z, ψ (1 - z), ρ (1 - z)) - p₀(R; λ, μ, ψ, ρ))²`. -/

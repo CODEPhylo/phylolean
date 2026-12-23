@@ -140,7 +140,7 @@ $p_1 = 4\rho g$. They need no comparison with a formula, being held by theorems:
 | [`saPrior`](../PhyloLean/BirthDeath/SampledAncestors.lean) | Given the taxa, their ages and the origin: `saDens` normalised | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014) | [`lintegral_bdsrLabelled_eq_saPrior`](../PhyloLean/BirthDeath/Forward/LabelledSA.lean): the conditional law of the tree given the ages |
 | [`saRootPrior`](../PhyloLean/BirthDeath/SampledAncestorsRootAge.lean) | The same given the root age $R$ | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014); [Heath et al. 2014](../references.bib#heath2014) | [`lintegral_bdsrRootLabelled_eq_saRootPrior`](../PhyloLean/BirthDeath/Forward/RootBridgeSA.lean): the conditional law for two lineages started at $R$ ([`bdsrRootLabelled`](../PhyloLean/BirthDeath/Forward/RootBridgeSA.lean)), both with samples. BEAST 3 and RevBayes agree in the same sense |
 | [`fbdAgesDens`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean), [`fbdAgesLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean) | The origin integrated out: $\int_0^\infty$ `saDens` $dT$ over the origins above every age, normalised. The prior on the origin is uniform on $(0, \infty)$, improper | Project; [Gernhard 2008](../references.bib#gernhard2008) does this for extant taxa | [`lintegral_fbdGivenTaxaLaw_ages`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean): the conditional law, given the ages, of the forward process with that origin. No engine compared |
-| [`fbdLaw`](../PhyloLean/BirthDeath/Forward/RootCountSA.lean), [`fbdTaxaLaw`](../PhyloLean/BirthDeath/Forward/FBDTaxaLaw.lean) | Given the number of taxa, the ages random: with a root age, and with the origin integrated out and a sample at the present. `fbdTaxaLaw` is defined from the forward process, `fbdLaw` tied to it by [`bdsrRootLabelled_eq_saRootJoint`](../PhyloLean/BirthDeath/Forward/RootLawSA.lean) | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014), eq. (3), for [`fbdRootLaw`](../PhyloLean/BirthDeath/Forward/RootLawSA.lean) | [`fbdLaw_eq_compProd`](../PhyloLean/BirthDeath/Forward/RootCountSA.lean), [`fbdRootLaw_cond`](../PhyloLean/BirthDeath/Forward/RootCountSA.lean): how they condition to one another. Not PhyloSpec bindings |
+| [`fbdGivenTaxaLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenTaxa.lean), from [`fbdTaxaMass`](../PhyloLean/BirthDeath/Forward/FBDTaxaMass.lean) | Given the extant taxa and the fossil taxa, the ages of the fossils random: the forward process from an origin uniform on $(0, \infty)$, the samples labelled uniformly at random, restricted to the trees in which these taxa are the extant ones, normalised | Project | Defined from the forward process. [`lintegral_fbdGivenTaxaLaw_ages`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean): given the ages it is `fbdAgesLaw`. [`lintegral_fbdGivenTaxaLaw_tail`](../PhyloLean/BirthDeath/Forward/FBDGivenTaxa.lean): its density. Not a PhyloSpec binding |
 
 **Extant taxa only.** The classical priors are written down with independent node heights, and tied to the process
 by the theorems on the right.
@@ -219,8 +219,7 @@ trusted where a theorem says that its value, over the real numbers, is the densi
 | fossilized birth-death given the ages | [`fbdOriginAgesS_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean), [`fbdRootAgesS_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean), [`fbdGivenAgesTaxa_dens_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean) |
 | likelihood, equal-input model | [`likelihood_f81_eq`](../PhyloLean/Exec/DensityCorrect.lean) |
 
-No theorem covers [`logFBDRootCount`](../PhyloLean/Exec/FBDCount.lean) and [`logFBDTaxaCount`](../PhyloLean/Exec/FBDCount.lean), the laws given the number of taxa,
-which are checked numerically; nor rounding in floating point, the Newick reader and the parsing of
+No theorem covers rounding in floating point, the Newick reader and the parsing of
 sequences. See [reference densities](reference-densities.md).
 
 ## Not covered
@@ -277,7 +276,7 @@ What a reviewer should press on. No definition is known to be wrong.
 
 **Choices that are not the only possible ones.**
 
-9. *The improper uniform origin* in [`fbdAgesLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean), [`fbdTaxaLaw`](../PhyloLean/BirthDeath/Forward/FBDTaxaLaw.lean), [`bdTaxaPrior`](../PhyloLean/BirthDeath/BDTaxa.lean) and [`yuleTaxaPrior`](../PhyloLean/BirthDeath/YuleTaxa.lean). The
+9. *The improper uniform origin* in [`fbdAgesLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean), [`fbdGivenTaxaLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenTaxa.lean), [`bdTaxaPrior`](../PhyloLean/BirthDeath/BDTaxa.lean) and [`yuleTaxaPrior`](../PhyloLean/BirthDeath/YuleTaxa.lean). The
     results are proper, but another prior on the origin gives another law, and PhyloSpec does not
     name one.
 10. *Conditioning on the ages.* `FossilizedBirthDeath` is a law of the tree given the ages of the

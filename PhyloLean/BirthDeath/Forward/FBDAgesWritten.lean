@@ -1,4 +1,5 @@
-import PhyloLean.BirthDeath.Forward.FBDTaxaWritten
+import PhyloLean.BirthDeath.Forward.FBDTaxaDensity
+import PhyloLean.BirthDeath.Forward.RootAgesKernelSA
 import PhyloLean.BirthDeath.Forward.FBDGivenAges
 import PhyloLean.BirthDeath.Forward.FossilAgesCPP
 import PhyloLean.BirthDeath.SampledAncestorsRootAge
@@ -113,6 +114,17 @@ variable [Nonempty ι]
 
 variable {Φ : Type*} [MeasurableSpace Φ] {lamF muF psiF rhoF remF : Φ → ℝ}
 
+theorem measurable_saHeightProd_param (hl : Measurable lamF) (hm : Measurable muF)
+    (hp : Measurable psiF) (hr : Measurable rhoF) {x : Φ → Fin (Fintype.card ι - 1) → ℝ}
+    (hx : Measurable x) (A : Finset ι) (τ : RankedTree ι) :
+    Measurable fun φ => saHeightProd (lamF φ) (muF φ) (psiF φ) (rhoF φ) A τ (x φ) := by
+  unfold saHeightProd
+  refine Finset.measurable_prod _ fun j _ => ?_
+  split_ifs
+  · exact measurable_const
+  · exact ENNReal.measurable_ofReal.comp
+      (hl.mul (measurable_bdsG_comp hl hm hp hr ((measurable_pi_apply j).comp hx)))
+
 theorem measurable_saHeights_param (hl : Measurable lamF) (hm : Measurable muF)
     (hp : Measurable psiF) (hr : Measurable rhoF) {T : Φ → ℝ} (hT : Measurable T)
     (A : Finset ι) (τ : RankedTree ι) :
@@ -137,7 +149,7 @@ theorem measurable_saHeights_param (hl : Measurable lamF) (hm : Measurable muF)
   rw [e]
   exact ((ENNReal.measurable_ofReal.comp (measurable_bdsG_comp (hl.comp measurable_fst)
     (hm.comp measurable_fst) (hp.comp measurable_fst) (hr.comp measurable_fst)
-    (hT.comp measurable_fst))).mul (measurable_saHeightProd_comp (hl.comp measurable_fst)
+    (hT.comp measurable_fst))).mul (measurable_saHeightProd_param (hl.comp measurable_fst)
     (hm.comp measurable_fst) (hp.comp measurable_fst) (hr.comp measurable_fst) measurable_snd
     A τ)).indicator hW
 

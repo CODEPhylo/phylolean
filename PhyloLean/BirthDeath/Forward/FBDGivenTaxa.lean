@@ -11,7 +11,7 @@ are sampled ancestors, is random. One lineage starts at an
 origin `T` with the improper uniform prior on `(0, ∞)`, and the samples are labelled uniformly at
 random.
 
-**The construction.** On the labelled samples `ι`, `fbdTaxaMass` (#39) restricted to the trees whose
+**The construction.** On the labelled samples `ι`, `fbdTaxaMass` (`FBDTaxaMass`) restricted to the trees whose
 samples at the present are exactly the labels in `E` (`taxaSet E`) is `fbdGivenTaxaPiece`. The law is
 exchangeable, so every choice of `m = card E` extant labels has the same mass
 (`fbdTaxaMass_taxaSet_map`), and the mass is `∫₀^∞ P_T(N = n, M = m) dT / C(n, m)`
@@ -29,7 +29,7 @@ exchangeable, so every choice of `m = card E` extant labels has the same mass
 | `fbdGivenTaxaPiece_univ` | the mass times `C(n, m)` is `∫₀^∞ P_T(N = n, M = m) dT` |
 | `fbdGivenTaxaPiece_univ_ne_top` | the mass is finite, for `λ, ρ > 0` |
 | `isProbabilityMeasure_fbdGivenTaxaLaw` | **the law is a probability measure** when its mass is positive |
-| `lintegral_fbdGivenTaxaLaw_tail` | **its density with the origin integrated out**, for `λ, ψ, ρ > 0` |
+| `lintegral_fbdGivenTaxaLaw_tail` | **its density with the origin integrated out**, for `λ, ψ > 0` |
 -/
 
 open MeasureTheory ProbabilityTheory Set
@@ -193,10 +193,10 @@ theorem isProbabilityMeasure_fbdGivenTaxaLaw (hl : 0 < lam) (hrho : 0 < rho) {E 
     ENNReal.inv_mul_cancel hpos.ne' (fbdGivenTaxaPiece_univ_ne_top hp hl hrho hE)]⟩
 
 open Classical in
-/-- **The density of the law, with the origin integrated out**, for `λ, ψ, ρ > 0`: the density of #39
-(`taxaIntegrand`: `bdsGTail` of the root age in place of `g(T)`, `∏ λ g(xⱼ)` over the branchings, the
+/-- **The density of the law, with the origin integrated out**, for `λ, ψ > 0`: the density of
+`fbdTaxaMass` (`taxaIntegrand`: `bdsGTail` of the root age in place of `g(T)`, `∏ λ g(xⱼ)` over the branchings, the
 sampling factors) on the trees whose samples at the present are exactly `E`, over the mass. -/
-theorem lintegral_fbdGivenTaxaLaw_tail (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem lintegral_fbdGivenTaxaLaw_tail (hl : 0 < lam) (hpsi : 0 < psi)
     {E : Finset ι} (hE : E.Nonempty) {F : (ι → ℝ) × SATree ι → ℝ≥0∞} (hF : Measurable F) :
     ∫⁻ p, F p ∂fbdGivenTaxaLaw hp E
       = (fbdGivenTaxaPiece hp E univ)⁻¹ * (orientConst ι * ∑ A : Finset ι, ∑ τ : RankedTrees ι,
@@ -204,19 +204,14 @@ theorem lintegral_fbdGivenTaxaLaw_tail (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0
             ∫⁻ d, (∫⁻ y, taxaIntegrand lam mu psi rho r ((taxaSet E).indicator F) A τ.1
               (saSubst τ.1 A d y, y)) ∂Measure.pi (saTipRef A) else 0) := by
   have hS := measurableSet_taxaSet E
-  have hZ0 := (fbdTaxaNorm_pos hp hl hrho (n := Fintype.card ι) Fintype.card_pos).ne'
-  have hZt := fbdTaxaNorm_ne_top hp hl hpsi (Fintype.card ι)
-  have hmass : fbdTaxaMass (ι := ι) hp = fbdTaxaNorm hp (Fintype.card ι) • fbdTaxaLaw hp := by
-    rw [fbdTaxaLaw, smul_smul, ENNReal.mul_inv_cancel hZ0 hZt, one_smul]
   have hii : extantSet.indicator ((taxaSet E).indicator F) = (taxaSet E).indicator F := by
     rw [indicator_indicator, inter_eq_right.2 (taxaSet_subset_extantSet hE)]
   have key : ∫⁻ p, F p ∂fbdGivenTaxaPiece hp E = orientConst ι * ∑ A : Finset ι, ∑ τ : RankedTrees ι,
       if FitsAncestors τ.1 A then
         ∫⁻ d, (∫⁻ y, taxaIntegrand lam mu psi rho r ((taxaSet E).indicator F) A τ.1
           (saSubst τ.1 A d y, y)) ∂Measure.pi (saTipRef A) else 0 := by
-    rw [fbdGivenTaxaPiece, ← lintegral_indicator hS, hmass, lintegral_smul_measure, smul_eq_mul,
-      lintegral_fbdTaxaLaw_tail hp hl hpsi (hF.indicator hS), ← mul_assoc,
-      ENNReal.mul_inv_cancel hZ0 hZt, one_mul, hii]
+    rw [fbdGivenTaxaPiece, ← lintegral_indicator hS,
+      lintegral_fbdTaxaMass_tail hp hl hpsi (hF.indicator hS), hii]
   rw [fbdGivenTaxaLaw, lintegral_smul_measure, smul_eq_mul, key]
 
 /-! ### The mass is positive -/

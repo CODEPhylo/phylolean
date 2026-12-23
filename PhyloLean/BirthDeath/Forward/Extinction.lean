@@ -93,6 +93,12 @@ theorem expMeasure_Ici {r h : ℝ} (hr : 0 < r) (hh : 0 ≤ h) :
   rw [← compl_Iio, prob_compl_eq_one_sub measurableSet_Iio, hIio, ← ENNReal.ofReal_one,
     ← ENNReal.ofReal_sub _ (by linarith), sub_sub_cancel]
 
+theorem expMeasure_Iio_pos {R T : ℝ} (hR : 0 < R) (hT : 0 < T) : 0 < expMeasure R (Iio T) := by
+  have := isProbabilityMeasure_expMeasure hR
+  rw [← compl_Ici, prob_compl_eq_one_sub measurableSet_Ici, expMeasure_Ici hR hT.le,
+    tsub_pos_iff_lt, ENNReal.ofReal_lt_one]
+  exact Real.exp_lt_one_iff.2 (by nlinarith)
+
 /-- **The first step in real numbers**: for a non-negative bounded `f`,
 `∫ (if u < h then f (h - u) else C) dν = C e^{-r h} + ∫₀ʰ r e^{-r (h - y)} f y dy`. -/
 theorem lintegral_firstStep {r h M C : ℝ} (hr : 0 < r) (hh : 0 ≤ h) {f : ℝ → ℝ}

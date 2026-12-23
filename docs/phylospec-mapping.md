@@ -23,8 +23,10 @@ at a time with the rate matrix scaled by the site's rate, and the branch-rate bi
 rates against pruning by hand, and the continuous distributions by numerical integration of the
 generated density (mass `1`, the known mean; `WeightedDirichlet` also against the Dirichlet density by hand) and the discrete ones by summing the generated
 probabilities: a smoke
-test of what is displayed, the theorems being the guarantee; `scripts/fbd_count_check.py phylolean-map.json`
-does the same for the fossilized birth-death laws given the number of taxa, and checks their normalisers. They are not PhyloSpec bindings: their display theorems are tagged `@[law_display]` and are listed under `laws` in the map. `scripts/check-death-formula.py` checks the coefficients of the closed form of the coalescent's transition probabilities (`deathCoef`) against Tavaré's formula, in exact arithmetic. `scripts/check-phylospec-map.py` checks the map
+test of what is displayed, the theorems being the guarantee; `scripts/sample_count_check.py`
+checks the generating function of the number of samples of the fossilized birth-death process
+(`sampleCountPgf`) and its coefficients at the root against the density of the trees and against
+simulation. `scripts/check-death-formula.py` checks the coefficients of the closed form of the coalescent's transition probabilities (`deathCoef`) against Tavaré's formula, in exact arithmetic. `scripts/check-phylospec-map.py` checks the map
 against PhyloSpec's component library: every tagged definition matches an overload (names, required
 arguments, each Lean type of the kind of the PhyloSpec type, `Fin n → T` against `Vector<T>`), nested
 generators likewise, and every distribution overload, and every generator of a nested argument's

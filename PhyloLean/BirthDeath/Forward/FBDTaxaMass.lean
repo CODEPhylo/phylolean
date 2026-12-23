@@ -1,49 +1,47 @@
-import PhyloLean.BirthDeath.Forward.FBDTaxaNorm
+import PhyloLean.BirthDeath.Forward.ExtantSA
 import PhyloLean.BirthDeath.Forward.LabelledSA
 
 /-!
-# The fossilized birth-death law on the taxa, the origin integrated out
+# The labelled trees of the fossilized birth-death process, the origin integrated out
 
-The law conditioned on the number of taxa, the ages random (#39); PhyloSpec's `FossilizedBirthDeath`
-is bound to the law conditioned on the ages as well (`FBDGivenAges`). One lineage starts at an origin `T`
-with the improper uniform prior on `(0, ∞)`, and runs the process with removal probability `r`
-(`ProcessSA`). The outcome is conditioned on `n = card ι` samples, at least one of them at the
-present, and the samples are labelled uniformly at random. The law is on `(ι → ℝ) × SATree ι`,
-the sampling ages and the labelled sampled-ancestor tree.
+One lineage starts at an origin `T` with the improper uniform prior on `(0, ∞)`, and runs the
+process with removal probability `r` (`ProcessSA`). Here is the measure of the outcomes with
+`n = card ι` samples, at least one of them at the present, the samples labelled uniformly at random:
+a measure on `(ι → ℝ) × SATree ι`, the sampling ages and the labelled sampled-ancestor tree. It is
+not normalised. Restricted to the trees with given extant taxa, or with a given number of extant
+samples, and divided by its mass, it is the law conditioned on them (`FBDGivenTaxa`, `FBDExtLaw`).
 
-**The construction.** The measure `Leb|(0, ∞) ⊗ bdsrLaw` on the origin and the planar outcome
-(`fbdTaxaJoint`), restricted to the event `Planar.extCount n`, has mass `Zₙ` (`fbdTaxaJoint_univ`,
-`FBDTaxaNorm`). Labelling it at random as in `bdsrLabelled` gives `fbdTaxaMass`, of the same mass,
-and dividing by `Zₙ`, which is finite and positive for `λ, ψ, ρ > 0`, gives the law `fbdTaxaLaw`,
-a probability measure (`isProbabilityMeasure_fbdTaxaLaw`).
+**The construction.** The measure `Leb|(0, ∞) ⊗ bdsrLaw` on the origin and the planar outcome is
+restricted to the event `Planar.extCount n` (`fbdTaxaJoint`); labelling it at random as in
+`bdsrLabelled` gives `fbdTaxaMass`.
 
 **The density.** In labelled coordinates the planar event `extCount n` is "some sampling age is
 `0`" (`saLabelledOf_mem_extantSet`). So by the labelled density of the forward process
 (`lintegral_bdsrLabelled`, which derives `saDens` from the process for every `r`), at each origin
-`T` the law is `2 ^ (n - 1) / n!` times `saMeasure` with origin `T` on the trees with an extant
+`T` the measure is `2 ^ (n - 1) / n!` times `saMeasure` with origin `T` on the trees with an extant
 sample, and integrating over `T`:
 
-  `∫ F d fbdTaxaLaw = Zₙ⁻¹ · 2 ^ (n - 1) / n! · ∫_{T > 0} ∫_{d ∈ [0, T]^ι, some dᵢ = 0}
+  `∫ F d fbdTaxaMass = 2 ^ (n - 1) / n! · ∫_{T > 0} ∫_{d ∈ [0, T]^ι, some dᵢ = 0}
       ∫ F (d, t) d saMeasure(T, d)(t) dd dT`
 
-(`lintegral_fbdTaxaLaw`). The origin enters `saMeasure(T, d)` only through the factor `g(T)` and
-the bound that every age is below `T`; integrated out it is `bdsGTail` of the root age
-(`SAOrigin`).
+(`lintegral_fbdTaxaMass_origin`). The origin enters `saMeasure(T, d)` only through the factor `g(T)`
+and the bound that every age is below `T`; integrated out it is `bdsGTail` of the root age
+(`SAOrigin`, `FBDTaxaDensity`).
 
 | Object | Meaning |
 |---|---|
+| `Planar.extCount n` | `n` samples, at least one at the present |
 | `extantSet` | the sampling ages with one at `0`: a sample at the present |
 | `fbdTaxaJoint hp n` | `Leb|(0, ∞) ⊗ bdsrLaw` restricted to `n` samples with one at the present |
-| `fbdTaxaMass hp` | its labelling at random, on `(ι → ℝ) × SATree ι` |
-| `fbdTaxaLaw hp` | **the law: `fbdTaxaMass` divided by `Zₙ`** |
+| `fbdTaxaMass hp` | **its labelling at random, on `(ι → ℝ) × SATree ι`** |
 
 | Theorem | Statement |
 |---|---|
-| `setLIntegral_extCount_saLabelledOf` | integrals over that event in labelled coordinates |
 | `saLabelledOf_mem_extantSet` | an outcome with `n` samples has an extant sample exactly when a labelled sampling age is `0` |
-| `fbdTaxaJoint_univ`, `fbdTaxaMass_univ` | the masses are `Zₙ` |
-| `isProbabilityMeasure_fbdTaxaLaw` | **the law is a probability measure** for `λ, ψ, ρ > 0` |
-| `lintegral_fbdTaxaMass`, `lintegral_fbdTaxaLaw` | **its density, from the forward process**, as an integral over the origin |
+| `lintegral_fbdTaxaJoint` | integrals against `fbdTaxaJoint` are integrals over the origin |
+| `setLIntegral_extCount_saLabelledOf` | integrals over the event `extCount` in labelled coordinates |
+| `lintegral_fbdTaxaMass` | integrals against `fbdTaxaMass` are integrals over the origin of the labelled law of the process |
+| `lintegral_fbdTaxaMass_origin` | **its density, from the forward process**, as an integral over the origin |
 -/
 
 open MeasureTheory ProbabilityTheory Set
@@ -54,6 +52,12 @@ set_option linter.unusedSectionVars false
 namespace PhyloLean
 
 variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι] {lam mu psi rho r : ℝ}
+
+/-- `n` samples, at least one of them at the present. -/
+def Planar.extCount (n : ℕ) : Set Planar := {a | a.count = n} ∩ Planar.noExtantᶜ
+
+theorem Planar.measurableSet_extCount (n : ℕ) : MeasurableSet (Planar.extCount n) :=
+  (measurable_fst (measurableSet_singleton n)).inter Planar.measurableSet_noExtant.compl
 
 /-- The sampling ages with one at `0`: a sample at the present. -/
 def extantSet : Set ((ι → ℝ) × SATree ι) := {p | ∃ i, p.1 i = 0}
@@ -98,12 +102,6 @@ theorem lintegral_fbdTaxaJoint (n : ℕ) {F : ℝ × Planar → ℝ≥0∞} (hF 
   refine lintegral_congr fun a => ?_
   by_cases ha : a ∈ Planar.extCount n <;> simp [indicator, ha]
 
-/-- **The mass of `fbdTaxaJoint` is `Zₙ`.** -/
-theorem fbdTaxaJoint_univ (n : ℕ) : fbdTaxaJoint hp n univ = fbdTaxaNorm hp n := by
-  rw [← lintegral_one, lintegral_fbdTaxaJoint hp n measurable_const]
-  simp only [setLIntegral_one]
-  rfl
-
 /-- The labelling at random of `fbdTaxaJoint`: the unnormalised law on the sampling ages and the
 labelled sampled-ancestor tree. -/
 noncomputable def fbdTaxaMass : Measure ((ι → ℝ) × SATree ι) :=
@@ -111,39 +109,12 @@ noncomputable def fbdTaxaMass : Measure ((ι → ℝ) × SATree ι) :=
     ∑ e : Fin (Fintype.card ι - 1 + 1) ≃ ι,
       (fbdTaxaJoint hp (Fintype.card ι - 1 + 1)).map fun x => saLabelledOf e x.2
 
-/-- **The fossilized birth-death law on the number of taxa**, the origin integrated out: `fbdTaxaMass` divided
-by its mass `Zₙ`. -/
-noncomputable def fbdTaxaLaw : Measure ((ι → ℝ) × SATree ι) :=
-  (fbdTaxaNorm hp (Fintype.card ι))⁻¹ • fbdTaxaMass (ι := ι) hp
-
 theorem measurable_saLabelledOf_snd {m : ℕ} (e : Fin (m + 1) ≃ ι) :
     Measurable fun x : ℝ × Planar => saLabelledOf e x.2 :=
   (measurable_saLabelledOf e).comp measurable_snd
 
 theorem card_sub_one_add_one : Fintype.card ι - 1 + 1 = Fintype.card ι :=
   Nat.sub_add_cancel Fintype.card_pos
-
-/-- **The mass of `fbdTaxaMass` is `Zₙ`.** -/
-theorem fbdTaxaMass_univ : fbdTaxaMass (ι := ι) hp univ = fbdTaxaNorm hp (Fintype.card ι) := by
-  have hcard : Fintype.card (Fin (Fintype.card ι - 1 + 1) ≃ ι) = (Fintype.card ι).factorial := by
-    rw [Fintype.card_equiv (Fintype.equivOfCardEq (by simp [card_sub_one_add_one])),
-      Fintype.card_fin, card_sub_one_add_one]
-  have hmap : ∀ e : Fin (Fintype.card ι - 1 + 1) ≃ ι,
-      ((fbdTaxaJoint hp (Fintype.card ι - 1 + 1)).map fun x => saLabelledOf e x.2) univ
-        = fbdTaxaNorm hp (Fintype.card ι) := fun e => by
-    rw [Measure.map_apply (measurable_saLabelledOf_snd e) MeasurableSet.univ, preimage_univ,
-      fbdTaxaJoint_univ, card_sub_one_add_one]
-  rw [fbdTaxaMass, smul_apply, FunLike.coe_sum, Finset.sum_apply]
-  simp only [hmap]
-  rw [Finset.sum_const, Finset.card_univ, hcard, nsmul_eq_mul, smul_eq_mul, ← mul_assoc, ENNReal.inv_mul_cancel (by simp [Nat.factorial_ne_zero]) (by simp),
-    one_mul]
-
-/-- **The law is a probability measure**, for `λ, ψ, ρ > 0`. -/
-theorem isProbabilityMeasure_fbdTaxaLaw (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < rho) :
-    IsProbabilityMeasure (fbdTaxaLaw (ι := ι) hp) :=
-  ⟨by rw [fbdTaxaLaw, smul_apply, fbdTaxaMass_univ, smul_eq_mul,
-    ENNReal.inv_mul_cancel (fbdTaxaNorm_pos hp hl hrho Fintype.card_pos).ne'
-      (fbdTaxaNorm_ne_top hp hl hpsi _)]⟩
 
 /-- Integrals over the outcomes with `n` samples and an extant sample, in labelled coordinates. -/
 theorem setLIntegral_extCount_saLabelledOf {m : ℕ} (e : Fin (m + 1) ≃ ι) (μ : Measure Planar)
@@ -187,22 +158,19 @@ theorem lintegral_fbdTaxaMass {F : (ι → ℝ) × SATree ι → ℝ≥0∞} (hF
     (hF.comp (measurable_saLabelledOf_snd e))]
   exact lintegral_congr fun T => setLIntegral_extCount_saLabelledOf e (bdsrLaw hp T) hF
 
-/-- **The density of the law, from the forward process**, as an integral over the origin:
-`∫ F d fbdTaxaLaw = Zₙ⁻¹ · 2 ^ (n - 1) / n! · ∫_{T > 0} ∫_{d ∈ [0, T]^ι} ∫ 1{some dᵢ = 0} F (d, t)
+/-- **The density of `fbdTaxaMass`, from the forward process**, as an integral over the origin:
+`∫ F d fbdTaxaMass = 2 ^ (n - 1) / n! · ∫_{T > 0} ∫_{d ∈ [0, T]^ι} ∫ 1{some dᵢ = 0} F (d, t)
 d saMeasure(T, d)(t) dd dT`, for `λ, ψ > 0`. -/
-theorem lintegral_fbdTaxaLaw (hl : 0 < lam) (hpsi : 0 < psi) {F : (ι → ℝ) × SATree ι → ℝ≥0∞}
-    (hF : Measurable F) :
-    ∫⁻ p, F p ∂fbdTaxaLaw hp
-      = (fbdTaxaNorm hp (Fintype.card ι))⁻¹ * (orientConst ι *
-          ∫⁻ T in Ioi 0, ∫⁻ d in univ.pi fun _ => Icc 0 T,
-            ∫⁻ t, extantSet.indicator F (d, t) ∂saMeasure lam mu psi rho r T d
-            ∂Measure.pi fun _ : ι => bdsTipRef) := by
+theorem lintegral_fbdTaxaMass_origin (hl : 0 < lam) (hpsi : 0 < psi)
+    {F : (ι → ℝ) × SATree ι → ℝ≥0∞} (hF : Measurable F) :
+    ∫⁻ p, F p ∂fbdTaxaMass hp
+      = orientConst ι * ∫⁻ T in Ioi 0, ∫⁻ d in univ.pi fun _ => Icc 0 T,
+          ∫⁻ t, extantSet.indicator F (d, t) ∂saMeasure lam mu psi rho r T d
+          ∂Measure.pi fun _ : ι => bdsTipRef := by
   have hFi := hF.indicator (measurableSet_extantSet (ι := ι))
-  rw [fbdTaxaLaw, lintegral_smul_measure, smul_eq_mul, lintegral_fbdTaxaMass hp hF]
-  congr 1
   have hO : orientConst ι ≠ ⊤ := ENNReal.div_ne_top (ENNReal.pow_ne_top ENNReal.ofNat_ne_top)
     (by simp [Nat.factorial_ne_zero])
-  rw [← lintegral_const_mul' (orientConst ι) _ hO]
+  rw [lintegral_fbdTaxaMass hp hF, ← lintegral_const_mul' (orientConst ι) _ hO]
   refine setLIntegral_congr_fun measurableSet_Ioi fun T hT => ?_
   exact lintegral_bdsrLabelled hp hl hpsi (mem_Ioi.1 hT).le hFi
 

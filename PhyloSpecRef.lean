@@ -1,7 +1,6 @@
 import PhyloLean.Exec.Density
 import PhyloLean.Exec.Completion
 import PhyloLean.Exec.FBD
-import PhyloLean.Exec.FBDCount
 import PhyloLean.Exec.FBDStable
 import PhyloLean.Exec.Newick
 
@@ -22,8 +21,6 @@ import PhyloLean.Exec.Newick
     lake exe phylospec-ref fbdOriginAges <λ> <μ> <ψ> <ρ> <T> <newick>  -- a sampled ancestor: a leaf on a branch of length 0
     lake exe phylospec-ref fbdRootAges <λ> <μ> <ψ> <ρ> <newick>        -- PhyloSpec's FossilizedBirthDeath, the root age the height
     lake exe phylospec-ref fbdAges <λ> <μ> <ψ> <ρ> <newick>            -- PhyloSpec's FossilizedBirthDeath without a root age
-    lake exe phylospec-ref fbdRootCount <λ> <μ> <ψ> <ρ> <newick>       -- the number of taxa given, the ages random; the root age the height
-    lake exe phylospec-ref fbdTaxaCount <λ> <μ> <ψ> <ρ> <newick>       -- the same without a root age
     lake exe phylospec-ref f81 <μ> <π_A,π_C,π_G,π_T> <newick> <seqs>   -- seqs: A=ACGT,B=ACGA,...
 
 The programs of `PhyloLean/Exec/Density.lean` over `Float`. Over `ℝ` they are proved equal to the
@@ -57,7 +54,6 @@ space.
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
 | `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` (`Exec/FBDStable.lean`) | `fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` (`Exec/FBDStableTreeCorrect.lean`) | PhyloSpec's `FossilizedBirthDeath(…, rootAge, taxa)` and `FossilizedBirthDeath(…, taxa)`: the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, the binding `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`, the binding `fbdGivenAgesTaxa`). Given the origin it is not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenOrigin`). **The value is proved** to be the density of the law against its reference measure on labelled unoriented sampled-ancestor trees (`saRef d`; given the root age `saRootRef d R`, the trees with the root at `R`), for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Trees of any size**: the normaliser is a value of a polynomial of the ages, computed from the logs of its coefficients about the point where it is wanted, all positive, so nothing cancels or overflows (`Exec/FBDStable.lean`; against 60-digit arithmetic it agrees to `1e-10` at 2000 taxa) |
-| `logFBDRootCount`, `logFBDTaxaCount` (`Exec/FBDCount.lean`) | none: checked numerically against the displayed densities `fossilizedBirthDeath_density`, `fossilizedBirthDeathTaxa_density` | not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenCount`): the fossilized birth-death law with the number of taxa given and the ages random, with a root age (`fossilizedBirthDeath`) or without (`fossilizedBirthDeathTaxa`); the density of the tree and the ages jointly. The normalisers are coefficients of power series, from truncated power series. **Small trees only** |
 
 Not verified: this file (the Newick reader, the parsing of numbers and sequences, the sum of the
 logs over sites) and floating point rounding. The heights are read from the branch lengths with the
@@ -249,7 +245,7 @@ oriented trees and the Lean definition whose density it is. `norm`, for a law gi
 ages: the log of its normaliser, the mass of the labelled unoriented trees with those ages. -/
 def entry (dist binding : String) (args : List (String × String)) (treeName newick : String)
     (theorem_ : String) (v : Float) (oriented : Option (Float × String) := none)
-    (norm : Option Float := none) (note : Option String := none) : String :=
+    (norm : Option Float := none) : String :=
   "  {\"distribution\": " ++ jstr dist ++ ", \"binding\": " ++ jstr binding ++
     ", \"arguments\": {" ++
     ", ".intercalate (args.map fun (k, x) => jstr k ++ ": " ++ x) ++ "}, \"tree\": " ++
@@ -260,9 +256,6 @@ def entry (dist binding : String) (args : List (String × String)) (treeName new
       | none => "") ++
     (match norm with
       | some z => ", \"logNormaliser\": " ++ num z
-      | none => "") ++
-    (match note with
-      | some s => ", \"note\": " ++ jstr s
       | none => "") ++ "}"
 
 def suite : List String := Id.run do
@@ -400,17 +393,6 @@ def suite : List String := Id.run do
           "PhyloLean.HTree.fbdRootAgesS_eq" v
           (some (orientedLog t v, "PhyloLean.map_forget_orientLaw_saRootPrior"))
           (some (logFBDRootNormS l m p ρ t))]
-      -- the number of taxa given, the ages random
-      let names := [("taxa", jstr (", ".intercalate t.tips))]
-      let count := "phylolean.FossilizedBirthDeathGivenCount"
-      let unproved := "not proved: checked numerically against the displayed density of the law"
-      if (checkSATree true t).isNone then
-        out := out ++ [entry count "PhyloLean.Spec.fossilizedBirthDeath"
-          (rates ++ [("rootAge", num t.height)] ++ names) name nw "" (logFBDRootCount l m p ρ t)
-          none none (some unproved)]
-      if (checkSATree false t).isNone then
-        out := out ++ [entry count "PhyloLean.Spec.fossilizedBirthDeathTaxa" (rates ++ names) name nw ""
-          (logFBDTaxaCount l m p ρ t) none none (some unproved)]
   return out
 
 
@@ -537,20 +519,6 @@ def main (args : List String) : IO UInt32 := do
     if !(fl l > 0 && fl m > 0 && fl p > 0 && fl ρ > 0 && fl ρ ≤ 1) then
       IO.eprintln "refused: the rates are positive and the sampling probability in (0, 1]"; return 1
     both t (logFBDRootAgesS (fl l) (fl m) (fl p) (fl ρ) t); return 0
-  | ["fbdRootCount", l, m, p, ρ, nw] =>
-    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
-    let t := snapTips t
-    if let some e := checkSATree true t then IO.eprintln s!"refused: {e}"; return 1
-    if !(fl l > 0 && fl m > 0 && fl p > 0 && fl ρ > 0 && fl ρ ≤ 1) then
-      IO.eprintln "refused: the rates are positive and the sampling probability in (0, 1]"; return 1
-    IO.println (num (logFBDRootCount (fl l) (fl m) (fl p) (fl ρ) t)); return 0
-  | ["fbdTaxaCount", l, m, p, ρ, nw] =>
-    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
-    let t := snapTips t
-    if let some e := checkSATree false t then IO.eprintln s!"refused: {e}"; return 1
-    if !(fl l > 0 && fl m > 0 && fl p > 0 && fl ρ > 0 && fl ρ ≤ 1) then
-      IO.eprintln "refused: the rates are positive and the sampling probability in (0, 1]"; return 1
-    IO.println (num (logFBDTaxaCount (fl l) (fl m) (fl p) (fl ρ) t)); return 0
   | ["fbdAges", l, m, p, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     let t := snapTips t
@@ -565,5 +533,5 @@ def main (args : List String) : IO UInt32 := do
       | _ => none
     IO.println (num (logF81 (fl μ) (piVec ((p.splitOn ",").map fl)) seqs t)); return 0
   | _ =>
-    IO.eprintln "usage: phylospec-ref [fbdOriginAges λ μ ψ ρ T newick | fbdRootAges λ μ ψ ρ newick | fbdAges λ μ ψ ρ newick | fbdRootCount λ μ ψ ρ newick | fbdTaxaCount λ μ ψ ρ newick | yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | expansionCoalescent N₀ g N_A newick | logisticCoalescent t₅₀ K g newick | exponentialPlateauCoalescent N_C g x [N_A] newick | classicSkylineCoalescent θ0,… g0,… newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
+    IO.eprintln "usage: phylospec-ref [fbdOriginAges λ μ ψ ρ T newick | fbdRootAges λ μ ψ ρ newick | fbdAges λ μ ψ ρ newick | yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | expansionCoalescent N₀ g N_A newick | logisticCoalescent t₅₀ K g newick | exponentialPlateauCoalescent N_C g x [N_A] newick | classicSkylineCoalescent θ0,… g0,… newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
     return 1

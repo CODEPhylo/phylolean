@@ -137,7 +137,6 @@ coordinates are fixed, such as the fossil ages, it is a density in those coordin
   <tr><th>Subspace <span class="math">S</span></th><th>Law</th></tr>
   <tr><td><span class="math">S_{E,F}</span>: extant labels <span class="math">E</span>, fossil labels <span class="math">F</span>, fossil ages free</td><td>conditioned on the taxa</td></tr>
   <tr><td><span class="math">S_{E,F,a}</span>: the same with the fossil ages fixed at <span class="math">a</span>, a slice of <span class="math">S_{E,F}</span></td><td>conditioned on the taxa and ages: PhyloSpec's <code>FossilizedBirthDeath</code></td></tr>
-  <tr><td><span class="math">S_n</span>: <span class="math">n</span> labels, any split into extant and fossil</td><td>conditioned on the total count</td></tr>
   <tr><td><span class="math">S_m</span>: <span class="math">m</span> extant labels, any number of fossils</td><td>conditioned on the extant count</td></tr>
   <tr><td><span class="math">U</span></td><td>the full process</td></tr>
 </table>
@@ -159,8 +158,8 @@ integrated and normalised once:</p>
 <span class="math">p(a \mid \theta ) = Z_{S_{E,F,a}} / Z_{S_{E,F}}</span>(<code>lintegral_fbdGivenTaxaLaw_ages</code>).</p>
 
 <p>The normalisers proved in PhyloLean, with the origin integrated out: <span class="math">\int Z_{S_{E,F}} \,\mathrm{d}T = Z_{k,m}/\binom{n}{m}</span> with <span class="math">\sum _k Z_{k,m} z^k = \beta (z)^m/(\lambda m)</span>(<code>tsum_fbdFossNorm</code>); <span class="math">Z_{S_{E,F,a}}</span> by an <span class="math">O(k^2)</span> recursion
-over the fossils (<code>fbdAgesNorm_eq_rec</code>); <span class="math">Z_{S_n}</span> and <span class="math">Z_{S_m}</span>
-from the generating functions of the counts (<code>FBDTaxaNorm</code>, <code>ExtantCountNorm</code>);
+over the fossils (<code>fbdAgesNorm_eq_rec</code>); <span class="math">Z_{S_m}</span>
+from the generating function of the extant count (<code>ExtantCountNorm</code>);
 each given the origin or the root age as well.</p>
 
 <h2>The spaces</h2>

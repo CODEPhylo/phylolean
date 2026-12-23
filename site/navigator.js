@@ -74,9 +74,8 @@
     const legend = [
       ['\\mathcal{R}_{n}', '\\mathcal{R}_n', 'the ranked trees on the n taxa'],
       ['\\mathcal{T}_{', '\\mathcal{T}_r(y_0, \\dots, y_{n-3}, R)', 'the time-tree with ranked tree r, tips at the present and those node heights, the root at R'],
-      ['\\Phi_{', '\\Phi_{A,\\tau}(z)', 'the sampling ages and the sampled-ancestor tree with ancestors A and ranked tree τ, at the coordinates z = (x, y)'],
+      ['\\Phi_{', '\\Phi_{A,\\tau}(y)', 'the sampled-ancestor tree with ancestors A and ranked tree τ, at the heights y'],
       ['\\mathrm{fits}', '\\mathrm{fits}(\\tau, A)', 'τ carries the ancestors A below its root'],
-      ['\\mathrm{pr}_{2}', '\\mathrm{pr}_2', 'the tree, forgetting the sampling ages'],
       ['\\mathrm{Leb}', '\\mathrm{Leb}', 'Lebesgue measure'],
       ['_{*}', 'f_*', 'the image of a measure under f'],
       ['\\mathrm{sort}', '\\mathrm{sort}(E)_i', 'the i-th smallest element of E, counted from 0'],
@@ -142,7 +141,7 @@
         `<span class="arg"><b>${esc(k)}</b> = <code>${esc(String(v))}</code></span>`).join('');
       const named = x.theoremSource ? `<a href="${esc(x.theoremSource)}"><code>${esc(short(x.theorem))}</code></a>`
         : `<code>${esc(short(x.theorem))}</code>`;
-      const thm = (x.theorem ? named : '') + (x.note ? `${x.theorem ? '<br>' : ''}<span class="note">${esc(x.note)}</span>` : '');
+      const thm = x.theorem ? named : '';
       return `<tr><td><code class="newick">${esc(x.newick)}</code></td><td>${args}</td>
         ${any ? `<td class="ld">${x.logDensityOriented == null ? '—' : esc(String(x.logDensityOriented))}</td>` : ''}
         <td class="ld">${esc(String(x.logDensity))}</td><td>${thm}</td></tr>`;

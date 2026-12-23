@@ -63,11 +63,10 @@ jobs:
       - name: Generated formulas agree with the reference densities and the per-coalescence form
         run: python3 scripts/check-phylospec-display.py phylolean-map.json ref.json
 
-      # The fossilized birth-death laws given the number of taxa: the normaliser by a Fourier
-      # transform of the closed form, against the density integrated and simulation; and their
-      # generated formulas
-      - name: Fossilized birth-death given the number of taxa, the normaliser and the generated formulas
-        run: python3 scripts/fbd_count_check.py phylolean-map.json
+      # The generating function of the number of samples of the fossilized birth-death process: its
+      # coefficients at the root, against the density of the trees integrated and simulation
+      - name: Number of samples of the fossilized birth-death process
+        run: python3 scripts/sample_count_check.py
 
       # BirthDeath(…, taxa) without a root age: the generated density against a port of BEAST's
       # BirthDeathGernhard08Model, and its total mass where BEAST's parameters do not reach (d >= b)

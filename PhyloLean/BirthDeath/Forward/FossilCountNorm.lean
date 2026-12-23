@@ -1,6 +1,7 @@
 import PhyloLean.Cites
 import PhyloLean.BirthDeath.Forward.FossilCountPgf
 import PhyloLean.BirthDeath.Forward.FBDGivenTaxa
+import PhyloLean.BirthDeath.Forward.OriginIntegral
 
 /-!
 # The normaliser of the fossilized birth-death law conditioned on the taxa
