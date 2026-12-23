@@ -323,11 +323,13 @@ reference is noticed. With BEAST 2.8.0-rc5:
 | `Yule(birthRate, taxa)` | `YuleModel` | differs by a constant: BEAST is the oriented reference plus `log (n-1)!` |
 | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, `deathRate < birthRate` | `BirthDeathGernhard08Model` | differs by a constant: BEAST is the oriented reference plus `log (n-1)!` |
 | `BirthDeath(…, rootAge)` | `BirthDeathGernhard08Model`, `conditionalOnRoot` | differs by a constant: BEAST is the oriented reference, the density of the heights below the root age, plus `log (n! (n-1))` |
+| `BirthDeath(…, taxa)` and `BirthDeath(…, rootAge)` | `BirthDeathGernhard08Model` with `type="labeled"` | agrees with the unoriented reference |
 
 **The total masses differ, which matters for averaging over tree priors.** The oriented reference
 integrates to 1 over labelled oriented trees, so `exp(BEAST - oriented)` is the total mass of
-BEAST's density there: `2^(n-1)` for the coalescent priors, `(n-1)!` for `YuleModel` and
-`BirthDeathGernhard08Model`, and `2^(n-1) Z` for exponential growth at a negative rate. (Over
+BEAST's density there: `2^(n-1)` for the coalescent priors and for `BirthDeathGernhard08Model` with `type="labeled"`,
+`(n-1)!` for `YuleModel` (which has no `type`) and for `BirthDeathGernhard08Model` with its default
+`type="unscaled"`, and `2^(n-1) Z` for exponential growth at a negative rate. (Over
 unoriented trees each is divided by `2^(n-1)`; the ratios are the same.) A prior with total mass
 `c` has its marginal likelihood multiplied by `c`, so a comparison or an average of `YuleModel`
 against a coalescent prior in BEAST carries a factor `(n-1)! / 2^(n-1)` in favour of Yule that is

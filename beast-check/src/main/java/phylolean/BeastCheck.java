@@ -72,6 +72,9 @@ public final class BeastCheck {
         NOTES.put("BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot)",
                 "BEAST = oriented + log (n! (n-1)). The reference is the density of the heights below a "
                 + "given root age.");
+        EXPECTED.put("BirthDeath(…, taxa) vs BirthDeathGernhard08Model, type=labeled", UNORIENTED);
+        EXPECTED.put("BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot), type=labeled",
+                UNORIENTED);
         EXPECTED.put("Coalescent(populationSize, taxa) vs Coalescent(ConstantPopulation)", UNORIENTED);
         EXPECTED.put("Coalescent(populationSize, dated taxa) vs Coalescent(ConstantPopulation)", UNORIENTED);
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs Coalescent(ExponentialGrowth)",
@@ -157,6 +160,15 @@ public final class BeastCheck {
                                 "sampleProbability", new RealScalarParam<>(rho, UnitInterval.INSTANCE),
                                 "conditionalOnRoot", root);
                         v = m.calculateLogP();
+                        // the same with type="labeled", BEAST's constant for labelled trees
+                        BirthDeathGernhard08Model l = new BirthDeathGernhard08Model();
+                        l.initByName("tree", tree, "birthDiffRate", pos(b - d),
+                                "relativeDeathRate", new RealScalarParam<>(d / b, NonNegativeReal.INSTANCE),
+                                "sampleProbability", new RealScalarParam<>(rho, UnitInterval.INSTANCE),
+                                "conditionalOnRoot", root, "type", "labeled");
+                        rows.add(new Row(family + ", type=labeled", (String) c.get("tree"),
+                                tree.getLeafNodeCount(), (Double) c.get("logDensity"),
+                                (Double) c.get("logDensityOriented"), l.calculateLogP()));
                     }
                 } else {
                     skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
