@@ -63,8 +63,15 @@ def pieces(f, a, b, cuts, n=40):
     return total
 
 
+_CODE = {}
+
+
 def ev(expr, V, F):
-    return eval(expr, {"math": math, "V": V, "F": F})
+    # each formula is compiled once: the same expression is evaluated at every point of a quadrature
+    code = _CODE.get(expr)
+    if code is None:
+        code = _CODE[expr] = compile(expr, "<formula>", "eval")
+    return eval(code, {"math": math, "V": V, "F": F})
 
 
 def completion(c, us, steps=20000):
