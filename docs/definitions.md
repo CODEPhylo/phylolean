@@ -1,4 +1,4 @@
-# The definitions to check
+# The definitions
 
 Every theorem of the library follows from the library's definitions, with no `sorry`, by Lean's
 logic and the axioms `propext`, `Classical.choice` and `Quot.sound` alone; CI checks this for every

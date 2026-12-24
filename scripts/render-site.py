@@ -244,7 +244,7 @@ class Definitions:
 
     # the Markdown file in docs/, the page made from it, its title, and its name in the menu of the pages
     SOURCES = [
-        ("definitions.md", "definitions.html", "Definitions", "The definitions to check"),
+        ("definitions.md", "definitions.html", "Definitions", "The definitions"),
         ("definitions-tree-priors.md", "definitions-tree-priors.html", "Tree priors · Definitions", "Tree priors"),
         ("definitions-coalescent.md", "definitions-coalescent.html", "The coalescent · Definitions", "The coalescent"),
         ("definitions-birth-death.md", "definitions-birth-death.html", "Birth-death processes · Definitions",

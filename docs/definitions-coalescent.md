@@ -1,9 +1,9 @@
-# The coalescent: the definitions to check
+# The coalescent: the definitions
 
 The definitions behind the coalescent tree priors: the process built from exponential clocks, its
 law on trees, the population functions, and the classic skyline. The trees, the reference measure
 and the bindings are on the [tree priors](definitions-tree-priors.md) page.
-[The definitions to check](definitions.md) says how to read the tables and the Lean, and has the
+[The definitions](definitions.md) page says how to read the tables and the Lean, and has the
 [known soft spots](definitions.md#known-soft-spots) of every page.
 
 ## The process and its law

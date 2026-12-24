@@ -1,8 +1,8 @@
-# Substitution models and other distributions: the definitions to check
+# Substitution models and other distributions: the definitions
 
 The definitions behind the likelihood: rate matrices, Felsenstein's pruning, site and branch rates
 and continuous traits; and the scalar and vector distributions.
-[The definitions to check](definitions.md) says how to read the tables and the Lean, and has the
+[The definitions](definitions.md) page says how to read the tables and the Lean, and has the
 [known soft spots](definitions.md#known-soft-spots) of every page. The tree priors are on pages of their own, from [tree priors](definitions-tree-priors.md).
 
 ## Substitution models and the likelihood

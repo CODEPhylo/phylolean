@@ -1,10 +1,10 @@
-# Tree priors: the definitions to check
+# Tree priors: the definitions
 
 The definitions common to the tree priors: the trees, the measures a density is taken against, the
 reference log-density, and the bindings that attach PhyloSpec's names to the laws. The processes
 are on pages of their own: [the coalescent](definitions-coalescent.md) and
 [birth-death processes](definitions-birth-death.md).
-[The definitions to check](definitions.md) says how to read the tables and the Lean, and has the
+[The definitions](definitions.md) page says how to read the tables and the Lean, and has the
 [known soft spots](definitions.md#known-soft-spots) of every page.
 
 ## Trees
