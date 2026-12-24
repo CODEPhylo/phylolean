@@ -9,10 +9,10 @@ line, with `F`, `F'`, `W` and `W_inf` from their own generated lines.
 1. **Against BEAST, `0 <= d < b`**: a line-by-line port of BEAST's `BirthDeathGernhard08Model`
    with `type = LABELED`, conditioned on neither the root nor the origin (BEAST 3,
    `beast.base.evolution.speciation.YuleModel.calculateTreeLogLikelihood`, `logTreeProbability`,
-   `calcLogNodeProbability`, and `BirthDeathGernhard08Model.logCoeff`; BEAST X's class of the same
-   name agrees to 1e-9 on these cases). BEAST's parameters are `r = b - d`, `a = d / b`, `rho`. The
-   two log densities must be equal, not only equal up to a constant: both are densities on the
-   labelled ranked trees with Lebesgue measure on the heights.
+   `calcLogNodeProbability`, and `BirthDeathGernhard08Model.logCoeff`; BEAST X's class,
+   `Gernhard08BirthDeathModel` in 10.6.0, agrees to 1e-9 on these cases). BEAST's parameters are
+   `r = b - d`, `a = d / b`, `rho`. The two log densities must be equal, not only equal up to a
+   constant: both are densities on the labelled ranked trees with Lebesgue measure on the heights.
 2. **Normalisation, `d >= b`**: BEAST's parameterisation needs `r > 0`. There the generated density
    is integrated over the heights, times the number `|R_n| = n! (n-1)! / 2^(n-1)` of labelled
    ranked trees, at `n = 2` and `n = 3`, and must give `1` (`isProbabilityMeasure_bdTaxaPrior`).

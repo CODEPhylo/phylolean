@@ -54,6 +54,35 @@ jobs:
       - name: BEAST 3 tree priors against the reference densities
         run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beast3.json"
 
+      # BEAST X (beast-dev/beast-mcmc) on the same trees, its beast.jar taken from the release named
+      # in beastx-check/pom.xml; kept with the Maven cache
+      - name: BEAST X from its release
+        run: beastx-check/install-beastx.sh
+
+      - name: BEAST X tree priors against the reference densities
+        run: mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beastx.json"
+
+      # RevBayes on the same trees, built from source at the commit pinned in the script: about
+      # half an hour when the commit changes or the cache has lapsed, restored otherwise
+      - uses: actions/cache@v4
+        id: revbayes
+        with:
+          path: ~/revbayes/rb
+          key: revbayes-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('revbayes-check/install-revbayes.sh') }}
+
+      - name: RevBayes from source
+        if: steps.revbayes.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libboost-all-dev
+          revbayes-check/install-revbayes.sh ~/revbayes/rb
+
+      - name: RevBayes tree priors against the reference densities
+        run: |
+          commit=$(sed -n 's/^REVBAYES_COMMIT=//p' revbayes-check/install-revbayes.sh)
+          python3 revbayes-check/check.py ref.json ~/revbayes/rb --strict \
+            --build "development build, revbayes ${commit:0:9}" --json revbayes.json
+
       # Fails if a tagged binding has no law theorem, or its theorem does not mention it, or it has
       # no display theorem, or the printer has no notation for a symbol of a display theorem
       - name: Export the PhyloSpec mapping, with the laws and the generated formulas
@@ -94,7 +123,7 @@ jobs:
         run: |
           python3 scripts/render-site.py phylolean-map.json check.json _site \
             --commit ${{ github.sha }} --ref ref.json \
-            --engines beast3.json engines/beastx.json engines/revbayes.json
+            --engines beast3.json beastx.json revbayes.json
 
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

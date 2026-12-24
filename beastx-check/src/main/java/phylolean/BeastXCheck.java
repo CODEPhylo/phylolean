@@ -4,6 +4,8 @@ import dr.evolution.io.NewickImporter;
 import dr.evolution.tree.FlexibleTree;
 import dr.evolution.tree.Tree;
 import dr.evolution.util.Units;
+import dr.evomodel.birthdeath.EfficientBirthDeathLikelihood;
+import dr.evomodel.birthdeath.EpisodicBirthDeathSamplingModel;
 import dr.evomodel.coalescent.BayesianSkylineLikelihood;
 import dr.evomodel.coalescent.CoalescentLikelihood;
 import dr.evomodel.coalescent.TreeIntervals;
@@ -14,9 +16,7 @@ import dr.evomodel.coalescent.demographicmodel.ExponentialConstantModel;
 import dr.evomodel.coalescent.demographicmodel.ExponentialGrowthModel;
 import dr.evomodel.coalescent.demographicmodel.LogisticGrowthModel;
 import dr.evomodel.coalescent.demographicmodel.PiecewisePopulationModel;
-import dr.evomodel.speciation.BirthDeathGernhard08Model;
-import dr.evomodel.speciation.EfficientSpeciationLikelihood;
-import dr.evomodel.speciation.NewBirthDeathSerialSamplingModel;
+import dr.evomodel.speciation.Gernhard08BirthDeathModel;
 import dr.evomodel.speciation.SpeciationLikelihood;
 import dr.evomodel.tree.DefaultTreeModel;
 import dr.inference.model.Parameter;
@@ -83,13 +83,14 @@ public final class BeastXCheck {
     static final Units.Type U = Units.Type.YEARS;
 
     static {
-        String yule = "Yule(birthRate, taxa) vs BirthDeathGernhard08Model as Yule, type ";
-        String bd = "BirthDeath(…, taxa) vs BirthDeathGernhard08Model, type ";
-        String bdRoot = "BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot), type ";
+        String yule = "Yule(birthRate, taxa) vs Gernhard08BirthDeathModel as Yule, type ";
+        String bd = "BirthDeath(…, taxa) vs Gernhard08BirthDeathModel, type ";
+        String bdRoot = "BirthDeath(…, rootAge) vs Gernhard08BirthDeathModel(conditionalOnRoot), type ";
         EXPECTED.put(yule + "UNSCALED", CONSTANT);
         CONSTANTS.put(yule + "UNSCALED", GERNHARD);
         NOTES.put(yule + "UNSCALED", "BEAST X = oriented reference + log (n-1)!: the density of the node ages alone "
-                + "without its n!. The yuleModel XML element is always UNSCALED and birthDeathModel is by default.");
+                + "without its n!. The XML element yuleModel is always UNSCALED, and Gernhard08BirthDeathModel "
+                + "(birthDeathModel in 10.5.0) is by default.");
         EXPECTED.put(yule + "LABELED", UNORIENTED);
         EXPECTED.put(bd + "UNSCALED", CONSTANT);
         CONSTANTS.put(bd + "UNSCALED", GERNHARD);
@@ -100,7 +101,7 @@ public final class BeastXCheck {
         NOTES.put(bdRoot + "UNSCALED", "BEAST X = oriented reference + log (n! (n-1)).");
         EXPECTED.put(bdRoot + "LABELED", UNORIENTED);
         for (String cond : new String[]{"", ", conditioned"}) {
-            String fbd = "FossilizedBirthDeath given the taxa and ages, origin vs NewBirthDeathSerialSamplingModel(r = 0"
+            String fbd = "FossilizedBirthDeath given the taxa and ages, origin vs EpisodicBirthDeathSamplingModel(r = 0"
                     + cond + "), trees with no sampled ancestor";
             EXPECTED.put(fbd, CONSTANT);
             CONSTANTS.put(fbd, LABELLINGS);
@@ -171,10 +172,10 @@ public final class BeastXCheck {
             String family = null;
             try {
                 if (dist.equals("Yule")) {
-                    for (BirthDeathGernhard08Model.TreeType t : new BirthDeathGernhard08Model.TreeType[]{
-                            BirthDeathGernhard08Model.TreeType.UNSCALED, BirthDeathGernhard08Model.TreeType.LABELED}) {
-                        family = "Yule(birthRate, taxa) vs BirthDeathGernhard08Model as Yule, type " + t;
-                        BirthDeathGernhard08Model m = new BirthDeathGernhard08Model(p(num(a, "birthRate")), null, null, t, U);
+                    for (Gernhard08BirthDeathModel.TreeType t : new Gernhard08BirthDeathModel.TreeType[]{
+                            Gernhard08BirthDeathModel.TreeType.UNSCALED, Gernhard08BirthDeathModel.TreeType.LABELED}) {
+                        family = "Yule(birthRate, taxa) vs Gernhard08BirthDeathModel as Yule, type " + t;
+                        Gernhard08BirthDeathModel m = new Gernhard08BirthDeathModel(p(num(a, "birthRate")), null, null, t, U);
                         rows.add(new Row(family, name, n, un, or, speciation(tree, m)));
                     }
                 } else if (dist.equals("Coalescent") && a.get("populationSize") instanceof Double theta) {
@@ -257,24 +258,24 @@ public final class BeastXCheck {
                     double b = num(a, "birthRate"), d = num(a, "deathRate"), rho = num(a, "samplingProbability");
                     boolean root = a.containsKey("rootAge");
                     if (root && rho != 1) {
-                        skipped.merge("BirthDeath(…, rootAge) with samplingProbability < 1 (BirthDeathGernhard08Model "
+                        skipped.merge("BirthDeath(…, rootAge) with samplingProbability < 1 (Gernhard08BirthDeathModel "
                                 + "refuses conditionalOnRoot with a sampling probability)", 1, Integer::sum);
                     } else if (b <= d) {
-                        skipped.merge("BirthDeath with deathRate ≥ birthRate (BirthDeathGernhard08Model has "
+                        skipped.merge("BirthDeath with deathRate ≥ birthRate (Gernhard08BirthDeathModel has "
                                 + "birthDiffRate > 0)", 1, Integer::sum);
                     } else {
-                        for (BirthDeathGernhard08Model.TreeType t : new BirthDeathGernhard08Model.TreeType[]{
-                                BirthDeathGernhard08Model.TreeType.UNSCALED, BirthDeathGernhard08Model.TreeType.LABELED}) {
+                        for (Gernhard08BirthDeathModel.TreeType t : new Gernhard08BirthDeathModel.TreeType[]{
+                                Gernhard08BirthDeathModel.TreeType.UNSCALED, Gernhard08BirthDeathModel.TreeType.LABELED}) {
                             family = (root ? "BirthDeath(…, rootAge)" : "BirthDeath(…, taxa)")
-                                    + " vs BirthDeathGernhard08Model" + (root ? "(conditionalOnRoot)" : "") + ", type " + t;
-                            BirthDeathGernhard08Model m = new BirthDeathGernhard08Model("birthDeath", p(b - d), p(d / b),
+                                    + " vs Gernhard08BirthDeathModel" + (root ? "(conditionalOnRoot)" : "") + ", type " + t;
+                            Gernhard08BirthDeathModel m = new Gernhard08BirthDeathModel("birthDeath", p(b - d), p(d / b),
                                     root ? null : p(rho), t, U, root);
                             rows.add(new Row(family, name, n, un, or, speciation(tree, m)));
                         }
                     }
                 } else if (dist.equals("FossilizedBirthDeathGivenOrigin")
                         && !((String) c.get("newick")).matches(".*:0(\\.0*)?[,)].*")) {
-                    // a tree with no sampled ancestor: NewBirthDeathSerialSamplingModel at treatment
+                    // a tree with no sampled ancestor: EpisodicBirthDeathSamplingModel at treatment
                     // probability 0 is a density of the tree and the sampling ages jointly; the density
                     // of the ages is taken off, as in the BEAST 3 check
                     double lam = num(a, "speciationRate"), mu = num(a, "extinctionRate");
@@ -288,20 +289,20 @@ public final class BeastXCheck {
                     double p0 = (lam + mu + psi - c1 * ((1 + c2) - e * (1 - c2)) / ((1 + c2) + e * (1 - c2)))
                             / (2 * lam);
                     for (boolean condition : new boolean[]{false, true}) {
-                        NewBirthDeathSerialSamplingModel m = new NewBirthDeathSerialSamplingModel(p(lam), p(mu),
+                        EpisodicBirthDeathSamplingModel m = new EpisodicBirthDeathSamplingModel(p(lam), p(mu),
                                 p(psi), p(0.0), p(rho), p(t0), condition, 1, Double.POSITIVE_INFINITY, U);
                         m.setupTimeline(null);
-                        double v = new EfficientSpeciationLikelihood(new DefaultTreeModel(tree), m, null, "fbd")
+                        double v = new EfficientBirthDeathLikelihood(new DefaultTreeModel(tree), m, null, "fbd")
                                 .getLogLikelihood();
                         double logAges = (n - 1) * Math.log(2) - logFactN + (Double) c.get("logNormaliser")
                                 - (condition ? Math.log(1 - p0) : 0);
                         rows.add(new Row("FossilizedBirthDeath given the taxa and ages, origin vs "
-                                + "NewBirthDeathSerialSamplingModel(r = 0" + (condition ? ", conditioned" : "")
+                                + "EpisodicBirthDeathSamplingModel(r = 0" + (condition ? ", conditioned" : "")
                                 + "), trees with no sampled ancestor", name, n, un, or, v - logAges));
                     }
                 } else if (dist.equals("FossilizedBirthDeath") || dist.equals("FossilizedBirthDeathGivenOrigin")) {
                     skipped.merge("the fossilized birth-death prior given the taxa and ages, on a tree with a sampled "
-                            + "ancestor or given the root age (NewBirthDeathSerialSamplingModel has every sample a tip "
+                            + "ancestor or given the root age (EpisodicBirthDeathSamplingModel has every sample a tip "
                             + "and is given an origin)", 1, Integer::sum);
                 } else {
                     skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
@@ -419,7 +420,7 @@ public final class BeastXCheck {
         return new CoalescentLikelihood(new TreeIntervals(tree), model).getLogLikelihood();
     }
 
-    static double speciation(Tree tree, BirthDeathGernhard08Model model) {
+    static double speciation(Tree tree, Gernhard08BirthDeathModel model) {
         return new SpeciationLikelihood(new DefaultTreeModel(tree), model, "speciation").getLogLikelihood();
     }
 

@@ -4,12 +4,8 @@ The [Engines](https://codephylo.github.io/phylolean/engines.html) page of the si
 tree priors by engine: for each prior and each of BEAST 3, BEAST X and RevBayes, whether the engine
 agrees with the reference, differs by a constant in the number of taxa, differs, or gives no value.
 It is written by `scripts/render-site.py --engines` from the JSON reports of the three checks below
-(`--json`). The BEAST 3 report is made by every build; the BEAST X and RevBayes reports are recorded
-runs, `engines/beastx.json` and `engines/revbayes.json`, to be made again when those engines or the suite change:
-
-    mvn -q -f beastx-check/pom.xml compile exec:java \
-        -Dexec.args="$PWD/ref.json --strict --json $PWD/engines/beastx.json"
-    python3 revbayes-check/check.py ref.json path/to/rb --strict --json engines/revbayes.json
+(`--json`). The three reports are made by every build, each check run with `--strict`: the build
+fails when a family of cases leaves its recorded state in any of the three engines.
 
 ## BEAST 3 against the reference densities
 
@@ -96,15 +92,15 @@ origin or conditions on the root).
 
 ## BEAST X against the reference densities
 
-`beastx-check/` does the same for BEAST X (`beast-dev/beast-mcmc`), version 10.5.0. BEAST X is not
+`beastx-check/` does the same for BEAST X (`beast-dev/beast-mcmc`), version 10.6.0. BEAST X is not
 on Maven Central, so its `beast.jar` (in `lib/` of the release) is first put in the local Maven
-repository:
+repository, by a script that downloads the release named in `beastx-check/pom.xml` and checks the
+digest of the jar:
 
-    mvn install:install-file -Dfile=BEASTv10.5.0/lib/beast.jar \
-        -DgroupId=dr -DartifactId=beast-mcmc -Dversion=10.5.0 -Dpackaging=jar
+    beastx-check/install-beastx.sh
     mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
 
-The classes are constructed directly, without XML. With BEAST X 10.5.0:
+The classes are constructed directly, without XML. With BEAST X 10.6.0:
 
 | PhyloSpec | BEAST X | Result |
 |---|---|---|
@@ -113,34 +109,50 @@ The classes are constructed directly, without XML. With BEAST X 10.5.0:
 | the same, `growthRate < 0` | `ExponentialGrowthModel` | **differs**, as in BEAST 3: the unoriented reference plus `log Z` |
 | Expansion: the same with `ancestralPopulationSize` below `populationSize` | `ExpansionModel` | agrees with the unoriented reference |
 | `Coalescent(logisticPopulationFunction(…), taxa)`, every growth rate | `LogisticGrowthModel` | agrees with the unoriented reference |
-| exponential plateau: `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge), taxa)` | `ExponentialConstantModel` | **differs**: `dr.evolution.coalescent.ExpConstant` extends `ExponentialGrowth` and inherits its `getIntegral`, `(e^{r b} - e^{r a}) / (r N0)`, so on the plateau the integral of `1/N` is that of the exponential. It agrees with the reference only on trees with fewer than two lineages during the plateau (beast-dev/beast-mcmc#1323) |
+| exponential plateau: `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge), taxa)` | `ExponentialConstantModel` | **differs**: `dr.evolution.coalescent.ExpConstant` extends `ExponentialGrowth` and inherits its `getIntegral`, `(e^{r b} - e^{r a}) / (r N0)`, so on the plateau the integral of `1/N` is that of the exponential. It agrees with the reference only on trees with fewer than two lineages during the plateau; the difference is 0.21 on 3 taxa at the present and 16.7 on 100 (beast-dev/beast-mcmc#1323, reported on 10.5.0 and still present in 10.6.0) |
 | `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `BayesianSkylineLikelihood`, stepwise | agrees with the unoriented reference |
 | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, taxa at the present or dated | `PiecewisePopulationModel` | agrees with the unoriented reference, except on a tree with a coalescence exactly at a change time, where BEAST X takes the size on the younger side and the reference the size on the older side (a convention on a set of probability 0) |
-| `Yule(birthRate, taxa)` | `BirthDeathGernhard08Model` as the `yuleModel` element builds it (`UNSCALED`) | differs by a constant: the oriented reference plus `log (n-1)!` |
-| `BirthDeath(…, taxa)`, `deathRate < birthRate` | `BirthDeathGernhard08Model`, `UNSCALED` (the default of `birthDeathModel`) | differs by a constant: the oriented reference plus `log (n-1)!` |
-| `BirthDeath(…, rootAge)`, complete sampling | `BirthDeathGernhard08Model`, `conditionalOnRoot`, `UNSCALED` | differs by a constant: the oriented reference plus `log (n! (n-1))` |
-| `Yule` and `BirthDeath`, with `taxa` or `rootAge` | `BirthDeathGernhard08Model`, `LABELED` | agrees with the unoriented reference |
-| fossilized birth-death given the taxa and their ages, given the origin, on trees with no sampled ancestor | `NewBirthDeathSerialSamplingModel` at treatment probability `0`, with and without conditioning on a sample | differs by a constant, once the density of the sampling ages is taken off: the oriented reference plus `log n!` |
+| `Yule(birthRate, taxa)` | `Gernhard08BirthDeathModel` as the `yuleModel` element builds it (`UNSCALED`) | differs by a constant: the oriented reference plus `log (n-1)!` |
+| `BirthDeath(…, taxa)`, `deathRate < birthRate` | `Gernhard08BirthDeathModel`, `UNSCALED` (the default of the XML element `Gernhard08BirthDeathModel`) | differs by a constant: the oriented reference plus `log (n-1)!` |
+| `BirthDeath(…, rootAge)`, complete sampling | `Gernhard08BirthDeathModel`, `conditionalOnRoot`, `UNSCALED` | differs by a constant: the oriented reference plus `log (n! (n-1))` |
+| `Yule` and `BirthDeath`, with `taxa` or `rootAge` | `Gernhard08BirthDeathModel`, `LABELED` | agrees with the unoriented reference |
+| fossilized birth-death given the taxa and their ages, given the origin, on trees with no sampled ancestor | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, with and without conditioning on a sample | differs by a constant, once the density of the sampling ages is taken off: the oriented reference plus `log n!` |
 
 So BEAST X and BEAST 3 have the same constants: total mass `2^(n-1)` over labelled oriented trees
 for the coalescent priors and for `LABELED`, `(n-1)!` for Yule and birth-death at their defaults.
-`ExpConstant`'s integral is the same in BEAST 1.10.4, BEAST X 10.6.0 and the `main` branch of
-`beast-mcmc`, and `ConstExponential` and `ExponentialSawtooth` inherit it in the same way (read in the
-source; only 10.5.0 was run).
+`ExpConstant`'s integral is the same in BEAST 1.10.4, BEAST X 10.5.0 and 10.6.0 and the `main` branch
+of `beast-mcmc` (at `de480d736`), and `ConstExponential` and `ExponentialSawtooth` inherit it in the
+same way (read in the source; 10.5.0 and 10.6.0 were run, and `ExpConstant` only).
+
+**10.5.0 and 10.6.0 give the same values** on every case of the suite compared, to the 15 decimals
+printed, so every family is in the same state in both. The birth-death classes were renamed between
+the two (beast-dev/beast-mcmc commits `245d76359` and `cdf228fb0`):
+
+| BEAST X 10.5.0 | BEAST X 10.6.0 |
+|---|---|
+| `dr.evomodel.speciation.BirthDeathGernhard08Model` | `dr.evomodel.speciation.Gernhard08BirthDeathModel` |
+| `dr.evomodel.speciation.NewBirthDeathSerialSamplingModel` | `dr.evomodel.birthdeath.EpisodicBirthDeathSamplingModel` |
+| `dr.evomodel.speciation.EfficientSpeciationLikelihood` | `dr.evomodel.birthdeath.EfficientBirthDeathLikelihood` |
+
+The XML element of the first was renamed with it, from `birthDeathModel` to
+`Gernhard08BirthDeathModel`, with no synonym: 10.6.0 stops on a file of 10.5.0 that has
+`birthDeathModel` ("Object with idref=birthDeath has not been parsed", on
+`testBirthDeathModel_10taxa.xml` of its own examples), and reads it once the element is renamed.
+The elements `yuleModel` and `newBirthDeathSerialSampling` keep their names.
 
 Not compared: `BirthDeath` with `deathRate ≥ birthRate`; `BirthDeath(…, rootAge)` with
 `samplingProbability < 1` (refused by BEAST X); Expansion with the ancestral size above the present
 size; the exponential plateau with an ancestral size (`ConstExpConstModel` is a different function);
 the skyline with a single size and no change time (`PiecewisePopulationModel` fails without an epoch);
 the fossilized birth-death prior on a tree with a sampled ancestor, or given the root age
-(`NewBirthDeathSerialSamplingModel` has every sample a tip and is given an origin).
+(`EpisodicBirthDeathSamplingModel` has every sample a tip and is given an origin).
 
-`NewBirthDeathSerialSamplingModel` (through `EfficientSpeciationLikelihood`) is the product of the
+`EpisodicBirthDeathSamplingModel` (through `EfficientBirthDeathLikelihood`) is the product of the
 rates along the tree, a density of the tree and the sampling ages jointly with neither the `2` of
 each branching nor the `1/n!` of the labellings: on the suite's six trees with fossil tips and no
 sampled ancestor (3 to 100 taxa), its value less the log-density of the ages is the oriented
 reference plus `log n!`. BEAST 3's `SABirthDeathModel` has the `2`s and is the unoriented reference
-plus `log n!`; BEAST X's `BirthDeathGernhard08Model` at its default is the oriented reference plus
+plus `log n!`; BEAST X's `Gernhard08BirthDeathModel` at its default is the oriented reference plus
 `log (n-1)!`.
 The check puts tips within `1e-12` of age 0 at 0: `NewickImporter` leaves contemporaneous tips at
 heights that differ in the last bit, and on such a tree `CoalescentLikelihood` returns `-Infinity` for
@@ -201,6 +213,13 @@ with the origin integrated out (`dnFBDP` is given an origin or a root age). `dfE
 its two ages only, so the exponential is given up to age 100. A case is tried with several seeds
 because `x ~ dn…` draws a tree first, and that draw can fail. At a negative growth rate it completes with
 probability `Z` only, about `e^-8` on 100 taxa: there the tree is drawn at a constant size, and the
-sizes are set to those of the case once the reference tree is clamped. The recorded run is on the whole
-suite, 3 to 100 taxa, and each state holds at every size.
+sizes are set to those of the case once the reference tree is clamped. Each state holds at every
+size of the suite, 3 to 100 taxa.
+
+The build makes the binary by `revbayes-check/install-revbayes.sh path/to/rb`, from source at the
+commit pinned in the script, and keeps it between builds. The release 1.4.2 is not used: it gives
+`log n!` by a truncated series, so that the seven families of `dnBDP` and `dnFBDP` with a root age
+or an origin are off the reference by a constant in `n`, `3.0e-6` at three taxa, `7.4e-7` at four,
+`2.5e-7` at five, `7.9e-9` at ten, `3.3e-11` at thirty and none at a hundred (about `1/(1260 n⁵)`);
+its other 19 families have the states of the development build.
 

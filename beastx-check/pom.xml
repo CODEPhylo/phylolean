@@ -16,7 +16,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- BEAST X is not on Maven Central: install its beast.jar into the local repository first,
              see the README -->
-        <beastx.version>10.5.0</beastx.version>
+        <beastx.version>10.6.0</beastx.version>
     </properties>
 
     <dependencies>
