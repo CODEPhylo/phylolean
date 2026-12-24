@@ -69,8 +69,8 @@ belongs to and the theorem that makes it the log of the binding's density. For o
     lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"
     lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"
 
-Each prints the log-density on labelled oriented trees, the space a sampler stores and the one to
-compare an engine with, and on unoriented trees, larger by `(n - 1) log 2`.
+Each prints the reference log-density, the one on labelled oriented trees, the space a sampler
+stores, and the log-density on unoriented trees, larger by `(n - 1) log 2`.
 
 ## More
 

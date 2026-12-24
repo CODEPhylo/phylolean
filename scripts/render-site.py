@@ -94,8 +94,12 @@ AREAS = [
     ("Birth–death processes", ("BirthDeath", "Spec.Bindings")),
     ("Continuous traits", ("Spec.PhyloBM", "Spec.PhyloOU")),
 ]
-ENGINE_STATES = {"unoriented": "agrees", "oriented": "agrees with the oriented density",
-                 "constant": "off by a constant", "differs": "differs", "novalue": "no value"}
+# what a cell says of the engine's density: a multiple of the reference, the density on labelled oriented trees
+ENGINE_STATES = {"unoriented": "2<sup>n−1</sup> × reference", "oriented": "= reference",
+                 "constant": "a constant in n × reference", "differs": "differs", "novalue": "no value"}
+# the constants of the checks, which are logs, as multiples
+ENGINE_CONSTANTS = {"log (n-1)!": "(n−1)!", "log (n! (n-1))": "n! (n−1)", "log n!": "n!",
+                    "log n! + (n-1) log 2": "n! 2<sup>n−1</sup>"}
 CONVENTION = ", a coalescence at a change time"
 
 
@@ -183,7 +187,10 @@ def engines_page(report_paths, commit, m):
             if row is None:
                 unmatched.append(f["family"])
                 continue
-            entry = (label, f["state"], f.get("detail", ""))
+            constant = f.get("constant", "")
+            if constant and constant not in ENGINE_CONSTANTS:
+                sys.exit(f"render-site: no multiple recorded for the constant {constant} of {f['family']}")
+            entry = (label, f["state"], f.get("detail", ""), constant)
             if entry not in cells.setdefault((row, rep["engine"]), []):
                 cells[(row, rep["engine"])].append(entry)
     if unmatched:
@@ -194,9 +201,10 @@ def engines_page(report_paths, commit, m):
         if not entries:
             return '<td class="none">not compared</td>'
         return "<td>" + "".join(
-            f'<div class="eng {state}"><span class="state">{ENGINE_STATES[state]}'
+            f'<div class="eng {state}"><span class="state">'
+            f'{ENGINE_CONSTANTS[constant] + " × reference" if constant else ENGINE_STATES[state]}'
             f'{", " + esc(detail) if detail else ""}</span> <code>{esc(label)}</code></div>'
-            for label, state, detail in entries) + "</td>"
+            for label, state, detail, constant in entries) + "</td>"
 
     def version(v):     # a commit hash, shortened
         return re.sub(r"\b([0-9a-f]{7})[0-9a-f]{33}\b", r"\1", v)

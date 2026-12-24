@@ -117,17 +117,20 @@ that proves the program equal to the log of the binding's density over the real 
 <span id="ref-cover"></span></p>
 
 <p>A tree prior is stated on <b>labelled oriented trees</b>, each node with a left and a right
-child, as an engine stores them. For a tree prior each case gives two numbers: the log-density on
-oriented trees, which is the one to compare with, and the log-density on unoriented trees, larger
-by (<i>n</i> − 1) log 2 for a tree on <i>n</i> taxa. The navigator shows the same cases beside each
-law, with its reference measure; the <a href="tree-spaces.html">tree spaces</a> page gives the
-constants between the other spaces.</p>
+child, as an engine stores them. Its <b>reference log-density</b> is the log of its density on
+those trees, which integrates to one over them. Each case of a tree prior gives it
+(<code>logDensityOriented</code>), and beside it the log-density on unoriented trees
+(<code>logDensity</code>), the reference plus (<i>n</i> − 1) log 2 for a tree on <i>n</i> taxa,
+which is the form the theorems derive and the navigator shows as a formula. The navigator shows
+the same cases beside each law; the <a href="tree-spaces.html">tree spaces</a> page gives the
+constants between the other spaces, and the <a href="engines.html">engines</a> page what
+BEAST 3, BEAST X and RevBayes give as a multiple of the reference.</p>
 
 <p>For a single tree of your own:</p>
 <pre><code>lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"
 lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"</code></pre>
 
-<p>Each prints the log-density on oriented and on unoriented trees. The programs run in floating
+<p>Each prints the reference log-density, on oriented trees, and the log-density on unoriented trees. The programs run in floating
 point; rounding and the Newick reader are not verified.</p>
 
 <h2>Building it</h2>

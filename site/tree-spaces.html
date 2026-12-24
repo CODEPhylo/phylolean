@@ -102,7 +102,11 @@ trees, oriented uniformly at random, has density <span class="math">f/2^{n-1}</s
 <h3>The convention here</h3>
 <p>PhyloLean states a tree prior on the universal space, the trees a sampler stores. Each law is
 first derived on unoriented trees, where the process gives it, and then carried to oriented trees
-with the orientation uniform:</p>
+with the orientation uniform. <b>The reference log-density</b> of a tree prior, on every page of
+this site, is the log of its density on the universal space against <code>orientedSARef</code> at
+the given tip ages: the density that integrates to one over the trees a sampler stores. The
+density on unoriented trees is <span class="math">2^{n-1}</span> times it, and is not called the
+reference.</p>
 <ul>
   <li>Every tree binding that is a density (the coalescents, the skylines, <code>Yule</code> and
   <code>BirthDeath</code> conditioned on the taxa) has an oriented form, a probability density
@@ -110,14 +114,16 @@ with the orientation uniform:</p>
   forgetting the orientation gives the unoriented law back (<code>PSDistribution.oriented</code>,
   <code>oriented_dens</code>, <code>map_forget_oriented_law</code>, in <code>Spec/Oriented</code>).</li>
   <li>The navigator shows the formula on unoriented trees, the one the theorems derive, and says
-  what it becomes on oriented trees. The reference values give both log-densities, the oriented
-  one first: it is the unoriented one less <span class="math">(n-1)\log 2</span>.</li>
+  what it becomes on oriented trees. The data give the reference log-density first, and the
+  log-density on unoriented trees beside it: the reference plus <span class="math">(n-1)\log 2</span>.</li>
   <li><code>BirthDeath</code> and <code>Yule</code> given the root age fix the root height, so they
   are not densities on tree space. Oriented uniformly they are, on each oriented ranked tree, the
   density of the heights below the root over <span class="math">2^{n-1}</span>
-  (<code>orientLaw_rootIidPrior</code>).</li>
+  (<code>orientLaw_rootIidPrior</code>), and that is their reference.</li>
   <li>Not yet carried over as bindings: the fossilized birth–death bindings, conditioned on the taxa
-  and their ages. The transfer is proved for their laws (<code>Forward/OrientedSALaws</code>).</li>
+  and their ages. The transfer is proved for their laws (<code>Forward/OrientedSALaws</code>), so
+  their reference is the density of the law over <span class="math">2^{n-1}</span>; the oriented
+  binding itself is still to come.</li>
 </ul>
 
 <h2>Fossilized birth–death laws as densities on subspaces</h2>

@@ -14,10 +14,11 @@ size as in GENIE and BEAST X), `logisticPopulationFunction`, `expansionPopulatio
 below the root under `BirthDeath(…, rootAge)`, and `PhyloCTMC(tree, qMatrix)` with the equal-input
 rate matrix, each with the binding (`binding`) and the theorem of `Exec/DensityCorrect.lean` that
 makes it the log of the binding's density; the navigator shows them as worked examples. For the
-tree priors each case has two numbers: `logDensity`, on labelled unoriented trees, the space of
-the binding, and `logDensityOriented`, on labelled oriented trees, the space a tree prior is stated
-on, which is `logDensity - (n - 1) log 2` and the density of `orientedBinding`
-(`Spec/Oriented.lean`). The
+tree priors each case has two numbers. `logDensityOriented` is the reference log-density: the log of
+the density on labelled oriented trees, the space a tree prior is stated on, which is the density
+of `orientedBinding` (`Spec/Oriented.lean`). `logDensity` is the log-density on labelled unoriented
+trees, the space of the binding and of the formula its theorem derives: the reference plus
+`(n - 1) log 2`. The
 coalescent cases include trees with serially sampled tips, the sampling ages read off the branch
 lengths (`logCoalescentDated`, `coalescent_dated_dens_eq` in `Exec/DatedCorrect.lean`; the
 population functions in `Exec/PopCorrect.lean`; the density
@@ -123,14 +124,14 @@ ages of the masses above; `Z_{k,m} = ∫₀^∞ P_T(k fossils, m extant samples)
   rates, the program agrees to `1e-11` in `log Z_{k,m}` for `k, m` up to `1000`, in a tenth of a
   second.
 - **Checked numerically**: `SABirthDeathModel(conditionOnExtantAndFossilCounts)` of
-  CompEvol/sampled-ancestors, built from its branch, agrees with the oriented reference on every case
+  CompEvol/sampled-ancestors, built from its branch, gives the reference on every case
   to a relative `1e-14`, up to 100 taxa; the released version that CI compares does not have that option.
 
 Single cases (refused, with the reason, when the tree does not meet the theorem's hypotheses:
 repeated tips, a child not below its parent, two nodes at one height; `yule`, `birthDeath` and
 `birthDeathRootAge` also refuse tips that are not at the present):
 
-    lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"         # oriented and unoriented
+    lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"         # the reference, and the log-density on unoriented trees
     lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"   # tips at ages 0, 0.5, 0.5
     lake exe phylospec-ref exponentialCoalescent 1.3 0.4 "((A:1.0,B:0.5):0.5,C:1.0);"   # size at the present, growth rate (negative: the enclosure of Z is printed too)
     lake exe phylospec-ref expansionCoalescent 1.3 0.4 0.2 "((A:1.0,B:0.5):0.5,C:1.0);"   # size at the present, growth rate ≥ 0, ancestral size

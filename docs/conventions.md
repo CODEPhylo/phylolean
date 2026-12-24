@@ -19,6 +19,7 @@ right child; the unoriented types are their well-formed elements up to swapping 
 A tree prior is stated on labelled oriented trees, the trees a sampler stores (`OrientedSATree`,
 with a sampled ancestor as a zero-length leaf). Each law is derived on unoriented trees, where the
 process gives it, and carried to oriented trees with the orientation uniform: there its density is
-the unoriented density over `2 ^ (n - 1)` (`Spec/Oriented.lean`). The formulas of the navigator are
-the unoriented ones; the reference log-densities give both.
+the unoriented density over `2 ^ (n - 1)` (`Spec/Oriented.lean`). The reference log-density is the log of
+the oriented density. The formulas of the navigator are the unoriented ones, whose log is the reference plus
+`(n - 1) log 2`; the data give both.
 

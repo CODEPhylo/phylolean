@@ -5,10 +5,11 @@ Usage: check.py reference-densities.json path/to/rb [--strict] [--json report.js
 
 Writes a Rev script that builds each tree prior of the reference suite (`lake exe phylospec-ref`)
 for which RevBayes has a distribution, clamps the reference tree and prints `lnProbability()`,
-runs it with the given `rb`, and compares the values with the reference log-densities on labelled
-oriented trees (`logDensityOriented`) and on labelled unoriented trees (`logDensity`).
+runs it with the given `rb`, and compares the values with the reference log-densities, on labelled
+oriented trees (`logDensityOriented`), and with the log-densities on labelled unoriented trees
+(`logDensity`), the reference plus (n-1) log 2.
 
-A family of cases agrees with a reference when every difference is below 1e-9. Each case is a run
+A family of cases is one of the two when every difference is below 1e-9. Each case is a run
 of `rb` of its own, tried with up to 20 seeds, because `x ~ dn…` draws a tree before the reference
 tree is clamped and an error ends a Rev script. For dnBDP with
 condition "time" or "survival" the reference, which is the density given the root age and the
@@ -24,8 +25,8 @@ import sys
 import tempfile
 
 TOL = 1e-9
-UNORIENTED = "agrees with the unoriented reference"
-ORIENTED = "agrees with the oriented reference"
+UNORIENTED = "is 2^(n-1) times the reference: the density on unoriented trees"
+ORIENTED = "is the reference"
 DIFFERS = "DIFFERS"
 NO_VALUE = "no value: RevBayes stops with an error"
 
@@ -72,9 +73,9 @@ for f in (EXP_POS, EXP_NEG):
            "dnCoalescentDemography with a single demographic function and no change point stops with "
            "\"Vector index out of range: 0 of 0\" when the taxa are dated. The same size given as two "
            "pieces with a change point is evaluated.")
-expect(EXP_NEG + DATED_TWO, DIFFERS, "As with taxa at the present: RevBayes = unoriented reference + log Z.")
+expect(EXP_NEG + DATED_TWO, DIFFERS, "As with taxa at the present: RevBayes = reference + (n-1) log 2 + log Z.")
 expect(EXP_NEG, DIFFERS,
-       "RevBayes = unoriented reference + log Z, with Z < 1 the probability that the coalescent completes: "
+       "RevBayes = reference + (n-1) log 2 + log Z, with Z < 1 the probability that the coalescent completes: "
        "the density is not divided by Z. (dfExponential ends at its t1, here %g, where the size is "
        "N0 e^{-g t1}; Z is that of the size continued beyond.)" % T_END)
 expect(BD % "nTaxa", UNORIENTED)
@@ -86,9 +87,9 @@ for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
     expect(FBD % (form, age, "time"), UNORIENTED + ", times the density of the sampling ages")
     expect(FBD % (form, age, "sampling"), UNORIENTED + ", times the density of the sampling ages given a sample")
     expect(FBD % (form, age, "survival"), DIFFERS,
-           "Against the reference times the density of the sampling ages given a sample at the present: "
+           "Against 2^(n-1) times the reference times the density of the sampling ages given a sample at the present: "
            "RevBayes = that + log rho for each lineage at the start (one from the origin, two from the "
-           "root), and agrees at rho = 1. pSurvival(age, 0) is (1 - E(age)) / (1 - E(0)), and 1 - E(0) is "
+           "root), and is equal to it at rho = 1. pSurvival(age, 0) is (1 - E(age)) / (1 - E(0)), and 1 - E(0) is "
            "rho, so the density is divided by the probability of a sample at the present over rho: it "
            "integrates to rho, or rho^2, not 1.")
 for cond in ("nTaxa", "survival", "time"):
@@ -306,7 +307,7 @@ def main():
         families.setdefault(r["family"], []).append(r)
     for family, rs in families.items():
         print("\n" + family)
-        print("  %-8s %22s %22s %22s %14s %14s" % ("tree", "RevBayes", "oriented", "unoriented", "RB-orient.", "RB-unorient."))
+        print("  %-8s %22s %22s %22s %14s %14s" % ("tree", "RevBayes", "reference", "unoriented", "RB-ref.", "RB-unorient."))
         for r in rs:
             if r["rb"] is None:
                 print("  %-8s %22s %22.15f %22.15f   %s" % (r["tree"], "no value", r["ori"], r["un"], r["error"][:90]))

@@ -34,13 +34,14 @@ import java.util.regex.Pattern;
 /**
  * Evaluates BEAST X's tree priors on the trees of phylolean's reference suite
  * ({@code lake exe phylospec-ref}) and compares them with the reference log-densities, which are
- * proved in Lean to be the logs of the densities of the PhyloSpec bindings, on labelled oriented
- * trees ({@code logDensityOriented}) and on labelled unoriented trees ({@code logDensity}).
+ * proved in Lean to be the logs of the densities of the PhyloSpec bindings on labelled oriented
+ * trees ({@code logDensityOriented}). The log-density on labelled unoriented trees ({@code logDensity})
+ * is the reference plus {@code (n-1) log 2}.
  *
- * <p>The report is that of the BEAST 3 check ({@code beast-check}): a family of cases agrees with a
- * reference when every difference is below the tolerance, and differs by a constant when the
- * difference depends only on the number of taxa. The oriented reference integrates to 1 over
- * labelled oriented trees, so {@code exp(BEAST - oriented)} is the total mass of BEAST's density
+ * <p>The report is that of the BEAST 3 check ({@code beast-check}): a family of cases is the
+ * reference, or the density on unoriented trees, when every difference is below the tolerance, and the
+ * reference times a constant when the difference depends only on the number of taxa. The reference
+ * integrates to 1 over labelled oriented trees, so {@code exp(BEAST - reference)} is the total mass of BEAST's density
  * there.
  *
  * <p>Usage: {@code BeastXCheck reference-densities.json [--strict] [--json report.json]}. With {@code --strict} the exit
@@ -58,7 +59,7 @@ public final class BeastXCheck {
     /** What the reference is multiplied by before the comparison, for the site's table. */
     static final Map<String, String> DETAILS = new LinkedHashMap<>();
 
-    /** For a family that differs by a constant: the constant, BEAST X less the oriented reference, as a
+    /** For a family that differs by a constant: the constant, BEAST X less the reference, as a
      * function of the number of taxa. The check fails under --strict when it is another. */
     record Constant(String formula, IntToDoubleFunction of) {}
 
@@ -75,9 +76,9 @@ public final class BeastXCheck {
             new Constant("log (n! (n-1))", n -> logFactorial(n) + Math.log(n - 1));
     static final Constant LABELLINGS = new Constant("log n!", n -> logFactorial(n));
 
-    static final String ORIENTED = "agrees with the oriented reference";
-    static final String UNORIENTED = "agrees with the unoriented reference";
-    static final String CONSTANT = "differs by a constant that depends only on the number of taxa";
+    static final String ORIENTED = "is the reference";
+    static final String UNORIENTED = "is 2^(n-1) times the reference: the density on unoriented trees";
+    static final String CONSTANT = "is the reference times a constant that depends only on the number of taxa";
     static final String DIFFERS = "DIFFERS, and not by a constant";
 
     static final Units.Type U = Units.Type.YEARS;
@@ -88,17 +89,17 @@ public final class BeastXCheck {
         String bdRoot = "BirthDeath(…, rootAge) vs Gernhard08BirthDeathModel(conditionalOnRoot), type ";
         EXPECTED.put(yule + "UNSCALED", CONSTANT);
         CONSTANTS.put(yule + "UNSCALED", GERNHARD);
-        NOTES.put(yule + "UNSCALED", "BEAST X = oriented reference + log (n-1)!: the density of the node ages alone "
+        NOTES.put(yule + "UNSCALED", "BEAST X = reference + log (n-1)!: the density of the node ages alone "
                 + "without its n!. The XML element yuleModel is always UNSCALED, and Gernhard08BirthDeathModel "
                 + "(birthDeathModel in 10.5.0) is by default.");
         EXPECTED.put(yule + "LABELED", UNORIENTED);
         EXPECTED.put(bd + "UNSCALED", CONSTANT);
         CONSTANTS.put(bd + "UNSCALED", GERNHARD);
-        NOTES.put(bd + "UNSCALED", "BEAST X = oriented reference + log (n-1)!, as for Yule.");
+        NOTES.put(bd + "UNSCALED", "BEAST X = reference + log (n-1)!, as for Yule.");
         EXPECTED.put(bd + "LABELED", UNORIENTED);
         EXPECTED.put(bdRoot + "UNSCALED", CONSTANT);
         CONSTANTS.put(bdRoot + "UNSCALED", GERNHARD_ROOT);
-        NOTES.put(bdRoot + "UNSCALED", "BEAST X = oriented reference + log (n! (n-1)).");
+        NOTES.put(bdRoot + "UNSCALED", "BEAST X = reference + log (n! (n-1)).");
         EXPECTED.put(bdRoot + "LABELED", UNORIENTED);
         for (String cond : new String[]{"", ", conditioned"}) {
             String fbd = "FossilizedBirthDeath given the taxa and ages, origin vs EpisodicBirthDeathSamplingModel(r = 0"
@@ -106,7 +107,7 @@ public final class BeastXCheck {
             EXPECTED.put(fbd, CONSTANT);
             CONSTANTS.put(fbd, LABELLINGS);
             NOTES.put(fbd, "BEAST X less the log-density of the sampling ages" + (cond.isEmpty() ? "" : " given a sample")
-                    + " = oriented reference + log n!: the product of the rates, with neither the 2 of each "
+                    + " = reference + log n!: the product of the rates, with neither the 2 of each "
                     + "branching nor the 1/n! of the labellings.");
             DETAILS.put(fbd, "times the density of the sampling ages" + (cond.isEmpty() ? "" : " given a sample")
                     + ", on trees with no sampled ancestor");
@@ -116,7 +117,7 @@ public final class BeastXCheck {
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs ExponentialGrowthModel", UNORIENTED);
         String neg = "Coalescent(exponentialPopulationFunction, growthRate < 0) vs ExponentialGrowthModel";
         EXPECTED.put(neg, DIFFERS);
-        NOTES.put(neg, "BEAST X = unoriented reference + log Z, with Z < 1 the probability that the coalescent "
+        NOTES.put(neg, "BEAST X = reference + (n-1) log 2 + log Z, with Z < 1 the probability that the coalescent "
                 + "completes, which depends on the tip ages and the parameters: BEAST X's density integrates to Z, "
                 + "the reference divides by it.");
         EXPECTED.put("Expansion: Coalescent(exponentialPopulationFunction, ancestralPopulationSize) vs ExpansionModel",
@@ -127,7 +128,7 @@ public final class BeastXCheck {
         EXPECTED.put(plateau, DIFFERS);
         NOTES.put(plateau, "dr.evolution.coalescent.ExpConstant extends ExponentialGrowth and inherits its "
                 + "getIntegral, (e^{r b} - e^{r a}) / (r N0), which CoalescentLikelihood uses: on the plateau the "
-                + "integral of 1/N is that of the exponential. BEAST X agrees with the reference on the trees with "
+                + "integral of 1/N is that of the exponential. BEAST X is 2^(n-1) times the reference, as for its other coalescent priors, on the trees with "
                 + "fewer than two lineages during the plateau (dated3, dated4) and on no other.");
         EXPECTED.put("SkylineCoalescent(populationSizes, groupSizes) vs BayesianSkylineLikelihood", UNORIENTED);
         String piece = "SkylineCoalescent(populationSizes, changeTimes) vs PiecewisePopulationModel";
@@ -318,10 +319,10 @@ public final class BeastXCheck {
         List<String> report = new ArrayList<>();
         for (var e : families.entrySet()) {
             System.out.println("\n" + e.getKey());
-            System.out.printf("  %-9s %3s %22s %22s %22s %14s %14s%n", "tree", "n", "BEAST", "oriented",
-                    "unoriented", "BEAST-orient.", "BEAST-unorient.");
+            System.out.printf("  %-9s %3s %22s %22s %22s %14s %14s%n", "tree", "n", "BEAST", "reference",
+                    "unoriented", "BEAST-ref.", "BEAST-unorient.");
             double worstO = 0, worstU = 0;
-            Map<Integer, double[]> byN = new LinkedHashMap<>();   // n -> min, max of BEAST - oriented
+            Map<Integer, double[]> byN = new LinkedHashMap<>();   // n -> min, max of BEAST - reference
             for (Row r : e.getValue()) {
                 double dO = r.beast - r.oriented, dU = r.beast - r.unoriented;
                 worstO = Math.max(worstO, Math.abs(dO));
@@ -339,6 +340,7 @@ public final class BeastXCheck {
                     + quote(state.equals(ORIENTED) ? "oriented" : state.equals(UNORIENTED) ? "unoriented"
                             : state.equals(CONSTANT) ? "constant" : "differs")
                     + ", \"cases\": " + e.getValue().size()
+                    + ", \"constant\": " + quote(state.equals(CONSTANT) && CONSTANTS.containsKey(e.getKey()) ? CONSTANTS.get(e.getKey()).formula : "")
                     + ", \"detail\": " + quote(DETAILS.getOrDefault(e.getKey(), ""))
                     + ", \"note\": " + quote(NOTES.getOrDefault(e.getKey(), "")) + "}");
             if (!state.equals(DIFFERS)) {

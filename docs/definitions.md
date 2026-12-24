@@ -1,12 +1,11 @@
 # The definitions to check
 
-"No axioms beyond Lean's standard three" is a statement about the proofs. Every theorem of the
-library follows from the library's definitions, with no `sorry`, by Lean's logic and the axioms
-`propext`, `Classical.choice` and `Quot.sound` alone; CI checks this for every declaration. It is
-not a statement about the definitions. Nearly all of them are this project's own, about 1,370
-beside more than 4,000 theorems, and no proof checker can say that the thing called a fossilized
-birth-death prior is the one in the literature. A person has to read that. This page lists what to
-read.
+Every theorem of the library follows from the library's definitions, with no `sorry`, by Lean's
+logic and the axioms `propext`, `Classical.choice` and `Quot.sound` alone; CI checks this for every
+declaration. That is a statement about the proofs, not about the definitions. Nearly all of the
+definitions are this project's own, about 1,370 beside more than 4,000 theorems, and no proof
+checker can say that the thing called a fossilized birth-death prior is the one in the literature.
+A person has to read that. This page lists what to read.
 
 It is far less than 1,370. Most definitions are steps of a proof, and an error in one makes a
 theorem fail. The ones below are those where an error could pass unnoticed, and those that head a
@@ -85,13 +84,22 @@ tree prior here is a law on topologies alone.
 Alignments have the counting measure, probability vectors Lebesgue measure on all coordinates but
 the last ([`simplexRef`](../PhyloLean/Spec/Vector.lean)), so a Dirichlet density here is the usual one.
 
+**The reference log-density.** The tree densities on this page are on unoriented trees, where the
+process gives them and the literature writes them. The reference log-density of a tree prior, here
+and on every page of the site, is the log of its density on labelled oriented trees, the trees a
+sampler stores: the density on this page over $2^{n-1}$, which integrates to one against
+`orientedSARef` ([`PSDistribution.oriented`](../PhyloLean/Spec/Oriented.lean),
+[`PSDistribution.oriented_dens`](../PhyloLean/Spec/Oriented.lean)). Where this page says that an engine gives a
+density written here, the engine's value is $2^{n-1}$ times the reference; the
+[engines](https://codephylo.github.io/phylolean/engines.html) page has each engine as a multiple of it.
+
 ## The coalescent
 
 | Definition | What it says | Compare with | Held by |
 |---|---|---|---|
 | [`clocks`](../PhyloLean/Probability/Clocks.lean), [`ring`](../PhyloLean/Probability/Clocks.lean) | Independent exponential variables of mean one; a clock started at $a$ with the variable $x$ rings at $\Lambda^{-1}(\Lambda(a) + x)$ | [Griffiths and Tavaré 1994](../references.bib#griffiths1994) | [`ring_constRate`](../PhyloLean/Probability/Clocks.lean): at constant size $\theta$ it rings at $a + \theta x$ |
 | [`firstPair`](../PhyloLean/Coalescent/Genealogy.lean), [`step`](../PhyloLean/Coalescent/Genealogy.lean), [`run`](../PhyloLean/Coalescent/Genealogy.lean) | From a set of lineages, every pair has a clock, started when both are present; the first to ring merges; repeat with fresh clocks | [Kingman 1982a](../references.bib#kingman1982a); [Rodrigo and Felsenstein 1999](../references.bib#rodrigo1999) for dated tips | The next row. Also [`samplingConsistency`](../PhyloLean/Coalescent/SamplingConsistency.lean): removing a taxon leaves the coalescent of the rest |
-| [`treePrior`](../PhyloLean/Coalescent/TreeLaw.lean) | The law of the tree after $n - 1$ such steps from the taxa at the ages $s$. Two lineages merge at the rate $\Lambda'(t)$, which is $1/N(t)$, not $2/N(t)$ | [Kingman 1982a](../references.bib#kingman1982a); [Drummond et al. 2002](../references.bib#drummond2002) | [`treePrior_map_ranked_waits`](../PhyloLean/Coalescent/Kingman.lean), Kingman's theorem: ranked tree uniform, waits independent exponential with rates $\binom{k}{2}/\theta$. [`treePrior_eq_withDensity`](../PhyloLean/Coalescent/TreeDensity.lean) with [`treeDens_eq_intervals`](../PhyloLean/Spec/Display.lean): the density is $\theta^{-(n-1)} \exp(-\frac{1}{\theta}\sum_i \binom{k_i}{2}(\tau_{i+1} - \tau_i))$. BEAST 3, BEAST X and RevBayes agree |
+| [`treePrior`](../PhyloLean/Coalescent/TreeLaw.lean) | The law of the tree after $n - 1$ such steps from the taxa at the ages $s$. Two lineages merge at the rate $\Lambda'(t)$, which is $1/N(t)$, not $2/N(t)$ | [Kingman 1982a](../references.bib#kingman1982a); [Drummond et al. 2002](../references.bib#drummond2002) | [`treePrior_map_ranked_waits`](../PhyloLean/Coalescent/Kingman.lean), Kingman's theorem: ranked tree uniform, waits independent exponential with rates $\binom{k}{2}/\theta$. [`treePrior_eq_withDensity`](../PhyloLean/Coalescent/TreeDensity.lean) with [`treeDens_eq_intervals`](../PhyloLean/Spec/Display.lean): the density is $\theta^{-(n-1)} \exp(-\frac{1}{\theta}\sum_i \binom{k_i}{2}(\tau_{i+1} - \tau_i))$. BEAST 3, BEAST X and RevBayes give this density |
 | [`SizeFun`](../PhyloLean/Coalescent/PopulationFunction.lean), [`SizeFun.intensity`](../PhyloLean/Coalescent/PopulationFunction.lean) | A population size $N(u)$ at ages $u \ge 0$: measurable, bounded away from $0$ on bounded intervals, continuous but for countably many ages. Its intensity is $\int_0^t du/N(u)$ | [Griffiths and Tavaré 1994](../references.bib#griffiths1994); [Griffiths and Tavaré 1998](../references.bib#griffiths1998), eq. (2.1) | [`treePrior_eq_withDensity_pop`](../PhyloLean/Coalescent/PopulationDensity.lean): the density in terms of $N$ and its intensity |
 | [`coalescentCond`](../PhyloLean/Coalescent/PopulationDensity.lean) | The law bound for a size $N$: the density divided by its mass $Z$, the probability that all lineages coalesce. $Z = 1$ unless the intensity is bounded | Project where $Z < 1$; else the coalescent | [`tendsto_coalescentCond`](../PhyloLean/Coalescent/PopulationDensity.lean): it is the limit of the coalescent conditioned to finish by $T$. [`coalescentCond_eq_treePrior`](../PhyloLean/Coalescent/PopulationDensity.lean): nothing changes when $Z = 1$. [`popNorm_eq_one_iff`](../PhyloLean/Coalescent/PopulationRecursion.lean) |
 
@@ -109,7 +117,7 @@ are the intended ones; the compound function has been compared with no engine. W
 
 **The classic skyline** changes size at coalescences, not at times, so it is a process of its own:
 [`skyTreePrior`](../PhyloLean/Coalescent/Skyline.lean), with the size of the $c$-th coalescence from [`skyGroup`](../PhyloLean/Spec/ClassicSkyline.lean). Compare with
-[Drummond et al. 2005](../references.bib#drummond2005). Held by [`skyTreePrior_eq_withDensity`](../PhyloLean/Coalescent/Skyline.lean), and BEAST 3, BEAST X and RevBayes agree.
+[Drummond et al. 2005](../references.bib#drummond2005). Held by [`skyTreePrior_eq_withDensity`](../PhyloLean/Coalescent/Skyline.lean), and BEAST 3, BEAST X and RevBayes give the same density.
 
 ## Birth-death processes
 
@@ -136,9 +144,9 @@ $p_1 = 4\rho g$. They need no comparison with a formula, being held by theorems:
 
 | Definition | What it says | Compare with | Held by |
 |---|---|---|---|
-| [`saDens`](../PhyloLean/BirthDeath/SampledAncestors.lean), from [`saTip`](../PhyloLean/BirthDeath/SampledAncestors.lean), [`saTaxa`](../PhyloLean/BirthDeath/SampledAncestors.lean), [`saHeights`](../PhyloLean/BirthDeath/SampledAncestors.lean) | Given the origin $T$ and the ages $s$: $g(T) \prod_j \lambda g(x_j) \prod_{i \notin A} w(s_i) \prod_{a \in A} \psi(1-r)/2$, over branchings $j$, tips $i$ and sampled ancestors $a$, with $w(0) = 4\rho$ and $w(s) = \psi(r + (1-r)p_0(s))/g(s)$; $0$ unless every height is below $T$. A constant $2^{n-1}$ is left out | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014), eq. (1); [Stadler 2010](../references.bib#stadler2010) | [`bdsrLaw_labelled`](../PhyloLean/BirthDeath/Forward/LabelledSA.lean): $2^{n-1}/n!$ times it is the density of the forward process, for $\lambda, \psi > 0$. BEAST 3 (up to $n!$) and RevBayes agree, once the density of the ages is taken off |
+| [`saDens`](../PhyloLean/BirthDeath/SampledAncestors.lean), from [`saTip`](../PhyloLean/BirthDeath/SampledAncestors.lean), [`saTaxa`](../PhyloLean/BirthDeath/SampledAncestors.lean), [`saHeights`](../PhyloLean/BirthDeath/SampledAncestors.lean) | Given the origin $T$ and the ages $s$: $g(T) \prod_j \lambda g(x_j) \prod_{i \notin A} w(s_i) \prod_{a \in A} \psi(1-r)/2$, over branchings $j$, tips $i$ and sampled ancestors $a$, with $w(0) = 4\rho$ and $w(s) = \psi(r + (1-r)p_0(s))/g(s)$; $0$ unless every height is below $T$. A constant $2^{n-1}$ is left out | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014), eq. (1); [Stadler 2010](../references.bib#stadler2010) | [`bdsrLaw_labelled`](../PhyloLean/BirthDeath/Forward/LabelledSA.lean): $2^{n-1}/n!$ times it is the density of the forward process, for $\lambda, \psi > 0$. BEAST 3 (up to $n!$) and RevBayes give this density, once the density of the ages is taken off |
 | [`saPrior`](../PhyloLean/BirthDeath/SampledAncestors.lean) | Given the taxa, their ages and the origin: `saDens` normalised | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014) | [`lintegral_bdsrLabelled_eq_saPrior`](../PhyloLean/BirthDeath/Forward/LabelledSA.lean): the conditional law of the tree given the ages |
-| [`saRootPrior`](../PhyloLean/BirthDeath/SampledAncestorsRootAge.lean) | The same given the root age $R$ | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014); [Heath et al. 2014](../references.bib#heath2014) | [`lintegral_bdsrRootLabelled_eq_saRootPrior`](../PhyloLean/BirthDeath/Forward/RootBridgeSA.lean): the conditional law for two lineages started at $R$ ([`bdsrRootLabelled`](../PhyloLean/BirthDeath/Forward/RootBridgeSA.lean)), both with samples. BEAST 3 and RevBayes agree in the same sense |
+| [`saRootPrior`](../PhyloLean/BirthDeath/SampledAncestorsRootAge.lean) | The same given the root age $R$ | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014); [Heath et al. 2014](../references.bib#heath2014) | [`lintegral_bdsrRootLabelled_eq_saRootPrior`](../PhyloLean/BirthDeath/Forward/RootBridgeSA.lean): the conditional law for two lineages started at $R$ ([`bdsrRootLabelled`](../PhyloLean/BirthDeath/Forward/RootBridgeSA.lean)), both with samples. BEAST 3 and RevBayes give it in the same sense |
 | [`fbdAgesDens`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean), [`fbdAgesLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean) | The origin integrated out: $\int_0^\infty$ `saDens` $dT$ over the origins above every age, normalised. The prior on the origin is uniform on $(0, \infty)$, improper | Project; [Gernhard 2008](../references.bib#gernhard2008) does this for extant taxa | [`lintegral_fbdGivenTaxaLaw_ages`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean): the conditional law, given the ages, of the forward process with that origin. No engine compared |
 | [`fbdGivenTaxaLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenTaxa.lean), from [`fbdTaxaMass`](../PhyloLean/BirthDeath/Forward/FBDTaxaMass.lean) | Given the extant taxa and the fossil taxa, the ages of the fossils random: the forward process from an origin uniform on $(0, \infty)$, the samples labelled uniformly at random, restricted to the trees in which these taxa are the extant ones, normalised | Project | Defined from the forward process. [`lintegral_fbdGivenTaxaLaw_ages`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean): given the ages it is `fbdAgesLaw`. [`lintegral_fbdGivenTaxaLaw_tail`](../PhyloLean/BirthDeath/Forward/FBDGivenTaxa.lean): its density. Not a PhyloSpec binding |
 
@@ -148,7 +156,7 @@ by the theorems on the right.
 | Definition | What it says | Compare with | Held by |
 |---|---|---|---|
 | [`bdPrior`](../PhyloLean/BirthDeath/Prior.lean), from [`bdF`](../PhyloLean/BirthDeath/Prior.lean), [`bdDepth`](../PhyloLean/BirthDeath/Prior.lean), [`iidPrior`](../PhyloLean/BirthDeath/IidHeights.lean) | Given $n$ and the origin $T$: ranked tree uniform, node heights independent with the density $\propto F'(x)/F(x)^2$ on $(0, T)$, $F(t) = 1 + \rho\lambda\int_0^t e^{(\lambda-\mu)u}du$ | [Yang and Rannala 1997](../references.bib#yang1997); [Gernhard 2008](../references.bib#gernhard2008); [Lambert and Stadler 2013](../references.bib#lambert2013); for $\lambda = \mu$, [Aldous and Popovic 2005](../references.bib#aldous2005) | [`bdPrior_eq_bdsLabelled`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean): it is the law of the labelled tree of the forward process at $\psi = 0$, given $T$ and $n$, for all rates, from the solution of the backward equations of [Kendall 1948](../references.bib#kendall1948) ([`edgeSolution_bd`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean)), $\lambda = \mu$ included. [`bdsLaw_count_psi_zero`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean): the probability of $n$ |
-| [`bdRootPrior`](../PhyloLean/BirthDeath/RootAge.lean) | Given the root age $R$: the root at $R$, the $n - 2$ other heights as above on $(0, R)$ | [Gernhard 2008](../references.bib#gernhard2008); [Yang and Rannala 1997](../references.bib#yang1997) | [`bdPrior_eq_bind`](../PhyloLean/BirthDeath/RootAge.lean): it is `bdPrior` given its root height. Engines agree, BEAST up to a constant in $n$ by default |
+| [`bdRootPrior`](../PhyloLean/BirthDeath/RootAge.lean) | Given the root age $R$: the root at $R$, the $n - 2$ other heights as above on $(0, R)$ | [Gernhard 2008](../references.bib#gernhard2008); [Yang and Rannala 1997](../references.bib#yang1997) | [`bdPrior_eq_bind`](../PhyloLean/BirthDeath/RootAge.lean): it is `bdPrior` given its root height. RevBayes gives this density, as does BEAST with its `labeled` type; BEAST by default is off it by a constant in $n$ |
 | [`yuleTaxaPrior`](../PhyloLean/BirthDeath/YuleTaxa.lean), [`bdTaxaPrior`](../PhyloLean/BirthDeath/BDTaxa.lean) | Given $n$ alone: a root height with the density [`bdRootReal`](../PhyloLean/BirthDeath/BDTaxa.lean), then `bdRootPrior` | [Gernhard 2008](../references.bib#gernhard2008); for $\lambda = \mu$, [Aldous and Popovic 2005](../references.bib#aldous2005) | [`bdTaxaPrior_eq_withDensity`](../PhyloLean/BirthDeath/BDTaxa.lean), [`bdTaxaPrior_yule`](../PhyloLean/BirthDeath/BDTaxa.lean), and BEAST for $\mu < \lambda$, exactly with its `labeled` type; for $\mu \ge \lambda$ no engine was compared. [`lintegral_bdTaxaPrior_origin`](../PhyloLean/BirthDeath/Forward/BDTaxaOrigin.lean), [`lintegral_yuleTaxaPrior_origin`](../PhyloLean/BirthDeath/Forward/BDTaxaOrigin.lean): for $n \ge 2$ it is the forward process given $n$, the origin uniform on $(0, \infty)$ and integrated out |
 
 ## Substitution models and the likelihood
@@ -299,8 +307,8 @@ What a reviewer should press on. No definition is known to be wrong.
     sampled ancestors of one age get no mass: the fossilized birth-death laws are specified for distinct fossil ages,
     and at a tie the library's law is a convention, not the limit of its neighbours. The reference programs and BEAST
     evaluate the recursion there, which gives the limit; no theorem covers a tie.
-13. *Factors of two.* Bindings are on unoriented trees; samplers store oriented ones. The densities differ by
-    $2^{n-1}$. In the oriented space a sampled ancestor may be on either side, a convention of storage: in the
+13. *Factors of two.* Bindings and their formulas are on unoriented trees; samplers store oriented ones, and the
+    reference log-density is on those. The densities differ by $2^{n-1}$. In the oriented space a sampled ancestor may be on either side, a convention of storage: in the
     forward process ([`Planar.sa`](../PhyloLean/BirthDeath/Forward/ProcessSA.lean)) it is always on the left.
 14. *Missing constants.* [`saDens`](../PhyloLean/BirthDeath/SampledAncestors.lean) leaves out $2^{n-1}$, and [`bdsG`](../PhyloLean/BirthDeath/SamplingFunctions.lean) has $g(0) = 1/4$ with the $4$ in
     [`saTip`](../PhyloLean/BirthDeath/SampledAncestors.lean). They cancel in every normalised law. Do not read `saDens` as a density of anything by itself.

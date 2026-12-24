@@ -29,29 +29,40 @@
 <p class="lede">The tree priors of three inference engines, evaluated on the trees of the
 <a href="data/reference-densities.json" download>reference suite</a> and compared with the reference
 log-densities, which are proved in Lean to be the logs of the densities of the PhyloSpec
-distributions.</p>
+distributions on labelled oriented trees.</p>
 
-<p>Each engine's class is built directly and asked for the log-density of a fixed tree. A cell says
-how the engine's value relates to the reference on labelled trees, for every case of that row:</p>
+<p>The <b>reference</b> is the density of a tree prior on labelled oriented trees, each node with a
+left and a right child, as the three engines store them (the <a href="tree-spaces.html">tree spaces</a>
+page). It integrates to one over those trees. Each engine's class is built directly and asked for the
+log-density of a fixed tree, and a cell gives the engine's density as a multiple of the reference, for
+every case of that row. The multiple is the total mass of the engine's density over the trees its
+sampler visits:</p>
 
 <ul class="legend">
-  <li><span class="eng unoriented"><span class="state">agrees</span></span> the engine's value is the
-  reference log-density, to <code>1e-9</code>. The engines count a labelled tree once, whichever way
-  its nodes are drawn (the unoriented density of the <a href="tree-spaces.html">tree spaces</a> page).</li>
-  <li><span class="eng constant"><span class="state">off by a constant</span></span> the difference
-  depends only on the number of taxa. Sampling under that prior alone is unaffected; a marginal
-  likelihood, and so a comparison or an average of tree priors, is multiplied by the constant.</li>
+  <li><span class="eng oriented"><span class="state">= reference</span></span> the engine's value is the
+  reference log-density, to <code>1e-9</code>.</li>
+  <li><span class="eng unoriented"><span class="state">2<sup><i>n</i>−1</sup> × reference</span></span> the engine gives the
+  density on unoriented trees, the form in which the literature writes it: a labelled tree counted
+  once, whichever way its nodes are drawn. Its log-density is the reference plus (<i>n</i> − 1) log 2,
+  to <code>1e-9</code>.</li>
+  <li><span class="eng constant"><span class="state">(n−1)! × reference</span></span> and the like: another
+  constant that depends only on the number of taxa <i>n</i>.</li>
   <li><span class="eng differs"><span class="state">differs</span></span> the difference depends on
   the tree or the parameters.</li>
   <li><span class="eng novalue"><span class="state">no value</span></span> the engine stops with an
   error.</li>
 </ul>
 
+<p>A constant leaves sampling under that prior alone unaffected. It multiplies the marginal
+likelihood, so a comparison or an average of two tree priors in one engine is biased by the ratio
+of their constants: by nothing between two priors at 2<sup><i>n</i>−1</sup>, and by (<i>n</i> − 1)! / 2<sup><i>n</i>−1</sup> between a
+prior at (<i>n</i> − 1)! and one at 2<sup><i>n</i>−1</sup>.</p>
+
 <p>The fossilized birth-death rows compare with the law of the tree given the taxa and their
 sampling ages, the law PhyloSpec's <code>FossilizedBirthDeath</code> is bound to with a root age, on trees with sampled ancestors (BEAST X on those without, its trees having none). The engines give the density of the tree and the
 ages jointly; the density of the ages, which does not depend on the tree, is taken off first, and
-the cell says so. The reference is proved in Lean to be the density of the law, given the origin
-and given the root age.</p>
+the cell says so. The reference is the density of that law on oriented trees, given the origin and given the root
+age; the program that computes it is proved in Lean.</p>
 
 <p>Under each prior are its sources in the literature, from the <a href="references.html">references</a>.</p>
 

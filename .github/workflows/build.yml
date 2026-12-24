@@ -38,8 +38,8 @@ jobs:
           python3 scripts/check-phylospec-ref.py ref.json
 
       # BEAST 3 (io.github.compevol:beast-base, from Maven Central) on the trees of the reference
-      # suite: fails when a family of cases leaves its recorded state (agrees with the oriented or
-      # the unoriented reference, differs by a constant in the number of taxa, or differs)
+      # suite: fails when a family of cases leaves its recorded state (the reference,
+      # `2^(n-1)` times it, another constant in the number of taxa times it, or differs)
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
