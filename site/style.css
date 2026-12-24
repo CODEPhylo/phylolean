@@ -142,3 +142,9 @@ main.prose.wide { max-width: 1100px; }
 .prose table.defs.c4 th:nth-child(1) { width: 19%; }
 .prose table.defs.c4 th:nth-child(3) { width: 17%; }
 .prose table.defs.c4 th:nth-child(4) { width: 26%; }
+
+/* the menu of the definitions pages */
+.prose nav.sub { font-family: var(--sans); font-size: .9rem; color: var(--muted); margin-bottom: 1.5rem; }
+.prose nav.sub a { color: var(--muted); text-decoration: none; }
+.prose nav.sub a:hover { color: var(--accent); }
+.prose nav.sub a[aria-current] { color: var(--accent); font-weight: 600; }

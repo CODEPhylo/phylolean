@@ -14,8 +14,8 @@ log-densities of REF whose `binding` it is, as worked examples, each with the so
 theorem; and the library's size, counted from the sources. REF is also copied to
 `OUT/data/reference-densities.json`, for engines to download. Each REPORT is the JSON written by
 one of the engine checks (`beast-check`, `beastx-check`, `revbayes-check`, with `--json`); from
-them `OUT/engines.html` is written, the table of tree priors by engine. `OUT/definitions.html` is
-written from `docs/definitions.md`: a link there whose text is one code span and whose target is a
+them `OUT/engines.html` is written, the table of tree priors by engine. `OUT/definitions.html` and
+the pages under it are written from `docs/definitions*.md`: a link there whose text is one code span and whose target is a
 file of `PhyloLean/` names a declaration, and the render fails if that file has no such declaration.
 """
 import json
@@ -230,16 +230,28 @@ def engines_page(report_paths, commit, m):
 
 
 class Definitions:
-    """The definitions page, from `docs/definitions.md`. The Markdown it reads: headings, paragraphs,
+    """The definitions pages, one from each Markdown file of `SOURCES`. The Markdown they read: headings, paragraphs,
     pipe tables, `-` and `1.` lists, one level deep, `>` boxes, code spans, bold, italics, links and
     mathematics between dollars. Its links, all of which work on GitHub too, are checked:
 
     - [`name`](../PhyloLean/X/Y.lean): the declaration `name` of that file, by its full name, the
       name without `PhyloLean.` or `PhyloLean.Spec.`, or its last components. It is linked to its line.
       The render fails if the file has no such declaration or several, and if a code span outside
-      a link is the name of a declaration of the library that is linked nowhere on the page;
+      a link is the name of a declaration of the library that is linked on none of the pages;
     - [Author year](../references.bib#key): an entry of the bibliography, under its label;
+    - the other files of `SOURCES`, by their relative path, with a section: the page made from it;
     - the pages of the site by their full address, the files of the repository, sections of the page."""
+
+    # the Markdown file in docs/, the page made from it, its title, and its name in the menu of the pages
+    SOURCES = [
+        ("definitions.md", "definitions.html", "Definitions", "The definitions to check"),
+        ("definitions-tree-priors.md", "definitions-tree-priors.html", "Tree priors · Definitions", "Tree priors"),
+        ("definitions-coalescent.md", "definitions-coalescent.html", "The coalescent · Definitions", "The coalescent"),
+        ("definitions-birth-death.md", "definitions-birth-death.html", "Birth-death processes · Definitions",
+         "Birth-death processes"),
+        ("definitions-substitution.md", "definitions-substitution.html", "Substitution models · Definitions",
+         "Substitution models and other distributions"),
+    ]
 
     SITE = "https://codephylo.github.io/phylolean/"
     TOKEN = re.compile(r"\[(?P<text>(?:`[^`]*`|[^\]`])+)\]\((?P<href>[^)\s]+)\)|`(?P<code>[^`]+)`"
@@ -254,6 +266,8 @@ class Definitions:
         for d in self.declarations:
             self.by_file.setdefault(d["module"].replace(".", "/") + ".lean", []).append(d)
         self.problems, self.linked, self.plain, self.anchors = [], set(), set(), set()
+        self.html = {"docs/" + md: html for md, html, _, _ in self.SOURCES}
+        self.cross = []     # (the file that links, the page linked, its section)
 
     def declaration(self, name, path):
         ds = self.by_file.get(path, [])
@@ -279,6 +293,10 @@ class Definitions:
             return href
         path, _, key = href.partition("#")
         path = os.path.normpath(os.path.join("docs", path)).replace(os.sep, "/")
+        if path in self.html:
+            if key:
+                self.cross.append((self.source, self.html[path], key))
+            return self.html[path] + (f"#{key}" if key else "")
         if path == "references.bib":
             if self.labels.get(key) != text:
                 self.problems.append(f"[{text}] is not the label of {key!r} in references.bib"
@@ -331,20 +349,30 @@ class Definitions:
                     else f'<ol start="{item[1][:-1]}">\n{body}</ol>')
         return f"<p>{self.inline(b)}</p>"
 
-    def page(self):
-        with open(os.path.join(ROOT, "docs", "definitions.md"), encoding="utf-8") as h:
-            blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", h.read().strip())]
-        self.ids = set()
-        body = "\n\n".join(self.block(b) for b in blocks)
-        self.problems += [f"no section #{a}" for a in sorted(self.anchors - self.ids)]
+    def render(self):
+        """The pages, by file name."""
+        with open(os.path.join(ROOT, "site", "definitions.template.html"), encoding="utf-8") as h:
+            template = h.read()
+        out, ids = {}, {}
+        for md, html, title, _ in self.SOURCES:
+            self.source, self.anchors, self.ids = md, set(), set()
+            with open(os.path.join(ROOT, "docs", md), encoding="utf-8") as h:
+                blocks = [b.strip("\n") for b in re.split(r"\n\s*\n", h.read().strip())]
+            body = "\n\n".join(self.block(b) for b in blocks)
+            self.problems += [f"{md}: no section #{a}" for a in sorted(self.anchors - self.ids)]
+            ids[html] = self.ids
+            menu = " · ".join(f'<a href="{h}"' + (' aria-current="page"' if h == html else "") + f">{esc(name)}</a>"
+                              for _, h, _, name in self.SOURCES)
+            out[html] = (template.replace("<!--SOURCE-->", f"{REPO}/blob/{self.ref}").replace("<!--FILE-->", md)
+                         .replace("<!--TITLE-->", esc(title)).replace("<!--MENU-->", menu)
+                         .replace("<!--BODY-->", body))
+        self.problems += [f"{md}: {page} has no section #{a}" for md, page, a in self.cross if a not in ids[page]]
         names = {d["lean"].removeprefix("PhyloLean.").removeprefix("Spec.") for d in self.declarations}
-        self.problems += [f"`{n}` is a declaration of the library, and is linked nowhere on the page"
+        self.problems += [f"`{n}` is a declaration of the library, and is linked on none of the pages"
                           for n in sorted((self.plain & names) - self.linked)]
         if self.problems:
-            sys.exit("render-site: docs/definitions.md: " + "; ".join(self.problems))
-        with open(os.path.join(ROOT, "site", "definitions.template.html"), encoding="utf-8") as h:
-            page = h.read()
-        return page.replace("<!--SOURCE-->", f"{REPO}/blob/{self.ref}").replace("<!--BODY-->", body)
+            sys.exit("render-site: the definitions pages: " + "; ".join(self.problems))
+        return out
 
 
 def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
@@ -459,9 +487,11 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
     with open(os.path.join(out, "references.html"), "w", encoding="utf-8") as h:
         h.write(references_page(m, commit))
     # engines.html is a page of the site even when this render was given no engine reports
-    pages = {f for f in os.listdir(out) if f.endswith(".html")} | {"engines.html"}
-    with open(os.path.join(out, "definitions.html"), "w", encoding="utf-8") as h:
-        h.write(Definitions(m, commit, pages).page())
+    pages = ({f for f in os.listdir(out) if f.endswith(".html")} | {"engines.html"}
+             | {html for _, html, _, _ in Definitions.SOURCES})
+    for name, page in Definitions(m, commit, pages).render().items():
+        with open(os.path.join(out, name), "w", encoding="utf-8") as h:
+            h.write(page)
     os.makedirs(os.path.join(out, "data"), exist_ok=True)
     shutil.copyfile(os.path.join(ROOT, "references.bib"), os.path.join(out, "data", "references.bib"))
     if ref_path:
