@@ -3,9 +3,9 @@ import PhyloLean.BirthDeath.Forward.Labelled
 import PhyloLean.Coalescent.Support
 
 /-!
-# The reference measure on the universal tree space, and the transfer of densities
+# The reference measure on the oriented tree space, and the transfer of densities
 
-`OrientedSA` defines the universal tree space `OrientedSATree ι` (oriented, sampled ancestors as
+`OrientedSA` defines the oriented tree space `OrientedSATree ι` (oriented, sampled ancestors as
 zero-length leaves) and the forgetful map to `SATree ι`. Here it gets its reference measure, and
 every density on `SATree ι` is carried to it.
 
@@ -35,7 +35,7 @@ an orientation-invariant density on oriented trees descends (`withDensity_invari
 | `liftTree q o` | the legal tree with the leaves at `q.1`, the vertex of rank `k` at `q.2 k`, shape `o` |
 | `agesOf p`, `heightsOf p`, `rankedOf p` | the sampling times, the heights in order of rank, the ranked tree |
 | `orientSA ε p` | **the orientation `ε` of the sampled-ancestor tree `p`** |
-| `orientedSARef d` | **the reference measure on the universal tree space**, given the tip ages `d` |
+| `orientedSARef d` | **the reference measure on the oriented tree space**, given the tip ages `d` |
 | `orientLaw μ` | the law `μ` with the orientation chosen uniformly at random |
 
 | Theorem | Statement |
@@ -388,7 +388,7 @@ end OrientedRankedTree
 
 open OrientedTimeTree OrientedRankedTree
 
-/-! ### The tree with given ages and heights, as a point of the universal space -/
+/-! ### The tree with given ages and heights, as a point of the oriented space -/
 
 namespace OrientedSATree
 
@@ -501,7 +501,7 @@ instance [Nonempty ι] : Nonempty (OrientedSATree ι) := by
     positivity
 
 open Classical in
-/-- **The point of the universal space with shape `o`, ages `q.1` and heights `q.2`**; a fixed
+/-- **The point of the oriented space with shape `o`, ages `q.1` and heights `q.2`**; a fixed
 point when that tree is not legal. -/
 noncomputable def liftTree [Nonempty ι] (q : (ι → ℝ) × (Fin (Fintype.card ι - 1) → ℝ))
     (o : OrientedRankedTree ι) : OrientedSATree ι :=
@@ -905,7 +905,7 @@ theorem orientSA_bijOn [Nonempty ι] {A : Finset ι} {τ : RankedTrees ι}
 
 /-! ### The reference measure -/
 
-/-- **The reference measure on the universal tree space**, given the tip ages `d`: the counting
+/-- **The reference measure on the oriented tree space**, given the tip ages `d`: the counting
 measure on the orientations of each tree, times the pull-back of `saRef d`. -/
 noncomputable def orientedSARef [Nonempty ι] (d : ι → ℝ) : Measure (OrientedSATree ι) :=
   Measure.sum fun ε : Fin (Fintype.card ι - 1) → Bool => (saRef d).map (orientSA ε)
@@ -987,7 +987,7 @@ theorem map_forget_orientLaw_withDensity [Nonempty ι] {d : ι → ℝ} (hd : �
     (orientLaw ((saRef d).withDensity f)).map forget = (saRef d).withDensity f :=
   map_forget_orientLaw (ae_forget_orientSA_of_ac hd (withDensity_absolutelyContinuous _ _))
 
-/-- **An orientation-invariant density descends.** A density `g` on the universal space that takes
+/-- **An orientation-invariant density descends.** A density `g` on the oriented space that takes
 the same value on all the orientations of a tree is, almost everywhere for `orientedSARef d`, the
 density `p ↦ g (orientSA ε p)` composed with `forget`, and its law pushes forward to `2 ^ (n - 1)`
 times that density against `saRef d`. -/

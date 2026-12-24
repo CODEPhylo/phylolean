@@ -154,8 +154,8 @@ What a reviewer should press on. No definition is known to be wrong.
     sampled ancestors of one age get no mass: the fossilized birth-death laws are specified for distinct fossil ages,
     and at a tie the library's law is a convention, not the limit of its neighbours. The reference programs and BEAST
     evaluate the recursion there, which gives the limit; no theorem covers a tie.
-13. *Factors of two.* Bindings and their formulas are on unoriented trees; samplers store oriented ones, and the
-    reference log-density is on those. The densities differ by $2^{n-1}$. In the oriented space a sampled ancestor may be on either side, a convention of storage: in the
+13. *Factors of two.* Bindings, their formulas and the reference log-density are on unoriented trees. Engines store
+    oriented ones, where the same law with its orientation uniform has the density over $2^{n-1}$; their tree moves sample the unoriented trees. In the oriented space a sampled ancestor may be on either side, a convention of storage: in the
     forward process ([`Planar.sa`](../PhyloLean/BirthDeath/Forward/ProcessSA.lean)) it is always on the left.
 14. *Missing constants.* [`saDens`](../PhyloLean/BirthDeath/SampledAncestors.lean) leaves out $2^{n-1}$, and [`bdsG`](../PhyloLean/BirthDeath/SamplingFunctions.lean) has $g(0) = 1/4$ with the $4$ in
     [`saTip`](../PhyloLean/BirthDeath/SampledAncestors.lean). They cancel in every normalised law. Do not read `saDens` as a density of anything by itself.

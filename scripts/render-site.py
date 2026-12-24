@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble the PhyloLean site (https://codephylo.github.io/phylolean/).
 
-    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF] [--engines REPORT...]
+    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF] [--engines REPORT...] [--sampling REPORT]
 
 MAP is `phylolean-map.json` (`lake exe phylospec-map`), CHECK the JSON written by
 `scripts/check-phylospec-map.py MAP LIBRARY --json CHECK`, REF the reference log-densities of
@@ -14,7 +14,8 @@ log-densities of REF whose `binding` it is, as worked examples, each with the so
 theorem; and the library's size, counted from the sources. REF is also copied to
 `OUT/data/reference-densities.json`, for engines to download. Each REPORT is the JSON written by
 one of the engine checks (`beast-check`, `beastx-check`, `revbayes-check`, with `--json`); from
-them `OUT/engines.html` is written, the table of tree priors by engine. `OUT/definitions.html` and
+them `OUT/engines.html` is written, the table of tree priors by engine, with the trees that
+BEAST 3's tree moves sample from the report of `beast-check`'s `SamplingCheck` (`--sampling`). `OUT/definitions.html` and
 the pages under it are written from `docs/definitions*.md`: a link there whose text is one code span and whose target is a
 file of `PhyloLean/` names a declaration, and the render fails if that file has no such declaration.
 """
@@ -94,12 +95,13 @@ AREAS = [
     ("Birth–death processes", ("BirthDeath", "Spec.Bindings")),
     ("Continuous traits", ("Spec.PhyloBM", "Spec.PhyloOU")),
 ]
-# what a cell says of the engine's density: a multiple of the reference, the density on labelled oriented trees
-ENGINE_STATES = {"unoriented": "unoriented: 2<sup>n−1</sup> × reference", "oriented": "= reference",
+# what a cell says of the engine's density: a multiple of the reference, the density on labelled unoriented trees
+ENGINE_STATES = {"reference": "= reference", "oriented": "oriented: reference / 2<sup>n−1</sup>",
                  "constant": "a constant in n × reference", "differs": "differs", "novalue": "no value"}
 # the constants of the checks, which are logs, as multiples
-ENGINE_CONSTANTS = {"log (n-1)!": "(n−1)!", "log (n! (n-1))": "n! (n−1)", "log n!": "n!",
-                    "log n! + (n-1) log 2": "n! 2<sup>n−1</sup>"}
+ENGINE_CONSTANTS = {"log (n-1)! - (n-1) log 2": "(n−1)! / 2<sup>n−1</sup>",
+                    "log (n! (n-1)) - (n-1) log 2": "n! (n−1) / 2<sup>n−1</sup>", "log n!": "n!",
+                    "log n! - (n-1) log 2": "n! / 2<sup>n−1</sup>"}
 CONVENTION = ", a coalescence at a change time"
 
 
@@ -156,7 +158,7 @@ def references_page(m, commit):
             .replace("<!--SOURCE-->", f"{REPO}/tree/{ref}"))
 
 
-def engines_page(report_paths, commit, m):
+def engines_page(report_paths, commit, m, sampling_path=None):
     """The page of tree priors by engine, from the reports of the engine checks."""
     refs = {r["key"]: r for r in m["references"]}
     sources = {e["lean"].split(".")[-1]: [s["key"] for s in e["sources"]] for e in m["entries"]}
@@ -226,7 +228,37 @@ def engines_page(report_paths, commit, m):
     with open(os.path.join(ROOT, "site", "engines.template.html"), encoding="utf-8") as h:
         page = h.read()
     return (page.replace("<!--HEAD-->", head).replace("<!--BODY-->", body).replace("<!--SECTIONS-->", sections)
+            .replace("<!--SAMPLING-->", sampling_section(sampling_path))
             .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
+
+
+def sampling_section(path):
+    """What the tree moves of BEAST 3 sample, from the report of `beast-check`'s SamplingCheck."""
+    if not path:
+        return "<p>Not run in this build.</p>\n"
+    rep = json.load(open(path, encoding="utf-8"))
+    yule = [r for r in rep["runs"] if not r.get("fossilized")]
+    fossil = next(r for r in rep["runs"] if r.get("fossilized"))
+    out = (f'<p>{esc(rep["engine"])} {esc(rep["version"])}, checked {esc(rep["date"])}; '
+           f'{yule[0]["steps"]:,} steps a run, with fixed seeds.</p>\n'
+           '<table>\n<tr><th>Yule, taxa</th><th>Topologies</th><th>Largest difference of a topology\'s frequency from its '
+           'exact value</th><th>Stored trees visited</th><th>Frequency of a stored tree over that of its topology, '
+           'times 2<sup><i>n</i>−1</sup></th></tr>\n')
+    for r in yule:
+        out += (f'<tr><td>{r["taxa"]}</td><td>{r["topologies"]}</td><td>{r["topologyWorst"]:.5f}</td>'
+                f'<td>{r["storedVisited"]} of {r["stored"]}</td><td>{r["shareMin"]:.2f} to {r["shareMax"]:.2f}</td></tr>\n')
+    out += ('</table>\n<p>The last column would be 1 throughout if the stored orientations of a topology were equally '
+            'frequent.</p>\n'
+            '<table>\n<tr><th>Fossilized birth-death, sampled ancestors <i>k</i></th><th>Sampled</th>'
+            '<th>From the density on unoriented trees</th><th>From that density × 2<sup>−<i>k</i></sup></th>'
+            '<th>From that density × 2<sup><i>k</i></sup></th></tr>\n')
+    for r in fossil["byAncestors"]:
+        out += (f'<tr><td>{r["k"]}</td><td>{r["sampled"]:.4f}</td><td>{r["density"]:.4f}</td>'
+                f'<td>{r["half"]:.4f}</td><td>{r["double"]:.4f}</td></tr>\n')
+    out += (f'</table>\n<p>Over the {fossil["topologies"]} topologies of the three taxa, a sampled ancestor being part '
+            f'of the topology, the largest difference between a sampled frequency and the one from the density is '
+            f'{fossil["topologyWorst"]:.5f}.</p>\n')
+    return out
 
 
 class Definitions:
@@ -375,7 +407,7 @@ class Definitions:
         return out
 
 
-def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
+def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sampling=None):
     m = json.load(open(map_path, encoding="utf-8"))
     check = json.load(open(check_path, encoding="utf-8"))
     entries = {e["lean"]: e for e in m["entries"]}
@@ -422,7 +454,7 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
                     names={q: src(n.get("module"), n.get("line")) for q, n in l["names"].items()})
 
     def tree_space(e):
-        """How a binding that is a law on trees stands to oriented trees, the stated space
+        """How a binding that is a law on trees is carried to oriented trees
         (PhyloLean/Spec/Oriented.lean): `density`, a `PSDistribution` on time-trees, which has the
         oriented form `PSDistribution.oriented`; `ancestors`, a law on sampled-ancestor trees;
         `rootAge`, a kernel into time-trees; None for a law that is not on trees."""
@@ -483,7 +515,7 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
     os.remove(os.path.join(out, "definitions.template.html"))
     if engine_reports:
         with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
-            h.write(engines_page(engine_reports, commit, m))
+            h.write(engines_page(engine_reports, commit, m, sampling))
     with open(os.path.join(out, "references.html"), "w", encoding="utf-8") as h:
         h.write(references_page(m, commit))
     # engines.html is a page of the site even when this render was given no engine reports
@@ -533,4 +565,5 @@ if __name__ == "__main__":
             if x.startswith("--"):
                 break
             engines.append(x)
-    main(a[0], a[1], a[2], commit, ref_path, engines)
+    sampling = a[a.index("--sampling") + 1] if "--sampling" in a else None
+    main(a[0], a[1], a[2], commit, ref_path, engines, sampling)

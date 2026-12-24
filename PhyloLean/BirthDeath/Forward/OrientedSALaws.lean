@@ -3,9 +3,9 @@ import PhyloLean.BirthDeath.Forward.FBDGivenAges
 import PhyloLean.BirthDeath.YuleTaxa
 
 /-!
-# The tree priors of the library as densities on the universal tree space
+# The tree priors of the library as densities on the oriented tree space
 
-The universal tree space (`BirthDeath/OrientedSA`, CODEPhylo/phylospec#207) holds every tree the
+The oriented tree space (`BirthDeath/OrientedSA`, CODEPhylo/phylospec#207) holds every tree the
 library's priors produce: an oriented time-tree with the sampled ancestors written as zero-length
 leaves. `BirthDeath/OrientedSARef` gives its reference measure `orientedSARef d` at the ages `d`
 and the transfer of a density `f` against `saRef d` to the density `f ∘ forget / 2 ^ (n - 1)`
@@ -30,7 +30,7 @@ on the ages against `δ₀ + Leb` on each age, times the law given the ages
 `(ι → ℝ) × OrientedSATree ι` that factorise the same way, with the law given the ages replaced by
 its oriented form (`lintegral_orientJoint_of`), and push forward to the original laws
 (`map_orientJoint_of`). With the density of the oriented law given the ages against
-`orientedSARef d`, this is the density of each law against the universal reference measure: ages
+`orientedSARef d`, this is the density of each law against the reference measure of the oriented trees: ages
 against `∏ (δ₀ + Leb)`, then the tree against `orientedSARef d`.
 
 | Object | Meaning |
@@ -50,9 +50,9 @@ against `∏ (δ₀ + Leb)`, then the tree against `orientedSARef d`.
 | `orientLaw_bdsPrior`, `ae_ancestors_orientLaw_bdsPrior` | **`bdsPrior` has density `saDens₁ ∘ forget / (Z · 2 ^ (n - 1))`, and its oriented trees have no zero-length leaf** |
 | `map_empty_withDensity`, `orientLaw_map_empty`, `map_forget_orientLaw_map_empty` | a density against `refMeasure s` is, with no ancestors, a density against `saRef s`, and so against `orientedSARef s` |
 | `orientLaw_treePrior`, `orientLaw_yuleTaxaPrior` | **the coalescent with constant size, and the Yule prior given the taxa, as densities against `orientedSARef`** |
-| `lintegral_orientJoint_fbdOriginTaxaLaw`, `map_orientJoint_fbdOriginTaxaLaw` | **`fbdOriginTaxaLaw` on the universal space** |
-| `lintegral_orientJoint_fbdRootTaxaLaw`, `map_orientJoint_fbdRootTaxaLaw` | **`fbdRootTaxaLaw` on the universal space** |
-| `lintegral_orientJoint_fbdGivenTaxaLaw`, `map_orientJoint_fbdGivenTaxaLaw` | **`fbdGivenTaxaLaw` on the universal space** |
+| `lintegral_orientJoint_fbdOriginTaxaLaw`, `map_orientJoint_fbdOriginTaxaLaw` | **`fbdOriginTaxaLaw` on the oriented space** |
+| `lintegral_orientJoint_fbdRootTaxaLaw`, `map_orientJoint_fbdRootTaxaLaw` | **`fbdRootTaxaLaw` on the oriented space** |
+| `lintegral_orientJoint_fbdGivenTaxaLaw`, `map_orientJoint_fbdGivenTaxaLaw` | **`fbdGivenTaxaLaw` on the oriented space** |
 -/
 
 open MeasureTheory ProbabilityTheory Set
@@ -411,7 +411,7 @@ theorem fbdAgesLaw_ac (d : ι → ℝ) : fbdAgesLaw lam mu psi rho r d ≪ saRef
 
 variable (hp : BdsrParams lam mu psi rho r)
 
-/-- **The fossilized birth-death law conditioned on the taxa, given the origin `T`, on the universal
+/-- **The fossilized birth-death law conditioned on the taxa, given the origin `T`, on the oriented
 space**: the ages with density `2^{n-1}/n! · Z_T(d)` against `∏ (δ₀ + Leb)`, then the oriented law
 given the ages (the density `saDens T d ∘ forget / (Z_T(d) · 2 ^ (n - 1))` against
 `orientedSARef d`, `orientLaw_saPrior`). -/
@@ -433,7 +433,7 @@ theorem map_orientJoint_fbdOriginTaxaLaw (hl : 0 < lam) (hpsi : 0 < psi) {T : �
     rw [lintegral_fbdOriginTaxaLaw_ages hp hl hpsi hT E hF, mul_assoc]; rfl)
     fun d hd => ae_forget_orientSA_of_ac hd (saPrior_ac T d)
 
-/-- **The fossilized birth-death law conditioned on the taxa, the origin integrated out, on the universal
+/-- **The fossilized birth-death law conditioned on the taxa, the origin integrated out, on the oriented
 space**: the ages with density `2^{n-1}/n! · Z_∞(d)`, then the oriented law given the ages (the
 density of `orientLaw_fbdAgesLaw` against `orientedSARef d`). -/
 theorem lintegral_orientJoint_fbdGivenTaxaLaw (hl : 0 < lam) (hpsi : 0 < psi) {E : Finset ι}
@@ -453,7 +453,7 @@ theorem map_orientJoint_fbdGivenTaxaLaw (hl : 0 < lam) (hpsi : 0 < psi) {E : Fin
     rw [lintegral_fbdGivenTaxaLaw_ages hp hl hpsi hE hF, mul_assoc, Measure.restrict_univ])
     fun d hd => ae_forget_orientSA_of_ac hd (fbdAgesLaw_ac d)
 
-/-- **The fossilized birth-death law conditioned on the taxa, given the root age `R`, on the universal
+/-- **The fossilized birth-death law conditioned on the taxa, given the root age `R`, on the oriented
 space**: the ages with density `2^{n-1}/n! · g(R)² · Z_R(d)`, then the oriented law given the ages
 and the root age. -/
 theorem lintegral_orientJoint_fbdRootTaxaLaw (hn : 2 ≤ Fintype.card ι) (hl : 0 < lam)

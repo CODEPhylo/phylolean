@@ -39,7 +39,7 @@ jobs:
 
       # BEAST 3 (io.github.compevol:beast-base, from Maven Central) on the trees of the reference
       # suite: fails when a family of cases leaves its recorded state (the reference,
-      # `2^(n-1)` times it, another constant in the number of taxa times it, or differs)
+      # the reference over `2^(n-1)`, another constant in the number of taxa times it, or differs)
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -53,6 +53,11 @@ jobs:
 
       - name: BEAST 3 tree priors against the reference densities
         run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beast3.json"
+
+      # Which trees BEAST 3's tree moves sample, the prior alone: the topologies at their exact
+      # frequencies, the stored orientations of a topology unequally. Fixed seeds
+      - name: BEAST 3 samples unoriented trees
+        run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.SamplingCheck -Dexec.args="--strict --json $PWD/sampling.json"
 
       # BEAST X (beast-dev/beast-mcmc) on the same trees, its beast.jar taken from the release named
       # in beastx-check/pom.xml; kept with the Maven cache
@@ -123,7 +128,8 @@ jobs:
         run: |
           python3 scripts/render-site.py phylolean-map.json check.json _site \
             --commit ${{ github.sha }} --ref ref.json \
-            --engines beast3.json beastx.json revbayes.json
+            --engines beast3.json beastx.json revbayes.json \
+            --sampling sampling.json
 
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

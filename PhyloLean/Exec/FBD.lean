@@ -10,7 +10,7 @@ to the forms given the root age (`fbdGivenAges`) and with the origin integrated 
 (`fbdGivenAgesTaxa`). Written with the core library only and
 generic in the numbers `α`, as `Exec/Density.lean`, so that it runs over `Float`.
 
-**The tree.** An `HTree α ι` in the form of the universal tree space (`BirthDeath/OrientedSA`): a
+**The tree.** An `HTree α ι` in the form of the oriented tree space (`BirthDeath/OrientedSA`): a
 sampled ancestor is a leaf on a branch of length zero, its age the height of its parent; that
 parent is not a branching (`isAncestorNode`).
 

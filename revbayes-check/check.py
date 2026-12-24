@@ -6,8 +6,8 @@ Usage: check.py reference-densities.json path/to/rb [--strict] [--json report.js
 Writes a Rev script that builds each tree prior of the reference suite (`lake exe phylospec-ref`)
 for which RevBayes has a distribution, clamps the reference tree and prints `lnProbability()`,
 runs it with the given `rb`, and compares the values with the reference log-densities, on labelled
-oriented trees (`logDensityOriented`), and with the log-densities on labelled unoriented trees
-(`logDensity`), the reference plus (n-1) log 2.
+unoriented trees (`logDensity`), and with the log-densities of the same laws carried to labelled
+oriented trees (`logDensityOriented`), the reference less (n-1) log 2.
 
 A family of cases is one of the two when every difference is below 1e-9. Each case is a run
 of `rb` of its own, tried with up to 20 seeds, because `x ~ dn…` draws a tree before the reference
@@ -25,8 +25,8 @@ import sys
 import tempfile
 
 TOL = 1e-9
-UNORIENTED = "is 2^(n-1) times the reference: the density on unoriented trees"
-ORIENTED = "is the reference"
+REFERENCE = "is the reference"
+ORIENTED = "is the reference over 2^(n-1): the density on oriented trees"
 DIFFERS = "DIFFERS"
 NO_VALUE = "no value: RevBayes stops with an error"
 
@@ -61,7 +61,7 @@ DATED_ONE = ", dated taxa, one function"
 DATED_TWO = ", dated taxa, as two pieces"
 
 for f in (COAL, COAL_D, EXP_POS, EXP_POS + DATED_TWO, PLATEAU, SKY, SKY_T, SKY_TD):
-    expect(f, UNORIENTED)
+    expect(f, REFERENCE)
 for f in (SKY_T, SKY_TD):
     expect(f + AT_CHANGE, DIFFERS,
            "One tree, with a coalescence exactly at a change time: RevBayes takes the size on the younger side "
@@ -73,21 +73,21 @@ for f in (EXP_POS, EXP_NEG):
            "dnCoalescentDemography with a single demographic function and no change point stops with "
            "\"Vector index out of range: 0 of 0\" when the taxa are dated. The same size given as two "
            "pieces with a change point is evaluated.")
-expect(EXP_NEG + DATED_TWO, DIFFERS, "As with taxa at the present: RevBayes = reference + (n-1) log 2 + log Z.")
+expect(EXP_NEG + DATED_TWO, DIFFERS, "As with taxa at the present: RevBayes = reference + log Z.")
 expect(EXP_NEG, DIFFERS,
-       "RevBayes = reference + (n-1) log 2 + log Z, with Z < 1 the probability that the coalescent completes: "
+       "RevBayes = reference + log Z, with Z < 1 the probability that the coalescent completes: "
        "the density is not divided by Z. (dfExponential ends at its t1, here %g, where the size is "
        "N0 e^{-g t1}; Z is that of the size continued beyond.)" % T_END)
-expect(BD % "nTaxa", UNORIENTED)
-expect(BD % "survival", UNORIENTED + ", times the probability of n taxa given survival")
-expect(BD % "time", UNORIENTED + ", times the probability of n taxa")
+expect(BD % "nTaxa", REFERENCE)
+expect(BD % "survival", REFERENCE + ", times the probability of n taxa given survival")
+expect(BD % "time", REFERENCE + ", times the probability of n taxa")
 for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
     # dnFBDP is a density of the tree and the sampling ages jointly; the reference is the law of the
     # tree given the ages, and is multiplied by the density of the ages before the comparison
-    expect(FBD % (form, age, "time"), UNORIENTED + ", times the density of the sampling ages")
-    expect(FBD % (form, age, "sampling"), UNORIENTED + ", times the density of the sampling ages given a sample")
+    expect(FBD % (form, age, "time"), REFERENCE + ", times the density of the sampling ages")
+    expect(FBD % (form, age, "sampling"), REFERENCE + ", times the density of the sampling ages given a sample")
     expect(FBD % (form, age, "survival"), DIFFERS,
-           "Against 2^(n-1) times the reference times the density of the sampling ages given a sample at the present: "
+           "Against the reference times the density of the sampling ages given a sample at the present: "
            "RevBayes = that + log rho for each lineage at the start (one from the origin, two from the "
            "root), and is equal to it at rho = 1. pSurvival(age, 0) is (1 - E(age)) / (1 - E(0)), and 1 - E(0) is "
            "rho, so the density is divided by the probability of a sample at the present over rho: it "
@@ -307,13 +307,13 @@ def main():
         families.setdefault(r["family"], []).append(r)
     for family, rs in families.items():
         print("\n" + family)
-        print("  %-8s %22s %22s %22s %14s %14s" % ("tree", "RevBayes", "reference", "unoriented", "RB-ref.", "RB-unorient."))
+        print("  %-8s %22s %22s %22s %14s %14s" % ("tree", "RevBayes", "reference", "oriented", "RB-ref.", "RB-orient."))
         for r in rs:
             if r["rb"] is None:
-                print("  %-8s %22s %22.15f %22.15f   %s" % (r["tree"], "no value", r["ori"], r["un"], r["error"][:90]))
+                print("  %-8s %22s %22.15f %22.15f   %s" % (r["tree"], "no value", r["un"], r["ori"], r["error"][:90]))
             else:
                 print("  %-8s %22.15f %22.15f %22.15f %14.3e %14.3e"
-                      % (r["tree"], r["rb"], r["ori"], r["un"], r["rb"] - r["ori"], r["rb"] - r["un"]))
+                      % (r["tree"], r["rb"], r["un"], r["ori"], r["rb"] - r["un"], r["rb"] - r["ori"]))
         ok = all(r["rb"] is not None and math.isfinite(r["rb"]) for r in rs)
         missing = sum(r["rb"] is None for r in rs)
         if 0 < missing < len(rs):   # a value for some cases only is no recorded state
@@ -322,7 +322,7 @@ def main():
         if all(r["rb"] is None for r in rs):
             state = NO_VALUE
         elif ok and all(abs(r["rb"] - r["un"]) < TOL for r in rs):
-            state = UNORIENTED
+            state = REFERENCE
         elif ok and all(abs(r["rb"] - r["ori"]) < TOL for r in rs):
             state = ORIENTED
         else:
@@ -330,7 +330,7 @@ def main():
         expected = EXPECTED.get(family, "nothing recorded for this family")
         print("  => " + state)
         report.append({"family": family,
-                       "state": {UNORIENTED: "unoriented", ORIENTED: "oriented", DIFFERS: "differs",
+                       "state": {REFERENCE: "reference", ORIENTED: "oriented", DIFFERS: "differs",
                                  NO_VALUE: "novalue"}[state],
                        "detail": expected[len(state) + 2:] if expected.startswith(state + ", ") else "",
                        "cases": len(rs), "note": NOTES.get(family, "")})

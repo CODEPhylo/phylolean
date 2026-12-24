@@ -113,9 +113,9 @@
       'Forward/OrientedSALaws.lean': L, 'orientLaw_rootIidPrior': O, 'map_forget_orientLaw_rootIidPrior': O, 'orientLaw_withDensity': L,
       'orientLaw_fbdAgesLaw': L, 'map_forget_orientLaw_saRootPrior': L };
     const space = {
-      density: 'Tree priors are stated on **labelled oriented trees**, the trees a sampler stores, each node with a left and a right child, and the **reference log-density** is the log of the density there. The formula above is the density on labelled unoriented trees, as the theorems derive it. The reference is the log of the formula less $(n-1)\\log 2$, the formula divided by $2^{n-1}$: each of the $2^{n-1}$ orientations of a tree has the same share (`PSDistribution.oriented_dens`), and forgetting the orientation gives this law back (`map_forget_oriented_law`).',
-      ancestors: 'The formula above is the density on labelled unoriented sampled-ancestor trees. On labelled oriented trees, a sampled ancestor written as a zero-length leaf beside its descendant, a law with the density $f$ has the density $f/2^{n-1}$ (`orientLaw_withDensity`), whose log is the **reference log-density**; it is proved for the law with the origin integrated out (`orientLaw_fbdAgesLaw`), and given the root age the law oriented uniformly gives this law back when the orientation is forgotten (`map_forget_orientLaw_saRootPrior`), both in `Forward/OrientedSALaws.lean`. This binding has no oriented form of its own yet.',
-      rootAge: 'Tree priors are stated on **labelled oriented trees**, the trees a sampler stores. The formula above is the density of the heights below the root on each labelled unoriented ranked tree. This binding fixes the root height, so it is a kernel and not a density on tree space; oriented uniformly it is, on each oriented ranked tree, the same density divided by $2^{n-1}$ (`orientLaw_rootIidPrior`), whose log, the log of the formula less $(n-1)\\log 2$, is the **reference log-density**, and forgetting the orientation gives this law back (`map_forget_orientLaw_rootIidPrior`).',
+      density: 'Tree priors are stated on **labelled unoriented trees**, a labelled tree counted once however its nodes are drawn, and the **reference log-density** is the log of the density there: the log of the formula above. On labelled oriented trees, each node with a left and a right child, where a model that tells the two children apart lives, the same law with its orientation uniform has the formula divided by $2^{n-1}$, its log less $(n-1)\\log 2$: each of the $2^{n-1}$ orientations of a tree has the same share (`PSDistribution.oriented_dens`), and forgetting the orientation gives this law back (`map_forget_oriented_law`).',
+      ancestors: 'The formula above is the density on labelled unoriented sampled-ancestor trees, and its log is the **reference log-density**. On labelled oriented trees, a sampled ancestor written as a zero-length leaf beside its descendant, a law with the density $f$ has the density $f/2^{n-1}$ when its orientation is uniform (`orientLaw_withDensity`); it is proved for the law with the origin integrated out (`orientLaw_fbdAgesLaw`), and given the root age the law oriented uniformly gives this law back when the orientation is forgotten (`map_forget_orientLaw_saRootPrior`), both in `Forward/OrientedSALaws.lean`. This binding has no oriented form of its own yet.',
+      rootAge: 'Tree priors are stated on **labelled unoriented trees**. The formula above is the density of the heights below the root on each labelled unoriented ranked tree, and its log is the **reference log-density**. This binding fixes the root height, so it is a kernel and not a density on tree space; oriented uniformly it is, on each oriented ranked tree, the same density divided by $2^{n-1}$ (`orientLaw_rootIidPrior`), and forgetting the orientation gives this law back (`map_forget_orientLaw_rootIidPrior`).',
     }[l.treeSpace];
     const bold = s => s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
     return `<div class="label">Law</div>
@@ -144,15 +144,15 @@
       const thm = x.theorem ? named : '';
       const tree = x.newick ? `<code class="newick">${esc(x.newick)}</code>` : `<code>${esc(x.tree)}</code>, ${x.taxa} taxa`;
       return `<tr><td>${tree}</td><td>${args}</td>
-        ${any ? `<td class="ld">${x.logDensityOriented == null ? '—' : esc(String(x.logDensityOriented))}</td>` : ''}
-        <td class="ld">${esc(String(x.logDensity))}</td><td>${thm}</td></tr>`;
+        <td class="ld">${esc(String(x.logDensity))}</td>
+        ${any ? `<td class="ld">${x.logDensityOriented == null ? '—' : esc(String(x.logDensityOriented))}</td>` : ''}<td>${thm}</td></tr>`;
     }).join('');
     return `<div class="label">Worked examples</div>
       <table class="examples"><tr><th>Tree</th><th>Arguments</th>${any
-        ? '<th>Reference log-density (oriented trees)</th><th>Log-density on unoriented trees</th>' : '<th>Log-density</th>'}<th>Exact by</th></tr>${rows}</table>
-      <p class="caveat">${any ? `The first number is the <b>reference</b>: the log-density on labelled oriented trees, which an engine
-      that stores a left and a right child at each node holds. The second is the log of the formula above, the reference
-      plus (n − 1) log 2. ` : ''}From <code>lake exe phylospec-ref</code>, in floating point. Where a theorem is named, over the reals the program is
+        ? '<th>Reference log-density (unoriented trees)</th><th>Log-density on oriented trees</th>' : '<th>Log-density</th>'}<th>Exact by</th></tr>${rows}</table>
+      <p class="caveat">${any ? `The first number is the <b>reference</b>: the log-density on labelled unoriented trees, the log of the
+      formula above. The second is the log-density of the same law on labelled oriented trees, its orientation uniform: the reference
+      less (n − 1) log 2. ` : ''}From <code>lake exe phylospec-ref</code>, in floating point. Where a theorem is named, over the reals the program is
       proved equal to the log of the density above, on the reference measure above, by that theorem; the
       Newick reader and rounding are not verified. A tree given by its name is in the data file, with its
       Newick string and sampling ages. All the reference values, to test an engine against:

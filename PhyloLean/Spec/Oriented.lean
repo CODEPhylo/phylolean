@@ -5,11 +5,14 @@ import PhyloLean.Spec.PopulationFunctions
 /-!
 # The tree priors on oriented trees
 
-A tree prior is stated on the space a sampler visits: labelled **oriented** time-trees, each node
-with a left and a right child, as engines store them and Newick writes them (the universal tree
-space `OrientedSATree`, `BirthDeath/OrientedSA`). The bindings of `Spec/Bindings.lean` are laws on
-unoriented time-trees, `TimeTree ι`, with a density against `refMeasure s`: the mathematical object,
-and what `PhyloCTMC` reads. This file gives each of them its oriented form.
+A tree prior is stated on labelled **unoriented** time-trees: the bindings of `Spec/Bindings.lean`
+are laws on `TimeTree ι` with a density against `refMeasure s`, of mass one there, and that density
+is the reference. It is the mathematical object, what `PhyloCTMC` reads, and the space the tree
+moves of an engine sample: an engine stores a left and a right child at each node and Newick
+writes them, but its moves do not make the stored orientations of a tree equally likely. This file
+gives each binding its oriented form, on labelled oriented time-trees (the oriented tree space
+`OrientedSATree`, `BirthDeath/OrientedSA`): the form in which a tree prior is compared with a
+model that is oriented in itself, one that tells the two children of a node apart.
 
 `D.oriented s` is the distribution `D` with the orientation of the tree chosen uniformly at random:
 a `PSDistribution` on `OrientedSATree ι`, with the reference measure `orientedSARef s` and the
@@ -164,7 +167,7 @@ namespace PSDistribution
 
 /-- **A tree prior on oriented trees.** A distribution on time-trees with a density against
 `refMeasure s`, the orientation of the tree chosen uniformly at random: a distribution on the
-universal tree space, with the reference measure `orientedSARef s` and the density of `D` over
+oriented tree space, with the reference measure `orientedSARef s` and the density of `D` over
 `2 ^ (n - 1)` on the trees with no sampled ancestor. -/
 noncomputable def oriented (D : PSDistribution Args (TimeTree ι)) (s : ι → ℝ)
     (hs : ∀ i, 0 ≤ s i) (href : D.ref = refMeasure s) :

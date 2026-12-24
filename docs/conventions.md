@@ -16,10 +16,14 @@ the executable runs at constant `θ`.
 the field. `OrientedTimeTree` and `OrientedRankedTree` are the inductive types with a left and a
 right child; the unoriented types are their well-formed elements up to swapping children.
 
-A tree prior is stated on labelled oriented trees, the trees a sampler stores (`OrientedSATree`,
-with a sampled ancestor as a zero-length leaf). Each law is derived on unoriented trees, where the
-process gives it, and carried to oriented trees with the orientation uniform: there its density is
-the unoriented density over `2 ^ (n - 1)` (`Spec/Oriented.lean`). The reference log-density is the log of
-the oriented density. The formulas of the navigator are the unoriented ones, whose log is the reference plus
-`(n - 1) log 2`; the data give both.
+A tree prior is stated on labelled unoriented trees: each law is derived there, where the process
+gives it, and has mass one there. The reference log-density is the log of that density, and the
+formulas of the navigator are its formulas. An engine stores a left and a right child at each node,
+but its tree moves do not make the stored orientations of a tree equally frequent
+(`beast-check`'s `SamplingCheck`, [engines.md](engines.md)), so the unoriented trees are the space
+it samples, and the one a prior has to integrate to one over. Carried to labelled oriented trees
+with the orientation uniform (`OrientedSATree`, with a sampled ancestor as a zero-length leaf), a
+law has the unoriented density over `2 ^ (n - 1)` (`Spec/Oriented.lean`), whose log is the
+reference less `(n - 1) log 2`: the form to compare with a model that tells the two children of a
+node apart. The data give both.
 

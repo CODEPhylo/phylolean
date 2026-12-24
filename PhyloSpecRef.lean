@@ -35,11 +35,13 @@ Each entry names the PhyloSpec distribution and the Lean definition (`binding`) 
 The trees of the suite have 3, 4, 5, 10, 30 and 100 taxa, the last three sizes grown by a fixed rule
 (`grownTree`).
 
-**The space.** `logDensity` is on labelled unoriented time-trees, the space of the binding. For the
-tree priors that have an oriented form (`Spec/Oriented.lean`), `logDensityOriented` is the
-log-density on labelled oriented trees, the space a sampler stores and the one a tree prior is
-stated on: `logDensity - (n - 1) log 2` (`PSDistribution.oriented_dens`), the density of
-`orientedBinding` (for `birthDeathRootAge`, the theorem that writes the oriented law out,
+**The space.** `logDensity` is the reference log-density: the log of the density on labelled
+unoriented time-trees, the space of the binding, the one a tree prior is stated on and has mass one
+on. For the tree priors that have an oriented form (`Spec/Oriented.lean`), `logDensityOriented` is
+the log-density of the same law carried to labelled oriented trees with its orientation drawn
+uniformly, the form in which it is compared with a model that is oriented in itself:
+`logDensity - (n - 1) log 2` (`PSDistribution.oriented_dens`), the density of `orientedBinding`
+(for `birthDeathRootAge`, the theorem that writes the oriented law out,
 `orientLaw_birthDeathRootAge`: the density of the heights below the root on each oriented ranked
 tree). Single cases of the tree priors print both. `PhyloCTMC` is a law on alignments, with no tree
 space.
@@ -241,14 +243,15 @@ def alignments : List (String × List (String × String)) := [
   ("four", [("A", "ACGTAC"), ("B", "ACGTTC"), ("C", "AGGTAA"), ("D", "TGGTAA")]),
   ("five", [("A", "ACGTAC"), ("B", "ACGTTC"), ("C", "AGGTAA"), ("D", "TGGTAA"), ("E", "TGCTAA")])]
 
-/-- The log-density on oriented trees from the one on unoriented trees: each of the `2 ^ (n - 1)`
-orientations of a tree on `n` taxa gets the same share (`PSDistribution.oriented_dens`, and
+/-- The log-density on oriented trees from the reference, the one on unoriented trees: each of the
+`2 ^ (n - 1)` orientations of a tree on `n` taxa gets the same share (`PSDistribution.oriented_dens`, and
 `orientLaw_rootIidPrior` for the laws conditioned on the root age). -/
 def orientedLog (t : HTree Float String) (v : Float) : Float :=
   v - (leafCount t - 1).toFloat * Float.log 2
 
-/-- An entry of the suite. `oriented`, for a tree prior with an oriented form: the log-density on
-oriented trees and the Lean definition whose density it is. `norm`, for a fossilized birth-death law:
+/-- An entry of the suite. `v` is the reference log-density, on unoriented trees. `oriented`, for a
+tree prior with an oriented form: the log-density of the law carried to oriented trees and the Lean
+definition whose density it is. `norm`, for a fossilized birth-death law:
 the log of its normaliser, the mass of the labelled unoriented trees with the given ages, or with the
 fossil ages integrated out. -/
 def entry (dist binding : String) (args : List (String × String)) (treeName newick : String)
@@ -533,10 +536,11 @@ def largeSuite : List String := Id.run do
 def suite : List String := smallSuite ++ largeSuite
 
 
-/-- Print a tree prior's log-density on oriented trees, the stated space, and on unoriented trees. -/
+/-- Print a tree prior's reference log-density, on unoriented trees, the stated space, and its
+log-density carried to oriented trees. -/
 def both (t : HTree Float String) (v : Float) : IO Unit := do
-  IO.println ("oriented   " ++ num (orientedLog t v))
   IO.println ("unoriented " ++ num v)
+  IO.println ("oriented   " ++ num (orientedLog t v))
 
 def main (args : List String) : IO UInt32 := do
   let fl (s : String) : Float := (strToFloat s.toList).getD (0.0 / 0.0)

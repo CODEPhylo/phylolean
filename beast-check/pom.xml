@@ -19,6 +19,9 @@
              of https://github.com/LinguaPhylo/PopFunc -->
         <popfunc.version>0.1.0-SNAPSHOT</popfunc.version>
         <sampled-ancestors.version>2.3.0-beta2</sampled-ancestors.version>
+        <!-- the check that is run: BeastCheck, the tree priors against the reference densities, or
+             with -Dexec.mainClass=phylolean.SamplingCheck the trees that the tree moves sample -->
+        <exec.mainClass>phylolean.BeastCheck</exec.mainClass>
         <popfunc.commit>cb755fce768e1c32aed8df965ef8950afcf57165</popfunc.commit>
     </properties>
 
@@ -55,7 +58,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.5.0</version>
                 <configuration>
-                    <mainClass>phylolean.BeastCheck</mainClass>
+                    <mainClass>${exec.mainClass}</mainClass>
                     <systemProperties>
                         <systemProperty><key>beast.version</key><value>${beast.version}</value></systemProperty>
                         <systemProperty><key>popfunc.commit</key><value>${popfunc.commit}</value></systemProperty>

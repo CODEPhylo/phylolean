@@ -48,21 +48,59 @@ integrate over different spaces. The differences are not small:</p>
   when the <span class="math">m</span> extant and <span class="math">k</span> fossil labels are kept apart.</li>
   <li><b>Orientation.</b> Engines store each node's children as left and right, and Newick writes them
   in order. A tree on <span class="math">n</span> tips has <span class="math">2^{n-1}</span> orientations, so a density on oriented
-  trees is <span class="math">2^{n-1}</span> times smaller than the same law's density on unoriented trees.</li>
+  trees is <span class="math">2^{n-1}</span> times smaller than the same law's density on unoriented trees. Storing
+  an orientation is not sampling it: see <a href="#reference">the reference space</a>.</li>
   <li><b>Sampled ancestors.</b> Whether a sampled ancestor has an orientation depends on how it is
   stored: as a zero-length leaf beside its descendant, it has two; as a node with one child, none.</li>
 </ul>
 
-<div class="hint">A tree prior should integrate to one over the space the sampler visits when it samples
+<div class="hint">A tree prior should integrate to one over the space the sampler samples when it samples
 the prior alone. Only then can marginal likelihoods be compared across tree priors, and numbers from
 different engines be compared at all. Each density on this site states its space.</div>
 
-<h2>The universal space</h2>
+<h2 id="reference">The reference space</h2>
 
-<p>One space holds every tree a phylogenetic sampler visits: <b>labelled, oriented time-trees with
-each sampled ancestor written as a zero-length leaf beside its descendant</b>, as Newick writes them,
-e.g. <code>((A:0.0,B:1.2):0.5,C:2.0)</code>. PhyloSpec states tree densities on this space
-(<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>).</p>
+<p>PhyloLean states a tree prior on <b>labelled unoriented time-trees</b>, sampled ancestors
+included: a labelled tree counted once, however its nodes are drawn. It is the space where the
+process gives each law, where the literature writes its density, and the space a sampler samples.
+<b>The reference log-density</b> of a tree prior, on every page of this site, is the log of its
+density there, against <code>refMeasure</code> at the given tip ages, or <code>saRef</code> with
+sampled ancestors: the density that integrates to one over labelled unoriented trees.</p>
+
+<p>An engine stores a left and a right child at each node, so a tree on <span class="math">n</span> samples has
+<span class="math">2^{n-1}</span> stored forms. If its tree moves made those equally frequent, the oriented trees would
+be the space sampled, and the density to integrate to one would be the one there. They do not.
+BEAST 3, sampling a tree prior alone with the tree operators BEAUti writes, gives each topology its
+exact frequency and the stored forms of a topology unequal ones: on three taxa the cherry is the left
+child of the root about nine times in ten. With sampled ancestors, the topologies have the frequencies of
+BEAST's density read on unoriented trees. The <a href="engines.html#sampled">engines</a> page has the
+numbers, from a check that every build runs. The moves are correct on unoriented trees and on those
+only, and orientation is thrown away by every summary of a posterior.</p>
+
+<ul>
+  <li>Every tree binding is a law on unoriented trees with total mass one, and the navigator shows
+  its density there as a formula, the one the theorems derive. The data give its log as the
+  reference.</li>
+  <li><code>BirthDeath</code> and <code>Yule</code> given the root age fix the root height, so they
+  are not densities on tree space. Their reference is the density of the heights below the root on
+  each labelled unoriented ranked tree.</li>
+</ul>
+
+<h2 id="oriented">The oriented space</h2>
+
+<p>Some models tell the two children of a node apart: asymmetric speciation, where one child is the
+mother species and the other the daughter, or a transmission history, where one is the donor and
+the other the recipient. Such a model is a law on <b>labelled oriented time-trees</b>, and has no
+density on unoriented trees. To compare a tree prior with it, the prior is carried to oriented
+trees with its orientation drawn uniformly, where its density is the reference divided by
+<span class="math">2^{n-1}</span>. The data give the log of that beside the reference: the reference less
+<span class="math">(n-1)\log 2</span>. An engine that samples such a model has to move the orientation as part of the
+state; the left and right it happens to store will not do.</p>
+
+<p>One space holds every such tree: <b>labelled, oriented time-trees with each sampled ancestor
+written as a zero-length leaf beside its descendant</b>, as Newick writes them,
+e.g. <code>((A:0.0,B:1.2):0.5,C:2.0)</code>. It is the tree space of
+<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>.</p>
 
 <h3>Legal trees</h3>
 <p>Not every Newick string is a tree of this space. A tree is legal when:</p>
@@ -83,53 +121,39 @@ neither do ties between ages other than these atoms.</p>
 
 <h3>How the other spaces sit in it</h3>
 <table>
-  <tr><th>Space</th><th>Relation</th><th>A density there becomes</th></tr>
+  <tr><th>Space</th><th>Relation</th><th>A density on the oriented space becomes</th></tr>
   <tr><td>trees without sampled ancestors; trees with all tips at the present</td><td>subsets</td><td>the same density, zero outside the subset</td></tr>
-  <tr><td>unoriented trees</td><td>quotient: <span class="math">2^{n-1}</span> orientations per tree</td><td>the density divided by <span class="math">2^{n-1}</span></td></tr>
+  <tr><td>unoriented trees, the reference space</td><td>quotient: <span class="math">2^{n-1}</span> orientations per tree</td><td>the density summed over the orientations: <span class="math">2^{n-1}</span> times it, when it does not depend on the orientation</td></tr>
   <tr><td>trees with the fossil ages fixed</td><td>slice</td><td>a conditional density given the ages: the law with random ages is p(ages) times it</td></tr>
-  <tr><td>topologies, ranked trees</td><td>projections (times forgotten)</td><td>marginals of laws on the universal space</td></tr>
+  <tr><td>topologies, ranked trees</td><td>projections (times forgotten)</td><td>marginals</td></tr>
 </table>
 <p>A law with a random number of samples lives on the union of these spaces over the label sets.</p>
 
-<p>In PhyloLean the universal space is <code>OrientedSATree</code>: oriented time-trees whose
+<p>In PhyloLean the oriented space is <code>OrientedSATree</code>: oriented time-trees whose
 invariants are the legal-tree rules. Forgetting the orientation maps it onto the legal sampled-ancestor
 trees with exactly <span class="math">2^{n-1}</span> trees in each fibre (<code>ncard_fibre</code>,
 <code>range_forget</code>). Its reference measure given the tip ages, <code>orientedSARef</code>, pushes
 forward to <span class="math">2^{n-1}</span> times <code>saRef</code>, and a law with density <span class="math">f</span> on unoriented
 trees, oriented uniformly at random, has density <span class="math">f/2^{n-1}</span> on it
 (<code>orientLaw_withDensity</code>).</p>
-
-<h3>The convention here</h3>
-<p>PhyloLean states a tree prior on the universal space, the trees a sampler stores. Each law is
-first derived on unoriented trees, where the process gives it, and then carried to oriented trees
-with the orientation uniform. <b>The reference log-density</b> of a tree prior, on every page of
-this site, is the log of its density on the universal space against <code>orientedSARef</code> at
-the given tip ages: the density that integrates to one over the trees a sampler stores. The
-density on unoriented trees is <span class="math">2^{n-1}</span> times it, and is not called the
-reference.</p>
 <ul>
   <li>Every tree binding that is a density (the coalescents, the skylines, <code>Yule</code> and
   <code>BirthDeath</code> conditioned on the taxa) has an oriented form, a probability density
-  against <code>orientedSARef</code> equal to the unoriented density over <span class="math">2^{n-1}</span>;
-  forgetting the orientation gives the unoriented law back (<code>PSDistribution.oriented</code>,
+  against <code>orientedSARef</code> equal to the reference over <span class="math">2^{n-1}</span>;
+  forgetting the orientation gives the law back (<code>PSDistribution.oriented</code>,
   <code>oriented_dens</code>, <code>map_forget_oriented_law</code>, in <code>Spec/Oriented</code>).</li>
-  <li>The navigator shows the formula on unoriented trees, the one the theorems derive, and says
-  what it becomes on oriented trees. The data give the reference log-density first, and the
-  log-density on unoriented trees beside it: the reference plus <span class="math">(n-1)\log 2</span>.</li>
-  <li><code>BirthDeath</code> and <code>Yule</code> given the root age fix the root height, so they
-  are not densities on tree space. Oriented uniformly they are, on each oriented ranked tree, the
-  density of the heights below the root over <span class="math">2^{n-1}</span>
-  (<code>orientLaw_rootIidPrior</code>), and that is their reference.</li>
+  <li><code>BirthDeath</code> and <code>Yule</code> given the root age, oriented uniformly, are on each
+  oriented ranked tree the density of the heights below the root over <span class="math">2^{n-1}</span>
+  (<code>orientLaw_rootIidPrior</code>).</li>
   <li>Not yet carried over as bindings: the fossilized birth–death bindings, conditioned on the taxa
-  and their ages. The transfer is proved for their laws (<code>Forward/OrientedSALaws</code>), so
-  their reference is the density of the law over <span class="math">2^{n-1}</span>; the oriented
-  binding itself is still to come.</li>
+  and their ages. The transfer is proved for their laws (<code>Forward/OrientedSALaws</code>); the
+  oriented binding itself is still to come.</li>
 </ul>
 
 <h2>Fossilized birth–death laws as densities on subspaces</h2>
 
 <p>Let <span class="math">f(s \mid \theta , T)</span> be the density of the fossilized birth–death process given the
-origin <span class="math">T</span>, <span class="math">\theta = (\lambda , \mu , \psi , r, \rho )</span>, on the universal space <span class="math">U</span> over every label set. Each
+origin <span class="math">T</span>, <span class="math">\theta = (\lambda , \mu , \psi , r, \rho )</span>, on the space <span class="math">U</span> of sampled-ancestor trees over every label set. Each
 fossilized birth–death law is <span class="math">f</span> restricted to a subspace <span class="math">S \subseteq U</span> and normalised:</p>
 
 <p class="math display">p_S(s \mid \theta , T) = f(s \mid \theta , T) / Z_S(\theta , T),\qquad Z_S(\theta , T) = \int _S f(s \mid \theta , T) \,\mathrm{d}s,</p>
@@ -207,7 +231,7 @@ histories). The discrete part of a time-tree whose tips are all at the present.<
 </ul>
 
 <h3 id="oriented-ranked">Oriented ranked trees</h3>
-<p>Ranked trees with a left and a right child at every node: what a sampler stores, and what Newick
+<p>Ranked trees with a left and a right child at every node: what an engine stores, and what Newick
 writes.</p>
 <ul>
   <li>There are <span class="math">n!(n-1)!</span> of them, and each ranked tree has <span class="math">2^{n-1}</span> orientations
@@ -267,7 +291,7 @@ support of the fossilized birth–death process.</p>
 </ul>
 
 <h3 id="oriented-sa">Oriented sampled-ancestor trees</h3>
-<p>The universal space above. How a sampled-ancestor tree is written depends on how the sampled
+<p><a href="#oriented">The oriented space</a> above. How a sampled-ancestor tree is written depends on how the sampled
 ancestor is stored, and the number of orientations follows:</p>
 <table>
   <tr><th>Storage</th><th>Newick</th><th>Orientations per tree</th></tr>
@@ -280,8 +304,10 @@ ancestor is stored, and the number of orientations follows:</p>
 <span class="math">2^{n-1}</span>, the same constant for every tree on <span class="math">n</span> samples. With one-child nodes the
 factor depends on the number of sampled ancestors, and the oriented density reweights trees with
 and without them. BEAST's fossilized birth–death densities conditioned on the taxa divide by
-<span class="math">2^{n-1}</span>, so they integrate to one over the trees its sampler visits
-(<a href="https://github.com/CompEvol/sampled-ancestors/pull/31" target="_blank">sampled-ancestors#31</a>).</p>
+<span class="math">2^{n-1}</span>
+(<a href="https://github.com/CompEvol/sampled-ancestors/pull/31" target="_blank">sampled-ancestors#31</a>):
+they are densities on this space, the reference over <span class="math">2^{n-1}</span>, and integrate to one
+over the stored trees, not over the unoriented trees that BEAST's moves sample.</p>
 
 <h2>Converting between spaces</h2>
 

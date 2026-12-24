@@ -69,8 +69,8 @@ belongs to and the theorem that makes it the log of the binding's density. For o
     lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"
     lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"
 
-Each prints the reference log-density, the one on labelled oriented trees, the space a sampler
-stores, and the log-density on unoriented trees, larger by `(n - 1) log 2`.
+Each prints the reference log-density, the one on labelled unoriented trees, the space a sampler
+samples, and the log-density on oriented trees, smaller by `(n - 1) log 2`.
 
 ## More
 
@@ -96,9 +96,10 @@ mean-one exponential clock. A constant size `θ` is `constRate θ`.
 
 `TimeTree` and `RankedTree` are unoriented: the two children of a node are not ordered.
 `OrientedTimeTree` and `OrientedRankedTree` have a left and a right child. A tree prior is stated
-on labelled oriented trees (`OrientedSATree`, a sampled ancestor being a zero-length leaf): each
-law is derived on unoriented trees and carried over with the orientation uniform, where its
-density is the unoriented density over `2 ^ (n - 1)`.
+on labelled unoriented trees, where each law is derived and has mass one. Carried to labelled
+oriented trees with the orientation uniform (`OrientedSATree`, a sampled ancestor being a
+zero-length leaf), its density is the unoriented density over `2 ^ (n - 1)`: the form to compare
+with a model that tells the two children of a node apart.
 
 ## Contributing, citing, licence
 

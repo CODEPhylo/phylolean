@@ -20,7 +20,7 @@ Heights run into the past. The spaces, their sizes and the constants between the
 | [`TimeTree.instMeasurableSpace`](../PhyloLean/Coalescent/TreeLaw.lean) | The σ-algebra on trees: the one that makes the set of tips and the matrix measurable | Project | Reading. Every event about labels, heights and ranked trees is in it |
 | [`RankedTree`](../PhyloLean/TimeTree/Ranked.lean), [`RankedTrees`](../PhyloLean/Coalescent/TreeDensity.lean), [`TimeTree.toRanked`](../PhyloLean/TimeTree/Ranked.lean) | A tree with its internal nodes ranked $0, \dots, n-2$ from the tips to the root, unoriented; those on all the taxa; the ranking of a tree with distinct heights | [Edwards 1970](../references.bib#edwards1970): labelled histories | [`ncard_rankedClusters`](../PhyloLean/TimeTree/OrientedCount.lean): the same count |
 | [`SATree`](../PhyloLean/BirthDeath/SampledAncestors.lean) | A sampled-ancestor tree: a pair $(A, t)$, $A$ the taxa that are sampled ancestors, $t$ a time-tree on all the taxa. The parent of the tip $a \in A$ is the sampled ancestor, at the age of $a$; the tip itself hangs at a dummy height one below | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014), who use an edge of length zero | [`OrientedSATree.range_forget`](../PhyloLean/BirthDeath/OrientedSA.lean) and [`OrientedSATree.forget_eq_forget_iff`](../PhyloLean/BirthDeath/OrientedSA.lean): the legal pairs are the zero-length-edge trees up to swapping children |
-| [`OrientedSATree`](../PhyloLean/BirthDeath/OrientedSA.lean), [`OrientedSATree.forget`](../PhyloLean/BirthDeath/OrientedSA.lean) | The space a sampler stores: labelled oriented trees on all the taxa, a sampled ancestor written as a leaf at the height of its parent; and the map that forgets left and right | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014) | [`OrientedSATree.ncard_fibre`](../PhyloLean/BirthDeath/OrientedSA.lean): each tree has $2^{n-1}$ orientations, nodes of sampled ancestors included |
+| [`OrientedSATree`](../PhyloLean/BirthDeath/OrientedSA.lean), [`OrientedSATree.forget`](../PhyloLean/BirthDeath/OrientedSA.lean) | The trees an engine stores, and the space of a model that tells the two children of a node apart: labelled oriented trees on all the taxa, a sampled ancestor written as a leaf at the height of its parent; and the map that forgets left and right | [Gavryushkina et al. 2014](../references.bib#gavryushkina2014) | [`OrientedSATree.ncard_fibre`](../PhyloLean/BirthDeath/OrientedSA.lean): each tree has $2^{n-1}$ orientations, nodes of sampled ancestors included |
 
 The word topology is used for [`TreeTopology`](../PhyloLean/TreeTopology/Basic.lean), the set of clusters of a rooted binary tree. No
 tree prior here is a law on topologies alone.
@@ -39,11 +39,14 @@ tree prior here is a law on topologies alone.
 
 **The reference log-density.** The tree densities on this page are on unoriented trees, where the
 process gives them and the literature writes them. The reference log-density of a tree prior, here
-and on every page of the site, is the log of its density on labelled oriented trees, the trees a
-sampler stores: the density on this page over $2^{n-1}$, which integrates to one against
+and on every page of the site, is the log of that density, which integrates to one over labelled
+unoriented trees: the trees a sampler's tree moves sample, the stored left and right of a node not
+being sampled uniformly. On labelled oriented trees the same law with its orientation uniform has
+the density on this page over $2^{n-1}$, which integrates to one against
 `orientedSARef` ([`PSDistribution.oriented`](../PhyloLean/Spec/Oriented.lean),
-[`PSDistribution.oriented_dens`](../PhyloLean/Spec/Oriented.lean)). Where this page says that an engine gives a
-density written here, the engine's value is $2^{n-1}$ times the reference; the
+[`PSDistribution.oriented_dens`](../PhyloLean/Spec/Oriented.lean)): the form to compare with a model that tells the
+two children of a node apart. Where this page says that an engine gives a
+density written here, the engine's value is the reference; the
 [engines](https://codephylo.github.io/phylolean/engines.html) page has each engine as a multiple of it.
 
 ## The bindings

@@ -37,19 +37,19 @@ import java.util.regex.Pattern;
 /**
  * Evaluates BEAST 3's tree priors on the trees of phylolean's reference suite
  * ({@code lake exe phylospec-ref}) and compares them with the reference log-densities, which are
- * proved in Lean to be the logs of the densities of the PhyloSpec bindings on labelled oriented
- * trees ({@code logDensityOriented}). The log-density on labelled unoriented trees ({@code logDensity})
- * is the reference plus {@code (n-1) log 2}.
+ * proved in Lean to be the logs of the densities of the PhyloSpec bindings on labelled unoriented
+ * trees ({@code logDensity}), the trees the tree moves of BEAST sample. The log-density of the same
+ * law carried to labelled oriented trees, its orientation uniform ({@code logDensityOriented}), is
+ * the reference less {@code (n-1) log 2}.
  *
  * <p>For each case BEAST's log-density is reported with its difference from the reference and from the
- * density on unoriented trees. A family of cases is one of the two when every difference is below the
+ * density on oriented trees. A family of cases is one of the two when every difference is below the
  * tolerance; it is the reference times a constant when the difference depends only on the number of taxa.
  *
- * <p>The reference integrates to 1 over labelled oriented trees, so {@code exp(BEAST -
+ * <p>The reference integrates to 1 over labelled unoriented trees, so {@code exp(BEAST -
  * reference)} is the total mass of BEAST's density there. Averaging over tree priors, or comparing
  * them by marginal likelihood, needs the same total mass for every prior: a prior with the mass
- * {@code c} has its marginal likelihood multiplied by {@code c}. Over unoriented trees every mass
- * is divided by {@code 2^(n-1)}, and the ratios between priors are the same.
+ * {@code c} has its marginal likelihood multiplied by {@code c}.
  *
  * <p>Usage: {@code BeastCheck reference-densities.json [--strict] [--json report.json]}. With {@code --strict} the exit
  * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}.
@@ -86,14 +86,14 @@ public final class BeastCheck {
         return v;
     }
 
-    static final Constant GERNHARD = new Constant("log (n-1)!", n -> logFactorial(n - 1));
+    static final Constant GERNHARD = new Constant("log (n-1)! - (n-1) log 2", n -> logFactorial(n - 1) - (n - 1) * Math.log(2));
     static final Constant GERNHARD_ROOT =
-            new Constant("log (n! (n-1))", n -> logFactorial(n) + Math.log(n - 1));
-    static final Constant LABELLINGS =
-            new Constant("log n! + (n-1) log 2", n -> logFactorial(n) + (n - 1) * Math.log(2));
+            new Constant("log (n! (n-1)) - (n-1) log 2",
+                    n -> logFactorial(n) + Math.log(n - 1) - (n - 1) * Math.log(2));
+    static final Constant LABELLINGS = new Constant("log n!", n -> logFactorial(n));
 
-    static final String ORIENTED = "is the reference";
-    static final String UNORIENTED = "is 2^(n-1) times the reference: the density on unoriented trees";
+    static final String REFERENCE = "is the reference";
+    static final String ORIENTED = "is the reference over 2^(n-1): the density on oriented trees";
     static final String CONSTANT = "is the reference times a constant that depends only on the number of taxa";
     static final String DIFFERS = "DIFFERS, and not by a constant";
 
@@ -101,49 +101,50 @@ public final class BeastCheck {
         EXPECTED.put("Yule(birthRate, taxa) vs YuleModel", CONSTANT);
         CONSTANTS.put("Yule(birthRate, taxa) vs YuleModel", GERNHARD);
         NOTES.put("Yule(birthRate, taxa) vs YuleModel",
-                "BEAST = reference + log (n-1)!: BEAST's density integrates to (n-1)! over oriented trees.");
+                "BEAST = reference + log (n-1)! - (n-1) log 2: BEAST's density integrates to (n-1)!/2^(n-1) over "
+                + "unoriented trees.");
         EXPECTED.put("BirthDeath(…, taxa) vs BirthDeathGernhard08Model", CONSTANT);
         CONSTANTS.put("BirthDeath(…, taxa) vs BirthDeathGernhard08Model", GERNHARD);
         NOTES.put("BirthDeath(…, taxa) vs BirthDeathGernhard08Model",
-                "BEAST = reference + log (n-1)!, as for Yule.");
+                "BEAST = reference + log (n-1)! - (n-1) log 2, as for Yule.");
         EXPECTED.put("BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot)", CONSTANT);
         CONSTANTS.put("BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot)", GERNHARD_ROOT);
         NOTES.put("BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot)",
-                "BEAST = reference + log (n! (n-1)). The reference is the density of the heights below a "
+                "BEAST = reference + log (n! (n-1)) - (n-1) log 2. The reference is the density of the heights below a "
                 + "given root age.");
-        EXPECTED.put("BirthDeath(…, taxa) vs BirthDeathGernhard08Model, type=labeled", UNORIENTED);
+        EXPECTED.put("BirthDeath(…, taxa) vs BirthDeathGernhard08Model, type=labeled", REFERENCE);
         EXPECTED.put("BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot), type=labeled",
-                UNORIENTED);
-        EXPECTED.put("Coalescent(populationSize, taxa) vs Coalescent(ConstantPopulation)", UNORIENTED);
-        EXPECTED.put("Coalescent(populationSize, dated taxa) vs Coalescent(ConstantPopulation)", UNORIENTED);
+                REFERENCE);
+        EXPECTED.put("Coalescent(populationSize, taxa) vs Coalescent(ConstantPopulation)", REFERENCE);
+        EXPECTED.put("Coalescent(populationSize, dated taxa) vs Coalescent(ConstantPopulation)", REFERENCE);
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs Coalescent(ExponentialGrowth)",
-                UNORIENTED);
+                REFERENCE);
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate < 0) vs Coalescent(ExponentialGrowth)",
                 DIFFERS);
         NOTES.put("Coalescent(exponentialPopulationFunction, growthRate < 0) vs Coalescent(ExponentialGrowth)",
-                "BEAST = reference + (n-1) log 2 + log Z, Z the probability that the coalescent completes: BEAST does not "
+                "BEAST = reference + log Z, Z the probability that the coalescent completes: BEAST does not "
                 + "divide by Z, which depends on the parameters and the sampling ages, so its density "
                 + "integrates to Z < 1.");
-        EXPECTED.put("SkylineCoalescent(populationSizes, groupSizes) vs BayesianSkyline", UNORIENTED);
+        EXPECTED.put("SkylineCoalescent(populationSizes, groupSizes) vs BayesianSkyline", REFERENCE);
         // PopFunc (LinguaPhylo/PopFunc), built from source at the commit in install-popfunc.sh
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs Coalescent(PopFunc ExponentialGrowth)",
-                UNORIENTED);
+                REFERENCE);
         String negPopFunc =
                 "Coalescent(exponentialPopulationFunction, growthRate < 0) vs Coalescent(PopFunc ExponentialGrowth)";
         EXPECTED.put(negPopFunc, DIFFERS);
-        NOTES.put(negPopFunc, "As with ExponentialGrowth of beast-base: BEAST = reference + (n-1) log 2 + log Z.");
+        NOTES.put(negPopFunc, "As with ExponentialGrowth of beast-base: BEAST = reference + log Z.");
         EXPECTED.put("Expansion: Coalescent(exponentialPopulationFunction, ancestralPopulationSize) "
-                + "vs Coalescent(PopFunc ExponentialGrowth, NA)", UNORIENTED);
+                + "vs Coalescent(PopFunc ExponentialGrowth, NA)", REFERENCE);
         String logistic = "Coalescent(logisticPopulationFunction) vs Coalescent(PopFunc LogisticGrowth)";
-        EXPECTED.put(logistic, UNORIENTED);
+        EXPECTED.put(logistic, REFERENCE);
         TOLERANCES.put(logistic, 1e-8);
         NOTES.put(logistic, "PopFunc integrates 1/N by quadrature, to the absolute accuracy 1e-8, where the "
                 + "other population functions have a closed form. The error is multiplied by the pairs of lineages: "
                 + "the difference is below 1e-14 on 3 to 5 taxa and 3e-9 on 100 dated taxa.");
         EXPECTED.put("exponential plateau: Coalescent(expansionPopulationFunction) "
-                + "vs Coalescent(PopFunc ExpansionGrowth)", UNORIENTED);
+                + "vs Coalescent(PopFunc ExpansionGrowth)", REFERENCE);
         EXPECTED.put("exponential plateau: Coalescent(expansionPopulationFunction, ancestralPopulationSize) "
-                + "vs Coalescent(PopFunc ExpansionGrowth)", UNORIENTED);
+                + "vs Coalescent(PopFunc ExpansionGrowth)", REFERENCE);
         // sampled-ancestors with conditionOnFossilAges (CompEvol/sampled-ancestors#31): the law itself
         for (String f : List.of("taxa" + FOSSIL_AGES_VS + ")", "rootAge" + FOSSIL_AGES_VS + ", conditionOnRoot)",
                 "origin" + FOSSIL_AGES_VS + ", origin)"))
@@ -159,7 +160,7 @@ public final class BeastCheck {
             CONSTANTS.put(family, LABELLINGS);
             DETAILS.put(family, "times the density of the sampling ages given a sample"
                     + (f.contains("Rho") ? " at the present" : ""));
-            NOTES.put(family, "BEAST = reference + (n-1) log 2 + log n! + the log-density of the sampling ages given "
+            NOTES.put(family, "BEAST = reference + log n! + the log-density of the sampling ages given "
                     + (f.contains("Rho") ? "a sample at the present" : "a sample")
                     + (f.contains("Root") ? " on each side of the root" : "")
                     + ": SABirthDeathModel is the density of the tree and the ages jointly, with 2 for each "
@@ -406,32 +407,32 @@ public final class BeastCheck {
         for (var e : families.entrySet()) {
             System.out.println("\n" + e.getKey());
             System.out.printf("  %-9s %3s %22s %22s %22s %14s %14s%n", "tree", "n", "BEAST", "reference",
-                    "unoriented", "BEAST-ref.", "BEAST-unorient.");
+                    "oriented", "BEAST-ref.", "BEAST-orient.");
             double worstO = 0, worstU = 0, tol = TOLERANCES.getOrDefault(e.getKey(), TOL);
             Map<Integer, double[]> byN = new LinkedHashMap<>();   // n -> min, max of BEAST - reference
             for (Row r : e.getValue()) {
                 double dO = r.beast - r.oriented, dU = r.beast - r.unoriented;
                 worstO = Math.max(worstO, Math.abs(dO));
                 worstU = Math.max(worstU, Math.abs(dU));
-                double[] mm = byN.computeIfAbsent(r.n, k -> new double[]{dO, dO});
-                mm[0] = Math.min(mm[0], dO);
-                mm[1] = Math.max(mm[1], dO);
+                double[] mm = byN.computeIfAbsent(r.n, k -> new double[]{dU, dU});
+                mm[0] = Math.min(mm[0], dU);
+                mm[1] = Math.max(mm[1], dU);
                 System.out.printf("  %-9s %3d %22.15f %22.15f %22.15f %14.3e %14.3e%n", r.tree, r.n, r.beast,
-                        r.oriented, r.unoriented, dO, dU);
+                        r.unoriented, r.oriented, dU, dO);
             }
             boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < tol);
-            String state = worstO < tol ? ORIENTED : worstU < tol ? UNORIENTED : constant ? CONSTANT : DIFFERS;
+            String state = worstU < tol ? REFERENCE : worstO < tol ? ORIENTED : constant ? CONSTANT : DIFFERS;
             System.out.println("  => " + state);
             report.add("{\"family\": " + quote(e.getKey()) + ", \"state\": "
-                    + quote(state.equals(ORIENTED) ? "oriented" : state.equals(UNORIENTED) ? "unoriented"
+                    + quote(state.equals(REFERENCE) ? "reference" : state.equals(ORIENTED) ? "oriented"
                             : state.equals(CONSTANT) ? "constant" : "differs")
                     + ", \"constant\": " + quote(state.equals(CONSTANT) && CONSTANTS.containsKey(e.getKey()) ? CONSTANTS.get(e.getKey()).formula : "")
                     + ", \"detail\": " + quote(DETAILS.getOrDefault(e.getKey(), ""))
                     + ", \"cases\": " + e.getValue().size()
                     + ", \"note\": " + quote(NOTES.getOrDefault(e.getKey(), "")) + "}");
             if (!state.equals(DIFFERS)) {
-                // the reference integrates to 1 over oriented trees, so this is BEAST's total mass there
-                StringBuilder sb = new StringBuilder("     log of the total mass of BEAST's density over oriented trees:");
+                // the reference integrates to 1 over unoriented trees, so this is BEAST's total mass there
+                StringBuilder sb = new StringBuilder("     log of the total mass of BEAST's density over unoriented trees:");
                 byN.forEach((n, mm) -> sb.append(String.format("  n=%d: %.9f", n, mm[0])));
                 System.out.println(sb);
             }

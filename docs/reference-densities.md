@@ -14,11 +14,11 @@ size as in GENIE and BEAST X), `logisticPopulationFunction`, `expansionPopulatio
 below the root under `BirthDeath(…, rootAge)`, and `PhyloCTMC(tree, qMatrix)` with the equal-input
 rate matrix, each with the binding (`binding`) and the theorem of `Exec/DensityCorrect.lean` that
 makes it the log of the binding's density; the navigator shows them as worked examples. For the
-tree priors each case has two numbers. `logDensityOriented` is the reference log-density: the log of
-the density on labelled oriented trees, the space a tree prior is stated on, which is the density
-of `orientedBinding` (`Spec/Oriented.lean`). `logDensity` is the log-density on labelled unoriented
-trees, the space of the binding and of the formula its theorem derives: the reference plus
-`(n - 1) log 2`. The
+tree priors each case has two numbers. `logDensity` is the reference log-density: the log of the
+density on labelled unoriented trees, the space a tree prior is stated on, the space of the binding
+and of the formula its theorem derives. `logDensityOriented` is the log-density of the same law on
+labelled oriented trees, its orientation uniform, which is the density of `orientedBinding`
+(`Spec/Oriented.lean`): the reference less `(n - 1) log 2`. The
 coalescent cases include trees with serially sampled tips, the sampling ages read off the branch
 lengths (`logCoalescentDated`, `coalescent_dated_dens_eq` in `Exec/DatedCorrect.lean`; the
 population functions in `Exec/PopCorrect.lean`; the density
@@ -131,7 +131,7 @@ Single cases (refused, with the reason, when the tree does not meet the theorem'
 repeated tips, a child not below its parent, two nodes at one height; `yule`, `birthDeath` and
 `birthDeathRootAge` also refuse tips that are not at the present):
 
-    lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"         # the reference, and the log-density on unoriented trees
+    lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"         # the reference, and the log-density on oriented trees
     lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"   # tips at ages 0, 0.5, 0.5
     lake exe phylospec-ref exponentialCoalescent 1.3 0.4 "((A:1.0,B:0.5):0.5,C:1.0);"   # size at the present, growth rate (negative: the enclosure of Z is printed too)
     lake exe phylospec-ref expansionCoalescent 1.3 0.4 0.2 "((A:1.0,B:0.5):0.5,C:1.0);"   # size at the present, growth rate ≥ 0, ancestral size
