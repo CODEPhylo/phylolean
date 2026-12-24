@@ -790,7 +790,9 @@ samplingProbability, taxa)`**, without a root age: the fossilized birth-death la
 taxa and their ages `d`, at least one of them extant (age `0`), the origin integrated out under the
 improper uniform prior on `(0, ∞)`. Sampling is without removal (removal probability `r = 0`, so
 sampled ancestors). The reference measure `saRef d` depends on the ages, which are data, and on no
-argument, so the binding is a `PSDistribution`: the density `fbdAgesDens d / Z_∞(d)`. -/
+argument, so the binding is a `PSDistribution`: the density `fbdAgesDens d / Z_∞(d)`. The law is
+specified for distinct fossil ages; at a tie, an event of probability `0` under the process, it is a
+convention, and not the limit of the laws at distinct ages (`BirthDeath/SampledAncestors`). -/
 @[phylospec "phylospec.distributions.tree.FossilizedBirthDeath"
   "speciationRate,extinctionRate,serialSamplingRate,samplingProbability" "taxa",
   cites stadler2010 heath2014 gavryushkina2014 gavryushkina2013]

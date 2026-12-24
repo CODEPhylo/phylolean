@@ -44,9 +44,15 @@ the labellings, has the law `2 ^ (n - 1) · saMeasure` against the sampling time
 (`bdsrLaw_labelled`), and that `saPrior` is the conditional law of the tree given the sampling
 times (`lintegral_bdsrLabelled_eq_saPrior`).
 
-**Limitation.** The heights of the vertices in order of rank are distinct for a ranked tree, so a
-configuration in which two sampled ancestors have the same sampling time (on different lineages)
-has no mass. With distinct ages of the ancestors nothing is lost.
+**Distinct ages.** The laws here are specified for distinct fossil ages. Under the process two
+samples before the present have the same age with probability `0`, so the law given the ages is
+determined for almost every vector of ages only, and at a tie it is a convention. The heights of
+the vertices in order of rank are distinct for a ranked tree, so here a configuration in which two
+sampled ancestors have the same sampling time has no mass, and the law at a tie is not the limit of
+the laws at distinct ages. That limit keeps those configurations; the recursion for the normaliser
+(`fbdAgesNorm_eq_rec`, proved for distinct fossil ages) is a polynomial in the ages and gives its
+mass, as do the reference programs and BEAST. Ages that coincide in data are rounded ages, and are
+for a law in which the ages are random and observed within a range (`fbdGivenTaxaLaw`).
 
 | Object | Meaning |
 |---|---|

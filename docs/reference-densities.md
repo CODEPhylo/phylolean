@@ -42,7 +42,9 @@ density of the tree and the ages jointly is made.
   respect to its reference measure on labelled unoriented sampled-ancestor trees, at the tree the
   Newick string stands for (`fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` in
   `Exec/FBDStableTreeCorrect.lean`), for positive rates, `0 < ρ ≤ 1`, distinct node heights,
-  distinct fossil ages and a sample at the present. Given the origin and with the origin
+  distinct fossil ages and a sample at the present. At tied fossil ages, of probability 0 under the
+  process, the programs give the limit from distinct ages, which keeps the trees with two sampled
+  ancestors of one age; the library's law there gives them no mass, and no theorem covers a tie. Given the origin and with the origin
   integrated out the reference measure is `saRef d`. Given the root age `R` the law has the root
   at `R` and no density against `saRef d`: its reference measure is `saRootRef d R`, the trees
   with the root at `R` and Lebesgue measure on the heights below it

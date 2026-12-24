@@ -297,6 +297,10 @@ What a reviewer should press on. No definition is known to be wrong.
     negative, and means nothing. The type also contains pairs that are no tree at all; the measures give them
     mass zero, and [`SATree.IsLegal`](../PhyloLean/BirthDeath/OrientedSA.lean) says which are meant. A
     `TimeTree` may have only some of the taxa as tips; the priors charge only those with all of them.
+    Node heights are distinct, so at tied fossil ages, which have probability $0$ under the process, the trees with two
+    sampled ancestors of one age get no mass: the fossilized birth-death laws are specified for distinct fossil ages,
+    and at a tie the library's law is a convention, not the limit of its neighbours. The reference programs and BEAST
+    evaluate the recursion there, which gives the limit; no theorem covers a tie.
 15. *Factors of two.* Bindings are on unoriented trees; samplers store oriented ones. The densities differ by
     $2^{n-1}$. In the oriented space a sampled ancestor may be on either side, a convention of storage: in the
     forward process ([`Planar.sa`](../PhyloLean/BirthDeath/Forward/ProcessSA.lean)) it is always on the left.

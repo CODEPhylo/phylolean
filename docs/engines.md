@@ -57,7 +57,7 @@ BEAST's density there: `2^(n-1)` for the coalescent priors and for `BirthDeathGe
 unoriented trees each is divided by `2^(n-1)`; the ratios are the same.) A prior with total mass
 `c` has its marginal likelihood multiplied by `c`, so a comparison or an average of `YuleModel`
 against a coalescent prior in BEAST carries a factor `(n-1)! / 2^(n-1)` in favour of Yule that is
-not evidence: `1.5` at 5 taxa, about `e^290` at 100. Sampling under one prior with a fixed number of
+not evidence: `1.5` at 5 taxa, about `e^290` at 100 (CompEvol/beast3#408). Sampling under one prior with a fixed number of
 taxa is unaffected. The priors conditioned on the root age are laws on a different space (the
 heights below a given root) and are not comparable with the others as they stand.
 
@@ -96,7 +96,7 @@ The classes are constructed directly, without XML. With BEAST X 10.5.0:
 | the same, `growthRate < 0` | `ExponentialGrowthModel` | **differs**, as in BEAST 3: the unoriented reference plus `log Z` |
 | Expansion: the same with `ancestralPopulationSize` below `populationSize` | `ExpansionModel` | agrees with the unoriented reference |
 | `Coalescent(logisticPopulationFunction(…), taxa)`, every growth rate | `LogisticGrowthModel` | agrees with the unoriented reference |
-| exponential plateau: `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge), taxa)` | `ExponentialConstantModel` | **differs**: `dr.evolution.coalescent.ExpConstant` extends `ExponentialGrowth` and inherits its `getIntegral`, `(e^{r b} - e^{r a}) / (r N0)`, so on the plateau the integral of `1/N` is that of the exponential. It agrees with the reference only on trees with fewer than two lineages during the plateau |
+| exponential plateau: `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge), taxa)` | `ExponentialConstantModel` | **differs**: `dr.evolution.coalescent.ExpConstant` extends `ExponentialGrowth` and inherits its `getIntegral`, `(e^{r b} - e^{r a}) / (r N0)`, so on the plateau the integral of `1/N` is that of the exponential. It agrees with the reference only on trees with fewer than two lineages during the plateau (beast-dev/beast-mcmc#1323) |
 | `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `BayesianSkylineLikelihood`, stepwise | agrees with the unoriented reference |
 | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, taxa at the present or dated | `PiecewisePopulationModel` | agrees with the unoriented reference, except on a tree with a coalescence exactly at a change time, where BEAST X takes the size on the younger side and the reference the size on the older side (a convention on a set of probability 0) |
 | `Yule(birthRate, taxa)` | `BirthDeathGernhard08Model` as the `yuleModel` element builds it (`UNSCALED`) | differs by a constant: the oriented reference plus `log (n-1)!` |
@@ -153,7 +153,7 @@ output precision set to 17 digits. With a development build of RevBayes (it repo
 | the same | `dnBDP(rootAge)`, `condition="time"` (the default) | agrees with the unoriented reference times the probability of `n` taxa |
 | fossilized birth-death given the taxa and their ages, given the origin or the root age | `dnFBDP(originAge)` or `dnFBDP(rootAge)`, `condition="time"` | agrees with the unoriented reference times the density of the sampling ages |
 | the same | `dnFBDP`, `condition="sampling"` | agrees with the unoriented reference times the density of the sampling ages given a sample (on each side of the root, with `rootAge`) |
-| the same | `dnFBDP`, `condition="survival"` | **differs** unless `rho = 1`: the reference times the density of the ages given a sample at the present, times `rho` for each lineage at the start |
+| the same | `dnFBDP`, `condition="survival"` | **differs** unless `rho = 1`: the reference times the density of the ages given a sample at the present, times `rho` for each lineage at the start (revbayes/revbayes#1190) |
 
 So RevBayes's densities are on labelled unoriented trees throughout, birth-death included. With
 `condition="time"` or `"survival"` the density is that of the tree and of its number of taxa, which
@@ -172,10 +172,10 @@ integrates to `rho` or `rho^2`, so a sampler that moves `rho` is affected.
 Two cases give no value, in every one of 20 seeds:
 
 - `dnBDP` with `mu = lambda` stops with "Unexpected number of taxa … in tree simulation": the tree
-  drawn to initialise the node cannot be simulated.
+  drawn to initialise the node cannot be simulated (revbayes/revbayes#1188).
 - `dnCoalescentDemography` with a single demographic function and dated taxa stops with "Vector index
   out of range: 0 of 0". The same size given as two pieces with a change point is evaluated, and
-  agrees.
+  agrees (revbayes/revbayes#1189).
 
 Not compared: `Yule` and `BirthDeath` without a root age (`dnBDP` is given a root age or an origin),
 Expansion and the logistic function (RevBayes has constant, exponential and linear demographic
