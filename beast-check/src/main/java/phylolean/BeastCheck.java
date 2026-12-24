@@ -58,6 +58,8 @@ public final class BeastCheck {
 
     static final String FOSSIL_AGES = "FossilizedBirthDeath given the taxa and ages, ";
     static final String FOSSIL_AGES_VS = " vs SABirthDeathModel(conditionOnFossilAges";
+    static final String FOSSIL_COUNT = "FossilizedBirthDeath given the numbers of extant and fossil taxa, the ages "
+            + "random vs SABirthDeathModel(conditionOnExtantAndFossilCounts)";
     /** What each family is expected to do; the check fails under --strict when a family moves. */
     static final Map<String, String> EXPECTED = new LinkedHashMap<>();
 
@@ -115,6 +117,7 @@ public final class BeastCheck {
         for (String f : List.of("taxa" + FOSSIL_AGES_VS + ")", "rootAge" + FOSSIL_AGES_VS + ", conditionOnRoot)",
                 "origin" + FOSSIL_AGES_VS + ", origin)"))
             EXPECTED.put(FOSSIL_AGES + f, ORIENTED);
+        EXPECTED.put(FOSSIL_COUNT, ORIENTED);
         // sampled-ancestors (CompEvol/sampled-ancestors)
         for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
                 "origin vs SABirthDeathModel(conditionOnRhoSampling)",
@@ -138,9 +141,19 @@ public final class BeastCheck {
      * (CompEvol/sampled-ancestors#31); without it those families are not compared. */
     static final boolean HAS_FOSSIL_AGES = new SABirthDeathModel().getInputs().containsKey("conditionOnFossilAges");
 
+    /** Whether it has conditionOnExtantAndFossilCounts; without it that family is not compared. */
+    static final boolean HAS_FOSSIL_COUNT =
+            new SABirthDeathModel().getInputs().containsKey("conditionOnExtantAndFossilCounts");
+
     /** SABirthDeathModel conditioned on the taxa and their ages: given the root age, given the
      * origin, or with the origin integrated out. */
     static double fossilAges(Tree tree, double lam, double mu, double psi, double rho, boolean root, Double origin) {
+        return conditioned("conditionOnFossilAges", tree, lam, mu, psi, rho, root, origin);
+    }
+
+    /** SABirthDeathModel with the input {@code condition} set, without removal. */
+    static double conditioned(String condition, Tree tree, double lam, double mu, double psi, double rho,
+                              boolean root, Double origin) {
         SABirthDeathModel m = new SABirthDeathModel();
         List<Object> in = new ArrayList<>(List.of("tree", tree, "birthRate", pos(lam),
                 "deathRate", new RealScalarParam<>(mu, NonNegativeReal.INSTANCE),
@@ -148,7 +161,7 @@ public final class BeastCheck {
                 "removalProbability", new RealScalarParam<>(0.0, UnitInterval.INSTANCE),
                 "rho", new RealScalarParam<>(rho, UnitInterval.INSTANCE),
                 "conditionOnSampling", false, "conditionOnRhoSampling", false,
-                "conditionOnFossilAges", true, "conditionOnRoot", root));
+                condition, true, "conditionOnRoot", root));
         if (origin != null) in.addAll(List.of("origin", pos(origin)));
         m.initByName(in.toArray());
         return m.calculateLogP();
@@ -335,6 +348,12 @@ public final class BeastCheck {
                             (Double) c.get("logDensityOriented"),
                             fossilAges(tree, num(a, "speciationRate"), num(a, "extinctionRate"),
                                     num(a, "serialSamplingRate"), num(a, "samplingProbability"), false, null)));
+                } else if (HAS_FOSSIL_COUNT && dist.equals("FossilizedBirthDeathGivenTaxa")) {
+                    rows.add(new Row(FOSSIL_COUNT, (String) c.get("tree"), tree.getLeafNodeCount(),
+                            (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"),
+                            conditioned("conditionOnExtantAndFossilCounts", tree, num(a, "speciationRate"),
+                                    num(a, "extinctionRate"), num(a, "serialSamplingRate"),
+                                    num(a, "samplingProbability"), false, null)));
                 } else {
                     skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
                 }

@@ -209,7 +209,8 @@ theorem. [`ofDivTurnover`](../PhyloLean/Spec/Bindings.lean) is $\lambda = d/(1-\
 ## The programs
 
 The reference densities come from programs in `Exec/`. A program is not part of what has to be
-trusted where a theorem says that its value, over the real numbers, is the density of a binding:
+trusted where a theorem says that its value, over the real numbers, is the density of a binding or of
+another law of the library:
 
 | Program | Theorem |
 |---|---|
@@ -217,6 +218,7 @@ trusted where a theorem says that its value, over the real numbers, is the densi
 | population functions and skylines | [`exponentialCoalescent_dens_eq`](../PhyloLean/Exec/PopCorrect.lean), [`skylineCoalescent_dens_eq`](../PhyloLean/Exec/PopCorrect.lean), [`classicSkylineCoalescent_dens_eq`](../PhyloLean/Exec/PopCorrect.lean) and the others in `Exec/PopCorrect.lean` |
 | Yule and birth-death given $n$ | [`yule_dens_eq`](../PhyloLean/Exec/DensityCorrect.lean), [`birthDeathTaxa_dens_eq`](../PhyloLean/Exec/DensityCorrect.lean) |
 | fossilized birth-death given the ages | [`fbdOriginAgesS_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean), [`fbdRootAgesS_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean), [`fbdGivenAgesTaxa_dens_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean) |
+| fossilized birth-death given the numbers of extant and fossil taxa | [`fbdTaxaDens_eq`](../PhyloLean/Exec/FBDTaxaCountTreeCorrect.lean), the density being that of [`lintegral_fbdGivenTaxaLaw_dens`](../PhyloLean/Exec/FBDTaxaCountTreeCorrect.lean); its normaliser, [`logFossNorm_eq`](../PhyloLean/Exec/FBDTaxaCountCorrect.lean) |
 | likelihood, equal-input model | [`likelihood_f81_eq`](../PhyloLean/Exec/DensityCorrect.lean) |
 
 No theorem covers rounding in floating point, the Newick reader and the parsing of
@@ -268,7 +270,8 @@ What a reviewer should press on. No definition is known to be wrong.
    rates, clocks and traits are checked by theorems and by this project's own scripts. The fossilized
    birth-death prior with the origin integrated out has been compared with no released engine:
    `SABirthDeathModel(conditionOnFossilAges)` of CompEvol/sampled-ancestors#31, built from its branch,
-   agrees with it, and the check takes it up when that option is released.
+   agrees with it, and the check takes it up when that option is released. The same holds of the law
+   given the numbers of extant and fossil taxa and `SABirthDeathModel(conditionOnExtantAndFossilCounts)`.
 8. *HKY and K80 are defined twice.* [`hky`](../PhyloLean/Substitution/GTR.lean) and [`k80`](../PhyloLean/Substitution/GTR.lean) carry the theorems about nested
    models; the bindings use [`hkyQM`](../PhyloLean/Spec/SubstitutionModels.lean) and [`k80QM`](../PhyloLean/Spec/SubstitutionModels.lean), through [`revQ`](../PhyloLean/Spec/SubstitutionModels.lean). The second is the
    first scaled to mean rate $1$ ([`hkyQM_eq_hky`](../PhyloLean/Spec/SubstitutionModels.lean), [`k80QM_eq_k80`](../PhyloLean/Spec/SubstitutionModels.lean)), so reading one covers the other;

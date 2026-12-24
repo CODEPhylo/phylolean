@@ -64,6 +64,31 @@ density of the tree and the ages jointly is made.
   for the bindings, the recursion of `Ψ` in exact arithmetic, and agrees to `1e-9`; BEAST 3 and
   RevBayes give the same product to `1e-15`, given the origin or the root age (below).
 
+The last cases are the same trees under the law **given the numbers of extant and fossil taxa, the
+fossil ages random** and the origin integrated out (`fbdGivenTaxaLaw`), without removal: a density in
+the tree and the fossil ages jointly, for an analysis whose data include the fossil ages. PhyloSpec
+has no signature for it, and the `distribution` is `phylolean.FossilizedBirthDeathGivenTaxa`, with the
+labels of the extant and of the fossil taxa as arguments. Here `logNormaliser` is
+`log (k! m! Z_{k,m} / 2^{n-1})`, for `k` fossils and `m` extant samples, the integral over the fossil
+ages of the masses above; `Z_{k,m} = ∫₀^∞ P_T(k fossils, m extant samples) dT`.
+
+- **Proved**: over the real numbers the program's value is the density of the law
+  (`lintegral_fbdGivenTaxaLaw_dens`, `fbdTaxaDens_eq` in `Exec/FBDTaxaCountTreeCorrect.lean`) against
+  `δ₀ + Leb` on each age and `saRef d` on the trees, for positive rates, `0 < ρ ≤ 1`, two or more taxa,
+  distinct node heights and a sample at the present. The normaliser is proved for every removal
+  probability (`logFossNorm_eq` in `Exec/FBDTaxaCountCorrect.lean`), for `λ, ψ > 0`, `μ ≥ 0`,
+  `0 < ρ ≤ 1` and `m ≥ 1`.
+- **Large numbers of taxa**: `Z_{k,m}` is the coefficient of `z^k` in `β(z)^m / (λ m)`
+  (`tsum_fbdFossNorm`), and the coefficients come from two recurrences whose terms are all
+  nonnegative, proved so (`coeff_extSeries_nonneg`, `coeff_tSeries_nonneg`), kept by their logs
+  (`Exec/FBDTaxaCount.lean`), so nothing cancels or overflows; the cost is `O(k²)`. Rounding is not
+  verified: against the power series in decimal arithmetic of more than `3k` digits, at ten sets of
+  rates, the program agrees to `1e-11` in `log Z_{k,m}` for `k, m` up to `1000`, in a tenth of a
+  second.
+- **Checked numerically**: `SABirthDeathModel(conditionOnExtantAndFossilCounts)` of
+  CompEvol/sampled-ancestors, built from its branch, agrees with the oriented reference on every case
+  to `1e-14`; the released version that CI compares does not have that option.
+
 Single cases (refused, with the reason, when the tree does not meet the theorem's hypotheses:
 repeated tips, a child not below its parent, two nodes at one height; `yule`, `birthDeath` and
 `birthDeathRootAge` also refuse tips that are not at the present):
@@ -81,6 +106,8 @@ repeated tips, a child not below its parent, two nodes at one height; `yule`, `b
     lake exe phylospec-ref fbdOriginAges 1.5 0.5 0.4 0.7 2.5 "((A:0.6,B:0.0):0.9,C:1.5);"   # speciation, extinction, sampling rate, sampling probability, origin; B a sampled ancestor of A
     lake exe phylospec-ref fbdRootAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"         # PhyloSpec's FossilizedBirthDeath with a root age: given the root age, the height of the root
     lake exe phylospec-ref fbdAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"             # PhyloSpec's FossilizedBirthDeath without a root age: the origin integrated out
+    lake exe phylospec-ref fbdTaxa 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"             # given the numbers of extant and fossil taxa, the fossil ages random
+    lake exe phylospec-ref fbdTaxaNorm 1.5 0.5 0.4 0.7 0 1000 1000                         # log Z_{k,m}: the rates, the removal probability, k fossils, m extant samples
 
 The equal-input matrix is the library's `μ (Π - I)`, not normalised: Jukes-Cantor at one expected
 substitution per unit time is `μ = 4/3` with uniform `π`.

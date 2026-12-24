@@ -230,6 +230,10 @@ for e in ref:
         v = fbd_ages_check.log_density(
             (a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"], a["samplingProbability"]),
             fbd_ages_check.parse(e["newick"]), fbd_ages_check.FORMS[e["binding"]], a.get("origin"))[0]
+    elif name == "FossilizedBirthDeathGivenTaxa":
+        # the fossil ages random: compared with BEAST's SABirthDeathModel (beast-check), not recomputed here
+        print(f"{name} {e['tree']:6} lean {e['logDensity']: .15f}  not recomputed here")
+        continue
     elif name == "Yule": v = yule(a["birthRate"], h)
     elif name == "Coalescent" and isinstance(a["populationSize"], str):
         v = population_function(a["populationSize"], h)

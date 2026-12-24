@@ -2,6 +2,7 @@ import PhyloLean.Exec.Density
 import PhyloLean.Exec.Completion
 import PhyloLean.Exec.FBD
 import PhyloLean.Exec.FBDStable
+import PhyloLean.Exec.FBDTaxaCount
 import PhyloLean.Exec.Newick
 
 /-!
@@ -21,6 +22,8 @@ import PhyloLean.Exec.Newick
     lake exe phylospec-ref fbdOriginAges <λ> <μ> <ψ> <ρ> <T> <newick>  -- a sampled ancestor: a leaf on a branch of length 0
     lake exe phylospec-ref fbdRootAges <λ> <μ> <ψ> <ρ> <newick>        -- PhyloSpec's FossilizedBirthDeath, the root age the height
     lake exe phylospec-ref fbdAges <λ> <μ> <ψ> <ρ> <newick>            -- PhyloSpec's FossilizedBirthDeath without a root age
+    lake exe phylospec-ref fbdTaxa <λ> <μ> <ψ> <ρ> <newick>            -- the numbers of extant and fossil taxa given, the fossil ages random; the origin integrated out
+    lake exe phylospec-ref fbdTaxaNorm <λ> <μ> <ψ> <ρ> <r> <k> <m>     -- log Z_{k,m}, k fossils, m extant samples, removal probability r
     lake exe phylospec-ref f81 <μ> <π_A,π_C,π_G,π_T> <newick> <seqs>   -- seqs: A=ACGT,B=ACGA,...
 
 The programs of `PhyloLean/Exec/Density.lean` over `Float`. Over `ℝ` they are proved equal to the
@@ -54,6 +57,7 @@ space.
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
 | `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` (`Exec/FBDStable.lean`) | `fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` (`Exec/FBDStableTreeCorrect.lean`) | PhyloSpec's `FossilizedBirthDeath(…, rootAge, taxa)` and `FossilizedBirthDeath(…, taxa)`: the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, the binding `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`, the binding `fbdGivenAgesTaxa`). Given the origin it is not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenOrigin`). **The value is proved** to be the density of the law against its reference measure on labelled unoriented sampled-ancestor trees (`saRef d`; given the root age `saRootRef d R`, the trees with the root at `R`), for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Trees of any size**: the normaliser is a value of a polynomial of the ages, computed from the logs of its coefficients about the point where it is wanted, all positive, so nothing cancels or overflows (`Exec/FBDStable.lean`; against 60-digit arithmetic it agrees to `1e-10` at 2000 taxa) |
+| `logFBDTaxaDens`, `logFossNorm` (`Exec/FBDTaxaCount.lean`) | `fbdTaxaDens_eq` (`Exec/FBDTaxaCountTreeCorrect.lean`), `logFossNorm_eq` (`Exec/FBDTaxaCountCorrect.lean`) | not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenTaxa`): the fossilized birth-death law given the extant and the fossil taxa, the fossil ages random and the origin integrated out (`fbdGivenTaxaLaw`), without removal, a density in the tree and the fossil ages jointly. **The value is proved** to be that density, for positive rates, `0 < ρ ≤ 1`, two or more taxa, distinct node heights and a sample at the present; its normaliser, for any removal probability, to be `Z_{k,m} = ∫₀^∞ P_T(k fossils, m extant samples) dT`. The normaliser is a coefficient of a power series, computed by recurrences on the logs of nonnegative numbers, at the cost `O(k²)` |
 
 Not verified: this file (the Newick reader, the parsing of numbers and sequences, the sum of the
 logs over sites) and floating point rounding. The heights are read from the branch lengths with the
@@ -241,8 +245,9 @@ def orientedLog (t : HTree Float String) (v : Float) : Float :=
   v - (leafCount t - 1).toFloat * Float.log 2
 
 /-- An entry of the suite. `oriented`, for a tree prior with an oriented form: the log-density on
-oriented trees and the Lean definition whose density it is. `norm`, for a law given the sampling
-ages: the log of its normaliser, the mass of the labelled unoriented trees with those ages. -/
+oriented trees and the Lean definition whose density it is. `norm`, for a fossilized birth-death law:
+the log of its normaliser, the mass of the labelled unoriented trees with the given ages, or with the
+fossil ages integrated out. -/
 def entry (dist binding : String) (args : List (String × String)) (treeName newick : String)
     (theorem_ : String) (v : Float) (oriented : Option (Float × String) := none)
     (norm : Option Float := none) : String :=
@@ -379,20 +384,35 @@ def suite : List String := Id.run do
         let v := logFBDOriginAgesS l m p ρ 2.5 t
         out := out ++ [entry "phylolean.FossilizedBirthDeathGivenOrigin" "PhyloLean.saPrior" (rates ++ [("origin", num 2.5)] ++ taxa)
           name nw "PhyloLean.HTree.fbdOriginAgesS_eq" v
-          (some (orientedLog t v, "PhyloLean.orientLaw_saPrior"))
+          (some (orientedLog t v, "PhyloLean.OrientedSATree.orientLaw_saPrior"))
           (some (logFBDOriginNormS l m p ρ 2.5 t))]
         let v := logFBDAgesS l m p ρ t
         out := out ++ [entry spec "PhyloLean.Spec.fbdGivenAgesTaxa" (rates ++ taxa) name nw
           "PhyloLean.HTree.fbdGivenAgesTaxa_dens_eq" v
-          (some (orientedLog t v, "PhyloLean.orientLaw_fbdAgesLaw"))
+          (some (orientedLog t v, "PhyloLean.OrientedSATree.orientLaw_fbdAgesLaw"))
           (some (logFBDAgesNormS l m p ρ t))]
       if (checkSATree true t).isNone then
         let v := logFBDRootAgesS l m p ρ t
         out := out ++ [entry spec "PhyloLean.Spec.fbdGivenAges"
           (rates ++ [("rootAge", num t.height)] ++ taxa) name nw
           "PhyloLean.HTree.fbdRootAgesS_eq" v
-          (some (orientedLog t v, "PhyloLean.map_forget_orientLaw_saRootPrior"))
+          (some (orientedLog t v, "PhyloLean.OrientedSATree.map_forget_orientLaw_saRootPrior"))
           (some (logFBDRootNormS l m p ρ t))]
+  -- the numbers of extant and fossil taxa given, the fossil ages random
+  for (name, nw) in saTrees do
+    let some t := parseNewick nw | continue
+    let t := snapTips t
+    if (checkSATree false t).isSome then continue
+    let labels := (t.tips.zip (leafHeights t)).partition fun x => x.2 == 0
+    let list (xs : List (String × Float)) := jstr (", ".intercalate (xs.map (·.1)))
+    for (l, m, p, ρ) in [(1.5, 0.5, 0.4, 0.7), (0.8, 1.1, 0.6, 1.0)] do
+      let v := logFBDTaxaDens l m p ρ t
+      out := out ++ [entry "phylolean.FossilizedBirthDeathGivenTaxa" "PhyloLean.fbdGivenTaxaLaw"
+        [("speciationRate", num l), ("extinctionRate", num m), ("serialSamplingRate", num p),
+          ("samplingProbability", num ρ), ("extantTaxa", list labels.1), ("fossilTaxa", list labels.2)]
+        name nw "PhyloLean.HTree.fbdTaxaDens_eq" v
+        (some (orientedLog t v, "PhyloLean.OrientedSATree.lintegral_orientJoint_fbdGivenTaxaLaw"))
+        (some (logFBDTaxaNorm l m p ρ t))]
   return out
 
 
@@ -526,6 +546,21 @@ def main (args : List String) : IO UInt32 := do
     if !(fl l > 0 && fl m > 0 && fl p > 0 && fl ρ > 0 && fl ρ ≤ 1) then
       IO.eprintln "refused: the rates are positive and the sampling probability in (0, 1]"; return 1
     both t (logFBDAgesS (fl l) (fl m) (fl p) (fl ρ) t); return 0
+  | ["fbdTaxa", l, m, p, ρ, nw] =>
+    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    let t := snapTips t
+    if let some e := checkSATree false t then IO.eprintln s!"refused: {e}"; return 1
+    if leafCount t < 2 then IO.eprintln "refused: the tree is a single tip"; return 1
+    if !(fl l > 0 && fl m > 0 && fl p > 0 && fl ρ > 0 && fl ρ ≤ 1) then
+      IO.eprintln "refused: the rates are positive and the sampling probability in (0, 1]"; return 1
+    both t (logFBDTaxaDens (fl l) (fl m) (fl p) (fl ρ) t); return 0
+  | ["fbdTaxaNorm", l, m, p, ρ, r, k, n] =>
+    if !(fl l > 0 && fl m ≥ 0 && fl p > 0 && fl ρ > 0 && fl ρ ≤ 1 && fl r ≥ 0 && fl r ≤ 1) then
+      IO.eprintln "refused: λ, ψ > 0, μ ≥ 0, ρ in (0, 1] and r in [0, 1]"; return 1
+    let some k := k.toNat? | IO.eprintln "refused: the number of fossils is not a natural number"; return 1
+    let some n := n.toNat? | IO.eprintln "refused: the number of extant samples is not a natural number"; return 1
+    if n == 0 then IO.eprintln "refused: no sample is at the present"; return 1
+    IO.println (num (logFossNorm (fl l) (fl m) (fl p) (fl ρ) (fl r) k n)); return 0
   | ["f81", μ, p, nw, s] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     let seqs := (s.splitOn ",").filterMap fun kv => match kv.splitOn "=" with
@@ -533,5 +568,5 @@ def main (args : List String) : IO UInt32 := do
       | _ => none
     IO.println (num (logF81 (fl μ) (piVec ((p.splitOn ",").map fl)) seqs t)); return 0
   | _ =>
-    IO.eprintln "usage: phylospec-ref [fbdOriginAges λ μ ψ ρ T newick | fbdRootAges λ μ ψ ρ newick | fbdAges λ μ ψ ρ newick | yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | expansionCoalescent N₀ g N_A newick | logisticCoalescent t₅₀ K g newick | exponentialPlateauCoalescent N_C g x [N_A] newick | classicSkylineCoalescent θ0,… g0,… newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
+    IO.eprintln "usage: phylospec-ref [fbdOriginAges λ μ ψ ρ T newick | fbdRootAges λ μ ψ ρ newick | fbdAges λ μ ψ ρ newick | fbdTaxa λ μ ψ ρ newick | fbdTaxaNorm λ μ ψ ρ r k m | yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | expansionCoalescent N₀ g N_A newick | logisticCoalescent t₅₀ K g newick | exponentialPlateauCoalescent N_C g x [N_A] newick | classicSkylineCoalescent θ0,… g0,… newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
     return 1
