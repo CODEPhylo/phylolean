@@ -32,8 +32,7 @@ the definitions are those of the literature is for a person to judge:
 
 The theorems are about the real numbers. Not verified:
 
-- floating point: the executables run the proved programs over `Float`, and the normaliser of
-  the coalescent with a negative growth rate is accurate for small trees only
+- floating point: the executables run the proved programs over `Float`
   ([reference densities](docs/reference-densities.md));
 - the Newick reader, the parsing of sequences and the random numbers;
 - the checks in `scripts/`, which test what is displayed and computed; the theorems are the

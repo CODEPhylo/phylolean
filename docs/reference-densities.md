@@ -4,8 +4,7 @@
 four and five taxa for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`,
 `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` at every growth rate
 (at a negative rate the coalescent need not complete and the density is divided by the probability
-`Z` that it does; that reference is **for small trees only**: `Z` is computed in floating point with
-a relative error of about `1e-14 / Z`, and the command refuses when `Z < 1e-6`), Expansion (the same
+`Z` that it does, which is enclosed and not given exactly: see below), Expansion (the same
 with an `ancestralPopulationSize` at a growth rate `≥ 0`, exponential growth from an ancestral
 size as in GENIE and BEAST X), `logisticPopulationFunction`, `expansionPopulationFunction`
 (exponential growth, then a plateau) at a growth rate `≥ 0`,
@@ -25,6 +24,27 @@ population functions in `Exec/PopCorrect.lean`; the density
 is proved positive on every such tree, `Coalescent/Support.lean`). A one-epoch skyline and
 exponential growth at rate `0` give the values of `Coalescent` at that size. Rounding, the Newick reader and
 the parsing of sequences are not verified.
+
+**Exponential growth at a negative rate.** The population was ever larger back in time, the coalescent
+completes with a probability `Z < 1`, and the density is divided by it. The program
+(`logExponentialCoalescentNegS`, `Exec/CompletionStable.lean`) carries the law of the number of
+lineages forward by uniformisation, an infinite series of nonnegative terms, and adds up a bound on
+all that it leaves out.
+
+- **Proved: an enclosure**, where the other programs have an equality. Over the real numbers the
+  program returns `(l, e)` with `e^l ≤ Z ≤ e^l + e^e`, for any number of tips at any ages
+  (`completionBounds_encloses`, `logCompletionNeg_encloses` in `Exec/CompletionStableCorrect.lean`),
+  so the log-density of the binding is in `[v - e^{e - l}, v]`, `v` the value printed
+  (`exponentialCoalescent_dens_mem_of_neg`). The command prints `l` and `e - l`; the program lowers
+  what it leaves out until `e^{e - l} < 1e-15`. That it gets there is not proved: the gap printed
+  is the guarantee.
+- **Trees of any size**: nothing cancels or underflows. Rounding is not verified: against exact
+  arithmetic `log Z` agrees to `2e-13` with up to 1000 tips at the present and up to 60 tips at up to
+  19 later ages, for `log Z` from `-0.3` to `-390`. `Z` takes 0.2 to 0.4 seconds with 1000 tips at the
+  present and 3 to 12 with 10000; with dated tips, up to 4 seconds with 1000.
+- `Exec/Completion.lean` has `Z` exactly over the real numbers, from a closed form with coefficients
+  of alternating sign (`exponentialCoalescent_dens_eq_of_neg`); over floating point its relative
+  error is about `1e-14 / Z`. The two agree to `3e-15` on the trees of the suite.
 
 **Fossilized birth-death.** The suite has sampled-ancestor trees, a sampled ancestor written as a
 leaf on a branch of length zero, with the fossilized birth-death prior given the taxa and their
@@ -97,7 +117,7 @@ repeated tips, a child not below its parent, two nodes at one height; `yule`, `b
 
     lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"         # oriented and unoriented
     lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"   # tips at ages 0, 0.5, 0.5
-    lake exe phylospec-ref exponentialCoalescent 1.3 0.4 "((A:1.0,B:0.5):0.5,C:1.0);"   # size at the present, growth rate (negative: small trees only, see below)
+    lake exe phylospec-ref exponentialCoalescent 1.3 0.4 "((A:1.0,B:0.5):0.5,C:1.0);"   # size at the present, growth rate (negative: the enclosure of Z is printed too)
     lake exe phylospec-ref expansionCoalescent 1.3 0.4 0.2 "((A:1.0,B:0.5):0.5,C:1.0);"   # size at the present, growth rate ≥ 0, ancestral size
     lake exe phylospec-ref logisticCoalescent 0.6 1.7 0.9 "((A:1.0,B:0.5):0.5,C:1.0);"   # inflection age, carrying capacity, growth rate
     lake exe phylospec-ref exponentialPlateauCoalescent 1.1 0.7 0.5 "((A:1.0,B:0.5):0.5,C:1.0);"   # plateau size, growth rate ≥ 0, transition age; an ancestral size may follow

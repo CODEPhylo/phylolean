@@ -24,13 +24,14 @@ time the new tips are added. It is generic in the numbers, runs over `Float` and
 | `completionProb c us` | **the probability of completing before the intensity `c`**, the tips at the intensities `us` |
 | `logExponentialCoalescentNeg N₀ g t` | `log` of PhyloSpec's `Coalescent(exponentialPopulationFunction(N₀, g), taxa)` at `g < 0` |
 
-**For small trees only.** Over the real numbers the program is `Z` exactly. Over `Float` it is not
+**For small trees only**; `Exec/CompletionStable` encloses `Z` for trees of any size, and is what
+`phylospec-ref` runs. Over the real numbers the program is `Z` exactly. Over `Float` it is not
 an engine's algorithm: the coefficients alternate in sign, so the sums cancel and `Z` comes with an
 absolute error below `1e-14` (measured against exact arithmetic with up to 150 tips at the present;
 with dated tips it is checked only on the small trees of the reference suite), whatever its size.
 Its relative error is therefore about `1e-14 / Z`, and `Z` is small when the horizon `c` is short
 against the number of tips: at `c = 0.05`, `Z ≈ 6e-9` with 10 tips (7 digits right),
-`4e-14` with 20 (4 digits) and `1e-17` with 30 (none). `phylospec-ref` refuses when `Z < 1e-6`.
+`4e-14` with 20 (4 digits) and `1e-17` with 30 (none).
 The cost is `O(n⁴)` operations for `n` tips as written.
 -/
 

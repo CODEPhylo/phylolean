@@ -216,10 +216,18 @@ another law of the library:
 |---|---|
 | coalescent, tips at the present or dated | [`coalescent_dens_eq`](../PhyloLean/Exec/DensityCorrect.lean), [`coalescent_dated_dens_eq`](../PhyloLean/Exec/DatedCorrect.lean) |
 | population functions and skylines | [`exponentialCoalescent_dens_eq`](../PhyloLean/Exec/PopCorrect.lean), [`skylineCoalescent_dens_eq`](../PhyloLean/Exec/PopCorrect.lean), [`classicSkylineCoalescent_dens_eq`](../PhyloLean/Exec/PopCorrect.lean) and the others in `Exec/PopCorrect.lean` |
+| exponential growth at a negative rate | an enclosure: [`exponentialCoalescent_dens_mem_of_neg`](../PhyloLean/Exec/CompletionStableCorrect.lean), [`completionBounds_encloses`](../PhyloLean/Exec/CompletionStableCorrect.lean) |
 | Yule and birth-death given $n$ | [`yule_dens_eq`](../PhyloLean/Exec/DensityCorrect.lean), [`birthDeathTaxa_dens_eq`](../PhyloLean/Exec/DensityCorrect.lean) |
 | fossilized birth-death given the ages | [`fbdOriginAgesS_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean), [`fbdRootAgesS_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean), [`fbdGivenAgesTaxa_dens_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean) |
 | fossilized birth-death given the numbers of extant and fossil taxa | [`fbdTaxaDens_eq`](../PhyloLean/Exec/FBDTaxaCountTreeCorrect.lean), the density being that of [`lintegral_fbdGivenTaxaLaw_dens`](../PhyloLean/Exec/FBDTaxaCountTreeCorrect.lean); its normaliser, [`logFossNorm_eq`](../PhyloLean/Exec/FBDTaxaCountCorrect.lean) |
 | likelihood, equal-input model | [`likelihood_f81_eq`](../PhyloLean/Exec/DensityCorrect.lean) |
+
+The guarantee for exponential growth at a negative rate is of another kind. The density is divided by
+the probability $Z$ that the coalescent completes, and the program,
+[`logExponentialCoalescentNegS`](../PhyloLean/Exec/CompletionStable.lean), sums part of an infinite series: it returns $v$ and
+$\delta$, and the theorem says that the log-density is in $[v - e^\delta, v]$, not that it is $v$. How small
+$e^\delta$ is has to be read from the value returned; no theorem bounds it. The program with an equality,
+[`exponentialCoalescent_dens_eq_of_neg`](../PhyloLean/Exec/CompletionCorrect.lean), is accurate in floating point for small trees only.
 
 No theorem covers rounding in floating point, the Newick reader and the parsing of
 sequences. See [reference densities](reference-densities.md).
