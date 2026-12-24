@@ -14,7 +14,8 @@ of the node depth of a coalescent point process, conditioned to be below `T` (Ge
 
 so, conditioned on `H < T`, its density is `F' x / F x ^ 2 / (1 - 1 / F T)` on `(0, T)`, with
 `F' x = ρ b e^{(b - d) x}`. Taking this as the law of the reconstructed tree is the theorem of
-Lambert and Stadler.
+Lambert and Stadler; from the forward process it is `bdPrior_eq_bdsLabelled`
+(`Forward/ExtantOnly`), for all rates.
 
 The formula needs only `ρ b > 0`: the death rate may be larger than the birth rate, and `b = d`
 is allowed. The Yule process is `d = 0`, `ρ = 1`, with density `b e^{-b x} / (1 - e^{-b T})`.

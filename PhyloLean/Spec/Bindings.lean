@@ -442,7 +442,7 @@ out under the improper uniform prior (Gernhard 2008). The density `bdTaxaDens b 
   root height followed by the prior given the root age, for every `b > 0`, `d ≥ 0`, `ρ ∈ (0, \
   1]`, including `d > b`, where `1/F(∞) > 0` and `W∞ < 1`"
   with PhyloLean.yuleTaxaPrior PhyloLean.bdTaxaPrior PhyloLean.Spec.yule,
-  cites kendall1948 nee1994 yang1997 gernhard2008 stadler2009]
+  cites kendall1948 nee1994 yang1997 aldous2005 gernhard2008 stadler2009]
 noncomputable def birthDeathTaxa (hn : 2 ≤ Fintype.card ι) : PSDistribution BDTaxaArgs (TimeTree ι) where
   ref := refMeasure fun _ : ι => (0 : ℝ)
   dens a := bdTaxaDens a.1.1 a.2.1.1 a.2.2.1
@@ -506,7 +506,7 @@ theorem measurable_ofDivTurnoverTaxa : Measurable ofDivTurnoverTaxa := by
 root age: the reparameterisation of `birthDeathTaxa`. -/
 @[phylospec "phylospec.distributions.tree.BirthDeath"
   "diversificationRate,turnover,samplingProbability" "taxa",
-  cites kendall1948 nee1994 yang1997 gernhard2008 stadler2009]
+  cites kendall1948 nee1994 yang1997 aldous2005 gernhard2008 stadler2009]
 noncomputable def birthDeathTaxaDivTurnover (hn : 2 ≤ Fintype.card ι) :
     PSDistribution (PositiveReal × Turnover × PosProbability) (TimeTree ι) :=
   (birthDeathTaxa (ι := ι) hn).comap ofDivTurnoverTaxa measurable_ofDivTurnoverTaxa

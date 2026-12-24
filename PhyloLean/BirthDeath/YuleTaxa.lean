@@ -14,7 +14,9 @@ origin `T` against the conditioned node depths `b e^{-bx} / (1 - e^{-bT})` integ
 the density in which the root height counts twice. Here it is built as a root height with density
 `n (n - 1) b e^{-2bR} (1 - e^{-bR})^(n-2)`, followed by the Yule prior conditioned on that root age,
 and its density on `refMeasure 0` is computed: `n! / R · e^{-b R} · ∏_j b e^{-b x_j}` at positive
-increasing heights `x` with `R` on top, `R` here the number of ranked trees.
+increasing heights `x` with `R` on top, `R` here the number of ranked trees. That this is the Yule
+process given `n`, the origin integrated out, is `lintegral_yuleTaxaPrior_origin` in
+`Forward/BDTaxaOrigin`.
 
 | Object | Meaning |
 |---|---|

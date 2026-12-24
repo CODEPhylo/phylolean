@@ -21,7 +21,8 @@ stays bounded and `1/F(∞) > 0`. At `μ = 0`, `ρ = 1` it is `yuleTaxaPrior`'s 
 
 It is built as for Yule: a root height with the density
 `n (n - 1) F'(R)/F(R)² · W(R)^(n-2) (W∞ - W(R)) / W∞ⁿ`, followed by the birth-death prior
-conditioned on that root age (`bdRootPrior`).
+conditioned on that root age (`bdRootPrior`). That this is the forward process given `n`, the origin
+integrated out, is `lintegral_bdTaxaPrior_origin` in `Forward/BDTaxaOrigin`.
 
 | Object | Meaning |
 |---|---|

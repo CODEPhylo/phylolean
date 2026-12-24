@@ -12,21 +12,23 @@ a birth leaves one sampled tip when one daughter leaves one and the other none. 
 
   `q_A h = g h · (4 ρ 1_A(0) + ∫₀ʰ 1_A(s) ψ / g(s) ds)`,
 
-with `g = 1/B²` of `SamplingFunctions`. So the tip of a lineage with one sampled descendant is at
-the present with weight `4 ρ g h`, and sampled at `s ∈ (0, h)` with density `ψ g h / g s`: these
-are the edge and tip factors of the birth-death-sampling density, `g top / g bot` for an edge and
-`ψ` or `4 ρ` for a tip.
+with `g` the solution of its equation (`EdgeSolution`), `1/B²` of `SamplingFunctions` when `c₁ > 0`.
+So the tip of a lineage with one sampled descendant is at the present with weight `4 ρ g h`, and
+sampled at `s ∈ (0, h)` with density `ψ g h / g s`: these are the edge and tip factors of the
+birth-death-sampling density, `g top / g bot` for an edge and `ψ` or `4 ρ` for a tip.
 
 | Object | Meaning |
 |---|---|
 | `Planar.oneIn A` | the outcomes with one tip, at a height in `A` |
 | `bdsOne hp A h` | the probability that a lineage at height `h` leaves one sampled tip, in `A` |
-| `bdsOneG A h` | the closed form `g h · (4 ρ 1_A(0) + ∫₀ʰ 1_A(s) ψ / g s ds)` |
+| `edgeOne ψ ρ g A h` | `g h · (4 ρ 1_A(0) + ∫₀ʰ 1_A(s) ψ / g s ds)` |
+| `bdsOneG A h` | the same with Stadler's `g` |
 
 | Theorem | Statement |
 |---|---|
 | `bdsOne_eq` | the integral equation of the first step |
-| `bdsOne_eq_bdsOneG` | **the probability of one sampled tip in `A` is the closed form**, by `eq_linG` |
+| `EdgeSolution.bdsOne_eq` | **the probability of one sampled tip in `A` is `edgeOne`**, by `EdgeSolution.eq_edgeLin` |
+| `bdsOne_eq_bdsOneG` | the same with Stadler's closed form |
 -/
 
 open MeasureTheory ProbabilityTheory Set Real
@@ -202,37 +204,51 @@ theorem bdsOne_eq {A : Set ℝ} (hA : MeasurableSet A) {h : ℝ} (hh : 0 ≤ h) 
 
 /-! ### The closed form -/
 
-variable (lam mu psi rho) in
-/-- The closed form: `g h · (4 ρ 1_A(0) + ∫₀ʰ 1_A(s) ψ / g s ds)`. -/
-noncomputable def bdsOneG (A : Set ℝ) (h : ℝ) : ℝ :=
-  bdsG lam mu psi rho h * (4 * rho * A.indicator 1 0 +
-    ∫ s in (0 : ℝ)..h, A.indicator 1 s * (psi / bdsG lam mu psi rho s))
+/-- `g h · (4 ρ 1_A(0) + ∫₀ʰ 1_A(s) ψ / g s ds)`. -/
+noncomputable def edgeOne (psi rho : ℝ) (g : ℝ → ℝ) (A : Set ℝ) (h : ℝ) : ℝ :=
+  g h * (4 * rho * A.indicator 1 0 + ∫ s in (0 : ℝ)..h, A.indicator 1 s * (psi / g s))
 
 /-- **The probability that a lineage at height `h` leaves exactly one sampled tip, at a height in
 `A`, is `g h · (4 ρ 1_A(0) + ∫₀ʰ 1_A(s) ψ / g s ds)`**: the tip is at the present with weight
-`4 ρ g h` and sampled at `s ∈ (0, h)` with density `ψ g h / g s`. -/
-theorem bdsOne_eq_bdsOneG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) {A : Set ℝ} (hA : MeasurableSet A) {H : ℝ} (hH : 0 ≤ H) :
-    bdsOne hp A H = bdsOneG lam mu psi rho A H := by
+`4 ρ g h` and sampled at `s ∈ (0, h)` with density `ψ g h / g s`, for any
+solution `g` of its equation. -/
+theorem EdgeSolution.bdsOne_eq {p₀ g : ℝ → ℝ}
+    (sol : EdgeSolution lam mu psi rho p₀ g) (hl : 0 < lam)
+    {A : Set ℝ} (hA : MeasurableSet A) {H : ℝ} (hH : 0 ≤ H) :
+    bdsOne hp A H = edgeOne psi rho g A H := by
   have hr0 : bdsRate lam mu psi ≠ 0 := hp.rate_pos.ne'
   have hσm : Measurable fun s => psi * A.indicator (1 : ℝ → ℝ) s :=
     measurable_const.mul (measurable_one.indicator hA)
   have hσC : ∀ s, |psi * A.indicator (1 : ℝ → ℝ) s| ≤ |psi| := fun s => by
     rw [abs_mul, abs_of_nonneg (indicator_one_nonneg A s)]
     exact mul_le_of_le_one_right (abs_nonneg _) (indicator_one_le A s)
-  have := eq_linG hp hl hc1 hc2 hσm hσC (4 * rho * A.indicator 1 0) (measurable_bdsOne hp hA)
+  have := sol.eq_edgeLin hp hl hσm hσC (4 * rho * A.indicator 1 0) (measurable_bdsOne hp hA)
     (fun y => by rw [abs_of_nonneg (bdsOne_nonneg hp A y)]; exact bdsOne_le_one hp A y)
     (fun h hh => by
-      rw [bdsOne_eq hp hA hh]
+      rw [PhyloLean.bdsOne_eq hp hA hh]
       congr 1
       · ring
       · refine intervalIntegral.integral_congr fun y _ => ?_
         simp only [oneRhs]
         field_simp) hH
-  rw [this, linG, bdsOneG]
+  rw [this, edgeLin, edgeOne]
   congr 2
   refine intervalIntegral.integral_congr fun s _ => ?_
-  show psi * A.indicator 1 s / bdsG lam mu psi rho s = A.indicator 1 s * (psi / bdsG lam mu psi rho s)
+  show psi * A.indicator 1 s / g s = A.indicator 1 s * (psi / g s)
   ring
+
+variable (lam mu psi rho) in
+/-- The same with Stadler's `g`: `g h · (4 ρ 1_A(0) + ∫₀ʰ 1_A(s) ψ / g s ds)`. -/
+noncomputable def bdsOneG (A : Set ℝ) (h : ℝ) : ℝ :=
+  bdsG lam mu psi rho h * (4 * rho * A.indicator 1 0 +
+    ∫ s in (0 : ℝ)..h, A.indicator 1 s * (psi / bdsG lam mu psi rho s))
+
+/-- **The probability that a lineage at height `h` leaves exactly one sampled tip, at a height in
+`A`, is `g h · (4 ρ 1_A(0) + ∫₀ʰ 1_A(s) ψ / g s ds)`**: the tip is at the present with weight
+`4 ρ g h` and sampled at `s ∈ (0, h)` with density `ψ g h / g s`. Here `g` is Stadler's. -/
+theorem bdsOne_eq_bdsOneG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
+    (hc2 : -1 < bdsC2 lam mu psi rho) {A : Set ℝ} (hA : MeasurableSet A) {H : ℝ} (hH : 0 ≤ H) :
+    bdsOne hp A H = bdsOneG lam mu psi rho A H :=
+  (edgeSolution_bds hp hl hc1 hc2).bdsOne_eq hp hl hA hH
 
 end PhyloLean

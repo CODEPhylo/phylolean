@@ -147,9 +147,9 @@ by the theorems on the right.
 
 | Definition | What it says | Compare with | Held by |
 |---|---|---|---|
-| [`bdPrior`](../PhyloLean/BirthDeath/Prior.lean), from [`bdF`](../PhyloLean/BirthDeath/Prior.lean), [`bdDepth`](../PhyloLean/BirthDeath/Prior.lean), [`iidPrior`](../PhyloLean/BirthDeath/IidHeights.lean) | Given $n$ and the origin $T$: ranked tree uniform, node heights independent with the density $\propto F'(x)/F(x)^2$ on $(0, T)$, $F(t) = 1 + \rho\lambda\int_0^t e^{(\lambda-\mu)u}du$ | [Yang and Rannala 1997](../references.bib#yang1997); [Gernhard 2008](../references.bib#gernhard2008); [Lambert and Stadler 2013](../references.bib#lambert2013) | [`bdsPrior_eq_bdPrior`](../PhyloLean/BirthDeath/Sampling.lean) with [`lintegral_bdsLabelled_eq_bdsPrior`](../PhyloLean/BirthDeath/Forward/Conditional.lean): it is the forward process at $\psi = 0$, when $\lambda \ne \mu$ |
+| [`bdPrior`](../PhyloLean/BirthDeath/Prior.lean), from [`bdF`](../PhyloLean/BirthDeath/Prior.lean), [`bdDepth`](../PhyloLean/BirthDeath/Prior.lean), [`iidPrior`](../PhyloLean/BirthDeath/IidHeights.lean) | Given $n$ and the origin $T$: ranked tree uniform, node heights independent with the density $\propto F'(x)/F(x)^2$ on $(0, T)$, $F(t) = 1 + \rho\lambda\int_0^t e^{(\lambda-\mu)u}du$ | [Yang and Rannala 1997](../references.bib#yang1997); [Gernhard 2008](../references.bib#gernhard2008); [Lambert and Stadler 2013](../references.bib#lambert2013); for $\lambda = \mu$, [Aldous and Popovic 2005](../references.bib#aldous2005) | [`bdPrior_eq_bdsLabelled`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean): it is the law of the labelled tree of the forward process at $\psi = 0$, given $T$ and $n$, for all rates, from the solution of the backward equations of [Kendall 1948](../references.bib#kendall1948) ([`edgeSolution_bd`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean)), $\lambda = \mu$ included. [`bdsLaw_count_psi_zero`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean): the probability of $n$ |
 | [`bdRootPrior`](../PhyloLean/BirthDeath/RootAge.lean) | Given the root age $R$: the root at $R$, the $n - 2$ other heights as above on $(0, R)$ | [Gernhard 2008](../references.bib#gernhard2008); [Yang and Rannala 1997](../references.bib#yang1997) | [`bdPrior_eq_bind`](../PhyloLean/BirthDeath/RootAge.lean): it is `bdPrior` given its root height. Engines agree, BEAST up to a constant in $n$ by default |
-| [`yuleTaxaPrior`](../PhyloLean/BirthDeath/YuleTaxa.lean), [`bdTaxaPrior`](../PhyloLean/BirthDeath/BDTaxa.lean) | Given $n$ alone: a root height with the density [`bdRootReal`](../PhyloLean/BirthDeath/BDTaxa.lean), then `bdRootPrior` | [Gernhard 2008](../references.bib#gernhard2008) | [`bdTaxaPrior_eq_withDensity`](../PhyloLean/BirthDeath/BDTaxa.lean), [`bdTaxaPrior_yule`](../PhyloLean/BirthDeath/BDTaxa.lean), and BEAST for $\mu < \lambda$, exactly with its `labeled` type. That this is the origin integrated out is **not a theorem**: see [soft spots](#known-soft-spots) |
+| [`yuleTaxaPrior`](../PhyloLean/BirthDeath/YuleTaxa.lean), [`bdTaxaPrior`](../PhyloLean/BirthDeath/BDTaxa.lean) | Given $n$ alone: a root height with the density [`bdRootReal`](../PhyloLean/BirthDeath/BDTaxa.lean), then `bdRootPrior` | [Gernhard 2008](../references.bib#gernhard2008); for $\lambda = \mu$, [Aldous and Popovic 2005](../references.bib#aldous2005) | [`bdTaxaPrior_eq_withDensity`](../PhyloLean/BirthDeath/BDTaxa.lean), [`bdTaxaPrior_yule`](../PhyloLean/BirthDeath/BDTaxa.lean), and BEAST for $\mu < \lambda$, exactly with its `labeled` type; for $\mu \ge \lambda$ no engine was compared. [`lintegral_bdTaxaPrior_origin`](../PhyloLean/BirthDeath/Forward/BDTaxaOrigin.lean), [`lintegral_yuleTaxaPrior_origin`](../PhyloLean/BirthDeath/Forward/BDTaxaOrigin.lean): for $n \ge 2$ it is the forward process given $n$, the origin uniform on $(0, \infty)$ and integrated out |
 
 ## Substitution models and the likelihood
 
@@ -247,61 +247,51 @@ What a reviewer should press on. No definition is known to be wrong.
 
 **A claim with no theorem.**
 
-1. *`Yule` and `BirthDeath` given the number of taxa.* [`bdTaxaPrior`](../PhyloLean/BirthDeath/BDTaxa.lean) is described as the
-   birth-death process given $n$ with a uniform improper origin. No theorem says so. The
-   definition starts from the root height density [`bdRootReal`](../PhyloLean/BirthDeath/BDTaxa.lean), written down already
-   integrated. What is proved is that it is a law, its density, and its value at $\mu = 0$. The step
-   to check by hand: the origin contributes $\int_R^\infty F'/F^2 \, dT = W_\infty - W(R)$ with $W = 1 - 1/F$, and
-   $n - 1$ heights with the density $W'$ have the maximum density $(n-1) W'(R) W(R)^{n-2}$. BEAST agrees for
-   $\mu < \lambda$, exactly with its `labeled` type and up to a constant in $n$ by default; for $\mu \ge \lambda$ no engine was compared.
-2. *$\lambda = \mu$ with extant taxa.* The link from [`bdPrior`](../PhyloLean/BirthDeath/Prior.lean) to the forward process,
-   [`bdsPrior_eq_bdPrior`](../PhyloLean/BirthDeath/Sampling.lean), assumes $\lambda \ne \mu$. At $\lambda = \mu$ the formula is the continuous limit, unproved
-   as a statement about the process.
-3. *Traits.* [`phyloBM`](../PhyloLean/Spec/PhyloBM.lean) and [`phyloOU`](../PhyloLean/Spec/PhyloOU.lean) are defined by their means and covariances. No theorem
+1. *Traits.* [`phyloBM`](../PhyloLean/Spec/PhyloBM.lean) and [`phyloOU`](../PhyloLean/Spec/PhyloOU.lean) are defined by their means and covariances. No theorem
    derives them from a diffusion along the branches. A script compares them with Gaussian pruning.
    The variance given to `PhyloOU` is read as the rate $\sigma^2$ of the diffusion, not as the
    stationary variance $\sigma^2/2\alpha$.
 
 **Held by reading alone.**
 
-4. *The split between [`saRef`](../PhyloLean/BirthDeath/SampledAncestors.lean) and [`saDens`](../PhyloLean/BirthDeath/SampledAncestors.lean).* The forward process fixes their product. Doubling the
+2. *The split between [`saRef`](../PhyloLean/BirthDeath/SampledAncestors.lean) and [`saDens`](../PhyloLean/BirthDeath/SampledAncestors.lean).* The forward process fixes their product. Doubling the
    reference measure on trees with one sampled ancestor and halving the density there would change
    no law. It would change the printed density of such a tree, and that is what engines are compared
    on. BEAST 3 and RevBayes use the same split. The factor $\psi(1-r)/2$, where the literature for oriented trees
    has $\psi(1-r)$, is part of it.
-5. *The order of nucleotides and of GTR's six rates; argument order in the bindings.* A wrong order
+3. *The order of nucleotides and of GTR's six rates; argument order in the bindings.* A wrong order
    would contradict only the theorems that restate it. Scripts recompute the matrices, from formulas also written in this
    project.
-6. *The amino acid tables and the genetic code* are data. They are PAML's; BEAST's LG
+4. *The amino acid tables and the genetic code* are data. They are PAML's; BEAST's LG
    agrees with them, its WAG and JTT do not (CODEPhylo/phylospec#221).
-7. *No engine has been compared for anything but tree priors.* The likelihood, site and branch
+5. *No engine has been compared for anything but tree priors.* The likelihood, site and branch
    rates, clocks and traits are checked by theorems and by this project's own scripts. The fossilized
    birth-death prior with the origin integrated out has been compared with no released engine:
    `SABirthDeathModel(conditionOnFossilAges)` of CompEvol/sampled-ancestors#31, built from its branch,
    agrees with it, and the check takes it up when that option is released. The same holds of the law
    given the numbers of extant and fossil taxa and `SABirthDeathModel(conditionOnExtantAndFossilCounts)`.
-8. *HKY and K80 are defined twice.* [`hky`](../PhyloLean/Substitution/GTR.lean) and [`k80`](../PhyloLean/Substitution/GTR.lean) carry the theorems about nested
+6. *HKY and K80 are defined twice.* [`hky`](../PhyloLean/Substitution/GTR.lean) and [`k80`](../PhyloLean/Substitution/GTR.lean) carry the theorems about nested
    models; the bindings use [`hkyQM`](../PhyloLean/Spec/SubstitutionModels.lean) and [`k80QM`](../PhyloLean/Spec/SubstitutionModels.lean), through [`revQ`](../PhyloLean/Spec/SubstitutionModels.lean). The second is the
    first scaled to mean rate $1$ ([`hkyQM_eq_hky`](../PhyloLean/Spec/SubstitutionModels.lean), [`k80QM_eq_k80`](../PhyloLean/Spec/SubstitutionModels.lean)), so reading one covers the other;
-   what is left to reading is the order of the nucleotides, as in item 5.
+   what is left to reading is the order of the nucleotides, as in item 3.
 
 **Choices that are not the only possible ones.**
 
-9. *The improper uniform origin* in [`fbdAgesLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean), [`fbdGivenTaxaLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenTaxa.lean), [`bdTaxaPrior`](../PhyloLean/BirthDeath/BDTaxa.lean) and [`yuleTaxaPrior`](../PhyloLean/BirthDeath/YuleTaxa.lean). The
+7. *The improper uniform origin* in [`fbdAgesLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean), [`fbdGivenTaxaLaw`](../PhyloLean/BirthDeath/Forward/FBDGivenTaxa.lean), [`bdTaxaPrior`](../PhyloLean/BirthDeath/BDTaxa.lean) and [`yuleTaxaPrior`](../PhyloLean/BirthDeath/YuleTaxa.lean). The
     results are proper, but another prior on the origin gives another law, and PhyloSpec does not
     name one.
-10. *Conditioning on the ages.* `FossilizedBirthDeath` is a law of the tree given the ages of the
+8. *Conditioning on the ages.* `FossilizedBirthDeath` is a law of the tree given the ages of the
     fossils, not of the tree and the ages. Its normaliser depends on the rates. Engines, by default, give the
     joint density, so the two differ by a function of the rates.
-11. *Conditioning on coalescence.* For a bounded intensity, [`coalescentCond`](../PhyloLean/Coalescent/PopulationDensity.lean) divides by $Z < 1$; BEAST
+9. *Conditioning on coalescence.* For a bounded intensity, [`coalescentCond`](../PhyloLean/Coalescent/PopulationDensity.lean) divides by $Z < 1$; BEAST
     and RevBayes do not.
-12. *The order of the branch rates*, [`cladeIndex`](../PhyloLean/Substitution/BranchRates.lean), needs an order on the taxa, and PhyloSpec fixes
+10. *The order of the branch rates*, [`cladeIndex`](../PhyloLean/Substitution/BranchRates.lean), needs an order on the taxa, and PhyloSpec fixes
     none. With independent and identically distributed rates it makes no difference.
-13. *Labels are uniform* over the samples, extant and fossil together.
+11. *Labels are uniform* over the samples, extant and fossil together.
 
 **Where a reader may stumble.**
 
-14. *Dummy heights.* In a [`SATree`](../PhyloLean/BirthDeath/SampledAncestors.lean) the tip of a sampled ancestor is at $s_a - 1$, which may be
+12. *Dummy heights.* In a [`SATree`](../PhyloLean/BirthDeath/SampledAncestors.lean) the tip of a sampled ancestor is at $s_a - 1$, which may be
     negative, and means nothing. The type also contains pairs that are no tree at all; the measures give them
     mass zero, and [`SATree.IsLegal`](../PhyloLean/BirthDeath/OrientedSA.lean) says which are meant. A
     `TimeTree` may have only some of the taxa as tips; the priors charge only those with all of them.
@@ -309,16 +299,18 @@ What a reviewer should press on. No definition is known to be wrong.
     sampled ancestors of one age get no mass: the fossilized birth-death laws are specified for distinct fossil ages,
     and at a tie the library's law is a convention, not the limit of its neighbours. The reference programs and BEAST
     evaluate the recursion there, which gives the limit; no theorem covers a tie.
-15. *Factors of two.* Bindings are on unoriented trees; samplers store oriented ones. The densities differ by
+13. *Factors of two.* Bindings are on unoriented trees; samplers store oriented ones. The densities differ by
     $2^{n-1}$. In the oriented space a sampled ancestor may be on either side, a convention of storage: in the
     forward process ([`Planar.sa`](../PhyloLean/BirthDeath/Forward/ProcessSA.lean)) it is always on the left.
-16. *Missing constants.* [`saDens`](../PhyloLean/BirthDeath/SampledAncestors.lean) leaves out $2^{n-1}$, and [`bdsG`](../PhyloLean/BirthDeath/SamplingFunctions.lean) has $g(0) = 1/4$ with the $4$ in
+14. *Missing constants.* [`saDens`](../PhyloLean/BirthDeath/SampledAncestors.lean) leaves out $2^{n-1}$, and [`bdsG`](../PhyloLean/BirthDeath/SamplingFunctions.lean) has $g(0) = 1/4$ with the $4$ in
     [`saTip`](../PhyloLean/BirthDeath/SampledAncestors.lean). They cancel in every normalised law. Do not read `saDens` as a density of anything by itself.
-17. *Values outside the domain.* [`treeOfGen`](../PhyloLean/Coalescent/TreeLaw.lean) returns a one-tip tree for a matrix that is not a tree's;
+15. *Values outside the domain.* [`treeOfGen`](../PhyloLean/Coalescent/TreeLaw.lean) returns a one-tip tree for a matrix that is not a tree's;
     [`vecRates`](../PhyloLean/Substitution/BranchRates.lean) and [`skySize`](../PhyloLean/Spec/ClassicSkyline.lean) return $1$ past the end; a law with a normaliser of $0$ or $\infty$ would be the zero measure.
     Theorems exclude each where it would matter: [`ae_treePrior`](../PhyloLean/Coalescent/TreeLaw.lean), [`isProbabilityMeasure_saPrior`](../PhyloLean/BirthDeath/SampledAncestors.lean),
     [`fbdAgesNorm_pos`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean).
-18. *Time and age.* Heights and ages increase into the past. Growth rates are forward in time, so
+    At $\lambda = \mu$, $\psi = 0$, $c_1 = 0$ and [`bdsG`](../PhyloLean/BirthDeath/SamplingFunctions.lean) is the constant $1/4$ ([`bdsG_self`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean)), so [`bdsPrior`](../PhyloLean/BirthDeath/Sampling.lean) is not
+    the law of the process there; [`bdPrior`](../PhyloLean/BirthDeath/Prior.lean) is, from Kendall's functions [`bdP0`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean) and [`bdG`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean).
+16. *Time and age.* Heights and ages increase into the past. Growth rates are forward in time, so
     $g > 0$ gives a size that decreases with age.
-19. *Names.* PhyloSpec's `expansionPopulationFunction` is a plateau, [`SizeFun.exponentialPlateau`](../PhyloLean/Coalescent/PopulationFunction.lean); Expansion as BEAST X
+17. *Names.* PhyloSpec's `expansionPopulationFunction` is a plateau, [`SizeFun.exponentialPlateau`](../PhyloLean/Coalescent/PopulationFunction.lean); Expansion as BEAST X
     has it is [`SizeFun.exponentialAsym`](../PhyloLean/Coalescent/PopulationFunction.lean). [`jukesCantor`](../PhyloLean/Substitution/Models.lean) is not scaled to rate one; [`jc69QM`](../PhyloLean/Spec/SubstitutionModels.lean) is.

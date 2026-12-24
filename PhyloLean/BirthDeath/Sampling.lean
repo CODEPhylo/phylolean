@@ -26,7 +26,10 @@ mass, the density of the sampling times, has no closed form; it is finite (`bdsM
 **The check.** With no sampling through time (`ψ = 0`) and all the tips at the present, the
 normalised law is the birth-death prior of `BirthDeath/Prior` (`bdsPrior_eq_bdPrior`): the node
 factor `λ g` is a constant times the node depth density of Lambert and Stadler. So Stadler's
-formula for serially sampled trees and the coalescent point process description agree.
+formula for serially sampled trees and the coalescent point process description agree. This needs
+`λ ≠ μ`: at `λ = μ`, `ψ = 0` the constant `c₁` is `0`, `c₂` is a division by zero and `bdsPrior` does
+not describe the process (`bdsG_self`); `bdPrior` does, by `bdsLabelled_psi_zero` in
+`Forward/ExtantOnly`.
 
 **Against the forward process.** That this is the law of the forward process is proved in
 `BirthDeath/Forward` (`bdsLaw_labelled`, `lintegral_bdsLabelled_eq_bdsPrior`). Forward

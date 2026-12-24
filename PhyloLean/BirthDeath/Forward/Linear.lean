@@ -14,19 +14,21 @@ source `σ` (a sampling, or a birth with both daughters sampled). Its unique bou
 
   `q h = g h · (c + ∫₀ʰ σ(s) / g(s) ds)`,
 
-with `g = 1/B²`: the source at `s` is carried to `h` along an edge with no other sampled
-descendant, of weight `g h / g s`.
+with `g` the solution of its equation (`EdgeSolution`; `1/B²` in Stadler's closed form): the source
+at `s` is carried to `h` along an edge with no other sampled descendant, of weight `g h / g s`.
 
 | Object | Meaning |
 |---|---|
-| `linG c σ h` | `g h · (c + ∫₀ʰ σ / g)` |
+| `edgeLin g c σ h` | `g h · (c + ∫₀ʰ σ / g)` |
+| `linG c σ h` | the same with Stadler's `g` |
 
 | Theorem | Statement |
 |---|---|
 | `integral_mul_primitive_swap` | Fubini on the triangle `0 ≤ s ≤ y ≤ h` |
-| `bdsG_eq_integral` | `g h = e^{-r (h - s)} g s + ∫ₛʰ e^{-r (h - y)} 2 λ p₀ g`, from `g`'s equation |
-| `linG_eq` | `linG c σ` solves the equation |
-| `eq_linG` | **a bounded measurable solution with `p` the probability of no sampled descendant is `linG c σ`** |
+| `EdgeSolution.g_eq_integral` | `g h = e^{-r (h - s)} g s + ∫ₛʰ e^{-r (h - y)} 2 λ p₀ g`, from `g`'s equation |
+| `EdgeSolution.edgeLin_eq` | `edgeLin g c σ` solves the equation |
+| `EdgeSolution.eq_edgeLin` | **a bounded measurable solution with `p` the probability of no sampled descendant is `edgeLin g c σ`** |
+| `bdsG_eq_integral`, `linG_eq`, `eq_linG` | the three with Stadler's closed forms, for `c₁ > 0`, `c₂ > -1` |
 -/
 
 open MeasureTheory ProbabilityTheory Set Real
@@ -100,68 +102,57 @@ theorem integral_mul_primitive_swap {F φ : ℝ → ℝ} {h CF Cφ : ℝ} (hh : 
         refine integral_congr_ae (Filter.Eventually.of_forall fun y => ?_)
         simp only [f]; split_ifs <;> simp [mul_comm]
 
-/-! ### The edge factor solves the homogeneous equation -/
+/-! ### The solution, from the equations of `p₀` and `g` -/
 
-include hp in
-theorem continuousOn_bdsG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) : ContinuousOn (bdsG lam mu psi rho) (Ici 0) :=
-  fun _ hy => (hasDerivAt_bdsG hl.ne' (bdsB_pos hc1 hc2 hy).ne').continuousAt.continuousWithinAt
+/-- `g h · (c + ∫₀ʰ σ / g)`. -/
+noncomputable def edgeLin (g : ℝ → ℝ) (c : ℝ) (σ : ℝ → ℝ) (h : ℝ) : ℝ :=
+  g h * (c + ∫ s in (0 : ℝ)..h, σ s / g s)
 
-omit hp in
-theorem measurable_bdsG' : Measurable (bdsG lam mu psi rho) := by
-  unfold bdsG bdsB; fun_prop
+namespace EdgeSolution
+
+variable {p₀ g : ℝ → ℝ} (sol : EdgeSolution lam mu psi rho p₀ g)
+include sol
 
 include hp in
 /-- **`g h = e^{-r (h - s)} g s + ∫ₛʰ r e^{-r (h - y)} (λ/r · 2 p₀ g)`**, from `g`'s equation: an edge
 from `h` down to `s` with no other sampled descendant. -/
-theorem bdsG_eq_integral (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) {s h : ℝ} (hs : 0 ≤ s) (hsh : s ≤ h) :
-    bdsG lam mu psi rho h = exp (-(bdsRate lam mu psi * (h - s))) * bdsG lam mu psi rho s +
+theorem g_eq_integral {s h : ℝ} (hs : 0 ≤ s) (hsh : s ≤ h) :
+    g h = exp (-(bdsRate lam mu psi * (h - s))) * g s +
       ∫ y in s..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
-        (lam / bdsRate lam mu psi * (2 * bdsP0 lam mu psi rho y * bdsG lam mu psi rho y)) := by
+        (lam / bdsRate lam mu psi * (2 * p₀ y * g y)) := by
   set r := bdsRate lam mu psi with hr_def
   have hr0 : r ≠ 0 := hp.rate_pos.ne'
-  set g := bdsG lam mu psi rho
-  set P := bdsP0 lam mu psi rho
   have hmem : ∀ y ∈ uIcc s h, 0 ≤ y := fun y hy => by
     rw [uIcc_of_le hsh] at hy; exact hs.trans hy.1
   have hF : ∀ y ∈ uIcc s h, HasDerivAt (fun y => exp (-(r * (h - y))) * g y)
-      (r * exp (-(r * (h - y))) * (lam / r * (2 * P y * g y))) y := by
+      (r * exp (-(r * (h - y))) * (lam / r * (2 * p₀ y * g y))) y := by
     intro y hy
     have he : HasDerivAt (fun y => exp (-(r * (h - y)))) (exp (-(r * (h - y))) * r) y := by
       have := ((((hasDerivAt_id y).const_sub h).const_mul r).neg).exp
       simpa using this
-    convert he.mul (hasDerivAt_bdsG hl.ne' (bdsB_pos hc1 hc2 (hmem y hy)).ne') using 1
+    convert he.mul (sol.hasDerivAt_g y (hmem y hy)) using 1
     have : lam + mu + psi = r := rfl
     rw [this]
     field_simp
     ring
-  have hint : IntervalIntegrable (fun y => r * exp (-(r * (h - y))) * (lam / r * (2 * P y * g y)))
+  have hint : IntervalIntegrable (fun y => r * exp (-(r * (h - y))) * (lam / r * (2 * p₀ y * g y)))
       volume s h := by
     refine ContinuousOn.intervalIntegrable ?_
-    have hP := (continuousOn_bdsP0 hp hl hc1 hc2).mono fun y hy => hmem y hy
-    have hg := (continuousOn_bdsG hp hl hc1 hc2).mono fun y hy => hmem y hy
+    have hP := sol.continuousOn_p₀.mono fun y hy => hmem y hy
+    have hg := sol.continuousOn_g.mono fun y hy => hmem y hy
     exact (continuousOn_const.mul (by fun_prop)).mul
       (continuousOn_const.mul ((continuousOn_const.mul hP).mul hg))
   rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hF hint]
   simp
 
 
-/-! ### The solution -/
-
-variable (lam mu psi rho) in
-/-- `g h · (c + ∫₀ʰ σ / g)`. -/
-noncomputable def linG (c : ℝ) (σ : ℝ → ℝ) (h : ℝ) : ℝ :=
-  bdsG lam mu psi rho h * (c + ∫ s in (0 : ℝ)..h, σ s / bdsG lam mu psi rho s)
-
 include hp in
-theorem exists_bound_div_bdsG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) {σ : ℝ → ℝ} {Cσ : ℝ} (hσC : ∀ s, |σ s| ≤ Cσ) (h : ℝ) :
-    ∃ C, ∀ s ∈ Icc 0 h, |σ s / bdsG lam mu psi rho s| ≤ C := by
+theorem exists_bound_div_g {σ : ℝ → ℝ} {Cσ : ℝ} (hσC : ∀ s, |σ s| ≤ Cσ) (h : ℝ) :
+    ∃ C, ∀ s ∈ Icc 0 h, |σ s / g s| ≤ C := by
   obtain ⟨C, hC⟩ := (isCompact_Icc (a := (0 : ℝ)) (b := h)).exists_bound_of_continuousOn
-    (f := fun s => 1 / bdsG lam mu psi rho s)
-    (continuousOn_const.div ((continuousOn_bdsG hp hl hc1 hc2).mono fun s hs => hs.1)
-      fun s hs => (bdsG_pos hc1 hc2 hs.1).ne')
+    (f := fun s => 1 / g s)
+    (continuousOn_const.div (sol.continuousOn_g.mono fun s hs => hs.1)
+      fun s hs => (sol.g_pos _ hs.1).ne')
   refine ⟨Cσ * C, fun s hs => ?_⟩
   have h1 := hC s hs
   rw [Real.norm_eq_abs] at h1
@@ -169,50 +160,48 @@ theorem exists_bound_div_bdsG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
   exact mul_le_mul (hσC s) h1 (abs_nonneg _) ((abs_nonneg _).trans (hσC s))
 
 include hp in
-theorem continuousOn_linG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) {σ : ℝ → ℝ} (hσm : Measurable σ) {Cσ : ℝ}
+theorem continuousOn_edgeLin {σ : ℝ → ℝ} (hσm : Measurable σ) {Cσ : ℝ}
     (hσC : ∀ s, |σ s| ≤ Cσ) (c : ℝ) {h : ℝ} (hh : 0 ≤ h) :
-    ContinuousOn (linG lam mu psi rho c σ) (Icc 0 h) := by
-  obtain ⟨C, hC⟩ := exists_bound_div_bdsG hp hl hc1 hc2 hσC h
-  have hprim : ContinuousOn (fun x => ∫ s in (0 : ℝ)..x, σ s / bdsG lam mu psi rho s) (Icc 0 h) := by
+    ContinuousOn (edgeLin g c σ) (Icc 0 h) := by
+  obtain ⟨C, hC⟩ := sol.exists_bound_div_g hp hσC h
+  have hprim : ContinuousOn (fun x => ∫ s in (0 : ℝ)..x, σ s / g s) (Icc 0 h) := by
     have := intervalIntegral.continuousOn_primitive_interval (a := (0 : ℝ)) (b := h)
-      (μ := volume) (f := fun s => σ s / bdsG lam mu psi rho s)
+      (μ := volume) (f := fun s => σ s / g s)
       (by rw [uIcc_of_le hh]
           exact IntegrableOn.of_bound measure_Icc_lt_top
-            (hσm.div measurable_bdsG').aestronglyMeasurable C
+            (hσm.div sol.measurable_g).aestronglyMeasurable C
             (ae_restrict_of_forall_mem measurableSet_Icc fun s hs => by
               rw [Real.norm_eq_abs]; exact hC s hs))
     rwa [uIcc_of_le hh] at this
-  exact ((continuousOn_bdsG hp hl hc1 hc2).mono fun s (hs : s ∈ Icc 0 h) => hs.1).mul
+  exact (sol.continuousOn_g.mono fun s (hs : s ∈ Icc 0 h) => hs.1).mul
     (continuousOn_const.add hprim)
 
 include hp in
-/-- **`linG c σ` solves the linear first-step equation.** -/
-theorem linG_eq (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 lam mu psi rho)
-    {σ : ℝ → ℝ} (hσm : Measurable σ) {Cσ : ℝ} (hσC : ∀ s, |σ s| ≤ Cσ) (c : ℝ) {h : ℝ}
+/-- **`edgeLin g c σ` solves the linear first-step equation.** -/
+theorem edgeLin_eq {σ : ℝ → ℝ} (hσm : Measurable σ) {Cσ : ℝ} (hσC : ∀ s, |σ s| ≤ Cσ) (c : ℝ) {h : ℝ}
     (hh : 0 ≤ h) :
-    linG lam mu psi rho c σ h = c / 4 * exp (-(bdsRate lam mu psi * h)) +
+    edgeLin g c σ h = c / 4 * exp (-(bdsRate lam mu psi * h)) +
       ∫ y in (0 : ℝ)..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
-        (lam / bdsRate lam mu psi * (2 * bdsP0 lam mu psi rho y * linG lam mu psi rho c σ y) +
+        (lam / bdsRate lam mu psi * (2 * p₀ y * edgeLin g c σ y) +
           σ y / bdsRate lam mu psi) := by
   have hr0 : bdsRate lam mu psi ≠ 0 := hp.rate_pos.ne'
-  set φ := fun s => σ s / bdsG lam mu psi rho s with hφ_def
+  set φ := fun s => σ s / g s with hφ_def
   set Φ := fun x => ∫ s in (0 : ℝ)..x, φ s with hΦ_def
   set k := fun y => bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
-    (lam / bdsRate lam mu psi * (2 * bdsP0 lam mu psi rho y * bdsG lam mu psi rho y)) with hk_def
+    (lam / bdsRate lam mu psi * (2 * p₀ y * g y)) with hk_def
   set e := fun s => exp (-(bdsRate lam mu psi * (h - s))) * σ s with he_def
-  have hPc : ContinuousOn (bdsP0 lam mu psi rho) (Icc 0 h) :=
-    (continuousOn_bdsP0 hp hl hc1 hc2).mono fun y hy => hy.1
-  have hgc : ContinuousOn (bdsG lam mu psi rho) (Icc 0 h) :=
-    (continuousOn_bdsG hp hl hc1 hc2).mono fun y hy => hy.1
+  have hPc : ContinuousOn (p₀) (Icc 0 h) :=
+    sol.continuousOn_p₀.mono fun y hy => hy.1
+  have hgc : ContinuousOn (g) (Icc 0 h) :=
+    sol.continuousOn_g.mono fun y hy => hy.1
   have hkc : ContinuousOn k (Icc 0 h) :=
     (continuousOn_const.mul (by fun_prop)).mul
       (continuousOn_const.mul ((continuousOn_const.mul hPc).mul hgc))
   have hkm : Measurable k :=
     (measurable_const.mul (by fun_prop)).mul
-      (measurable_const.mul ((measurable_const.mul measurable_bdsP0).mul measurable_bdsG'))
-  obtain ⟨Cφ, hCφ⟩ := exists_bound_div_bdsG hp hl hc1 hc2 hσC h
-  have hφm : Measurable φ := hσm.div measurable_bdsG'
+      (measurable_const.mul ((measurable_const.mul sol.measurable_p₀).mul sol.measurable_g))
+  obtain ⟨Cφ, hCφ⟩ := sol.exists_bound_div_g hp hσC h
+  have hφm : Measurable φ := hσm.div sol.measurable_g
   have hφi : IntervalIntegrable φ volume 0 h := intervalIntegrable_of_bound hφm hh hCφ
   have hΦc : ContinuousOn Φ (Icc 0 h) := by
     have h2 := intervalIntegral.continuousOn_primitive_interval (a := (0 : ℝ)) (b := h)
@@ -234,10 +223,10 @@ theorem linG_eq (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 la
         exact mul_le_mul (exp_le_one_iff.2 (by nlinarith [hp.rate_pos, hs.2])) (hσC s)
           (abs_nonneg _) zero_le_one
   have hsplit : ∀ y ∈ uIcc 0 h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
-      (lam / bdsRate lam mu psi * (2 * bdsP0 lam mu psi rho y * linG lam mu psi rho c σ y) +
+      (lam / bdsRate lam mu psi * (2 * p₀ y * edgeLin g c σ y) +
         σ y / bdsRate lam mu psi) = c * k y + k y * Φ y + e y := by
     intro y _
-    have hy : linG lam mu psi rho c σ y = bdsG lam mu psi rho y * (c + Φ y) := rfl
+    have hy : edgeLin g c σ y = g y * (c + Φ y) := rfl
     rw [hy]
     simp only [k, e]
     field_simp
@@ -247,24 +236,24 @@ theorem linG_eq (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 la
   rw [intervalIntegral.integral_congr hsplit, intervalIntegral.integral_add i12 hei,
     intervalIntegral.integral_add i1 i2, intervalIntegral.integral_const_mul]
   have hk0 : ∫ y in (0 : ℝ)..h, k y
-      = bdsG lam mu psi rho h - exp (-(bdsRate lam mu psi * h)) * (1 / 4) := by
-    have := bdsG_eq_integral hp hl hc1 hc2 le_rfl hh
-    rw [bdsG_zero, sub_zero] at this
+      = g h - exp (-(bdsRate lam mu psi * h)) * (1 / 4) := by
+    have := sol.g_eq_integral hp le_rfl hh
+    rw [sol.g_zero, sub_zero] at this
     simp only [k]
     linarith
   have hkΦ : ∫ y in (0 : ℝ)..h, k y * Φ y
-      = bdsG lam mu psi rho h * Φ h - ∫ s in (0 : ℝ)..h, e s := by
+      = g h * Φ h - ∫ s in (0 : ℝ)..h, e s := by
     have hsw := integral_mul_primitive_swap (F := k) (φ := φ) hh hkm hφm
       (fun y hy => by rw [← Real.norm_eq_abs]; exact hCk y hy) hCφ
     refine hsw.trans ?_
     have hin : ∀ s ∈ uIcc 0 h, φ s * ∫ y in s..h, k y
-        = bdsG lam mu psi rho h * φ s - e s := by
+        = g h * φ s - e s := by
       intro s hs
       rw [uIcc_of_le hh] at hs
-      have := bdsG_eq_integral hp hl hc1 hc2 hs.1 hs.2
-      have hg0 : bdsG lam mu psi rho s ≠ 0 := (bdsG_pos hc1 hc2 hs.1).ne'
+      have := sol.g_eq_integral hp hs.1 hs.2
+      have hg0 : g s ≠ 0 := (sol.g_pos _ hs.1).ne'
       have hks : ∫ y in s..h, k y
-          = bdsG lam mu psi rho h - exp (-(bdsRate lam mu psi * (h - s))) * bdsG lam mu psi rho s := by
+          = g h - exp (-(bdsRate lam mu psi * (h - s))) * g s := by
         simp only [k]; linarith
       rw [hks]
       simp only [φ, e]
@@ -272,23 +261,23 @@ theorem linG_eq (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 la
     rw [intervalIntegral.integral_congr hin, intervalIntegral.integral_sub (hφi.const_mul _) hei,
       intervalIntegral.integral_const_mul]
   rw [hk0, hkΦ]
-  show bdsG lam mu psi rho h * (c + Φ h) = _
+  show g h * (c + Φ h) = _
   ring
 
 /-- **Uniqueness**: a bounded measurable solution of the linear first-step equation, with `p` the
-probability of no sampled descendant, is `linG c σ`. -/
-theorem eq_linG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 lam mu psi rho)
+probability of no sampled descendant, is `edgeLin g c σ`. -/
+theorem eq_edgeLin (hl : 0 < lam) 
     {σ : ℝ → ℝ} (hσm : Measurable σ) {Cσ : ℝ} (hσC : ∀ s, |σ s| ≤ Cσ) (c : ℝ)
     {q : ℝ → ℝ} (hqm : Measurable q) (hq1 : ∀ y, |q y| ≤ 1)
     (heq : ∀ h, 0 ≤ h → q h = c / 4 * exp (-(bdsRate lam mu psi * h)) +
       ∫ y in (0 : ℝ)..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
         (lam / bdsRate lam mu psi * (2 * bdsExt hp y * q y) + σ y / bdsRate lam mu psi))
-    {H : ℝ} (hH : 0 ≤ H) : q H = linG lam mu psi rho c σ H := by
+    {H : ℝ} (hH : 0 ≤ H) : q H = edgeLin g c σ H := by
   have hr := hp.rate_pos
   have hr0 : bdsRate lam mu psi ≠ 0 := hr.ne'
-  have hGc := continuousOn_linG hp hl hc1 hc2 hσm hσC c hH
+  have hGc := sol.continuousOn_edgeLin hp hσm hσC c hH
   obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn hGc
-  set G := linG lam mu psi rho c σ
+  set G := edgeLin g c σ
   set d := fun y => q y - G y with hd_def
   have hCσ : 0 ≤ Cσ := (abs_nonneg _).trans (hσC 0)
   have hdC : ∀ y ∈ Icc 0 H, |d y| ≤ 1 + M := fun y hy => by
@@ -303,8 +292,8 @@ theorem eq_linG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 la
     intro h hh
     have hsub : ∀ y ∈ Icc 0 h, y ∈ Icc 0 H := fun y hy => ⟨hy.1, hy.2.trans hh.2⟩
     have hGc' : ContinuousOn G (Icc 0 h) := hGc.mono fun y hy => hsub y hy
-    have hPc : ContinuousOn (bdsP0 lam mu psi rho) (Icc 0 h) :=
-      (continuousOn_bdsP0 hp hl hc1 hc2).mono fun y hy => hy.1
+    have hPc : ContinuousOn (p₀) (Icc 0 h) :=
+      sol.continuousOn_p₀.mono fun y hy => hy.1
     have he : ∀ y ∈ Icc 0 h, exp (-(bdsRate lam mu psi * (h - y))) ≤ 1 := fun y hy =>
       exp_le_one_iff.2 (by nlinarith [hy.2])
     have hsrc : IntervalIntegrable (fun y => bdsRate lam mu psi *
@@ -344,13 +333,13 @@ theorem eq_linG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 la
       gcongr
     have hi2 : IntervalIntegrable (fun y => bdsRate lam mu psi *
         exp (-(bdsRate lam mu psi * (h - y))) *
-        (lam / bdsRate lam mu psi * (2 * bdsP0 lam mu psi rho y * G y) +
+        (lam / bdsRate lam mu psi * (2 * p₀ y * G y) +
           σ y / bdsRate lam mu psi)) volume 0 h := by
       have e : (fun y => bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
-          (lam / bdsRate lam mu psi * (2 * bdsP0 lam mu psi rho y * G y) +
+          (lam / bdsRate lam mu psi * (2 * p₀ y * G y) +
             σ y / bdsRate lam mu psi))
           = (fun y => bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
-            (lam / bdsRate lam mu psi * (2 * bdsP0 lam mu psi rho y * G y))) +
+            (lam / bdsRate lam mu psi * (2 * p₀ y * G y))) +
             (fun y => bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
               (σ y / bdsRate lam mu psi)) := by
         funext y; simp only [Pi.add_apply]; ring
@@ -360,13 +349,13 @@ theorem eq_linG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 la
       exact (continuousOn_const.mul (by fun_prop)).mul
         (continuousOn_const.mul ((continuousOn_const.mul hPc).mul hGc'))
     have hdh : d h = ∫ y in (0 : ℝ)..h, 2 * lam * exp (-(bdsRate lam mu psi * (h - y))) *
-        bdsP0 lam mu psi rho y * d y := by
+        p₀ y * d y := by
       show q h - G h = _
-      rw [heq h hh.1, show G h = _ from linG_eq hp hl hc1 hc2 hσm hσC c hh.1, add_sub_add_left_eq_sub,
+      rw [heq h hh.1, show G h = _ from sol.edgeLin_eq hp hσm hσC c hh.1, add_sub_add_left_eq_sub,
         ← intervalIntegral.integral_sub hi1 hi2]
       refine intervalIntegral.integral_congr fun y hy => ?_
       rw [uIcc_of_le hh.1] at hy
-      simp only [d, bdsExt_eq_bdsP0 hp hl hc1 hc2 hy.1]
+      simp only [d, sol.bdsExt_eq hp hy.1]
       field_simp
       ring
     rw [hdh]
@@ -374,37 +363,96 @@ theorem eq_linG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 la
     rw [← intervalIntegral.integral_const_mul]
     refine intervalIntegral.integral_mono_on hh.1 ?_ ((hdi h hh).abs.const_mul _) fun y hy => ?_
     · have e : (fun y => 2 * lam * exp (-(bdsRate lam mu psi * (h - y))) *
-            bdsP0 lam mu psi rho y * d y)
-          = (fun y => 2 * lam * exp (-(bdsRate lam mu psi * (h - y))) * bdsP0 lam mu psi rho y * q y) -
-            (fun y => 2 * lam * exp (-(bdsRate lam mu psi * (h - y))) * bdsP0 lam mu psi rho y * G y) := by
+            p₀ y * d y)
+          = (fun y => 2 * lam * exp (-(bdsRate lam mu psi * (h - y))) * p₀ y * q y) -
+            (fun y => 2 * lam * exp (-(bdsRate lam mu psi * (h - y))) * p₀ y * G y) := by
         funext y; simp only [d, Pi.sub_apply]; ring
       refine IntervalIntegrable.abs ?_
       rw [e]
       refine IntervalIntegrable.sub ?_ (ContinuousOn.intervalIntegrable ?_)
       · refine intervalIntegrable_of_bound (C := 2 * lam * 1 * 1 * 1)
           ((((measurable_const.mul (by fun_prop : Measurable fun y =>
-            exp (-(bdsRate lam mu psi * (h - y))))).mul measurable_bdsP0).mul hqm)) hh.1
+            exp (-(bdsRate lam mu psi * (h - y))))).mul sol.measurable_p₀).mul hqm)) hh.1
           fun y (hy : y ∈ Icc 0 h) => ?_
-        have hP1 : |bdsP0 lam mu psi rho y| ≤ 1 := by
-          rw [← bdsExt_eq_bdsP0 hp hl hc1 hc2 hy.1, abs_of_nonneg (bdsExt_nonneg hp y)]
+        have hP1 : |p₀ y| ≤ 1 := by
+          rw [← sol.bdsExt_eq hp hy.1, abs_of_nonneg (bdsExt_nonneg hp y)]
           exact bdsExt_le_one hp y
-        show |2 * lam * exp (-(bdsRate lam mu psi * (h - y))) * bdsP0 lam mu psi rho y * q y| ≤ _
+        show |2 * lam * exp (-(bdsRate lam mu psi * (h - y))) * p₀ y * q y| ≤ _
         rw [abs_mul, abs_mul, abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 2 * lam),
           abs_of_pos (exp_pos _)]
         have := he y hy; have := hq1 y
         gcongr
       · rw [uIcc_of_le hh.1]
         exact ((continuousOn_const.mul (by fun_prop)).mul hPc).mul hGc'
-    · have hP1 : |bdsP0 lam mu psi rho y| ≤ 1 := by
-        rw [← bdsExt_eq_bdsP0 hp hl hc1 hc2 hy.1, abs_of_nonneg (bdsExt_nonneg hp y)]
+    · have hP1 : |p₀ y| ≤ 1 := by
+        rw [← sol.bdsExt_eq hp hy.1, abs_of_nonneg (bdsExt_nonneg hp y)]
         exact bdsExt_le_one hp y
       rw [abs_mul, abs_mul, abs_mul, abs_of_pos (by positivity : (0 : ℝ) < 2 * lam),
         abs_of_pos (exp_pos _)]
       have := he y hy
-      calc 2 * lam * exp (-(bdsRate lam mu psi * (h - y))) * |bdsP0 lam mu psi rho y| * |d y|
+      calc 2 * lam * exp (-(bdsRate lam mu psi * (h - y))) * |p₀ y| * |d y|
           ≤ 2 * lam * 1 * 1 * |d y| := by gcongr
         _ = _ := by ring
   have := eq_zero_of_abs_le_integral hdi (by have := hl.le; positivity) hdC key H ⟨hH, le_rfl⟩
   exact sub_eq_zero.1 this
+
+end EdgeSolution
+
+/-! ### With Stadler's closed forms -/
+
+include hp in
+theorem continuousOn_bdsG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
+    (hc2 : -1 < bdsC2 lam mu psi rho) : ContinuousOn (bdsG lam mu psi rho) (Ici 0) :=
+  (edgeSolution_bds hp hl hc1 hc2).continuousOn_g
+
+variable (lam mu psi rho) in
+/-- `g h · (c + ∫₀ʰ σ / g)`. -/
+noncomputable def linG (c : ℝ) (σ : ℝ → ℝ) (h : ℝ) : ℝ :=
+  bdsG lam mu psi rho h * (c + ∫ s in (0 : ℝ)..h, σ s / bdsG lam mu psi rho s)
+
+include hp in
+/-- **`g h = e^{-r (h - s)} g s + ∫ₛʰ r e^{-r (h - y)} (λ/r · 2 p₀ g)`**, from `g`'s equation: an edge
+from `h` down to `s` with no other sampled descendant. -/
+theorem bdsG_eq_integral (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
+    (hc2 : -1 < bdsC2 lam mu psi rho) {s h : ℝ} (hs : 0 ≤ s) (hsh : s ≤ h) :
+    bdsG lam mu psi rho h = exp (-(bdsRate lam mu psi * (h - s))) * bdsG lam mu psi rho s +
+      ∫ y in s..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
+        (lam / bdsRate lam mu psi * (2 * bdsP0 lam mu psi rho y * bdsG lam mu psi rho y)) :=
+  (edgeSolution_bds hp hl hc1 hc2).g_eq_integral hp hs hsh
+
+include hp in
+theorem exists_bound_div_bdsG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
+    (hc2 : -1 < bdsC2 lam mu psi rho) {σ : ℝ → ℝ} {Cσ : ℝ} (hσC : ∀ s, |σ s| ≤ Cσ) (h : ℝ) :
+    ∃ C, ∀ s ∈ Icc 0 h, |σ s / bdsG lam mu psi rho s| ≤ C :=
+  (edgeSolution_bds hp hl hc1 hc2).exists_bound_div_g hp hσC h
+
+include hp in
+theorem continuousOn_linG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
+    (hc2 : -1 < bdsC2 lam mu psi rho) {σ : ℝ → ℝ} (hσm : Measurable σ) {Cσ : ℝ}
+    (hσC : ∀ s, |σ s| ≤ Cσ) (c : ℝ) {h : ℝ} (hh : 0 ≤ h) :
+    ContinuousOn (linG lam mu psi rho c σ) (Icc 0 h) :=
+  (edgeSolution_bds hp hl hc1 hc2).continuousOn_edgeLin hp hσm hσC c hh
+
+include hp in
+/-- **`linG c σ` solves the linear first-step equation.** -/
+theorem linG_eq (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 lam mu psi rho)
+    {σ : ℝ → ℝ} (hσm : Measurable σ) {Cσ : ℝ} (hσC : ∀ s, |σ s| ≤ Cσ) (c : ℝ) {h : ℝ}
+    (hh : 0 ≤ h) :
+    linG lam mu psi rho c σ h = c / 4 * exp (-(bdsRate lam mu psi * h)) +
+      ∫ y in (0 : ℝ)..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
+        (lam / bdsRate lam mu psi * (2 * bdsP0 lam mu psi rho y * linG lam mu psi rho c σ y) +
+          σ y / bdsRate lam mu psi) :=
+  (edgeSolution_bds hp hl hc1 hc2).edgeLin_eq hp hσm hσC c hh
+
+/-- **Uniqueness**: a bounded measurable solution of the linear first-step equation, with `p` the
+probability of no sampled descendant, is `linG c σ`. -/
+theorem eq_linG (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 lam mu psi rho)
+    {σ : ℝ → ℝ} (hσm : Measurable σ) {Cσ : ℝ} (hσC : ∀ s, |σ s| ≤ Cσ) (c : ℝ)
+    {q : ℝ → ℝ} (hqm : Measurable q) (hq1 : ∀ y, |q y| ≤ 1)
+    (heq : ∀ h, 0 ≤ h → q h = c / 4 * exp (-(bdsRate lam mu psi * h)) +
+      ∫ y in (0 : ℝ)..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
+        (lam / bdsRate lam mu psi * (2 * bdsExt hp y * q y) + σ y / bdsRate lam mu psi))
+    {H : ℝ} (hH : 0 ≤ H) : q H = linG lam mu psi rho c σ H :=
+  (edgeSolution_bds hp hl hc1 hc2).eq_edgeLin hp hl hσm hσC c hqm hq1 heq hH
 
 end PhyloLean

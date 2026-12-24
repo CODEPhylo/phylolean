@@ -11,21 +11,28 @@ tip satisfies, by the first step (`bdsStep_bdsLaw`),
 
   `p h = (1 - ρ) e^{-r h} + ∫₀ʰ e^{-r (h - y)} (λ p(y)² + μ) dy`,
 
-since a birth leaves no sampled tip exactly when neither daughter does. Stadler's closed form
-`bdsP0` satisfies the same equation, by its differential equation `p₀' = μ - r p₀ + λ p₀²` and
-`p₀ 0 = 1 - ρ`. The equation has one bounded solution (an iteration in the style of Gronwall),
-so **`p = bdsP0`**: the closed form is the probability of the forward process.
+since a birth leaves no sampled tip exactly when neither daughter does. A solution of
+`p₀' = μ - r p₀ + λ p₀²` with `p₀ 0 = 1 - ρ` satisfies the same equation, a Riccati equation in
+integral form, which has one bounded solution (an iteration in the style of Gronwall): so `p = p₀`
+(`EdgeSolution.bdsExt_eq`). This holds for any solution of the equations (`EdgeSolution`).
+Stadler's closed form `bdsP0` is one when `c₁ > 0`, so **`p = bdsP0`**; Kendall's, for `ψ = 0` and
+all rates, `λ = μ` included, is in `ExtantOnly`.
 
 | Object | Meaning |
 |---|---|
 | `Planar.noSample` | the outcomes with no tip |
 | `bdsExt hp h` | the probability that a lineage at height `h` has no sampled descendant |
+| `EdgeSolution λ μ ψ ρ p₀ g` | `p₀` and `g` solve the backward equations, with their values at `0` |
 
 | Theorem | Statement |
 |---|---|
 | `bdsExt_eq` | the integral equation of the first step |
-| `bdsP0_eq_integral` | the closed form satisfies it |
 | `eq_zero_of_abs_le_integral` | a bounded `d` with `|d h| ≤ K ∫₀ʰ |d|` is zero |
+| `integral_riccati` | a solution of `P' = a P² + (b - R) P + c` satisfies the integral form |
+| `eq_of_eq_integral_riccati` | **a bounded measurable solution of the integral form is that solution** |
+| `EdgeSolution.bdsExt_eq` | **the probability of no sampled descendant is `p₀`**, for any solution |
+| `edgeSolution_bds` | Stadler's closed forms are a solution, for `c₁ > 0`, `c₂ > -1` |
+| `bdsP0_eq_integral` | so they satisfy the first-step equation |
 | `eq_bdsP0_of_eq_integral` | a measurable solution with values in `[0, 1]` of the equation is `bdsP0` |
 | `bdsExt_eq_bdsP0` | **the probability of no sampled descendant is `bdsP0`** |
 -/
@@ -217,55 +224,6 @@ theorem bdsExt_eq {h : ℝ} (hh : 0 ≤ h) :
     (intervalIntegral.integral_nonneg hh fun y _ => by
       have := extRhs_nonneg hp (p := bdsExt hp y); positivity))]
 
-/-! ### The closed form satisfies the same equation -/
-
-include hp in
-theorem continuousOn_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) : ContinuousOn (bdsP0 lam mu psi rho) (Ici 0) :=
-  fun _ hy => (hasDerivAt_bdsP0 (mul_nonneg hl.le hp.psi_nonneg) hl.ne'
-    (bdsB_pos hc1 hc2 hy).ne').continuousAt.continuousWithinAt
-
-omit hp in
-theorem measurable_bdsP0 : Measurable (bdsP0 lam mu psi rho) := by
-  unfold bdsP0 bdsB' bdsB; fun_prop
-
-include hp in
-/-- **Stadler's `p₀` satisfies the first-step equation**, by its differential equation. -/
-theorem bdsP0_eq_integral (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) {h : ℝ} (hh : 0 ≤ h) :
-    bdsP0 lam mu psi rho h = (1 - rho) * exp (-(bdsRate lam mu psi * h)) +
-      ∫ y in (0 : ℝ)..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
-        extRhs lam mu psi (bdsP0 lam mu psi rho y) := by
-  set r := bdsRate lam mu psi with hr_def
-  set P := bdsP0 lam mu psi rho
-  have hlp : 0 ≤ lam * psi := mul_nonneg hl.le hp.psi_nonneg
-  have hd : ∀ y ∈ uIcc 0 h, HasDerivAt P (mu - r * P y + lam * P y ^ 2) y := fun y hy =>
-    hasDerivAt_bdsP0 hlp hl.ne' (bdsB_pos hc1 hc2 (by rw [uIcc_of_le hh] at hy; exact hy.1)).ne'
-  have hF : ∀ y ∈ uIcc 0 h, HasDerivAt (fun y => exp (-(r * (h - y))) * P y)
-      (r * exp (-(r * (h - y))) * extRhs lam mu psi (P y)) y := by
-    intro y hy
-    have he : HasDerivAt (fun y => exp (-(r * (h - y)))) (exp (-(r * (h - y))) * r) y := by
-      have := ((((hasDerivAt_id y).const_sub h).const_mul r).neg).exp
-      simpa using this
-    convert he.mul (hd y hy) using 1
-    have hr0 : r ≠ 0 := hp.rate_pos.ne'
-    unfold extRhs
-    rw [← hr_def]
-    field_simp
-    ring
-  have hcont : ContinuousOn P (uIcc 0 h) := (continuousOn_bdsP0 hp hl hc1 hc2).mono fun y hy => by
-    rw [uIcc_of_le hh] at hy; exact hy.1
-  have hint : IntervalIntegrable (fun y => r * exp (-(r * (h - y))) * extRhs lam mu psi (P y))
-      volume 0 h := by
-    refine ContinuousOn.intervalIntegrable ?_
-    unfold extRhs
-    exact (continuousOn_const.mul (by fun_prop)).mul
-      ((continuousOn_const.mul (hcont.pow 2)).add continuousOn_const)
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hF hint,
-    show P 0 = 1 - rho from bdsP0_zero hl.ne' hc1.ne']
-  simp only [sub_self, mul_zero, neg_zero, exp_zero, one_mul, sub_zero]
-  ring
-
 /-! ### Uniqueness -/
 
 omit hp in
@@ -317,105 +275,246 @@ theorem eq_zero_of_abs_le_integral {d : ℝ → ℝ} {H K C : ℝ}
   have : |d h| ≤ 0 := ge_of_tendsto' ht fun n => by rw [← mul_div_assoc]; exact hn n h hh
   exact abs_nonpos_iff.1 this
 
-/-! ### The closed form is the probability of the process -/
+/-! ### A Riccati equation in integral form has one bounded solution -/
 
-omit hp in
-theorem measurable_extRhs_comp {f : ℝ → ℝ} (hf : Measurable f) :
-    Measurable fun y => extRhs lam mu psi (f y) := by
-  unfold extRhs; exact ((hf.pow_const 2).const_mul _).add_const _
+/-- **A solution of a Riccati equation satisfies its integral form**: if `P' = a P² + (b - R) P + c`
+on `[0, ∞)`, then `P h = P 0 e^{-R h} + ∫₀ʰ e^{-R (h - y)} (a P² + b P + c) dy`. -/
+theorem integral_riccati {R a b c : ℝ} {P : ℝ → ℝ}
+    (hP : ∀ y, 0 ≤ y → HasDerivAt P (a * P y ^ 2 + (b - R) * P y + c) y) {h : ℝ} (hh : 0 ≤ h) :
+    P h = P 0 * exp (-(R * h)) +
+      ∫ y in (0 : ℝ)..h, exp (-(R * (h - y))) * (a * P y ^ 2 + b * P y + c) := by
+  have hmem : ∀ y ∈ uIcc 0 h, 0 ≤ y := fun y hy => by rw [uIcc_of_le hh] at hy; exact hy.1
+  have hF : ∀ y ∈ uIcc 0 h, HasDerivAt (fun y => exp (-(R * (h - y))) * P y)
+      (exp (-(R * (h - y))) * (a * P y ^ 2 + b * P y + c)) y := by
+    intro y hy
+    have he : HasDerivAt (fun y => exp (-(R * (h - y)))) (exp (-(R * (h - y))) * R) y := by
+      have := ((((hasDerivAt_id y).const_sub h).const_mul R).neg).exp
+      simpa using this
+    convert he.mul (hP y (hmem y hy)) using 1
+    ring
+  have hcont : ContinuousOn P (uIcc 0 h) := fun y hy =>
+    (hP y (hmem y hy)).continuousAt.continuousWithinAt
+  have hint : IntervalIntegrable (fun y => exp (-(R * (h - y))) * (a * P y ^ 2 + b * P y + c))
+      volume 0 h := by
+    refine ContinuousOn.intervalIntegrable ?_
+    exact (by fun_prop : Continuous fun y => exp (-(R * (h - y)))).continuousOn.mul
+      (((continuousOn_const.mul (hcont.pow 2)).add (continuousOn_const.mul hcont)).add
+        continuousOn_const)
+  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hF hint]
+  simp only [sub_self, mul_zero, neg_zero, exp_zero, one_mul, sub_zero]
+  ring
 
-omit hp in
-theorem measurable_kernel_mul {r h : ℝ} {f : ℝ → ℝ} (hf : Measurable f) :
-    Measurable fun y => r * exp (-(r * (h - y))) * f y :=
-  (measurable_const.mul (by fun_prop : Measurable fun y => exp (-(r * (h - y))))).mul hf
+/-- **Uniqueness for the integral form of a Riccati equation**: let `P` be measurable with
+`P' = a P² + (b - R) P + c` on `[0, ∞)`, `R ≥ 0`. A bounded measurable `p` with
+`p h = P 0 e^{-R h} + ∫₀ʰ e^{-R (h - y)} (a p² + b p + c) dy` for `h ≥ 0` is `P` on `[0, ∞)`. -/
+theorem eq_of_eq_integral_riccati {R a b c B : ℝ} (hR : 0 ≤ R) {P p : ℝ → ℝ}
+    (hPm : Measurable P) (hP : ∀ y, 0 ≤ y → HasDerivAt P (a * P y ^ 2 + (b - R) * P y + c) y)
+    (hpm : Measurable p) (hpB : ∀ y, |p y| ≤ B)
+    (hpeq : ∀ h, 0 ≤ h → p h = P 0 * exp (-(R * h)) +
+      ∫ y in (0 : ℝ)..h, exp (-(R * (h - y))) * (a * p y ^ 2 + b * p y + c))
+    {H : ℝ} (hH : 0 ≤ H) : p H = P H := by
+  have hPc : ContinuousOn P (Icc 0 H) := fun y hy =>
+    (hP y hy.1).continuousAt.continuousWithinAt
+  obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn hPc
+  have hB0 : 0 ≤ B := (abs_nonneg _).trans (hpB 0)
+  have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM 0 ⟨le_rfl, hH⟩)
+  set d := fun y => p y - P y
+  have hdm : Measurable d := hpm.sub hPm
+  have hPM : ∀ y ∈ Icc 0 H, |P y| ≤ M := fun y hy => by
+    have := hM y hy; rwa [Real.norm_eq_abs] at this
+  have hdC : ∀ y ∈ Icc 0 H, |d y| ≤ B + M := fun y hy =>
+    (abs_sub _ _).trans (add_le_add (hpB y) (hPM y hy))
+  set K := |a| * (B + M) + |b|
+  have hK : 0 ≤ K := by positivity
+  have he1 : ∀ {h y : ℝ}, y ≤ h → exp (-(R * (h - y))) ≤ 1 := fun hy =>
+    exp_le_one_iff.2 (by nlinarith [sub_nonneg.2 hy])
+  have key : ∀ h ∈ Icc 0 H, |d h| ≤ K * ∫ y in (0 : ℝ)..h, |d y| := by
+    intro h hh
+    have hsub : ∀ y ∈ Icc 0 h, y ∈ Icc 0 H := fun y hy => ⟨hy.1, hy.2.trans hh.2⟩
+    have hm : ∀ {q : ℝ → ℝ}, Measurable q →
+        Measurable fun y => exp (-(R * (h - y))) * (a * q y ^ 2 + b * q y + c) := fun hq =>
+      (by fun_prop : Measurable fun y => exp (-(R * (h - y)))).mul
+        (((hq.pow_const 2).const_mul a).add (hq.const_mul b) |>.add_const c)
+    have hbd : ∀ {q : ℝ → ℝ} {D : ℝ}, (∀ y ∈ Icc 0 h, |q y| ≤ D) → ∀ y ∈ Icc 0 h,
+        |exp (-(R * (h - y))) * (a * q y ^ 2 + b * q y + c)| ≤ |a| * D ^ 2 + |b| * D + |c| := by
+      intro q D hq y hy
+      have hD := (abs_nonneg _).trans (hq y hy)
+      rw [abs_mul, abs_of_pos (exp_pos _)]
+      calc exp (-(R * (h - y))) * |a * q y ^ 2 + b * q y + c|
+          ≤ 1 * (|a| * D ^ 2 + |b| * D + |c|) := by
+            gcongr
+            · exact he1 hy.2
+            · calc |a * q y ^ 2 + b * q y + c| ≤ |a * q y ^ 2| + |b * q y| + |c| :=
+                    abs_add_three _ _ _
+                _ = |a| * |q y| ^ 2 + |b| * |q y| + |c| := by
+                    rw [abs_mul, abs_mul, abs_pow]
+                _ ≤ |a| * D ^ 2 + |b| * D + |c| := by
+                    gcongr <;> exact hq y hy
+        _ = _ := one_mul _
+    have hi1 := intervalIntegrable_of_bound (hm hpm) hh.1 (hbd (fun y _ => hpB y))
+    have hi2 := intervalIntegrable_of_bound (hm hPm) hh.1 (hbd (fun y hy => hPM y (hsub y hy)))
+    have hdh : d h = ∫ y in (0 : ℝ)..h, exp (-(R * (h - y))) * (a * (p y + P y) + b) * d y := by
+      show p h - P h = _
+      rw [hpeq h hh.1, integral_riccati hP hh.1, add_sub_add_left_eq_sub,
+        ← intervalIntegral.integral_sub hi1 hi2]
+      refine intervalIntegral.integral_congr fun y _ => ?_
+      simp only [d]
+      ring
+    have hpt : ∀ y ∈ Icc 0 h, |exp (-(R * (h - y))) * (a * (p y + P y) + b) * d y| ≤ K * |d y| := by
+      intro y hy
+      rw [abs_mul, abs_mul, abs_of_pos (exp_pos _)]
+      have hab : |a * (p y + P y) + b| ≤ K :=
+        calc |a * (p y + P y) + b| ≤ |a| * (|p y| + |P y|) + |b| := by
+              refine (abs_add_le _ _).trans ?_
+              rw [abs_mul]
+              gcongr
+              exact abs_add_le _ _
+          _ ≤ K := by
+              have := hpB y; have := hPM y (hsub y hy)
+              show _ ≤ |a| * (B + M) + |b|
+              gcongr
+      calc exp (-(R * (h - y))) * |a * (p y + P y) + b| * |d y| ≤ 1 * K * |d y| := by
+            gcongr
+            exact he1 hy.2
+        _ = _ := by ring
+    rw [hdh]
+    refine (intervalIntegral.abs_integral_le_integral_abs hh.1).trans ?_
+    rw [← intervalIntegral.integral_const_mul]
+    refine intervalIntegral.integral_mono_on hh.1 ?_ ?_ hpt
+    · refine (intervalIntegrable_of_bound (C := K * (B + M))
+        (((by fun_prop : Measurable fun y => exp (-(R * (h - y)))).mul
+          (((hpm.add hPm).const_mul a).add_const b)).mul hdm) hh.1 fun y hy => ?_).abs
+      exact (hpt y hy).trans (mul_le_mul_of_nonneg_left (hdC y (hsub y hy)) hK)
+    · exact (intervalIntegrable_of_bound hdm.abs hh.1 fun y hy => by
+        rw [abs_abs]; exact hdC y (hsub y hy)).const_mul _
+  have := eq_zero_of_abs_le_integral (fun h hh => intervalIntegrable_of_bound hdm hh.1
+    fun y hy => hdC y ⟨hy.1, hy.2.trans hh.2⟩) hK hdC key H ⟨hH, le_rfl⟩
+  exact sub_eq_zero.1 this
+
+/-! ### The equations of `p₀` and `g` -/
+
+/-- **The backward equations of the process**, on heights `t ≥ 0`: `p₀' = μ - r p₀ + λ p₀²` with
+`p₀ 0 = 1 - ρ`, for the probability of no sampled descendant, and `g' = -r g + 2 λ p₀ g` with
+`g 0 = 1/4`, for that of a single one up to a constant, `r = λ + μ + ψ`. The law of the
+reconstructed tree is derived for any solution (`EdgeSolution.bdsExt_eq` here,
+`EdgeSolution.bdsLaw_tree` in `Density`); the solutions in closed form are Stadler's
+(`edgeSolution_bds`), which need `c₁ > 0`, and for `ψ = 0` Kendall's (`edgeSolution_bd` in
+`ExtantOnly`), `λ = μ` included. -/
+structure EdgeSolution (lam mu psi rho : ℝ) (p₀ g : ℝ → ℝ) : Prop where
+  measurable_p₀ : Measurable p₀
+  measurable_g : Measurable g
+  p₀_zero : p₀ 0 = 1 - rho
+  g_zero : g 0 = 1 / 4
+  hasDerivAt_p₀ : ∀ t, 0 ≤ t →
+    HasDerivAt p₀ (mu - (lam + mu + psi) * p₀ t + lam * p₀ t ^ 2) t
+  hasDerivAt_g : ∀ t, 0 ≤ t →
+    HasDerivAt g (-(lam + mu + psi) * g t + 2 * lam * p₀ t * g t) t
+  g_pos : ∀ t, 0 ≤ t → 0 < g t
+
+namespace EdgeSolution
+
+variable {p₀ g : ℝ → ℝ} (sol : EdgeSolution lam mu psi rho p₀ g)
+include sol
+
+theorem continuousOn_p₀ : ContinuousOn p₀ (Ici 0) :=
+  fun y hy => (sol.hasDerivAt_p₀ y hy).continuousAt.continuousWithinAt
+
+theorem continuousOn_g : ContinuousOn g (Ici 0) :=
+  fun y hy => (sol.hasDerivAt_g y hy).continuousAt.continuousWithinAt
+
+theorem hasDerivAt_riccati (y : ℝ) (hy : 0 ≤ y) :
+    HasDerivAt p₀ (lam * p₀ y ^ 2 + (0 - bdsRate lam mu psi) * p₀ y + mu) y :=
+  (sol.hasDerivAt_p₀ y hy).congr_deriv (by unfold bdsRate; ring)
+
+include hp in
+/-- **A solution of the differential equation satisfies the first-step equation.** -/
+theorem p₀_eq_integral {h : ℝ} (hh : 0 ≤ h) :
+    p₀ h = (1 - rho) * exp (-(bdsRate lam mu psi * h)) +
+      ∫ y in (0 : ℝ)..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
+        extRhs lam mu psi (p₀ y) := by
+  have hr0 := hp.rate_pos.ne'
+  rw [integral_riccati sol.hasDerivAt_riccati hh, sol.p₀_zero]
+  congr 1
+  refine intervalIntegral.integral_congr fun y _ => ?_
+  simp only [extRhs]
+  field_simp
+  ring
 
 include hp in
 /-- **Uniqueness for the first-step equation of `p₀`**: a measurable `p` with values in `[0, 1]`
 that satisfies `p h = (1 - ρ) e^{-r h} + ∫₀ʰ r e^{-r (h - y)} (λ/r p(y)² + μ/r) dy` for `h ≥ 0` is
-Stadler's `p₀`. -/
+the solution of the differential equation. -/
+theorem eq_of_eq_integral {p : ℝ → ℝ} (hpm : Measurable p) (hp0 : ∀ y, 0 ≤ p y)
+    (hp1 : ∀ y, p y ≤ 1)
+    (hpeq : ∀ h, 0 ≤ h → p h = (1 - rho) * exp (-(bdsRate lam mu psi * h)) +
+      ∫ y in (0 : ℝ)..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
+        extRhs lam mu psi (p y))
+    {H : ℝ} (hH : 0 ≤ H) : p H = p₀ H := by
+  have hr0 := hp.rate_pos.ne'
+  refine eq_of_eq_integral_riccati hp.rate_pos.le sol.measurable_p₀ sol.hasDerivAt_riccati hpm
+    (B := 1) (fun y => by rw [abs_of_nonneg (hp0 y)]; exact hp1 y) (fun h hh => ?_) hH
+  rw [hpeq h hh, sol.p₀_zero]
+  congr 1
+  refine intervalIntegral.integral_congr fun y _ => ?_
+  simp only [extRhs]
+  field_simp
+  ring
+
+/-- **The probability that a lineage at height `h` has no sampled descendant is `p₀ h`**, for any
+solution of its differential equation. -/
+theorem bdsExt_eq {H : ℝ} (hH : 0 ≤ H) : bdsExt hp H = p₀ H :=
+  sol.eq_of_eq_integral hp (measurable_bdsExt hp) (bdsExt_nonneg hp) (bdsExt_le_one hp)
+    (fun _ hh => PhyloLean.bdsExt_eq hp hh) hH
+
+end EdgeSolution
+
+/-! ### Stadler's closed form is the probability of the process -/
+
+theorem measurable_bdsP0 : Measurable (bdsP0 lam mu psi rho) := by
+  unfold bdsP0 bdsB' bdsB; fun_prop
+
+theorem measurable_bdsG' : Measurable (bdsG lam mu psi rho) := by
+  unfold bdsG bdsB; fun_prop
+
+include hp in
+/-- **Stadler's `p₀` and `g` solve the equations**, for `c₁ > 0` and `c₂ > -1`. -/
+theorem edgeSolution_bds (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
+    (hc2 : -1 < bdsC2 lam mu psi rho) :
+    EdgeSolution lam mu psi rho (bdsP0 lam mu psi rho) (bdsG lam mu psi rho) where
+  measurable_p₀ := measurable_bdsP0
+  measurable_g := measurable_bdsG'
+  p₀_zero := bdsP0_zero hl.ne' hc1.ne'
+  g_zero := bdsG_zero
+  hasDerivAt_p₀ _ ht :=
+    hasDerivAt_bdsP0 (mul_nonneg hl.le hp.psi_nonneg) hl.ne' (bdsB_pos hc1 hc2 ht).ne'
+  hasDerivAt_g _ ht := hasDerivAt_bdsG hl.ne' (bdsB_pos hc1 hc2 ht).ne'
+  g_pos _ ht := bdsG_pos hc1 hc2 ht
+
+include hp in
+theorem continuousOn_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
+    (hc2 : -1 < bdsC2 lam mu psi rho) : ContinuousOn (bdsP0 lam mu psi rho) (Ici 0) :=
+  (edgeSolution_bds hp hl hc1 hc2).continuousOn_p₀
+
+include hp in
+/-- **Stadler's `p₀` satisfies the first-step equation**, by its differential equation. -/
+theorem bdsP0_eq_integral (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
+    (hc2 : -1 < bdsC2 lam mu psi rho) {h : ℝ} (hh : 0 ≤ h) :
+    bdsP0 lam mu psi rho h = (1 - rho) * exp (-(bdsRate lam mu psi * h)) +
+      ∫ y in (0 : ℝ)..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
+        extRhs lam mu psi (bdsP0 lam mu psi rho y) :=
+  (edgeSolution_bds hp hl hc1 hc2).p₀_eq_integral hp hh
+
+include hp in
+/-- **Uniqueness for the first-step equation of `p₀`**, with Stadler's closed form
+(`EdgeSolution.eq_of_eq_integral`). -/
 theorem eq_bdsP0_of_eq_integral (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
     (hc2 : -1 < bdsC2 lam mu psi rho) {p : ℝ → ℝ} (hpm : Measurable p) (hp0 : ∀ y, 0 ≤ p y)
     (hp1 : ∀ y, p y ≤ 1)
     (hpeq : ∀ h, 0 ≤ h → p h = (1 - rho) * exp (-(bdsRate lam mu psi * h)) +
       ∫ y in (0 : ℝ)..h, bdsRate lam mu psi * exp (-(bdsRate lam mu psi * (h - y))) *
         extRhs lam mu psi (p y))
-    {H : ℝ} (hH : 0 ≤ H) : p H = bdsP0 lam mu psi rho H := by
-  set r := bdsRate lam mu psi with hr_def
-  have hr := hp.rate_pos
-  set P := bdsP0 lam mu psi rho
-  obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn
-    ((continuousOn_bdsP0 hp hl hc1 hc2).mono (fun y (hy : y ∈ Icc 0 H) => hy.1))
-  have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM 0 ⟨le_rfl, hH⟩)
-  set d := fun y => p y - P y
-  have hdm : Measurable d := hpm.sub measurable_bdsP0
-  have hdC : ∀ y ∈ Icc 0 H, |d y| ≤ 1 + M := fun y hy => by
-    have h1 := hp0 y; have h2 := hp1 y
-    have h3 := hM y hy; rw [Real.norm_eq_abs] at h3
-    calc |d y| ≤ |p y| + |P y| := abs_sub _ _
-      _ ≤ 1 + M := by rw [abs_of_nonneg h1]; linarith
-  have key : ∀ h ∈ Icc 0 H, |d h| ≤ lam * (1 + M) * ∫ y in (0 : ℝ)..h, |d y| := by
-    intro h hh
-    have hsub : ∀ y ∈ Icc 0 h, y ∈ Icc 0 H := fun y hy => ⟨hy.1, hy.2.trans hh.2⟩
-    have hPc : ContinuousOn P (Icc 0 h) :=
-      (continuousOn_bdsP0 hp hl hc1 hc2).mono fun y hy => hy.1
-    have hi1 : IntervalIntegrable (fun y => r * exp (-(r * (h - y))) * extRhs lam mu psi (p y))
-        volume 0 h := by
-      refine intervalIntegrable_of_bound (C := r * extRhs lam mu psi 1)
-        (measurable_kernel_mul (measurable_extRhs_comp hpm)) hh.1 fun y hy => ?_
-      have he : exp (-(r * (h - y))) ≤ 1 := exp_le_one_iff.2 (by nlinarith [hy.2])
-      have h0 := extRhs_nonneg hp (p := p y)
-      have hle : extRhs lam mu psi (p y) ≤ extRhs lam mu psi 1 := by
-        unfold extRhs
-        gcongr <;> first
-          | exact hp1 y
-          | exact hp0 y
-      rw [abs_of_nonneg (by positivity)]
-      calc r * exp (-(r * (h - y))) * extRhs lam mu psi (p y) ≤ r * 1 * extRhs lam mu psi 1 := by
-            gcongr
-        _ = _ := by ring
-    have hi2 : IntervalIntegrable (fun y => r * exp (-(r * (h - y))) * extRhs lam mu psi (P y))
-        volume 0 h := by
-      refine ContinuousOn.intervalIntegrable ?_
-      rw [uIcc_of_le hh.1]
-      unfold extRhs
-      exact (continuousOn_const.mul (by fun_prop)).mul
-        ((continuousOn_const.mul (hPc.pow 2)).add continuousOn_const)
-    have hdh : d h = ∫ y in (0 : ℝ)..h, lam * exp (-(r * (h - y))) * (p y + P y) * d y := by
-      show p h - bdsP0 lam mu psi rho h = _
-      rw [hpeq h hh.1, bdsP0_eq_integral hp hl hc1 hc2 hh.1, ← hr_def, add_sub_add_left_eq_sub,
-        ← intervalIntegral.integral_sub hi1 hi2]
-      refine intervalIntegral.integral_congr fun y _ => ?_
-      simp only [extRhs, ← hr_def, d]
-      have hr0 : r ≠ 0 := hr.ne'
-      field_simp
-      ring
-    have hpt : ∀ y ∈ Icc 0 h, |lam * exp (-(r * (h - y))) * (p y + P y) * d y|
-        ≤ lam * (1 + M) * |d y| := by
-      intro y hy
-      have he : exp (-(r * (h - y))) ≤ 1 := exp_le_one_iff.2 (by nlinarith [hy.2])
-      have hpP : |p y + P y| ≤ 1 + M := by
-        have h3 := hM y (hsub y hy); rw [Real.norm_eq_abs] at h3
-        calc |p y + P y| ≤ |p y| + |P y| := abs_add_le _ _
-          _ ≤ 1 + M := by
-            rw [abs_of_nonneg (hp0 y)]; linarith [hp1 y]
-      rw [abs_mul, abs_mul, abs_mul, abs_of_pos hl, abs_of_pos (exp_pos _)]
-      calc lam * exp (-(r * (h - y))) * |p y + P y| * |d y| ≤ lam * 1 * (1 + M) * |d y| := by
-            gcongr
-        _ = _ := by ring
-    rw [hdh]
-    refine (intervalIntegral.abs_integral_le_integral_abs hh.1).trans ?_
-    rw [← intervalIntegral.integral_const_mul]
-    refine intervalIntegral.integral_mono_on hh.1 ?_ ?_ hpt
-    · refine (intervalIntegrable_of_bound (C := lam * (1 + M) * (1 + M))
-        (((measurable_const.mul (by fun_prop : Measurable fun y => exp (-(r * (h - y))))).mul
-          (hpm.add measurable_bdsP0)).mul hdm) hh.1 fun y hy => ?_).abs
-      exact (hpt y hy).trans (mul_le_mul_of_nonneg_left (hdC y (hsub y hy))
-        (by have := hl.le; positivity))
-    · exact (intervalIntegrable_of_bound hdm.abs hh.1 fun y hy => by
-        rw [abs_abs]; exact hdC y (hsub y hy)).const_mul _
-  have := eq_zero_of_abs_le_integral (fun h hh => intervalIntegrable_of_bound hdm hh.1
-    fun y hy => hdC y ⟨hy.1, hy.2.trans hh.2⟩) (by have := hl.le; positivity) hdC key H ⟨hH, le_rfl⟩
-  exact sub_eq_zero.1 this
+    {H : ℝ} (hH : 0 ≤ H) : p H = bdsP0 lam mu psi rho H :=
+  (edgeSolution_bds hp hl hc1 hc2).eq_of_eq_integral hp hpm hp0 hp1 hpeq hH
 
 /-- **The probability that a lineage at height `h` has no sampled descendant is Stadler's
 `p₀ h`.** -/
@@ -425,7 +524,6 @@ theorem eq_bdsP0_of_eq_integral (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
 theorem bdsExt_eq_bdsP0 (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
     (hc2 : -1 < bdsC2 lam mu psi rho) {H : ℝ} (hH : 0 ≤ H) :
     bdsExt hp H = bdsP0 lam mu psi rho H :=
-  eq_bdsP0_of_eq_integral hp hl hc1 hc2 (measurable_bdsExt hp) (bdsExt_nonneg hp) (bdsExt_le_one hp)
-    (fun _ hh => bdsExt_eq hp hh) hH
+  (edgeSolution_bds hp hl hc1 hc2).bdsExt_eq hp hH
 
 end PhyloLean

@@ -16,10 +16,9 @@ linear term `ψ (1 - r) z G` is new: for `r < 1` this is not the equation of `p�
 with total rate `R`. It is the integral form of the backward equation
 `G' = λ G² + (ψ (1 - r) z - R) G + μ + r ψ z`, whose solution with `G(z, 0) = 1 - ρ + ρ z` is
 `sampleCountPgf` (`hasDerivAt_sampleCountPgf`): `p₀` at the substituted parameters
-`(λ, μ + r ψ z, ψ (1 - z), ρ (1 - z))`, of total rate `R - (1 - r) ψ z`. So the uniqueness lemma
-is generalised to an integrand with a linear term (`eq_of_eq_integral_riccati`: a bounded
-measurable solution of the integral form of a Riccati equation is the differentiable solution),
-and
+`(λ, μ + r ψ z, ψ (1 - z), ρ (1 - z))`, of total rate `R - (1 - r) ψ z`. By the uniqueness of the
+bounded measurable solution of the integral form of a Riccati equation
+(`eq_of_eq_integral_riccati`, in `Extinction`),
 
   **`E[z^N] = p₀(h; λ, μ + r ψ z, ψ (1 - z), ρ (1 - z))`** (`bdsrPgf_eq_sampleCountPgf`).
 
@@ -43,8 +42,6 @@ leave samples, `n` in all, with probability the coefficient of `zⁿ` in `(G(z, 
 |---|---|
 | `lintegral_bdsrStep`, `lintegral_bdsrEvent` | integrals against the first-step operator |
 | `bdsrPgfE_eq`, `bdsrPgf_eq` | the first-step equation of the generating function, with its linear term |
-| `integral_riccati` | a solution of `P' = a P² + (b - R) P + c` satisfies the integral form |
-| `eq_of_eq_integral_riccati` | **a bounded measurable solution of the integral form is that solution** |
 | `bdsrPgf_eq_sampleCountPgf` | **`E[z^N] = p₀(h; λ, μ + r ψ z, ψ (1 - z), ρ (1 - z))`** for `λ, ψ > 0`, `z ∈ [0, 1)` |
 | `bdsrExt_eq_bdsP0` | the probability of no sample is `p₀(h)`, for every `r` |
 | `bdsrPgf_one_eq` | at `r = 1` the generating function is `bdsPgf` |
@@ -206,123 +203,6 @@ theorem bdsrPgf_eq {z : ℝ} (hz0 : 0 ≤ z) (hz1 : z ≤ 1) {h : ℝ} (hh : 0 �
   simp only [hf]
   field_simp
   ring
-
-/-! ### A Riccati equation in integral form has one bounded solution -/
-
-/-- **A solution of a Riccati equation satisfies its integral form**: if `P' = a P² + (b - R) P + c`
-on `[0, ∞)`, then `P h = P 0 e^{-R h} + ∫₀ʰ e^{-R (h - y)} (a P² + b P + c) dy`. -/
-theorem integral_riccati {R a b c : ℝ} {P : ℝ → ℝ}
-    (hP : ∀ y, 0 ≤ y → HasDerivAt P (a * P y ^ 2 + (b - R) * P y + c) y) {h : ℝ} (hh : 0 ≤ h) :
-    P h = P 0 * exp (-(R * h)) +
-      ∫ y in (0 : ℝ)..h, exp (-(R * (h - y))) * (a * P y ^ 2 + b * P y + c) := by
-  have hmem : ∀ y ∈ uIcc 0 h, 0 ≤ y := fun y hy => by rw [uIcc_of_le hh] at hy; exact hy.1
-  have hF : ∀ y ∈ uIcc 0 h, HasDerivAt (fun y => exp (-(R * (h - y))) * P y)
-      (exp (-(R * (h - y))) * (a * P y ^ 2 + b * P y + c)) y := by
-    intro y hy
-    have he : HasDerivAt (fun y => exp (-(R * (h - y)))) (exp (-(R * (h - y))) * R) y := by
-      have := ((((hasDerivAt_id y).const_sub h).const_mul R).neg).exp
-      simpa using this
-    convert he.mul (hP y (hmem y hy)) using 1
-    ring
-  have hcont : ContinuousOn P (uIcc 0 h) := fun y hy =>
-    (hP y (hmem y hy)).continuousAt.continuousWithinAt
-  have hint : IntervalIntegrable (fun y => exp (-(R * (h - y))) * (a * P y ^ 2 + b * P y + c))
-      volume 0 h := by
-    refine ContinuousOn.intervalIntegrable ?_
-    exact (by fun_prop : Continuous fun y => exp (-(R * (h - y)))).continuousOn.mul
-      (((continuousOn_const.mul (hcont.pow 2)).add (continuousOn_const.mul hcont)).add
-        continuousOn_const)
-  rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hF hint]
-  simp only [sub_self, mul_zero, neg_zero, exp_zero, one_mul, sub_zero]
-  ring
-
-/-- **Uniqueness for the integral form of a Riccati equation**: let `P` be measurable with
-`P' = a P² + (b - R) P + c` on `[0, ∞)`, `R ≥ 0`. A bounded measurable `p` with
-`p h = P 0 e^{-R h} + ∫₀ʰ e^{-R (h - y)} (a p² + b p + c) dy` for `h ≥ 0` is `P` on `[0, ∞)`. This
-generalises `eq_bdsP0_of_eq_integral`, whose integrand has no linear term. -/
-theorem eq_of_eq_integral_riccati {R a b c B : ℝ} (hR : 0 ≤ R) {P p : ℝ → ℝ}
-    (hPm : Measurable P) (hP : ∀ y, 0 ≤ y → HasDerivAt P (a * P y ^ 2 + (b - R) * P y + c) y)
-    (hpm : Measurable p) (hpB : ∀ y, |p y| ≤ B)
-    (hpeq : ∀ h, 0 ≤ h → p h = P 0 * exp (-(R * h)) +
-      ∫ y in (0 : ℝ)..h, exp (-(R * (h - y))) * (a * p y ^ 2 + b * p y + c))
-    {H : ℝ} (hH : 0 ≤ H) : p H = P H := by
-  have hPc : ContinuousOn P (Icc 0 H) := fun y hy =>
-    (hP y hy.1).continuousAt.continuousWithinAt
-  obtain ⟨M, hM⟩ := isCompact_Icc.exists_bound_of_continuousOn hPc
-  have hB0 : 0 ≤ B := (abs_nonneg _).trans (hpB 0)
-  have hM0 : 0 ≤ M := (norm_nonneg _).trans (hM 0 ⟨le_rfl, hH⟩)
-  set d := fun y => p y - P y
-  have hdm : Measurable d := hpm.sub hPm
-  have hPM : ∀ y ∈ Icc 0 H, |P y| ≤ M := fun y hy => by
-    have := hM y hy; rwa [Real.norm_eq_abs] at this
-  have hdC : ∀ y ∈ Icc 0 H, |d y| ≤ B + M := fun y hy =>
-    (abs_sub _ _).trans (add_le_add (hpB y) (hPM y hy))
-  set K := |a| * (B + M) + |b|
-  have hK : 0 ≤ K := by positivity
-  have he1 : ∀ {h y : ℝ}, y ≤ h → exp (-(R * (h - y))) ≤ 1 := fun hy =>
-    exp_le_one_iff.2 (by nlinarith [sub_nonneg.2 hy])
-  have key : ∀ h ∈ Icc 0 H, |d h| ≤ K * ∫ y in (0 : ℝ)..h, |d y| := by
-    intro h hh
-    have hsub : ∀ y ∈ Icc 0 h, y ∈ Icc 0 H := fun y hy => ⟨hy.1, hy.2.trans hh.2⟩
-    have hm : ∀ {q : ℝ → ℝ}, Measurable q →
-        Measurable fun y => exp (-(R * (h - y))) * (a * q y ^ 2 + b * q y + c) := fun hq =>
-      (by fun_prop : Measurable fun y => exp (-(R * (h - y)))).mul
-        (((hq.pow_const 2).const_mul a).add (hq.const_mul b) |>.add_const c)
-    have hbd : ∀ {q : ℝ → ℝ} {D : ℝ}, (∀ y ∈ Icc 0 h, |q y| ≤ D) → ∀ y ∈ Icc 0 h,
-        |exp (-(R * (h - y))) * (a * q y ^ 2 + b * q y + c)| ≤ |a| * D ^ 2 + |b| * D + |c| := by
-      intro q D hq y hy
-      have hD := (abs_nonneg _).trans (hq y hy)
-      rw [abs_mul, abs_of_pos (exp_pos _)]
-      calc exp (-(R * (h - y))) * |a * q y ^ 2 + b * q y + c|
-          ≤ 1 * (|a| * D ^ 2 + |b| * D + |c|) := by
-            gcongr
-            · exact he1 hy.2
-            · calc |a * q y ^ 2 + b * q y + c| ≤ |a * q y ^ 2| + |b * q y| + |c| :=
-                    abs_add_three _ _ _
-                _ = |a| * |q y| ^ 2 + |b| * |q y| + |c| := by
-                    rw [abs_mul, abs_mul, abs_pow]
-                _ ≤ |a| * D ^ 2 + |b| * D + |c| := by
-                    gcongr <;> exact hq y hy
-        _ = _ := one_mul _
-    have hi1 := intervalIntegrable_of_bound (hm hpm) hh.1 (hbd (fun y _ => hpB y))
-    have hi2 := intervalIntegrable_of_bound (hm hPm) hh.1 (hbd (fun y hy => hPM y (hsub y hy)))
-    have hdh : d h = ∫ y in (0 : ℝ)..h, exp (-(R * (h - y))) * (a * (p y + P y) + b) * d y := by
-      show p h - P h = _
-      rw [hpeq h hh.1, integral_riccati hP hh.1, add_sub_add_left_eq_sub,
-        ← intervalIntegral.integral_sub hi1 hi2]
-      refine intervalIntegral.integral_congr fun y _ => ?_
-      simp only [d]
-      ring
-    have hpt : ∀ y ∈ Icc 0 h, |exp (-(R * (h - y))) * (a * (p y + P y) + b) * d y| ≤ K * |d y| := by
-      intro y hy
-      rw [abs_mul, abs_mul, abs_of_pos (exp_pos _)]
-      have hab : |a * (p y + P y) + b| ≤ K :=
-        calc |a * (p y + P y) + b| ≤ |a| * (|p y| + |P y|) + |b| := by
-              refine (abs_add_le _ _).trans ?_
-              rw [abs_mul]
-              gcongr
-              exact abs_add_le _ _
-          _ ≤ K := by
-              have := hpB y; have := hPM y (hsub y hy)
-              show _ ≤ |a| * (B + M) + |b|
-              gcongr
-      calc exp (-(R * (h - y))) * |a * (p y + P y) + b| * |d y| ≤ 1 * K * |d y| := by
-            gcongr
-            exact he1 hy.2
-        _ = _ := by ring
-    rw [hdh]
-    refine (intervalIntegral.abs_integral_le_integral_abs hh.1).trans ?_
-    rw [← intervalIntegral.integral_const_mul]
-    refine intervalIntegral.integral_mono_on hh.1 ?_ ?_ hpt
-    · refine (intervalIntegrable_of_bound (C := K * (B + M))
-        (((by fun_prop : Measurable fun y => exp (-(R * (h - y)))).mul
-          (((hpm.add hPm).const_mul a).add_const b)).mul hdm) hh.1 fun y hy => ?_).abs
-      exact (hpt y hy).trans (mul_le_mul_of_nonneg_left (hdC y (hsub y hy)) hK)
-    · exact (intervalIntegrable_of_bound hdm.abs hh.1 fun y hy => by
-        rw [abs_abs]; exact hdC y (hsub y hy)).const_mul _
-  have := eq_zero_of_abs_le_integral (fun h hh => intervalIntegrable_of_bound hdm hh.1
-    fun y hy => hdC y ⟨hy.1, hy.2.trans hh.2⟩) hK hdC key H ⟨hH, le_rfl⟩
-  exact sub_eq_zero.1 this
 
 /-! ### The closed form -/
 

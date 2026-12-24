@@ -16,7 +16,9 @@ density is
 
   `g(h) · ∏ⱼ λ g(Hⱼ) · ∏ᵢ 1 / g(sᵢ)`
 
-on valid trees (tips below their neighbouring gaps, gaps in `(0, h)`). This is Stadler's density
+on valid trees (tips below their neighbouring gaps, gaps in `(0, h)`), for any solution `g` of its
+equation (`EdgeSolution`): Stadler's closed form when `c₁ > 0`, and Kendall's for `ψ = 0`
+(`ExtantOnly`), `λ = μ` included. This is Stadler's density
 (2010): an edge from `t` down to `b` has weight `g(t)/g(b)`, a birth `λ`, a tip `ρ / g(0) = 4ρ` at
 the present or `ψ` in the past, and the factors of the internal nodes telescope. Relating it to
 `Sampling.bdsDens` on labelled trees, by summing over planar orderings and labellings, is left to
@@ -25,7 +27,7 @@ the next step.
 The proof is by induction on the number of tips. One tip is the one-sample law (`OneSample`). With
 more, the root decomposition (`Root`) puts the root at `x` with density `λ g(h)/g(x)` over two
 independent subtrees from `x`. Joining at the root (`PlanarVec.cat`) preserves the reference measure
-(`map_cat`), the density at the root telescopes (`bdsTreeDens_cat`), and the root is at the highest gap,
+(`map_cat`), the density at the root telescopes (`edgeTreeDens_cat`), and the root is at the highest gap,
 which is unique on valid trees (`Valid.existsUnique_rootAt`).
 
 | Object | Meaning |
@@ -35,15 +37,17 @@ which is unique on valid trees (`Valid.existsUnique_rootAt`).
 | `PlanarVec.cat m k` | two trees joined at a root, `k + 1` tips on the left |
 | `Planar.rt m` | the coordinates of an outcome with `m + 1` tips |
 | `vecMeasure rho psi m` | the reference measure |
-| `bdsTreeDens lam mu psi rho m h` | the density |
+| `edgeTreeDens lam g m h` | the density, for an edge function `g` |
+| `bdsTreeDens lam mu psi rho m h` | the density with Stadler's `g` |
 
 | Theorem | Statement |
 |---|---|
 | `map_cat` | joining at the root preserves the reference measure |
-| `bdsTreeDens_cat` | the root edge `λ g(h)/g(x)` times the two subtree densities is the density of the joined tree |
-| `bdsLaw_tree_zero` | one tip, from the one-sample law |
-| `bdsLaw_tree_succ` | the inductive step, from the root decomposition |
-| `bdsLaw_tree` | **the law of the reconstructed tree with `m + 1` tips has density `bdsTreeDens`** |
+| `edgeTreeDens_cat` | the root edge `λ g(h)/g(x)` times the two subtree densities is the density of the joined tree |
+| `EdgeSolution.bdsLaw_tree_zero` | one tip, from the one-sample law |
+| `EdgeSolution.bdsLaw_tree_succ` | the inductive step, from the root decomposition |
+| `EdgeSolution.bdsLaw_tree` | **the law of the reconstructed tree with `m + 1` tips has density `edgeTreeDens`** |
+| `bdsLaw_tree` | the same with Stadler's closed form: density `bdsTreeDens` |
 -/
 
 open MeasureTheory ProbabilityTheory Set Real
@@ -462,95 +466,95 @@ theorem map_cat (rho psi : ℝ) {m k : ℕ} (hk : k ≤ m) :
 /-! ### The density -/
 
 /-- The product of the density factors: `g h · ∏ λ g(gap) · ∏ 1 / g(tip)`. -/
-noncomputable def bdsTreeProd (lam mu psi rho : ℝ) (m : ℕ) (p : ℝ × PlanarVec m) : ℝ≥0∞ :=
-  ENNReal.ofReal (bdsG lam mu psi rho p.1) *
-    (∏ j : Fin m, ENNReal.ofReal (lam * bdsG lam mu psi rho (p.2 (.inr j)))) *
-    ∏ i : Fin (m + 1), ENNReal.ofReal (1 / bdsG lam mu psi rho (p.2 (.inl i)))
+noncomputable def edgeTreeProd (lam : ℝ) (g : ℝ → ℝ) (m : ℕ) (p : ℝ × PlanarVec m) : ℝ≥0∞ :=
+  ENNReal.ofReal (g p.1) *
+    (∏ j : Fin m, ENNReal.ofReal (lam * g (p.2 (.inr j)))) *
+    ∏ i : Fin (m + 1), ENNReal.ofReal (1 / g (p.2 (.inl i)))
 
-/-- **The density of the reconstructed tree with `m + 1` tips from a lineage at height `h`**:
-`g h · ∏ λ g(gap) · ∏ 1 / g(tip)` on valid trees, with respect to `vecMeasure`. -/
-@[cites nee1994
-  "the reconstructed process of a birth–death process"]
-noncomputable def bdsTreeDens (lam mu psi rho : ℝ) (m : ℕ) (h : ℝ) (w : PlanarVec m) : ℝ≥0∞ :=
-  {p : ℝ × PlanarVec m | PlanarVec.Valid p.1 p.2}.indicator (bdsTreeProd lam mu psi rho m) (h, w)
+/-- **The density of the reconstructed tree with `m + 1` tips from a lineage at height `h`**, for an
+edge function `g`: `g h · ∏ λ g(gap) · ∏ 1 / g(tip)` on valid trees, with respect to
+`vecMeasure`. -/
+noncomputable def edgeTreeDens (lam : ℝ) (g : ℝ → ℝ) (m : ℕ) (h : ℝ) (w : PlanarVec m) : ℝ≥0∞ :=
+  {p : ℝ × PlanarVec m | PlanarVec.Valid p.1 p.2}.indicator (edgeTreeProd lam g m) (h, w)
 
-theorem measurable_bdsTreeProd (lam mu psi rho : ℝ) (m : ℕ) :
-    Measurable (bdsTreeProd lam mu psi rho m) := by
-  unfold bdsTreeProd
-  refine ((ENNReal.measurable_ofReal.comp (measurable_bdsG'.comp measurable_fst)).mul
+theorem measurable_edgeTreeProd {g : ℝ → ℝ} (hg : Measurable g) (lam : ℝ) (m : ℕ) :
+    Measurable (edgeTreeProd lam g m) := by
+  unfold edgeTreeProd
+  refine ((ENNReal.measurable_ofReal.comp (hg.comp measurable_fst)).mul
     (Finset.measurable_prod _ fun j _ => ?_)).mul (Finset.measurable_prod _ fun i _ => ?_)
   · exact ENNReal.measurable_ofReal.comp (measurable_const.mul
-      (measurable_bdsG'.comp ((measurable_pi_apply _).comp measurable_snd)))
+      (hg.comp ((measurable_pi_apply _).comp measurable_snd)))
   · exact ENNReal.measurable_ofReal.comp (measurable_const.div
-      (measurable_bdsG'.comp ((measurable_pi_apply _).comp measurable_snd)))
+      (hg.comp ((measurable_pi_apply _).comp measurable_snd)))
 
-theorem measurable_bdsTreeDens (lam mu psi rho : ℝ) (m : ℕ) :
-    Measurable fun p : ℝ × PlanarVec m => bdsTreeDens lam mu psi rho m p.1 p.2 :=
-  (measurable_bdsTreeProd lam mu psi rho m).indicator (PlanarVec.measurableSet_valid m)
+theorem measurable_edgeTreeDens {g : ℝ → ℝ} (hg : Measurable g) (lam : ℝ) (m : ℕ) :
+    Measurable fun p : ℝ × PlanarVec m => edgeTreeDens lam g m p.1 p.2 :=
+  (measurable_edgeTreeProd hg lam m).indicator (PlanarVec.measurableSet_valid m)
 
-theorem bdsTreeDens_of_valid {lam mu psi rho : ℝ} {m : ℕ} {h : ℝ} {w : PlanarVec m} (hw : PlanarVec.Valid h w) :
-    bdsTreeDens lam mu psi rho m h w = bdsTreeProd lam mu psi rho m (h, w) :=
+theorem edgeTreeDens_of_valid {lam : ℝ} {g : ℝ → ℝ} {m : ℕ} {h : ℝ} {w : PlanarVec m}
+    (hw : PlanarVec.Valid h w) :
+    edgeTreeDens lam g m h w = edgeTreeProd lam g m (h, w) :=
   indicator_of_mem (s := {p : ℝ × PlanarVec m | PlanarVec.Valid p.1 p.2}) hw _
 
-theorem bdsTreeDens_of_not_valid {lam mu psi rho : ℝ} {m : ℕ} {h : ℝ} {w : PlanarVec m}
-    (hw : ¬ PlanarVec.Valid h w) : bdsTreeDens lam mu psi rho m h w = 0 :=
+theorem edgeTreeDens_of_not_valid {lam : ℝ} {g : ℝ → ℝ} {m : ℕ} {h : ℝ} {w : PlanarVec m}
+    (hw : ¬ PlanarVec.Valid h w) : edgeTreeDens lam g m h w = 0 :=
   indicator_of_notMem (s := {p : ℝ × PlanarVec m | PlanarVec.Valid p.1 p.2}) hw _
 
 /-- **The density at the root**: an edge from `h` down to a root at `x`, of weight
 `λ g(h) / g(x)`, over two subtrees from `x`, is the density of the joined tree with its root at
 `k`. -/
-theorem bdsTreeDens_cat {lam mu psi rho : ℝ} (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) (hl : 0 ≤ lam) {m k : ℕ} (hk : k ≤ m) (h x : ℝ)
+theorem edgeTreeDens_cat {lam : ℝ} {g : ℝ → ℝ} (hg : ∀ t, 0 ≤ t → 0 < g t)
+    (hl : 0 ≤ lam) {m k : ℕ} (hk : k ≤ m) (h x : ℝ)
     (z1 : PlanarVec k) (z2 : PlanarVec (m - k)) :
-    (Ioo 0 h).indicator (fun x => ENNReal.ofReal (lam * bdsG lam mu psi rho h /
-        bdsG lam mu psi rho x)) x *
-      (bdsTreeDens lam mu psi rho k x z1 * bdsTreeDens lam mu psi rho (m - k) x z2)
-      = {w | PlanarVec.RootAt k w}.indicator (bdsTreeDens lam mu psi rho (m + 1) h)
+    (Ioo 0 h).indicator (fun x => ENNReal.ofReal (lam * g h /
+        g x)) x *
+      (edgeTreeDens lam g k x z1 * edgeTreeDens lam g (m - k) x z2)
+      = {w | PlanarVec.RootAt k w}.indicator (edgeTreeDens lam g (m + 1) h)
         (PlanarVec.cat m k (x, z1, z2)) := by
   by_cases H : x ∈ Ioo 0 h ∧ PlanarVec.Valid x z1 ∧ PlanarVec.Valid x z2
   · obtain ⟨hv, hr⟩ := PlanarVec.valid_cat hk H.1 H.2.1 H.2.2
     rw [indicator_of_mem H.1, indicator_of_mem (s := {w | PlanarVec.RootAt k w}) hr,
-      bdsTreeDens_of_valid H.2.1, bdsTreeDens_of_valid H.2.2, bdsTreeDens_of_valid hv]
-    have hgx : 0 < bdsG lam mu psi rho x := bdsG_pos hc1 hc2 H.1.1.le
-    have hgh : 0 < bdsG lam mu psi rho h := bdsG_pos hc1 hc2 (H.1.1.trans H.1.2).le
-    have key : ENNReal.ofReal (lam * bdsG lam mu psi rho h / bdsG lam mu psi rho x) *
-        ENNReal.ofReal (bdsG lam mu psi rho x) * ENNReal.ofReal (bdsG lam mu psi rho x)
-        = ENNReal.ofReal (bdsG lam mu psi rho h) * ENNReal.ofReal (lam * bdsG lam mu psi rho x) := by
+      edgeTreeDens_of_valid H.2.1, edgeTreeDens_of_valid H.2.2, edgeTreeDens_of_valid hv]
+    have hgx : 0 < g x := hg _ H.1.1.le
+    have hgh : 0 < g h := hg _ (H.1.1.trans H.1.2).le
+    have key : ENNReal.ofReal (lam * g h / g x) *
+        ENNReal.ofReal (g x) * ENNReal.ofReal (g x)
+        = ENNReal.ofReal (g h) * ENNReal.ofReal (lam * g x) := by
       rw [← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity),
         ← ENNReal.ofReal_mul hgh.le]
       congr 1
       field_simp
-    unfold bdsTreeProd
+    unfold edgeTreeProd
     simp only
-    rw [PlanarVec.prod_cat_inr hk x z1 z2 (fun y => ENNReal.ofReal (lam * bdsG lam mu psi rho y)),
-      PlanarVec.prod_cat_inl hk x z1 z2 (fun y => ENNReal.ofReal (1 / bdsG lam mu psi rho y))]
-    generalize ENNReal.ofReal (lam * bdsG lam mu psi rho h / bdsG lam mu psi rho x) = A at key ⊢
-    generalize ENNReal.ofReal (bdsG lam mu psi rho x) = B at key ⊢
-    generalize ENNReal.ofReal (bdsG lam mu psi rho h) = C at key ⊢
-    generalize ENNReal.ofReal (lam * bdsG lam mu psi rho x) = D at key ⊢
-    calc _ = A * B * B * ((∏ j : Fin k, ENNReal.ofReal (lam * bdsG lam mu psi rho (z1 (.inr j)))) *
-            (∏ i : Fin (k + 1), ENNReal.ofReal (1 / bdsG lam mu psi rho (z1 (.inl i)))) *
-            (∏ j : Fin (m - k), ENNReal.ofReal (lam * bdsG lam mu psi rho (z2 (.inr j)))) *
-            ∏ i : Fin (m - k + 1), ENNReal.ofReal (1 / bdsG lam mu psi rho (z2 (.inl i)))) := by ring
+    rw [PlanarVec.prod_cat_inr hk x z1 z2 (fun y => ENNReal.ofReal (lam * g y)),
+      PlanarVec.prod_cat_inl hk x z1 z2 (fun y => ENNReal.ofReal (1 / g y))]
+    generalize ENNReal.ofReal (lam * g h / g x) = A at key ⊢
+    generalize ENNReal.ofReal (g x) = B at key ⊢
+    generalize ENNReal.ofReal (g h) = C at key ⊢
+    generalize ENNReal.ofReal (lam * g x) = D at key ⊢
+    calc _ = A * B * B * ((∏ j : Fin k, ENNReal.ofReal (lam * g (z1 (.inr j)))) *
+            (∏ i : Fin (k + 1), ENNReal.ofReal (1 / g (z1 (.inl i)))) *
+            (∏ j : Fin (m - k), ENNReal.ofReal (lam * g (z2 (.inr j)))) *
+            ∏ i : Fin (m - k + 1), ENNReal.ofReal (1 / g (z2 (.inl i)))) := by ring
       _ = _ := by rw [key]; ring
-  · have hR : {w | PlanarVec.RootAt k w}.indicator (bdsTreeDens lam mu psi rho (m + 1) h)
+  · have hR : {w | PlanarVec.RootAt k w}.indicator (edgeTreeDens lam g (m + 1) h)
         (PlanarVec.cat m k (x, z1, z2)) = 0 := by
       by_cases hr : PlanarVec.RootAt k (PlanarVec.cat m k (x, z1, z2))
       · rw [indicator_of_mem (s := {w | PlanarVec.RootAt k w}) hr]
-        exact bdsTreeDens_of_not_valid fun hv => H (PlanarVec.of_valid_cat hk hv hr)
+        exact edgeTreeDens_of_not_valid fun hv => H (PlanarVec.of_valid_cat hk hv hr)
       · exact indicator_of_notMem (s := {w | PlanarVec.RootAt k w}) hr _
     rw [hR]
     by_cases hx : x ∈ Ioo 0 h
     · rw [indicator_of_mem hx]
       by_cases h1 : PlanarVec.Valid x z1
-      · rw [bdsTreeDens_of_not_valid (fun h2 => H ⟨hx, h1, h2⟩)]; simp
-      · rw [bdsTreeDens_of_not_valid h1]; simp
+      · rw [edgeTreeDens_of_not_valid (fun h2 => H ⟨hx, h1, h2⟩)]; simp
+      · rw [edgeTreeDens_of_not_valid h1]; simp
     · rw [indicator_of_notMem hx]; simp
 
 /-- Summing over the position of the root. -/
-theorem sum_rootAt (lam mu psi rho : ℝ) (m : ℕ) (h : ℝ) (w : PlanarVec (m + 1)) :
+theorem sum_rootAt_edge (lam : ℝ) (g : ℝ → ℝ) (m : ℕ) (h : ℝ) (w : PlanarVec (m + 1)) :
     ∑ k ∈ Finset.range (m + 1), {w | PlanarVec.RootAt k w}.indicator
-      (bdsTreeDens lam mu psi rho (m + 1) h) w = bdsTreeDens lam mu psi rho (m + 1) h w := by
+      (edgeTreeDens lam g (m + 1) h) w = edgeTreeDens lam g (m + 1) h w := by
   by_cases hv : PlanarVec.Valid h w
   · obtain ⟨k, ⟨hk, hr⟩, huniq⟩ := hv.existsUnique_rootAt
     rw [Finset.sum_eq_single k, indicator_of_mem (s := {w | PlanarVec.RootAt k w}) hr]
@@ -558,10 +562,10 @@ theorem sum_rootAt (lam mu psi rho : ℝ) (m : ℕ) (h : ℝ) (w : PlanarVec (m 
       exact indicator_of_notMem (s := {w | PlanarVec.RootAt b w})
         (fun hr' => hbk (huniq b ⟨Finset.mem_range.1 hb, hr'⟩)) _
     · intro hk'; exact absurd (Finset.mem_range.2 hk) hk'
-  · rw [bdsTreeDens_of_not_valid hv]
+  · rw [edgeTreeDens_of_not_valid hv]
     refine Finset.sum_eq_zero fun k _ => ?_
     simp only [indicator_apply_eq_zero]
-    exact fun _ => bdsTreeDens_of_not_valid hv
+    exact fun _ => edgeTreeDens_of_not_valid hv
 
 /-! ### One tip -/
 
@@ -606,24 +610,25 @@ section
 
 variable {lam mu psi rho : ℝ} (hp : BdsParams lam mu psi rho)
 
-theorem bdsTreeDens_one (h y : ℝ) :
-    bdsTreeDens lam mu psi rho 0 h (PlanarVec.one y)
-      = (Icc 0 h).indicator (fun y => ENNReal.ofReal (bdsG lam mu psi rho h / bdsG lam mu psi rho y)) y := by
+omit hp in
+theorem edgeTreeDens_one {g : ℝ → ℝ} (hg : ∀ t, 0 ≤ t → 0 ≤ g t) (h y : ℝ) :
+    edgeTreeDens lam g 0 h (PlanarVec.one y)
+      = (Icc 0 h).indicator (fun y => ENNReal.ofReal (g h / g y)) y := by
   by_cases hy : y ∈ Icc 0 h
-  · rw [bdsTreeDens_of_valid (valid_one.2 hy), indicator_of_mem hy, bdsTreeProd]
+  · rw [edgeTreeDens_of_valid (valid_one.2 hy), indicator_of_mem hy, edgeTreeProd]
     simp only [Finset.univ_eq_empty, Finset.prod_empty, mul_one]
-    rw [Fin.prod_univ_one, ← ENNReal.ofReal_mul (by rw [bdsG]; positivity), mul_one_div]
+    rw [Fin.prod_univ_one, ← ENNReal.ofReal_mul (hg h (hy.1.trans hy.2)), mul_one_div]
     rfl
-  · rw [bdsTreeDens_of_not_valid (fun hv => hy (valid_one.1 hv)), indicator_of_notMem hy]
+  · rw [edgeTreeDens_of_not_valid (fun hv => hy (valid_one.1 hv)), indicator_of_notMem hy]
 
 theorem measurableSet_count (n : ℕ) : MeasurableSet {a : Planar | a.count = n} :=
   measurable_fst (measurableSet_singleton n)
 
 /-- **The base case**: one tip, by the one-sample law. -/
-theorem bdsLaw_tree_zero (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) {h : ℝ} (hh : 0 ≤ h) :
+theorem EdgeSolution.bdsLaw_tree_zero {p₀ g : ℝ → ℝ}
+    (sol : EdgeSolution lam mu psi rho p₀ g) (hl : 0 < lam) {h : ℝ} (hh : 0 ≤ h) :
     ((bdsLaw hp h).restrict {a | a.count = 1}).map (Planar.rt 0)
-      = (vecMeasure rho psi 0).withDensity (bdsTreeDens lam mu psi rho 0 h) := by
+      = (vecMeasure rho psi 0).withDensity (edgeTreeDens lam g 0 h) := by
   ext B hB
   set A := PlanarVec.one ⁻¹' B with hA_def
   have hA : MeasurableSet A := PlanarVec.measurable_one hB
@@ -633,38 +638,38 @@ theorem bdsLaw_tree_zero (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
     ext a
     simp only [mem_inter_iff, mem_preimage, rt_zero, Planar.oneIn, hA_def, mem_ofPred_eq]
     tauto
-  have hD : Measurable (bdsTreeDens lam mu psi rho 0 h) :=
-    (measurable_bdsTreeDens lam mu psi rho 0).comp (measurable_const.prodMk measurable_id)
-  rw [hset, ← bdsOneE, ← ofReal_bdsOne, bdsOne_eq_bdsOneG hp hl hc1 hc2 hA hh,
+  have hD : Measurable (edgeTreeDens lam g 0 h) :=
+    (measurable_edgeTreeDens sol.measurable_g lam 0).comp (measurable_const.prodMk measurable_id)
+  rw [hset, ← bdsOneE, ← ofReal_bdsOne, sol.bdsOne_eq hp hl hA hh,
     withDensity_apply _ hB, vecMeasure_zero, setLIntegral_map hB hD PlanarVec.measurable_one]
-  simp_rw [bdsTreeDens_one]
+  simp_rw [edgeTreeDens_one fun t ht => (sol.g_pos t ht).le]
   rw [← lintegral_indicator hA, tipMeasure, lintegral_add_measure, lintegral_smul_measure,
     lintegral_smul_measure, lintegral_dirac]
   set F := (Icc 0 h).indicator
-    (fun y => ENNReal.ofReal (bdsG lam mu psi rho h / bdsG lam mu psi rho y)) with hF
-  have hgh : 0 < bdsG lam mu psi rho h := bdsG_pos hc1 hc2 hh
-  have hsplit : bdsOneG lam mu psi rho A h = 4 * rho * bdsG lam mu psi rho h * A.indicator 1 0 +
-      ∫ s in (0 : ℝ)..h, bdsG lam mu psi rho h *
-        (A.indicator 1 s * (psi / bdsG lam mu psi rho s)) := by
-    rw [bdsOneG, mul_add, intervalIntegral.integral_const_mul]; ring
-  have hint : IntegrableOn (fun s => bdsG lam mu psi rho h *
-      (A.indicator 1 s * (psi / bdsG lam mu psi rho s))) (Ioc 0 h) := by
-    obtain ⟨C, hC⟩ := exists_bound_div_bdsG hp hl hc1 hc2 (σ := fun s => psi * A.indicator 1 s)
+    (fun y => ENNReal.ofReal (g h / g y)) with hF
+  have hgh : 0 < g h := sol.g_pos _ hh
+  have hsplit : edgeOne psi rho g A h = 4 * rho * g h * A.indicator 1 0 +
+      ∫ s in (0 : ℝ)..h, g h *
+        (A.indicator 1 s * (psi / g s)) := by
+    rw [edgeOne, mul_add, intervalIntegral.integral_const_mul]; ring
+  have hint : IntegrableOn (fun s => g h *
+      (A.indicator 1 s * (psi / g s))) (Ioc 0 h) := by
+    obtain ⟨C, hC⟩ := sol.exists_bound_div_g hp (σ := fun s => psi * A.indicator 1 s)
       (Cσ := |psi|) (fun s => by
         rw [abs_mul, abs_of_nonneg (indicator_one_nonneg A s)]
         exact mul_le_of_le_one_right (abs_nonneg _) (indicator_one_le A s)) h
     refine (intervalIntegrable_iff_integrableOn_Ioc_of_le hh).1
-      (intervalIntegrable_of_bound (C := |bdsG lam mu psi rho h| * C)
+      (intervalIntegrable_of_bound (C := |g h| * C)
         (measurable_const.mul ((measurable_one.indicator hA).mul
-          (measurable_const.div measurable_bdsG'))) hh fun s hs => ?_)
+          (measurable_const.div sol.measurable_g))) hh fun s hs => ?_)
     simp only [Pi.mul_apply, Pi.div_apply]
-    rw [show bdsG lam mu psi rho h * (A.indicator 1 s * (psi / bdsG lam mu psi rho s))
-        = bdsG lam mu psi rho h * (psi * A.indicator 1 s / bdsG lam mu psi rho s) by ring, abs_mul]
+    rw [show g h * (A.indicator 1 s * (psi / g s))
+        = g h * (psi * A.indicator 1 s / g s) by ring, abs_mul]
     have := hC s hs
     exact mul_le_mul_of_nonneg_left this (abs_nonneg _)
-  have hnn : ∀ s ∈ Ioc (0 : ℝ) h, 0 ≤ bdsG lam mu psi rho h *
-      (A.indicator 1 s * (psi / bdsG lam mu psi rho s)) := fun s hs => by
-    have := bdsG_pos hc1 hc2 hs.1.le
+  have hnn : ∀ s ∈ Ioc (0 : ℝ) h, 0 ≤ g h *
+      (A.indicator 1 s * (psi / g s)) := fun s hs => by
+    have := sol.g_pos _ hs.1.le
     have := indicator_one_nonneg A s
     have := hp.psi_nonneg
     positivity
@@ -673,7 +678,7 @@ theorem bdsLaw_tree_zero (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
       (intervalIntegral.integral_nonneg hh fun s hs => by
         rcases eq_or_lt_of_le hs.1 with h0 | h0
         · subst h0
-          have := bdsG_pos hc1 hc2 (le_refl (0 : ℝ))
+          have := sol.g_pos _ (le_refl (0 : ℝ))
           have := indicator_one_nonneg A 0; have := hp.psi_nonneg
           positivity
         · exact hnn s ⟨h0, hs.2⟩),
@@ -685,7 +690,7 @@ theorem bdsLaw_tree_zero (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
     by_cases h0 : (0 : ℝ) ∈ A
     · rw [indicator_of_mem h0, indicator_of_mem h0, hF,
         indicator_of_mem (show (0 : ℝ) ∈ Icc 0 h from ⟨le_rfl, hh⟩),
-        ← ENNReal.ofReal_mul hp.rho_nonneg, bdsG_zero]
+        ← ENNReal.ofReal_mul hp.rho_nonneg, sol.g_zero]
       congr 1
       simp only [Pi.one_apply]
       field_simp
@@ -736,15 +741,16 @@ theorem join_preimage_eq {m : ℕ} (B : Set (PlanarVec (m + 1))) (x : ℝ) :
     exact hB
 
 /-- The two daughters, by their laws with `k + 1` and `m - k + 1` tips. -/
-theorem prod_piece {m k : ℕ} {x : ℝ} {B : Set (PlanarVec (m + 1))} (hB : MeasurableSet B)
+theorem prod_piece_edge {g : ℝ → ℝ} (hg : Measurable g) {m k : ℕ} {x : ℝ}
+    {B : Set (PlanarVec (m + 1))} (hB : MeasurableSet B)
     (h1 : ((bdsLaw hp x).restrict {a | a.count = k + 1}).map (Planar.rt k)
-      = (vecMeasure rho psi k).withDensity (bdsTreeDens lam mu psi rho k x))
+      = (vecMeasure rho psi k).withDensity (edgeTreeDens lam g k x))
     (h2 : ((bdsLaw hp x).restrict {a | a.count = m - k + 1}).map (Planar.rt (m - k))
-      = (vecMeasure rho psi (m - k)).withDensity (bdsTreeDens lam mu psi rho (m - k) x)) :
+      = (vecMeasure rho psi (m - k)).withDensity (edgeTreeDens lam g (m - k) x)) :
     ((bdsLaw hp x).prod (bdsLaw hp x)) {z : Planar × Planar | z.1.count = k + 1 ∧
         z.2.count = m - k + 1 ∧ PlanarVec.cat m k (x, Planar.rt k z.1, Planar.rt (m - k) z.2) ∈ B}
       = ∫⁻ z, B.indicator 1 (PlanarVec.cat m k (x, z)) *
-          (bdsTreeDens lam mu psi rho k x z.1 * bdsTreeDens lam mu psi rho (m - k) x z.2)
+          (edgeTreeDens lam g k x z.1 * edgeTreeDens lam g (m - k) x z.2)
           ∂((vecMeasure rho psi k).prod (vecMeasure rho psi (m - k))) := by
   set C := {z : PlanarVec k × PlanarVec (m - k) | PlanarVec.cat m k (x, z) ∈ B}
   have hC : MeasurableSet C :=
@@ -756,10 +762,10 @@ theorem prod_piece {m k : ℕ} {x : ℝ} {B : Set (PlanarVec (m + 1))} (hB : Mea
       = Prod.map (Planar.rt k) (Planar.rt (m - k)) ⁻¹' C ∩
         ({a | a.count = k + 1} ×ˢ {a | a.count = m - k + 1}) := by
     ext z; simp only [mem_ofPred_eq, mem_inter_iff, mem_preimage, mem_prod, Prod.map, C]; tauto
-  have hD1 : Measurable (bdsTreeDens lam mu psi rho k x) :=
-    (measurable_bdsTreeDens lam mu psi rho k).comp (measurable_const.prodMk measurable_id)
-  have hD2 : Measurable (bdsTreeDens lam mu psi rho (m - k) x) :=
-    (measurable_bdsTreeDens lam mu psi rho (m - k)).comp (measurable_const.prodMk measurable_id)
+  have hD1 : Measurable (edgeTreeDens lam g k x) :=
+    (measurable_edgeTreeDens hg lam k).comp (measurable_const.prodMk measurable_id)
+  have hD2 : Measurable (edgeTreeDens lam g (m - k) x) :=
+    (measurable_edgeTreeDens hg lam (m - k)).comp (measurable_const.prodMk measurable_id)
   rw [hset, ← Measure.restrict_apply (hrr hC), ← Measure.prod_restrict,
     ← Measure.map_apply hrr hC, ← Measure.map_prod_map _ _ (Planar.measurable_rt k)
       (Planar.measurable_rt (m - k)), h1, h2, prod_withDensity hD1 hD2,
@@ -772,13 +778,13 @@ theorem prod_piece {m k : ℕ} {x : ℝ} {B : Set (PlanarVec (m + 1))} (hB : Mea
 
 /-- **The inductive step**: the law with `m + 2` tips, from those with at most `m + 1`, by the root
 decomposition. -/
-theorem bdsLaw_tree_succ (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
-    (hc2 : -1 < bdsC2 lam mu psi rho) (m : ℕ)
+theorem EdgeSolution.bdsLaw_tree_succ {p₀ g : ℝ → ℝ}
+    (sol : EdgeSolution lam mu psi rho p₀ g) (hl : 0 < lam) (m : ℕ)
     (IH : ∀ k ≤ m, ∀ x, 0 ≤ x → ((bdsLaw hp x).restrict {a | a.count = k + 1}).map (Planar.rt k)
-      = (vecMeasure rho psi k).withDensity (bdsTreeDens lam mu psi rho k x))
+      = (vecMeasure rho psi k).withDensity (edgeTreeDens lam g k x))
     {h : ℝ} (hh : 0 ≤ h) :
     ((bdsLaw hp h).restrict {a | a.count = m + 1 + 1}).map (Planar.rt (m + 1))
-      = (vecMeasure rho psi (m + 1)).withDensity (bdsTreeDens lam mu psi rho (m + 1) h) := by
+      = (vecMeasure rho psi (m + 1)).withDensity (edgeTreeDens lam g (m + 1) h) := by
   ext B hB
   set S := {a : Planar | a.count = m + 2 ∧ Planar.rt (m + 1) a ∈ B} with hS_def
   have hS : MeasurableSet S := (measurableSet_count _).inter (Planar.measurable_rt _ hB)
@@ -790,37 +796,37 @@ theorem bdsLaw_tree_succ (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
       ext a; simp only [mem_inter_iff, mem_preimage, mem_ofPred_eq, S]; tauto]
   -- the root decomposition, as a lower integral over `(0, h)`
   set w : ℝ → ℝ≥0∞ := fun x =>
-    ENNReal.ofReal (lam * bdsG lam mu psi rho h / bdsG lam mu psi rho x) with hw_def
+    ENNReal.ofReal (lam * g h / g x) with hw_def
   have hw : Measurable w :=
-    ENNReal.measurable_ofReal.comp (measurable_const.div measurable_bdsG')
+    ENNReal.measurable_ofReal.comp (measurable_const.div sol.measurable_g)
   have hRm : Measurable (bdsRoot hp S) := (measurable_bdsRootE hp hS).ennreal_toReal
   have hnn : ∀ x ∈ Ioc (0 : ℝ) h,
-      0 ≤ lam * bdsG lam mu psi rho h / bdsG lam mu psi rho x * bdsRoot hp S x := fun x hx => by
-    have := bdsG_pos hc1 hc2 hx.1.le; have := bdsG_pos hc1 hc2 hh
+      0 ≤ lam * g h / g x * bdsRoot hp S x := fun x hx => by
+    have := sol.g_pos _ hx.1.le; have := sol.g_pos _ hh
     have := bdsRoot_nonneg hp S x
     positivity
-  have hint : IntegrableOn (fun x => lam * bdsG lam mu psi rho h / bdsG lam mu psi rho x *
+  have hint : IntegrableOn (fun x => lam * g h / g x *
       bdsRoot hp S x) (Ioc 0 h) := by
-    obtain ⟨C, hC⟩ := exists_bound_div_bdsG hp hl hc1 hc2
-      (σ := fun x => lam * bdsG lam mu psi rho h * bdsRoot hp S x)
-      (Cσ := |lam * bdsG lam mu psi rho h|) (fun x => by
+    obtain ⟨C, hC⟩ := sol.exists_bound_div_g hp
+      (σ := fun x => lam * g h * bdsRoot hp S x)
+      (Cσ := |lam * g h|) (fun x => by
         rw [abs_mul, abs_of_nonneg (bdsRoot_nonneg hp S x)]
         exact mul_le_of_le_one_right (abs_nonneg _) (bdsRoot_le_one hp S x)) h
     refine (intervalIntegrable_iff_integrableOn_Ioc_of_le hh).1
       (intervalIntegrable_of_bound (C := C)
-        ((measurable_const.div measurable_bdsG').mul hRm) hh fun x hx => ?_)
+        ((measurable_const.div sol.measurable_g).mul hRm) hh fun x hx => ?_)
     have := hC x hx
     simp only [Pi.mul_apply, Pi.div_apply] at this ⊢
-    rwa [show lam * bdsG lam mu psi rho h / bdsG lam mu psi rho x * bdsRoot hp S x
-      = lam * bdsG lam mu psi rho h * bdsRoot hp S x / bdsG lam mu psi rho x by ring]
-  rw [← ofReal_bdsProb, bdsLaw_root hp hl hc1 hc2 hS hS2 hh, intervalIntegral.integral_of_le hh,
+    rwa [show lam * g h / g x * bdsRoot hp S x
+      = lam * g h * bdsRoot hp S x / g x by ring]
+  rw [← ofReal_bdsProb, sol.bdsLaw_root hp hl hS hS2 hh, intervalIntegral.integral_of_le hh,
     ofReal_integral_eq_lintegral_ofReal hint (ae_restrict_of_forall_mem measurableSet_Ioc hnn)]
-  have e1 : ∫⁻ x in Ioc 0 h, ENNReal.ofReal (lam * bdsG lam mu psi rho h /
-      bdsG lam mu psi rho x * bdsRoot hp S x)
+  have e1 : ∫⁻ x in Ioc 0 h, ENNReal.ofReal (lam * g h /
+      g x * bdsRoot hp S x)
       = ∫⁻ x, (Ioo 0 h).indicator w x * bdsRootE hp S x := by
     rw [setLIntegral_congr_fun measurableSet_Ioc (fun x hx => by
         rw [ENNReal.ofReal_mul (by
-          have := bdsG_pos hc1 hc2 hx.1.le; have := bdsG_pos hc1 hc2 hh; positivity),
+          have := sol.g_pos _ hx.1.le; have := sol.g_pos _ hh; positivity),
           ofReal_bdsRoot]),
       setLIntegral_congr Ioo_ae_eq_Ioc.symm, ← lintegral_indicator measurableSet_Ioo]
     refine lintegral_congr fun x => ?_
@@ -831,30 +837,30 @@ theorem bdsLaw_tree_succ (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
   -- the two daughters
   have hF : ∀ k ≤ m, Measurable fun p : ℝ × PlanarVec k × PlanarVec (m - k) =>
       (Ioo 0 h).indicator w p.1 * (B.indicator 1 (PlanarVec.cat m k p) *
-        (bdsTreeDens lam mu psi rho k p.1 p.2.1 * bdsTreeDens lam mu psi rho (m - k) p.1 p.2.2)) :=
+        (edgeTreeDens lam g k p.1 p.2.1 * edgeTreeDens lam g (m - k) p.1 p.2.2)) :=
     fun k _ => ((hw.indicator measurableSet_Ioo).comp measurable_fst).mul
       (((measurable_one.indicator hB).comp (PlanarVec.measurable_cat m k)).mul
-        (((measurable_bdsTreeDens lam mu psi rho k).comp
+        (((measurable_edgeTreeDens sol.measurable_g lam k).comp
           (measurable_fst.prodMk (measurable_fst.comp measurable_snd))).mul
-        ((measurable_bdsTreeDens lam mu psi rho (m - k)).comp
+        ((measurable_edgeTreeDens sol.measurable_g lam (m - k)).comp
           (measurable_fst.prodMk (measurable_snd.comp measurable_snd)))))
   have e2 : ∀ x, (Ioo 0 h).indicator w x * bdsRootE hp S x
       = ∑ k ∈ Finset.range (m + 1), ∫⁻ z, (Ioo 0 h).indicator w x *
         (B.indicator 1 (PlanarVec.cat m k (x, z)) *
-          (bdsTreeDens lam mu psi rho k x z.1 * bdsTreeDens lam mu psi rho (m - k) x z.2))
+          (edgeTreeDens lam g k x z.1 * edgeTreeDens lam g (m - k) x z.2))
         ∂((vecMeasure rho psi k).prod (vecMeasure rho psi (m - k))) := by
     intro x
     by_cases hx : x ∈ Ioo 0 h
     · rw [bdsRootE, join_preimage_eq, measure_biUnion_finset, Finset.mul_sum]
       · refine Finset.sum_congr rfl fun k hk => ?_
         have hk' : k ≤ m := by have := Finset.mem_range.1 hk; omega
-        rw [prod_piece hp hB (IH k hk' x hx.1.le) (IH (m - k) (by omega) x hx.1.le),
+        rw [prod_piece_edge hp sol.measurable_g hB (IH k hk' x hx.1.le) (IH (m - k) (by omega) x hx.1.le),
           ← lintegral_const_mul]
         exact (((measurable_one.indicator hB).comp ((PlanarVec.measurable_cat m k).comp
           (measurable_const.prodMk measurable_id))).mul
-          (((measurable_bdsTreeDens lam mu psi rho k).comp
+          (((measurable_edgeTreeDens sol.measurable_g lam k).comp
             (measurable_const.prodMk measurable_fst)).mul
-          ((measurable_bdsTreeDens lam mu psi rho (m - k)).comp
+          ((measurable_edgeTreeDens sol.measurable_g lam (m - k)).comp
             (measurable_const.prodMk measurable_snd))))
       · intro k _ k' _ hne
         refine Set.disjoint_left.2 fun z h1 h2 => hne ?_
@@ -872,38 +878,95 @@ theorem bdsLaw_tree_succ (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
   -- Fubini, the density at the root, and joining at the root
   have e3 : ∀ k ∈ Finset.range (m + 1), ∫⁻ x, ∫⁻ z, (Ioo 0 h).indicator w x *
       (B.indicator 1 (PlanarVec.cat m k (x, z)) *
-        (bdsTreeDens lam mu psi rho k x z.1 * bdsTreeDens lam mu psi rho (m - k) x z.2))
+        (edgeTreeDens lam g k x z.1 * edgeTreeDens lam g (m - k) x z.2))
       ∂((vecMeasure rho psi k).prod (vecMeasure rho psi (m - k)))
       = ∫⁻ v, B.indicator 1 v * {v | PlanarVec.RootAt k v}.indicator
-          (bdsTreeDens lam mu psi rho (m + 1) h) v ∂vecMeasure rho psi (m + 1) := by
+          (edgeTreeDens lam g (m + 1) h) v ∂vecMeasure rho psi (m + 1) := by
     intro k hk
     have hk' : k ≤ m := by have := Finset.mem_range.1 hk; omega
     have hG : Measurable fun v : PlanarVec (m + 1) => B.indicator 1 v *
-        {v | PlanarVec.RootAt k v}.indicator (bdsTreeDens lam mu psi rho (m + 1) h) v :=
+        {v | PlanarVec.RootAt k v}.indicator (edgeTreeDens lam g (m + 1) h) v :=
       (measurable_one.indicator hB).mul
-        (((measurable_bdsTreeDens lam mu psi rho (m + 1)).comp
+        (((measurable_edgeTreeDens sol.measurable_g lam (m + 1)).comp
           (measurable_const.prodMk measurable_id)).indicator (PlanarVec.measurableSet_rootAt _ k))
     rw [← map_cat rho psi hk', lintegral_map hG (PlanarVec.measurable_cat m k),
       ← lintegral_prod _ (hF k hk').aemeasurable]
     refine lintegral_congr fun p => ?_
     obtain ⟨x, z1, z2⟩ := p
-    rw [← bdsTreeDens_cat hc1 hc2 hl.le hk' h x z1 z2]
+    rw [← edgeTreeDens_cat sol.g_pos hl.le hk' h x z1 z2]
     simp only [hw_def]
     ring
   rw [Finset.sum_congr rfl e3, ← lintegral_finsetSum]
   · rw [withDensity_apply _ hB, ← lintegral_indicator hB]
     refine lintegral_congr fun v => ?_
-    rw [← Finset.mul_sum, sum_rootAt]
+    rw [← Finset.mul_sum, sum_rootAt_edge]
     by_cases hv : v ∈ B
     · rw [indicator_of_mem hv, indicator_of_mem hv, Pi.one_apply, one_mul]
     · rw [indicator_of_notMem hv, indicator_of_notMem hv, zero_mul]
   · intro k _
     exact (measurable_one.indicator hB).mul
-      (((measurable_bdsTreeDens lam mu psi rho (m + 1)).comp
+      (((measurable_edgeTreeDens sol.measurable_g lam (m + 1)).comp
         (measurable_const.prodMk measurable_id)).indicator (PlanarVec.measurableSet_rootAt _ k))
 
 /-- **The density of the reconstructed tree.** For a lineage at height `h ≥ 0`, the law of its
 reconstructed tree with `m + 1` tips, as tip heights and gaps, has density
+`g h · ∏ λ g(gap) · ∏ 1 / g(tip)` on valid trees with respect to `vecMeasure`: an atom `ρ` or
+density `ψ` for each tip, Lebesgue for each gap. This holds for any solution `g` of its equation. -/
+theorem EdgeSolution.bdsLaw_tree {p₀ g : ℝ → ℝ}
+    (sol : EdgeSolution lam mu psi rho p₀ g) (hl : 0 < lam) (m : ℕ) {h : ℝ} (hh : 0 ≤ h) :
+    ((bdsLaw hp h).restrict {a | a.count = m + 1}).map (Planar.rt m)
+      = (vecMeasure rho psi m).withDensity (edgeTreeDens lam g m h) := by
+  induction m using Nat.strong_induction_on generalizing h with
+  | _ m ih =>
+    rcases m with _ | m
+    · exact sol.bdsLaw_tree_zero hp hl hh
+    · exact sol.bdsLaw_tree_succ hp hl m (fun k hk x hx => ih k (by omega) hx) hh
+
+end
+
+/-! ### With Stadler's closed forms -/
+
+/-- The product of the density factors with Stadler's `g`: `g h · ∏ λ g(gap) · ∏ 1 / g(tip)`. -/
+noncomputable def bdsTreeProd (lam mu psi rho : ℝ) (m : ℕ) (p : ℝ × PlanarVec m) : ℝ≥0∞ :=
+  ENNReal.ofReal (bdsG lam mu psi rho p.1) *
+    (∏ j : Fin m, ENNReal.ofReal (lam * bdsG lam mu psi rho (p.2 (.inr j)))) *
+    ∏ i : Fin (m + 1), ENNReal.ofReal (1 / bdsG lam mu psi rho (p.2 (.inl i)))
+
+/-- **The density of the reconstructed tree with `m + 1` tips from a lineage at height `h`**, with
+Stadler's `g`: `g h · ∏ λ g(gap) · ∏ 1 / g(tip)` on valid trees, with respect to `vecMeasure`. -/
+@[cites nee1994
+  "the reconstructed process of a birth–death process"]
+noncomputable def bdsTreeDens (lam mu psi rho : ℝ) (m : ℕ) (h : ℝ) (w : PlanarVec m) : ℝ≥0∞ :=
+  {p : ℝ × PlanarVec m | PlanarVec.Valid p.1 p.2}.indicator (bdsTreeProd lam mu psi rho m) (h, w)
+
+theorem measurable_bdsTreeProd (lam mu psi rho : ℝ) (m : ℕ) :
+    Measurable (bdsTreeProd lam mu psi rho m) :=
+  measurable_edgeTreeProd measurable_bdsG' lam m
+
+theorem measurable_bdsTreeDens (lam mu psi rho : ℝ) (m : ℕ) :
+    Measurable fun p : ℝ × PlanarVec m => bdsTreeDens lam mu psi rho m p.1 p.2 :=
+  measurable_edgeTreeDens measurable_bdsG' lam m
+
+theorem bdsTreeDens_of_valid {lam mu psi rho : ℝ} {m : ℕ} {h : ℝ} {w : PlanarVec m} (hw : PlanarVec.Valid h w) :
+    bdsTreeDens lam mu psi rho m h w = bdsTreeProd lam mu psi rho m (h, w) :=
+  edgeTreeDens_of_valid hw
+
+theorem bdsTreeDens_of_not_valid {lam mu psi rho : ℝ} {m : ℕ} {h : ℝ} {w : PlanarVec m}
+    (hw : ¬ PlanarVec.Valid h w) : bdsTreeDens lam mu psi rho m h w = 0 :=
+  edgeTreeDens_of_not_valid hw
+
+section
+
+variable {lam mu psi rho : ℝ} (hp : BdsParams lam mu psi rho)
+
+omit hp in
+theorem bdsTreeDens_one (h y : ℝ) :
+    bdsTreeDens lam mu psi rho 0 h (PlanarVec.one y)
+      = (Icc 0 h).indicator (fun y => ENNReal.ofReal (bdsG lam mu psi rho h / bdsG lam mu psi rho y)) y :=
+  edgeTreeDens_one (fun t _ => by rw [bdsG]; positivity) h y
+
+/-- **The density of the reconstructed tree**, with Stadler's `g`. For a lineage at height `h ≥ 0`,
+the law of its reconstructed tree with `m + 1` tips, as tip heights and gaps, has density
 `g h · ∏ λ g(gap) · ∏ 1 / g(tip)` on valid trees with respect to `vecMeasure`: an atom `ρ` or
 density `ψ` for each tip, Lebesgue for each gap. -/
 @[cites stadler2010 stadler2012
@@ -914,12 +977,8 @@ density `ψ` for each tip, Lebesgue for each gap. -/
 theorem bdsLaw_tree (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
     (hc2 : -1 < bdsC2 lam mu psi rho) (m : ℕ) {h : ℝ} (hh : 0 ≤ h) :
     ((bdsLaw hp h).restrict {a | a.count = m + 1}).map (Planar.rt m)
-      = (vecMeasure rho psi m).withDensity (bdsTreeDens lam mu psi rho m h) := by
-  induction m using Nat.strong_induction_on generalizing h with
-  | _ m ih =>
-    rcases m with _ | m
-    · exact bdsLaw_tree_zero hp hl hc1 hc2 hh
-    · exact bdsLaw_tree_succ hp hl hc1 hc2 m (fun k hk x hx => ih k (by omega) hx) hh
+      = (vecMeasure rho psi m).withDensity (bdsTreeDens lam mu psi rho m h) :=
+  (edgeSolution_bds hp hl hc1 hc2).bdsLaw_tree hp hl m hh
 
 end
 

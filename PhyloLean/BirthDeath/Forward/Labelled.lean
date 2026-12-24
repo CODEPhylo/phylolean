@@ -5,14 +5,15 @@ import PhyloLean.PointProcess.Density
 /-!
 # The labelled reconstructed tree
 
-The density of the reconstructed tree of the forward process (`bdsLaw_tree`) is planar: tips in
+The density of the reconstructed tree of the forward process (`EdgeSolution.bdsLaw_tree`) is planar: tips in
 left-to-right order, with the gaps between neighbours. Labelling the tips turns a planar tree into a
 time-tree. Two tips meet at the largest gap between them, so with the gaps in order of rank `y`
 and the rank of the gap at position `k` given by `π k`, the labelled matrix is the matrix of the
 ranked tree `rankedOfPair (e, π)` with heights `y` (`labelGen_eq_genOf`). Its validity and its
 density split into the tip factors and the factors of the origin and the nodes of that ranked tree
-(`valid_planarOf_iff`, `bdsTreeDens_planarOf`). Sorting the gaps (`lintegral_eq_sum_strictMono`)
+(`valid_planarOf_iff`, `edgeTreeDens_planarOf`). Sorting the gaps (`lintegral_eq_sum_strictMono`)
 and counting `2 ^ (n - 1)` orientations for each ranked tree (`sum_rankedOfPair`) gives
+the labelled law for any solution `g` of its equation (`EdgeSolution`); with Stadler's it is
 `bdsMeasure`.
 
 | Object | Meaning |
@@ -27,9 +28,10 @@ and counting `2 ^ (n - 1)` orientations for each ranked tree (`sum_rankedOfPair`
 | `lintegral_eq_sum_strictMono` | an integral over `ℝⁿ` is a sum over orders `σ` of integrals over increasing `y` at `y ∘ σ` |
 | `labelGen_eq_genOf` | **the matrix of a labelled planar tree is the matrix of its ranked tree with the gaps in order of rank** |
 | `valid_planarOf_iff` | a planar tree is valid exactly when its tips are in `[0, h]` and its heights in `(0, h)` are valid for the ranked tree, away from ties |
-| `sum_lintegral_planarOf` | for fixed sampling times, the sum over labellings is `2 ^ (n - 1)` times a sum over ranked trees |
+| `sum_lintegral_planarOf_edge` | for fixed sampling times, the sum over labellings is `2 ^ (n - 1)` times a sum over ranked trees |
 | `lintegral_bdsMeasure` | the integral against `bdsMeasure`, ranked tree by ranked tree |
-| `bdsLaw_labelled` | **summed over labellings, the law of the sampling times and the labelled tree is `2 ^ (n - 1)` times `bdsMeasure` integrated against the sampling times** |
+| `EdgeSolution.bdsLaw_labelled` | **summed over labellings, the law of the sampling times and the labelled tree**, for any solution `g` |
+| `bdsLaw_labelled` | **with Stadler's closed form: summed over labellings, the law of the sampling times and the labelled tree is `2 ^ (n - 1)` times `bdsMeasure` integrated against the sampling times** |
 -/
 
 open MeasureTheory Set
@@ -305,46 +307,44 @@ theorem valid_planarOf_iff (d : ι → ℝ)
 
 /-! ### The density -/
 
-variable (lam mu psi rho : ℝ)
-
 /-- The tip factors of the planar density: `1 / g` at each tip, on tips in `[0, h]`. -/
-noncomputable def tipFac (h : ℝ) (d : ι → ℝ) : ℝ≥0∞ :=
-  ∏ a, (Icc 0 h).indicator (fun s => ENNReal.ofReal (1 / bdsG lam mu psi rho s)) (d a)
+noncomputable def edgeTipFac (g : ℝ → ℝ) (h : ℝ) (d : ι → ℝ) : ℝ≥0∞ :=
+  ∏ a, (Icc 0 h).indicator (fun s => ENNReal.ofReal (1 / g s)) (d a)
 
 /-- The factors of the origin and of the nodes, on valid heights in `(0, h)`:
 `g h · ∏ λ g (y k)`. -/
-noncomputable def coreDens (h : ℝ) (d : ι → ℝ) (r : RankedTree ι)
+noncomputable def edgeCoreDens (lam : ℝ) (g : ℝ → ℝ) (h : ℝ) (d : ι → ℝ) (r : RankedTree ι)
     (y : Fin (Fintype.card ι - 1) → ℝ) : ℝ≥0∞ :=
   ({y | ∀ k, y k ∈ Ioo 0 h} ∩ validHeights d r).indicator (fun y =>
-    ENNReal.ofReal (bdsG lam mu psi rho h) *
-      ∏ k, ENNReal.ofReal (lam * bdsG lam mu psi rho (y k))) y
+    ENNReal.ofReal (g h) *
+      ∏ k, ENNReal.ofReal (lam * g (y k))) y
 
 /-- **The planar density, at gaps `H = y ∘ π`, is the tip factors times the factors of the origin
 and the nodes of the ranked tree**, away from ties between a tip and a height. -/
-theorem bdsTreeDens_planarOf (d : ι → ℝ)
+theorem edgeTreeDens_planarOf (lam : ℝ) (g : ℝ → ℝ) (d : ι → ℝ)
     (p : (Fin (Fintype.card ι - 1 + 1) ≃ ι) × (Fin (Fintype.card ι - 1) ≃ Fin (Fintype.card ι - 1)))
     {y : Fin (Fintype.card ι - 1) → ℝ} (hy : StrictMono y) (hties : ∀ a k, d a ≠ y k) (h : ℝ) :
-    bdsTreeDens lam mu psi rho (Fintype.card ι - 1) h (planarOf d p.1 (y ∘ p.2))
-      = tipFac lam mu psi rho h d *
-        coreDens lam mu psi rho h d (OrientedRankedTree.rankedOfPair p) y := by
+    edgeTreeDens lam g (Fintype.card ι - 1) h (planarOf d p.1 (y ∘ p.2))
+      = edgeTipFac g h d *
+        edgeCoreDens lam g h d (OrientedRankedTree.rankedOfPair p) y := by
   by_cases hv : PlanarVec.Valid h (planarOf d p.1 (y ∘ p.2))
   · obtain ⟨h1, h2, h3⟩ := (valid_planarOf_iff d p hy hties h).1 hv
-    rw [bdsTreeDens_of_valid hv, coreDens, indicator_of_mem (Set.mem_inter (show y ∈ {y | ∀ k, y k ∈ Ioo 0 h} from h2) h3), tipFac,
-      Finset.prod_congr rfl fun a _ => indicator_of_mem (h1 a) _, bdsTreeProd]
+    rw [edgeTreeDens_of_valid hv, edgeCoreDens, indicator_of_mem (Set.mem_inter (show y ∈ {y | ∀ k, y k ∈ Ioo 0 h} from h2) h3), edgeTipFac,
+      Finset.prod_congr rfl fun a _ => indicator_of_mem (h1 a) _, edgeTreeProd]
     simp only [planarOf]
-    rw [Equiv.prod_comp p.1 (fun a => ENNReal.ofReal (1 / bdsG lam mu psi rho (d a))),
-      show (∏ j, ENNReal.ofReal (lam * bdsG lam mu psi rho ((y ∘ p.2) j)))
-        = ∏ k, ENNReal.ofReal (lam * bdsG lam mu psi rho (y k)) from
-        Equiv.prod_comp p.2 (fun k => ENNReal.ofReal (lam * bdsG lam mu psi rho (y k)))]
+    rw [Equiv.prod_comp p.1 (fun a => ENNReal.ofReal (1 / g (d a))),
+      show (∏ j, ENNReal.ofReal (lam * g ((y ∘ p.2) j)))
+        = ∏ k, ENNReal.ofReal (lam * g (y k)) from
+        Equiv.prod_comp p.2 (fun k => ENNReal.ofReal (lam * g (y k)))]
     ring
-  · rw [bdsTreeDens_of_not_valid hv]
+  · rw [edgeTreeDens_of_not_valid hv]
     by_cases h1 : ∀ a, d a ∈ Icc 0 h
     · have hc : ¬ ((∀ k, y k ∈ Ioo 0 h) ∧ y ∈ validHeights d (OrientedRankedTree.rankedOfPair p)) :=
         fun hc => hv ((valid_planarOf_iff d p hy hties h).2 ⟨h1, hc⟩)
-      rw [coreDens, indicator_of_notMem (fun hm => hc ⟨(Set.mem_inter_iff _ _ _).1 hm |>.1, ((Set.mem_inter_iff _ _ _).1 hm).2⟩), mul_zero]
+      rw [edgeCoreDens, indicator_of_notMem (fun hm => hc ⟨(Set.mem_inter_iff _ _ _).1 hm |>.1, ((Set.mem_inter_iff _ _ _).1 hm).2⟩), mul_zero]
     · push Not at h1
       obtain ⟨a, ha⟩ := h1
-      rw [tipFac, Finset.prod_eq_zero (Finset.mem_univ a) (indicator_of_notMem ha _), zero_mul]
+      rw [edgeTipFac, Finset.prod_eq_zero (Finset.mem_univ a) (indicator_of_notMem ha _), zero_mul]
 
 end Pair
 
@@ -361,20 +361,20 @@ theorem measurable_planarOf {m : ℕ} (e : Fin (m + 1) ≃ ι) :
   · exact (measurable_pi_apply (e i)).comp measurable_fst
   · exact (measurable_pi_apply k).comp measurable_snd
 
-theorem tipFac_ne_top (h : ℝ) (d : ι → ℝ) : tipFac lam mu psi rho h d ≠ ∞ :=
+theorem edgeTipFac_ne_top (g : ℝ → ℝ) (h : ℝ) (d : ι → ℝ) : edgeTipFac g h d ≠ ∞ :=
   ENNReal.prod_ne_top fun a _ => by
     unfold Set.indicator; split_ifs <;> simp
 
 /-- **For fixed sampling times, summing over labellings gives `2 ^ (n - 1)` times the sum over
 ranked trees** of the tip factors times the integral of the factors of the origin and the nodes
 over increasing heights. -/
-theorem sum_lintegral_planarOf (h : ℝ) {F : (ι → ℝ) × TimeTree ι → ℝ≥0∞} (d : ι → ℝ) :
+theorem sum_lintegral_planarOf_edge (g : ℝ → ℝ) (h : ℝ) {F : (ι → ℝ) × TimeTree ι → ℝ≥0∞} (d : ι → ℝ) :
     ∑ e : Fin (Fintype.card ι - 1 + 1) ≃ ι, ∫⁻ H,
-        bdsTreeDens lam mu psi rho (Fintype.card ι - 1) h (planarOf d e H) *
+        edgeTreeDens lam g (Fintype.card ι - 1) h (planarOf d e H) *
           F (d, treeOfGen (labelGen e (planarOf d e H)))
-      = tipFac lam mu psi rho h d * (2 ^ (Fintype.card ι - 1) *
+      = edgeTipFac g h d * (2 ^ (Fintype.card ι - 1) *
           ∑ r : RankedTrees ι, ∫⁻ y in {y | StrictMono y},
-            coreDens lam mu psi rho h d r.1 y * F (d, treeOfHeights d r.1 y)) := by
+            edgeCoreDens lam g h d r.1 y * F (d, treeOfHeights d r.1 y)) := by
   have hties : ∀ᵐ y ∂(volume : Measure (Fin (Fintype.card ι - 1) → ℝ)), ∀ a k, d a ≠ y k := by
     rw [ae_all_iff]; intro a; rw [ae_all_iff]; intro k
     rw [volume_pi]
@@ -384,84 +384,40 @@ theorem sum_lintegral_planarOf (h : ℝ) {F : (ι → ℝ) × TimeTree ι → �
   have step : ∀ p : (Fin (Fintype.card ι - 1 + 1) ≃ ι) ×
       (Fin (Fintype.card ι - 1) ≃ Fin (Fintype.card ι - 1)),
       ∫⁻ y in {y | StrictMono y},
-        bdsTreeDens lam mu psi rho (Fintype.card ι - 1) h (planarOf d p.1 (y ∘ p.2)) *
+        edgeTreeDens lam g (Fintype.card ι - 1) h (planarOf d p.1 (y ∘ p.2)) *
           F (d, treeOfGen (labelGen p.1 (planarOf d p.1 (y ∘ p.2))))
-      = tipFac lam mu psi rho h d * ∫⁻ y in {y | StrictMono y},
-          coreDens lam mu psi rho h d (OrientedRankedTree.rankedOfPair p) y *
+      = edgeTipFac g h d * ∫⁻ y in {y | StrictMono y},
+          edgeCoreDens lam g h d (OrientedRankedTree.rankedOfPair p) y *
             F (d, treeOfHeights d (OrientedRankedTree.rankedOfPair p) y) := by
     intro p
-    rw [← lintegral_const_mul' _ _ (tipFac_ne_top h d)]
+    rw [← lintegral_const_mul' _ _ (edgeTipFac_ne_top g h d)]
     refine setLIntegral_congr_fun_ae PointProcess.measurableSet_strictMono ?_
     filter_upwards [hties] with y hy hmono
-    rw [bdsTreeDens_planarOf lam mu psi rho d p hmono hy h, labelGen_eq_genOf d p hmono, mul_assoc]
+    rw [edgeTreeDens_planarOf lam g d p hmono hy h, labelGen_eq_genOf d p hmono, mul_assoc]
     rfl
   calc _ = ∑ e : Fin (Fintype.card ι - 1 + 1) ≃ ι, ∑ π : Equiv.Perm (Fin (Fintype.card ι - 1)),
         ∫⁻ y in {y | StrictMono y},
-          bdsTreeDens lam mu psi rho (Fintype.card ι - 1) h (planarOf d e (y ∘ π)) *
+          edgeTreeDens lam g (Fintype.card ι - 1) h (planarOf d e (y ∘ π)) *
             F (d, treeOfGen (labelGen e (planarOf d e (y ∘ π)))) :=
         Finset.sum_congr rfl fun e _ => lintegral_eq_sum_strictMono (fun H =>
-          bdsTreeDens lam mu psi rho (Fintype.card ι - 1) h (planarOf d e H) *
+          edgeTreeDens lam g (Fintype.card ι - 1) h (planarOf d e H) *
             F (d, treeOfGen (labelGen e (planarOf d e H))))
     _ = ∑ p : (Fin (Fintype.card ι - 1 + 1) ≃ ι) ×
           (Fin (Fintype.card ι - 1) ≃ Fin (Fintype.card ι - 1)),
-        tipFac lam mu psi rho h d * ∫⁻ y in {y | StrictMono y},
-          coreDens lam mu psi rho h d (OrientedRankedTree.rankedOfPair p) y *
+        edgeTipFac g h d * ∫⁻ y in {y | StrictMono y},
+          edgeCoreDens lam g h d (OrientedRankedTree.rankedOfPair p) y *
             F (d, treeOfHeights d (OrientedRankedTree.rankedOfPair p) y) := by
         rw [Fintype.sum_prod_type' (fun e (π : Fin (Fintype.card ι - 1) ≃ Fin (Fintype.card ι - 1)) =>
-          tipFac lam mu psi rho h d * ∫⁻ y in {y | StrictMono y},
-            coreDens lam mu psi rho h d (OrientedRankedTree.rankedOfPair (e, π)) y *
+          edgeTipFac g h d * ∫⁻ y in {y | StrictMono y},
+            edgeCoreDens lam g h d (OrientedRankedTree.rankedOfPair (e, π)) y *
               F (d, treeOfHeights d (OrientedRankedTree.rankedOfPair (e, π)) y))]
         exact Finset.sum_congr rfl fun e _ => Finset.sum_congr rfl fun π _ => step (e, π)
     _ = _ := by
-        rw [OrientedRankedTree.sum_rankedOfPair (Nat.sub_add_cancel Fintype.card_pos).symm (fun r => tipFac lam mu psi rho h d *
-          ∫⁻ y in {y | StrictMono y}, coreDens lam mu psi rho h d r y * F (d, treeOfHeights d r y)),
+        rw [OrientedRankedTree.sum_rankedOfPair (Nat.sub_add_cancel Fintype.card_pos).symm (fun r => edgeTipFac g h d *
+          ∫⁻ y in {y | StrictMono y}, edgeCoreDens lam g h d r y * F (d, treeOfHeights d r y)),
           ← Finset.mul_sum, nsmul_eq_mul]
         push_cast
         ring
-
-/-- **The integral against `bdsMeasure`, ranked tree by ranked tree**: the tip factors times the
-integral of the factors of the origin and the nodes over increasing heights. -/
-theorem lintegral_bdsMeasure (h : ℝ) (d : ι → ℝ) {φ : TimeTree ι → ℝ≥0∞} (hφ : Measurable φ) :
-    ∫⁻ t, φ t ∂bdsMeasure lam mu psi rho h d
-      = (∏ a, ENNReal.ofReal (bdsTip lam mu psi rho (d a))) *
-        ∑ r : RankedTrees ι, ∫⁻ y in {y | StrictMono y},
-          coreDens lam mu psi rho h d r.1 y * φ (treeOfHeights d r.1 y) := by
-  have hC : (∏ a, ENNReal.ofReal (bdsTip lam mu psi rho (d a))) ≠ ∞ :=
-    ENNReal.prod_ne_top fun a _ => ENNReal.ofReal_ne_top
-  rw [bdsMeasure, lintegral_withDensity_eq_lintegral_mul _ (measurable_bdsDens d) hφ,
-    refMeasure, lintegral_sum_measure, tsum_fintype, Finset.mul_sum]
-  refine Finset.sum_congr rfl fun r _ => ?_
-  rw [lintegral_map ((measurable_bdsDens d).mul hφ) (measurable_treeOfHeights d r.1),
-    ← lintegral_const_mul' _ _ hC, ← lintegral_indicator (measurableSet_validHeights d r.1),
-    ← lintegral_indicator PointProcess.measurableSet_strictMono]
-  refine lintegral_congr fun y => ?_
-  by_cases hv : y ∈ validHeights d r.1
-  · rw [indicator_of_mem hv, Pi.mul_apply, bdsDens, rankTreeDens_treeOfHeights r hv]
-    by_cases hm : StrictMono y
-    · rw [indicator_of_mem (show y ∈ {y | StrictMono y} from hm), coreDens, bdsHeights]
-      by_cases hpos : ∀ k, y k ∈ Ioo 0 h
-      · rw [indicator_of_mem (Set.mem_inter (show y ∈ {y | ∀ k, y k ∈ Ioo 0 h} from hpos) hv),
-          indicator_of_mem (Set.mem_inter (show y ∈ {x | ∀ j, x j < h} from fun j => (hpos j).2)
-            (show y ∈ posIncr _ from ⟨hm, fun j => (hpos j).1⟩))]
-        ring
-      · rw [indicator_of_notMem (show y ∉ {y | ∀ k, y k ∈ Ioo 0 h} ∩ validHeights d r.1 from
-            fun hh => hpos ((Set.mem_inter_iff _ _ _).1 hh).1),
-          indicator_of_notMem (fun hh => by
-            obtain ⟨h1, h2⟩ := (Set.mem_inter_iff _ _ _).1 hh
-            have h2' : StrictMono y ∧ ∀ j, 0 < y j := h2
-            exact hpos fun k => ⟨h2'.2 k, h1 k⟩)]
-        simp
-    · rw [indicator_of_notMem (show y ∉ {y | StrictMono y} from hm), bdsHeights,
-        indicator_of_notMem (fun hh => by
-          have h2 : StrictMono y ∧ ∀ j, 0 < y j := ((Set.mem_inter_iff _ _ _).1 hh).2
-          exact hm h2.1)]
-      simp
-  · rw [indicator_of_notMem hv]
-    by_cases hm : StrictMono y
-    · rw [indicator_of_mem (show y ∈ {y | StrictMono y} from hm), coreDens,
-        indicator_of_notMem (fun hh => hv ((Set.mem_inter_iff _ _ _).1 hh).2)]
-      simp
-    · rw [indicator_of_notMem (show y ∉ {y | StrictMono y} from hm)]
 
 /-! ### The sampling times -/
 
@@ -519,6 +475,154 @@ theorem lintegral_tipMeasure {N : ℕ} (rho psi : ℝ) (e : Fin N ≃ ι) (K : (
   congr 1
   exact (Equiv.prod_comp e.symm fun i => tipWeight rho psi (t i)).symm
 
+/-- The tips of the planar tree as a function of the labels. -/
+def tipsOf {m : ℕ} (e : Fin (m + 1) ≃ ι) (w : PlanarVec m) : ι → ℝ := fun a => w (.inl (e.symm a))
+
+theorem measurable_tipsOf {m : ℕ} (e : Fin (m + 1) ≃ ι) : Measurable (tipsOf (m := m) e) :=
+  measurable_pi_iff.2 fun _ => measurable_pi_apply _
+
+variable {lam mu psi rho : ℝ} (hp : BdsParams lam mu psi rho)
+
+/-- **The labelled reconstructed tree of the forward process**, for any solution `g` of its
+equation. Summed over the labellings `e` of the `n` tips, bijections from left-to-right positions to
+labels, the law of the sampling times and the labelled time-tree is `2 ^ (n - 1)` times the
+integral, over the sampling times `d` from `ρ δ₀ + ψ Leb`, of the tip factors `∏ 1 / g (d a)` and
+the sum over ranked trees of the integral of `g h · ∏ λ g (y k)` over increasing heights: each
+ranked tree is drawn `2 ^ (n - 1)` times, once for each orientation of its children. -/
+theorem EdgeSolution.bdsLaw_labelled {p₀ g : ℝ → ℝ} (sol : EdgeSolution lam mu psi rho p₀ g)
+    (hl : 0 < lam) {h : ℝ} (hh : 0 ≤ h) {F : (ι → ℝ) × TimeTree ι → ℝ≥0∞} (hF : Measurable F) :
+    ∑ e : Fin (Fintype.card ι - 1 + 1) ≃ ι,
+        ∫⁻ a in {a : Planar | a.count = Fintype.card ι - 1 + 1},
+          F (tipsOf e (Planar.rt _ a), treeOfGen (labelGen e (Planar.rt _ a))) ∂bdsLaw hp h
+      = ∫⁻ d, (∏ a, tipWeight rho psi (d a)) * edgeTipFac g h d * (2 ^ (Fintype.card ι - 1) *
+          ∑ r : RankedTrees ι, ∫⁻ y in {y | StrictMono y},
+            edgeCoreDens lam g h d r.1 y * F (d, treeOfHeights d r.1 y))
+          ∂Measure.pi fun _ => bdsTipRef := by
+  set m := Fintype.card ι - 1 with hm
+  -- the integrand for the labelling `e`, as a function of the sampling times
+  set K : (Fin (m + 1) ≃ ι) → (ι → ℝ) → ℝ≥0∞ := fun e d => ∫⁻ H,
+    edgeTreeDens lam g m h (planarOf d e H) *
+      F (d, treeOfGen (labelGen e (planarOf d e H))) with hK
+  have hKm : ∀ e, Measurable (K e) := fun e => by
+    refine Measurable.lintegral_prod_right' (f := fun p : (ι → ℝ) × (Fin m → ℝ) =>
+      edgeTreeDens lam g m h (planarOf p.1 e p.2) *
+        F (p.1, treeOfGen (labelGen e (planarOf p.1 e p.2)))) ?_
+    exact ((measurable_edgeTreeDens sol.measurable_g lam m).comp
+        (measurable_const.prodMk (measurable_planarOf e))).mul
+      (hF.comp (measurable_fst.prodMk (measurable_treeOfGen.comp
+        ((measurable_labelGen e).comp (measurable_planarOf e)))))
+  have hΦ : ∀ e : Fin (m + 1) ≃ ι, Measurable fun w : PlanarVec m =>
+      F (tipsOf e w, treeOfGen (labelGen e w)) := fun e =>
+    hF.comp ((measurable_tipsOf e).prodMk (measurable_treeOfGen.comp (measurable_labelGen e)))
+  have hstep : ∀ e : Fin (m + 1) ≃ ι,
+      ∫⁻ a in {a : Planar | a.count = m + 1},
+          F (tipsOf e (Planar.rt m a), treeOfGen (labelGen e (Planar.rt m a))) ∂bdsLaw hp h
+        = ∫⁻ d, (∏ a, tipWeight rho psi (d a)) * K e d ∂Measure.pi fun _ : ι => bdsTipRef := by
+    intro e
+    have hD := measurable_edgeTreeDens sol.measurable_g lam m
+    have hDh : Measurable (edgeTreeDens lam g m h) :=
+      hD.comp (measurable_const.prodMk measurable_id)
+    rw [← lintegral_map (hΦ e) (Planar.measurable_rt m), sol.bdsLaw_tree hp hl m hh,
+      lintegral_withDensity_eq_lintegral_mul _ hDh (hΦ e), vecMeasure,
+      ← (measurePreserving_sumPiEquivProdPi_symm (coordMeasure rho psi m)).lintegral_comp
+        (hDh.mul (hΦ e)),
+      lintegral_prod (f := fun z => (edgeTreeDens lam g m h *
+          fun w => F (tipsOf e w, treeOfGen (labelGen e w)))
+        ((MeasurableEquiv.sumPiEquivProdPi fun _ : PlanarIdx m => ℝ).symm z))
+        ((hDh.mul (hΦ e)).comp (MeasurableEquiv.measurable _)).aemeasurable]
+    rw [← lintegral_tipMeasure rho psi e (K e)]
+    refine lintegral_congr fun t => ?_
+    have hw : ∀ H, (MeasurableEquiv.sumPiEquivProdPi fun _ : PlanarIdx m => ℝ).symm (t, H)
+        = planarOf (fun a => t (e.symm a)) e H := fun H => by
+      funext i
+      rcases i with i | k
+      · simp [planarOf]; rfl
+      · rfl
+    have htips : ∀ H, tipsOf e (planarOf (fun a => t (e.symm a)) e H) = fun a => t (e.symm a) :=
+      fun H => by funext a; simp [tipsOf, planarOf]
+    simp only [Pi.mul_apply, hw, htips, hK]
+    rfl
+  have hTW : Measurable fun d : ι → ℝ => ∏ a, tipWeight rho psi (d a) :=
+    Finset.measurable_prod _ fun a _ => (measurable_tipWeight rho psi).comp (measurable_pi_apply a)
+  rw [Finset.sum_congr rfl fun e _ => hstep e,
+    ← lintegral_finsetSum' (f := fun e d => (∏ a, tipWeight rho psi (d a)) * K e d) _
+      fun e _ => (hTW.mul (hKm e)).aemeasurable]
+  refine lintegral_congr fun d => ?_
+  rw [← Finset.mul_sum, hK, sum_lintegral_planarOf_edge g h d, ← mul_assoc]
+
+end Law
+
+/-! ### With Stadler's closed forms -/
+
+section Stadler
+
+variable [Nonempty ι]
+
+section
+
+variable (lam mu psi rho : ℝ)
+
+/-- The tip factors of the planar density with Stadler's `g`: `1 / g` at each tip, on tips in
+`[0, h]`. -/
+noncomputable def tipFac (h : ℝ) (d : ι → ℝ) : ℝ≥0∞ :=
+  ∏ a, (Icc 0 h).indicator (fun s => ENNReal.ofReal (1 / bdsG lam mu psi rho s)) (d a)
+
+/-- The factors of the origin and of the nodes, on valid heights in `(0, h)`:
+`g h · ∏ λ g (y k)`. -/
+noncomputable def coreDens (h : ℝ) (d : ι → ℝ) (r : RankedTree ι)
+    (y : Fin (Fintype.card ι - 1) → ℝ) : ℝ≥0∞ :=
+  ({y | ∀ k, y k ∈ Ioo 0 h} ∩ validHeights d r).indicator (fun y =>
+    ENNReal.ofReal (bdsG lam mu psi rho h) *
+      ∏ k, ENNReal.ofReal (lam * bdsG lam mu psi rho (y k))) y
+
+end
+
+variable {lam mu psi rho : ℝ}
+
+/-- **The integral against `bdsMeasure`, ranked tree by ranked tree**: the tip factors times the
+integral of the factors of the origin and the nodes over increasing heights. -/
+theorem lintegral_bdsMeasure (h : ℝ) (d : ι → ℝ) {φ : TimeTree ι → ℝ≥0∞} (hφ : Measurable φ) :
+    ∫⁻ t, φ t ∂bdsMeasure lam mu psi rho h d
+      = (∏ a, ENNReal.ofReal (bdsTip lam mu psi rho (d a))) *
+        ∑ r : RankedTrees ι, ∫⁻ y in {y | StrictMono y},
+          coreDens lam mu psi rho h d r.1 y * φ (treeOfHeights d r.1 y) := by
+  have hC : (∏ a, ENNReal.ofReal (bdsTip lam mu psi rho (d a))) ≠ ∞ :=
+    ENNReal.prod_ne_top fun a _ => ENNReal.ofReal_ne_top
+  rw [bdsMeasure, lintegral_withDensity_eq_lintegral_mul _ (measurable_bdsDens d) hφ,
+    refMeasure, lintegral_sum_measure, tsum_fintype, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun r _ => ?_
+  rw [lintegral_map ((measurable_bdsDens d).mul hφ) (measurable_treeOfHeights d r.1),
+    ← lintegral_const_mul' _ _ hC, ← lintegral_indicator (measurableSet_validHeights d r.1),
+    ← lintegral_indicator PointProcess.measurableSet_strictMono]
+  refine lintegral_congr fun y => ?_
+  by_cases hv : y ∈ validHeights d r.1
+  · rw [indicator_of_mem hv, Pi.mul_apply, bdsDens, rankTreeDens_treeOfHeights r hv]
+    by_cases hm : StrictMono y
+    · rw [indicator_of_mem (show y ∈ {y | StrictMono y} from hm), coreDens, bdsHeights]
+      by_cases hpos : ∀ k, y k ∈ Ioo 0 h
+      · rw [indicator_of_mem (Set.mem_inter (show y ∈ {y | ∀ k, y k ∈ Ioo 0 h} from hpos) hv),
+          indicator_of_mem (Set.mem_inter (show y ∈ {x | ∀ j, x j < h} from fun j => (hpos j).2)
+            (show y ∈ posIncr _ from ⟨hm, fun j => (hpos j).1⟩))]
+        ring
+      · rw [indicator_of_notMem (show y ∉ {y | ∀ k, y k ∈ Ioo 0 h} ∩ validHeights d r.1 from
+            fun hh => hpos ((Set.mem_inter_iff _ _ _).1 hh).1),
+          indicator_of_notMem (fun hh => by
+            obtain ⟨h1, h2⟩ := (Set.mem_inter_iff _ _ _).1 hh
+            have h2' : StrictMono y ∧ ∀ j, 0 < y j := h2
+            exact hpos fun k => ⟨h2'.2 k, h1 k⟩)]
+        simp
+    · rw [indicator_of_notMem (show y ∉ {y | StrictMono y} from hm), bdsHeights,
+        indicator_of_notMem (fun hh => by
+          have h2 : StrictMono y ∧ ∀ j, 0 < y j := ((Set.mem_inter_iff _ _ _).1 hh).2
+          exact hm h2.1)]
+      simp
+  · rw [indicator_of_notMem hv]
+    by_cases hm : StrictMono y
+    · rw [indicator_of_mem (show y ∈ {y | StrictMono y} from hm), coreDens,
+        indicator_of_notMem (fun hh => hv ((Set.mem_inter_iff _ _ _).1 hh).2)]
+      simp
+    · rw [indicator_of_notMem (show y ∉ {y | StrictMono y} from hm)]
+
 /-- The weights of the sampling times and the tip factors of the planar density make the tip
 factors of `bdsDens`, on sampling times in `[0, h]`. -/
 theorem prod_tipWeight_mul_tipFac {lam mu psi rho : ℝ} (hp : BdsParams lam mu psi rho) (h : ℝ)
@@ -541,13 +645,7 @@ theorem prod_tipWeight_mul_tipFac {lam mu psi rho : ℝ} (hp : BdsParams lam mu 
     obtain ⟨a, ha⟩ := hd
     exact Finset.prod_eq_zero (Finset.mem_univ a) (by rw [indicator_of_notMem ha, mul_zero])
 
-/-- The tips of the planar tree as a function of the labels. -/
-def tipsOf {m : ℕ} (e : Fin (m + 1) ≃ ι) (w : PlanarVec m) : ι → ℝ := fun a => w (.inl (e.symm a))
-
-theorem measurable_tipsOf {m : ℕ} (e : Fin (m + 1) ≃ ι) : Measurable (tipsOf (m := m) e) :=
-  measurable_pi_iff.2 fun _ => measurable_pi_apply _
-
-variable {lam mu psi rho : ℝ} (hp : BdsParams lam mu psi rho)
+variable (hp : BdsParams lam mu psi rho)
 
 /-- **The labelled reconstructed tree of the forward birth-death-sampling process.** Label the
 `n` tips of the reconstructed tree from a lineage at height `h` in every possible way, by a
@@ -565,67 +663,20 @@ theorem bdsLaw_labelled (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi)
           F (tipsOf e (Planar.rt _ a), treeOfGen (labelGen e (Planar.rt _ a))) ∂bdsLaw hp h
       = 2 ^ (Fintype.card ι - 1) * ∫⁻ d in univ.pi fun _ => Icc 0 h,
           ∫⁻ t, F (d, t) ∂bdsMeasure lam mu psi rho h d ∂Measure.pi fun _ => bdsTipRef := by
-  set m := Fintype.card ι - 1 with hm
-  -- the integrand for the labelling `e`, as a function of the sampling times
-  set K : (Fin (m + 1) ≃ ι) → (ι → ℝ) → ℝ≥0∞ := fun e d => ∫⁻ H,
-    bdsTreeDens lam mu psi rho m h (planarOf d e H) *
-      F (d, treeOfGen (labelGen e (planarOf d e H))) with hK
-  have hKm : ∀ e, Measurable (K e) := fun e => by
-    refine Measurable.lintegral_prod_right' (f := fun p : (ι → ℝ) × (Fin m → ℝ) =>
-      bdsTreeDens lam mu psi rho m h (planarOf p.1 e p.2) *
-        F (p.1, treeOfGen (labelGen e (planarOf p.1 e p.2)))) ?_
-    exact ((measurable_bdsTreeDens lam mu psi rho m).comp
-        (measurable_const.prodMk (measurable_planarOf e))).mul
-      (hF.comp (measurable_fst.prodMk (measurable_treeOfGen.comp
-        ((measurable_labelGen e).comp (measurable_planarOf e)))))
-  have hΦ : ∀ e : Fin (m + 1) ≃ ι, Measurable fun w : PlanarVec m =>
-      F (tipsOf e w, treeOfGen (labelGen e w)) := fun e =>
-    hF.comp ((measurable_tipsOf e).prodMk (measurable_treeOfGen.comp (measurable_labelGen e)))
-  have hstep : ∀ e : Fin (m + 1) ≃ ι,
-      ∫⁻ a in {a : Planar | a.count = m + 1},
-          F (tipsOf e (Planar.rt m a), treeOfGen (labelGen e (Planar.rt m a))) ∂bdsLaw hp h
-        = ∫⁻ d, (∏ a, tipWeight rho psi (d a)) * K e d ∂Measure.pi fun _ : ι => bdsTipRef := by
-    intro e
-    have hD := measurable_bdsTreeDens lam mu psi rho m
-    have hDh : Measurable (bdsTreeDens lam mu psi rho m h) :=
-      hD.comp (measurable_const.prodMk measurable_id)
-    rw [← lintegral_map (hΦ e) (Planar.measurable_rt m), bdsLaw_tree hp hl hc1 hc2 m hh,
-      lintegral_withDensity_eq_lintegral_mul _ hDh (hΦ e), vecMeasure,
-      ← (measurePreserving_sumPiEquivProdPi_symm (coordMeasure rho psi m)).lintegral_comp
-        (hDh.mul (hΦ e)),
-      lintegral_prod (f := fun z => (bdsTreeDens lam mu psi rho m h *
-          fun w => F (tipsOf e w, treeOfGen (labelGen e w)))
-        ((MeasurableEquiv.sumPiEquivProdPi fun _ : PlanarIdx m => ℝ).symm z))
-        ((hDh.mul (hΦ e)).comp (MeasurableEquiv.measurable _)).aemeasurable]
-    rw [← lintegral_tipMeasure rho psi e (K e)]
-    refine lintegral_congr fun t => ?_
-    have hw : ∀ H, (MeasurableEquiv.sumPiEquivProdPi fun _ : PlanarIdx m => ℝ).symm (t, H)
-        = planarOf (fun a => t (e.symm a)) e H := fun H => by
-      funext i
-      rcases i with i | k
-      · simp [planarOf]; rfl
-      · rfl
-    have htips : ∀ H, tipsOf e (planarOf (fun a => t (e.symm a)) e H) = fun a => t (e.symm a) :=
-      fun H => by funext a; simp [tipsOf, planarOf]
-    simp only [Pi.mul_apply, hw, htips, hK]
-    rfl
-  have hTW : Measurable fun d : ι → ℝ => ∏ a, tipWeight rho psi (d a) :=
-    Finset.measurable_prod _ fun a _ => (measurable_tipWeight rho psi).comp (measurable_pi_apply a)
-  rw [Finset.sum_congr rfl fun e _ => hstep e,
-    ← lintegral_finsetSum' (f := fun e d => (∏ a, tipWeight rho psi (d a)) * K e d) _
-      fun e _ => (hTW.mul (hKm e)).aemeasurable,
+  rw [(edgeSolution_bds hp hl hc1 hc2).bdsLaw_labelled hp hl hh hF,
     ← lintegral_indicator (MeasurableSet.univ_pi fun _ => measurableSet_Icc),
     ← lintegral_const_mul' _ _ (by simp)]
   refine lintegral_congr fun d => ?_
-  rw [← Finset.mul_sum, hK, sum_lintegral_planarOf h d, ← mul_assoc,
+  rw [show edgeTipFac (bdsG lam mu psi rho) h d = tipFac lam mu psi rho h d from rfl,
     prod_tipWeight_mul_tipFac hp h d]
   by_cases hd : d ∈ univ.pi fun _ => Icc 0 h
   · rw [indicator_of_mem hd, indicator_of_mem hd,
       lintegral_bdsMeasure h d (φ := fun t => F (d, t)) (hF.comp (measurable_const.prodMk measurable_id))]
+    simp only [edgeCoreDens, coreDens]
     ring
   · rw [indicator_of_notMem hd, indicator_of_notMem hd]
     simp
 
-end Law
+end Stadler
 
 end PhyloLean

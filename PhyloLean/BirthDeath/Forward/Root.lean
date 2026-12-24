@@ -16,7 +16,7 @@ gives the density of the reconstructed tree.
 
 By the first step, `P_h(S)` satisfies the linear equation of `Linear` with `c = 0` and the source
 `λ (P_y ⊗ P_y)(join_y⁻¹ S ∩ both)`, since a birth with one daughter unsampled passes the outcome of
-the other on; `eq_linG` solves it.
+the other on; `EdgeSolution.eq_edgeLin` solves it, for any solution `g` of its equation.
 
 | Object | Meaning |
 |---|---|
@@ -27,7 +27,8 @@ the other on; `eq_linG` solves it.
 | Theorem | Statement |
 |---|---|
 | `bdsLaw_twoPlus_eq` | the first step |
-| `bdsLaw_root` | **the root decomposition** |
+| `EdgeSolution.bdsLaw_root` | **the root decomposition** |
+| `bdsLaw_root` | the same with Stadler's closed form |
 -/
 
 open MeasureTheory ProbabilityTheory Set Real
@@ -170,10 +171,12 @@ theorem bdsRoot_le_one (S : Set Planar) (y : ℝ) : bdsRoot hp S y ≤ 1 :=
   ENNReal.toReal_le_of_le_ofReal zero_le_one (by rw [ENNReal.ofReal_one]; exact bdsRootE_le_one hp S y)
 
 /-- **The root decomposition of the reconstructed tree**: for a set `S` of outcomes with at least
-two tips, `P_h(S) = ∫₀ʰ λ g(h)/g(x) (P_x ⊗ P_x)(join_x⁻¹ S ∩ both) dx`. -/
-theorem bdsLaw_root (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 lam mu psi rho)
+two tips, `P_h(S) = ∫₀ʰ λ g(h)/g(x) (P_x ⊗ P_x)(join_x⁻¹ S ∩ both) dx`, for
+any solution `g` of its equation. -/
+theorem EdgeSolution.bdsLaw_root {p₀ g : ℝ → ℝ}
+    (sol : EdgeSolution lam mu psi rho p₀ g) (hl : 0 < lam)
     {S : Set Planar} (hS : MeasurableSet S) (hS2 : S ⊆ Planar.twoPlus) {H : ℝ} (hH : 0 ≤ H) :
-    bdsProb hp S H = ∫ x in (0 : ℝ)..H, lam * bdsG lam mu psi rho H / bdsG lam mu psi rho x *
+    bdsProb hp S H = ∫ x in (0 : ℝ)..H, lam * g H / g x *
       bdsRoot hp S x := by
   have hr := hp.rate_pos
   have hr0 : bdsRate lam mu psi ≠ 0 := hr.ne'
@@ -230,10 +233,19 @@ theorem bdsLaw_root (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC
       (intervalIntegral.integral_nonneg hh fun y _ => by have := hf0 y; positivity))]
     simp only [zero_mul, zero_div, zero_add]
     rfl
-  rw [eq_linG hp hl hc1 hc2 hσm hσC 0 hqm (fun y => by
-      rw [abs_of_nonneg (bdsProb_nonneg hp S y)]; exact bdsProb_le_one hp S y) heq hH, linG,
+  rw [sol.eq_edgeLin hp hl hσm hσC 0 hqm (fun y => by
+      rw [abs_of_nonneg (bdsProb_nonneg hp S y)]; exact bdsProb_le_one hp S y) heq hH, edgeLin,
     zero_add, ← intervalIntegral.integral_const_mul]
   refine intervalIntegral.integral_congr fun x _ => ?_
   ring
+
+/-- **The root decomposition of the reconstructed tree**, with Stadler's `g`: for a set `S`
+of outcomes with at least two tips,
+`P_h(S) = ∫₀ʰ λ g(h)/g(x) (P_x ⊗ P_x)(join_x⁻¹ S ∩ both) dx`. -/
+theorem bdsLaw_root (hl : 0 < lam) (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 lam mu psi rho)
+    {S : Set Planar} (hS : MeasurableSet S) (hS2 : S ⊆ Planar.twoPlus) {H : ℝ} (hH : 0 ≤ H) :
+    bdsProb hp S H = ∫ x in (0 : ℝ)..H, lam * bdsG lam mu psi rho H / bdsG lam mu psi rho x *
+      bdsRoot hp S x :=
+  (edgeSolution_bds hp hl hc1 hc2).bdsLaw_root hp hl hS hS2 hH
 
 end PhyloLean
