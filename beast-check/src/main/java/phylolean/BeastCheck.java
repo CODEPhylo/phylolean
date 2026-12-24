@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntToDoubleFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -56,6 +57,9 @@ public final class BeastCheck {
 
     static final double TOL = 1e-9;
 
+    /** The tolerance of a family whose engine integrates numerically, where it is not {@link #TOL}. */
+    static final Map<String, Double> TOLERANCES = new LinkedHashMap<>();
+
     static final String FOSSIL_AGES = "FossilizedBirthDeath given the taxa and ages, ";
     static final String FOSSIL_AGES_VS = " vs SABirthDeathModel(conditionOnFossilAges";
     static final String FOSSIL_COUNT = "FossilizedBirthDeath given the numbers of extant and fossil taxa, the ages "
@@ -69,6 +73,24 @@ public final class BeastCheck {
     /** For a family compared after a known factor is taken off the engine's value: the factor. */
     static final Map<String, String> DETAILS = new LinkedHashMap<>();
 
+    /** For a family that differs by a constant: the constant, BEAST less the oriented reference, as a
+     * function of the number of taxa. The check fails under --strict when it is another. */
+    record Constant(String formula, IntToDoubleFunction of) {}
+
+    static final Map<String, Constant> CONSTANTS = new LinkedHashMap<>();
+
+    static double logFactorial(int n) {
+        double v = 0;
+        for (int k = 2; k <= n; k++) v += Math.log(k);
+        return v;
+    }
+
+    static final Constant GERNHARD = new Constant("log (n-1)!", n -> logFactorial(n - 1));
+    static final Constant GERNHARD_ROOT =
+            new Constant("log (n! (n-1))", n -> logFactorial(n) + Math.log(n - 1));
+    static final Constant LABELLINGS =
+            new Constant("log n! + (n-1) log 2", n -> logFactorial(n) + (n - 1) * Math.log(2));
+
     static final String ORIENTED = "agrees with the oriented reference";
     static final String UNORIENTED = "agrees with the unoriented reference";
     static final String CONSTANT = "differs by a constant that depends only on the number of taxa";
@@ -76,12 +98,15 @@ public final class BeastCheck {
 
     static {
         EXPECTED.put("Yule(birthRate, taxa) vs YuleModel", CONSTANT);
+        CONSTANTS.put("Yule(birthRate, taxa) vs YuleModel", GERNHARD);
         NOTES.put("Yule(birthRate, taxa) vs YuleModel",
                 "BEAST = oriented + log (n-1)!: BEAST's density integrates to (n-1)! over oriented trees.");
         EXPECTED.put("BirthDeath(…, taxa) vs BirthDeathGernhard08Model", CONSTANT);
+        CONSTANTS.put("BirthDeath(…, taxa) vs BirthDeathGernhard08Model", GERNHARD);
         NOTES.put("BirthDeath(…, taxa) vs BirthDeathGernhard08Model",
                 "BEAST = oriented + log (n-1)!, as for Yule.");
         EXPECTED.put("BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot)", CONSTANT);
+        CONSTANTS.put("BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot)", GERNHARD_ROOT);
         NOTES.put("BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot)",
                 "BEAST = oriented + log (n! (n-1)). The reference is the density of the heights below a "
                 + "given root age.");
@@ -108,7 +133,12 @@ public final class BeastCheck {
         NOTES.put(negPopFunc, "As with ExponentialGrowth of beast-base: BEAST = unoriented + log Z.");
         EXPECTED.put("Expansion: Coalescent(exponentialPopulationFunction, ancestralPopulationSize) "
                 + "vs Coalescent(PopFunc ExponentialGrowth, NA)", UNORIENTED);
-        EXPECTED.put("Coalescent(logisticPopulationFunction) vs Coalescent(PopFunc LogisticGrowth)", UNORIENTED);
+        String logistic = "Coalescent(logisticPopulationFunction) vs Coalescent(PopFunc LogisticGrowth)";
+        EXPECTED.put(logistic, UNORIENTED);
+        TOLERANCES.put(logistic, 1e-8);
+        NOTES.put(logistic, "PopFunc integrates 1/N by quadrature, to the absolute accuracy 1e-8, where the "
+                + "other population functions have a closed form. The error is multiplied by the pairs of lineages: "
+                + "the difference is below 1e-14 on 3 to 5 taxa and 3e-9 on 100 dated taxa.");
         EXPECTED.put("exponential plateau: Coalescent(expansionPopulationFunction) "
                 + "vs Coalescent(PopFunc ExpansionGrowth)", UNORIENTED);
         EXPECTED.put("exponential plateau: Coalescent(expansionPopulationFunction, ancestralPopulationSize) "
@@ -125,6 +155,7 @@ public final class BeastCheck {
                 "rootAge vs SABirthDeathModel(conditionOnRoot, conditionOnRhoSampling)")) {
             String family = "FossilizedBirthDeath given the taxa and ages, " + f;
             EXPECTED.put(family, CONSTANT);
+            CONSTANTS.put(family, LABELLINGS);
             DETAILS.put(family, "times the density of the sampling ages given a sample"
                     + (f.contains("Rho") ? " at the present" : ""));
             NOTES.put(family, "BEAST = unoriented + log n! + the log-density of the sampling ages given "
@@ -373,9 +404,9 @@ public final class BeastCheck {
         List<String> report = new ArrayList<>();
         for (var e : families.entrySet()) {
             System.out.println("\n" + e.getKey());
-            System.out.printf("  %-7s %2s %22s %22s %22s %14s %14s%n", "tree", "n", "BEAST", "oriented",
+            System.out.printf("  %-9s %3s %22s %22s %22s %14s %14s%n", "tree", "n", "BEAST", "oriented",
                     "unoriented", "BEAST-orient.", "BEAST-unorient.");
-            double worstO = 0, worstU = 0;
+            double worstO = 0, worstU = 0, tol = TOLERANCES.getOrDefault(e.getKey(), TOL);
             Map<Integer, double[]> byN = new LinkedHashMap<>();   // n -> min, max of BEAST - oriented
             for (Row r : e.getValue()) {
                 double dO = r.beast - r.oriented, dU = r.beast - r.unoriented;
@@ -384,11 +415,11 @@ public final class BeastCheck {
                 double[] mm = byN.computeIfAbsent(r.n, k -> new double[]{dO, dO});
                 mm[0] = Math.min(mm[0], dO);
                 mm[1] = Math.max(mm[1], dO);
-                System.out.printf("  %-7s %2d %22.15f %22.15f %22.15f %14.3e %14.3e%n", r.tree, r.n, r.beast,
+                System.out.printf("  %-9s %3d %22.15f %22.15f %22.15f %14.3e %14.3e%n", r.tree, r.n, r.beast,
                         r.oriented, r.unoriented, dO, dU);
             }
-            boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOL);
-            String state = worstO < TOL ? ORIENTED : worstU < TOL ? UNORIENTED : constant ? CONSTANT : DIFFERS;
+            boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < tol);
+            String state = worstO < tol ? ORIENTED : worstU < tol ? UNORIENTED : constant ? CONSTANT : DIFFERS;
             System.out.println("  => " + state);
             report.add("{\"family\": " + quote(e.getKey()) + ", \"state\": "
                     + quote(state.equals(ORIENTED) ? "oriented" : state.equals(UNORIENTED) ? "unoriented"
@@ -398,13 +429,23 @@ public final class BeastCheck {
                     + ", \"note\": " + quote(NOTES.getOrDefault(e.getKey(), "")) + "}");
             if (!state.equals(DIFFERS)) {
                 // the reference integrates to 1 over oriented trees, so this is BEAST's total mass there
-                StringBuilder sb = new StringBuilder("     total mass of BEAST's density over oriented trees:");
-                byN.forEach((n, mm) -> sb.append(String.format("  n=%d: %.6f", n, Math.exp(mm[0]))));
+                StringBuilder sb = new StringBuilder("     log of the total mass of BEAST's density over oriented trees:");
+                byN.forEach((n, mm) -> sb.append(String.format("  n=%d: %.9f", n, mm[0])));
                 System.out.println(sb);
             }
             if (DETAILS.containsKey(e.getKey()))
                 System.out.println("     (the reference " + DETAILS.get(e.getKey()) + ")");
             if (NOTES.containsKey(e.getKey())) System.out.println("     " + NOTES.get(e.getKey()));
+            Constant constantOf = CONSTANTS.get(e.getKey());
+            if (constantOf != null) {
+                StringBuilder sb = new StringBuilder("     " + constantOf.formula + ":");
+                byN.keySet().forEach(n -> sb.append(String.format("  n=%d: %.9f", n, constantOf.of.applyAsDouble(n))));
+                System.out.println(sb);
+                if (!byN.entrySet().stream().allMatch(b -> Math.abs(b.getValue()[0] - constantOf.of.applyAsDouble(b.getKey())) < TOL)) {
+                    moved = true;
+                    System.out.println("  !! the constant is not " + constantOf.formula);
+                }
+            }
             String want = EXPECTED.get(e.getKey());
             if (want == null || !want.equals(state)) {
                 moved = true;

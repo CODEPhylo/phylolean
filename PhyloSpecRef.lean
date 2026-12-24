@@ -32,6 +32,8 @@ coalescent at a negative growth rate), on a well-formed tree on all the taxa wit
 node heights:
 
 Each entry names the PhyloSpec distribution and the Lean definition (`binding`) whose density it is.
+The trees of the suite have 3, 4, 5, 10, 30 and 100 taxa, the last three sizes grown by a fixed rule
+(`grownTree`).
 
 **The space.** `logDensity` is on labelled unoriented time-trees, the space of the binding. For the
 tree priors that have an oriented form (`Spec/Oriented.lean`), `logDensityOriented` is the
@@ -264,157 +266,271 @@ def entry (dist binding : String) (args : List (String × String)) (treeName new
       | some z => ", \"logNormaliser\": " ++ num z
       | none => "") ++ "}"
 
-def suite : List String := Id.run do
+/-- A tree of the suite. `dated`: its sampling ages are an argument (`taxa`) of the coalescent cases. -/
+structure SuiteTree where
+  name : String
+  newick : String
+  t : HTree Float String
+  dated : Bool := false
+
+namespace SuiteTree
+
+def read (dated : Bool) (x : String × String) : Option SuiteTree :=
+  (parseNewick x.2).map fun t => ⟨x.1, x.2, t, dated⟩
+
+/-- A sampled-ancestor tree: the samples at the present put at age `0` exactly. -/
+def readSA (x : String × String) : Option SuiteTree :=
+  (parseNewick x.2).map fun t => ⟨x.1, x.2, snapTips t, true⟩
+
+variable (s : SuiteTree)
+
+def taxa : List (String × String) := if s.dated then [("taxa", jstr (agesString s.t))] else []
+
+def yule (b : Float) : String :=
+  let v := logYule b s.t
+  entry "phylospec.distributions.tree.Yule" "PhyloLean.Spec.yule" [("birthRate", num b)] s.name
+    s.newick "PhyloLean.HTree.yule_dens_eq" v (some (orientedLog s.t v, "PhyloLean.Spec.yuleOriented"))
+
+def coalescent (θ : Float) : String :=
+  let v := if s.dated then logCoalescentDated θ s.t else logCoalescent θ s.t
+  entry "phylospec.distributions.tree.Coalescent" "PhyloLean.Spec.coalescent"
+    ([("populationSize", num θ)] ++ s.taxa) s.name s.newick
+    (if s.dated then "PhyloLean.HTree.coalescent_dated_dens_eq" else "PhyloLean.HTree.coalescent_dens_eq")
+    v (some (orientedLog s.t v, "PhyloLean.Spec.coalescentOriented"))
+
+def birthDeathTaxa : Float × Float × Float → String := fun (b, d, ρ) =>
+  let v := logBDTaxa b d ρ s.t
+  entry "phylospec.distributions.tree.BirthDeath" "PhyloLean.Spec.birthDeathTaxa"
+    [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ)] s.name s.newick
+    "PhyloLean.HTree.birthDeathTaxa_dens_eq" v
+    (some (orientedLog s.t v, "PhyloLean.Spec.birthDeathTaxaOriented"))
+
+def birthDeathRootAge : Float × Float × Float → String := fun (b, d, ρ) =>
+  let v := logBDRoot b d ρ s.t
+  entry "phylospec.distributions.tree.BirthDeath" "PhyloLean.Spec.birthDeathRootAge"
+    [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ),
+      ("rootAge", num (height s.t))] s.name s.newick
+    "PhyloLean.HTree.rootDens_bdDepth_eq" v
+    (some (orientedLog s.t v, "PhyloLean.Spec.orientLaw_birthDeathRootAge"))
+
+def phyloCTMC (seqs : List (String × String)) : Float × List Float → String := fun (μ, p) =>
+  entry "phylospec.distributions.sequence.PhyloCTMC" "PhyloLean.Spec.phyloCTMC"
+    [("qMatrix", jstr ("f81(mu=" ++ num μ ++ ", pi=" ++ toString p ++ ")")),
+      ("alignment", jstr (toString seqs))]
+    s.name s.newick "PhyloLean.HTree.likelihood_f81_eq" (logF81 μ (piVec p) seqs s.t)
+
+/-- The coalescent with a population function: its name and arguments, the binding, the theorem. -/
+def pop (function : String) (args : List (String × Float)) (binding theorem_ : String)
+    (v : Float) : String :=
+  entry "phylospec.distributions.tree.Coalescent" ("PhyloLean.Spec." ++ binding)
+    ([("populationSize", jstr (function ++ "(" ++
+      ", ".intercalate (args.map fun (k, x) => k ++ "=" ++ num x) ++ ")"))] ++ s.taxa)
+    s.name s.newick ("PhyloLean.HTree." ++ theorem_) v
+    (some (orientedLog s.t v, "PhyloLean.Spec.popCoalescentOriented"))
+
+def exponential : Float × Float → String := fun (N₀, g) =>
+  let args := [("populationSize", N₀), ("growthRate", g)]
+  if g < 0 then
+    s.pop "exponentialPopulationFunction" args "exponentialCoalescent"
+      "exponentialCoalescent_dens_mem_of_neg"
+      (((logExponentialCoalescentNegS N₀ g s.t).map (·.1)).getD (0.0 / 0.0))
+  else
+    s.pop "exponentialPopulationFunction" args "exponentialCoalescent" "exponentialCoalescent_dens_eq"
+      (logExponentialCoalescent N₀ g s.t)
+
+def expansion : Float × Float × Float → String := fun (N₀, g, N_A) =>
+  s.pop "exponentialPopulationFunction"
+    [("populationSize", N₀), ("growthRate", g), ("ancestralPopulationSize", N_A)]
+    "exponentialAsymCoalescent" "exponentialAsymCoalescent_dens_eq" (logExpansionCoalescent N₀ g N_A s.t)
+
+def logistic : Float × Float × Float → String := fun (t₅₀, K, g) =>
+  s.pop "logisticPopulationFunction"
+    [("inflectionAge", t₅₀), ("carryingCapacity", K), ("growthRate", g)]
+    "logisticCoalescent" "logisticCoalescent_dens_eq" (logLogisticCoalescent t₅₀ K g s.t)
+
+def plateau : Float × Float × Float → String := fun (N_C, g, x) =>
+  s.pop "expansionPopulationFunction"
+    [("populationSize", N_C), ("growthRate", g), ("transitionAge", x)]
+    "exponentialPlateauCoalescent" "exponentialPlateauCoalescent_dens_eq"
+    (logExponentialPlateauCoalescent N_C g x s.t)
+
+def plateauAsym : Float × Float × Float × Float → String := fun (N_C, g, x, N_A) =>
+  s.pop "expansionPopulationFunction"
+    [("populationSize", N_C), ("growthRate", g), ("transitionAge", x), ("ancestralPopulationSize", N_A)]
+    "exponentialPlateauAsymCoalescent" "exponentialPlateauAsymCoalescent_dens_eq"
+    (logExponentialPlateauAsymCoalescent N_C g x N_A s.t)
+
+def classicSkyline : List Float × List Nat → String := fun (θs, gs) =>
+  let v := logClassicSkylineCoalescent θs gs s.t
+  entry "phylospec.distributions.tree.SkylineCoalescent" "PhyloLean.Spec.classicSkylineCoalescent"
+    ([("populationSizes", numList θs),
+      ("groupSizes", "[" ++ ", ".intercalate (gs.map toString) ++ "]")] ++ s.taxa) s.name s.newick
+    "PhyloLean.HTree.classicSkylineCoalescent_dens_eq" v
+    (some (orientedLog s.t v, "PhyloLean.Spec.classicSkylineCoalescentOriented"))
+
+def skyline : List Float × List Float → String := fun (θs, cs) =>
+  let v := logSkylineCoalescent θs cs s.t
+  entry "phylospec.distributions.tree.SkylineCoalescent" "PhyloLean.Spec.skylineCoalescent"
+    ([("populationSizes", numList θs), ("changeTimes", numList cs)] ++ s.taxa) s.name s.newick
+    "PhyloLean.HTree.skylineCoalescent_dens_eq" v
+    (some (orientedLog s.t v, "PhyloLean.Spec.popCoalescentOriented"))
+
+/-- The fossilized birth-death laws given the taxa and their ages: given the origin, with it
+integrated out, and, when the root is a branching, given the root age. -/
+def fbdAges (origin : Float) : Float × Float × Float × Float → List String := fun (l, m, p, ρ) => Id.run do
+  let t := s.t
+  let rates := [("speciationRate", num l), ("extinctionRate", num m),
+    ("serialSamplingRate", num p), ("samplingProbability", num ρ)]
+  let spec := "phylospec.distributions.tree.FossilizedBirthDeath"
   let mut out := []
-  for (name, nw) in trees do
-    let some t := parseNewick nw | continue
-    for b in [0.5, 2.0] do
-      out := out ++ [entry "phylospec.distributions.tree.Yule" "PhyloLean.Spec.yule"
-        [("birthRate", num b)] name nw
-        "PhyloLean.HTree.yule_dens_eq" (logYule b t)
-        (some (orientedLog t (logYule b t), "PhyloLean.Spec.yuleOriented"))]
-    for θ in [0.7, 1.5] do
-      out := out ++ [entry "phylospec.distributions.tree.Coalescent" "PhyloLean.Spec.coalescent"
-        [("populationSize", num θ)] name nw "PhyloLean.HTree.coalescent_dens_eq" (logCoalescent θ t)
-        (some (orientedLog t (logCoalescent θ t), "PhyloLean.Spec.coalescentOriented"))]
-    for (b, d, ρ) in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0), (0.5, 2.0, 0.5)] do
-      out := out ++ [entry "phylospec.distributions.tree.BirthDeath" "PhyloLean.Spec.birthDeathTaxa"
-        [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ)]
-        name nw "PhyloLean.HTree.birthDeathTaxa_dens_eq" (logBDTaxa b d ρ t)
-        (some (orientedLog t (logBDTaxa b d ρ t), "PhyloLean.Spec.birthDeathTaxaOriented"))]
-      out := out ++ [entry "phylospec.distributions.tree.BirthDeath"
-        "PhyloLean.Spec.birthDeathRootAge"
-        [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ),
-          ("rootAge", num (height t))]
-        name nw "PhyloLean.HTree.rootDens_bdDepth_eq" (logBDRoot b d ρ t)
-        (some (orientedLog t (logBDRoot b d ρ t), "PhyloLean.Spec.orientLaw_birthDeathRootAge"))]
-    let seqs := (alignments.lookup name).getD []
-    for (μ, p) in [((4.0 / 3.0 : Float), [0.25, 0.25, 0.25, 0.25]),
-        (1.0 / (1.0 - (0.01 + 0.04 + 0.09 + 0.16)), [0.1, 0.2, 0.3, 0.4])] do
-      out := out ++ [entry "phylospec.distributions.sequence.PhyloCTMC"
-        "PhyloLean.Spec.phyloCTMC"
-        [("qMatrix", jstr ("f81(mu=" ++ num μ ++ ", pi=" ++ toString p ++ ")")),
-          ("alignment", jstr (toString seqs))]
-        name nw "PhyloLean.HTree.likelihood_f81_eq" (logF81 μ (piVec p) seqs t)]
-  for (name, nw, dated) in (trees.map fun (a, b) => (a, b, false))
-      ++ datedTrees.map fun (a, b) => (a, b, true) do
-    let some t := parseNewick nw | continue
-    let taxa := if dated = true then [("taxa", jstr (agesString t))] else []
-    for (N₀, g) in [(1.3, 0.4), (0.8, 0.0)] do
-      let v := logExponentialCoalescent N₀ g t
-      out := out ++ [entry "phylospec.distributions.tree.Coalescent"
-        "PhyloLean.Spec.exponentialCoalescent"
-        ([("populationSize", jstr ("exponentialPopulationFunction(populationSize=" ++ num N₀ ++
-          ", growthRate=" ++ num g ++ ")"))] ++ taxa) name nw
-        "PhyloLean.HTree.exponentialCoalescent_dens_eq" v
-        (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
-    for (N₀, g) in [(1.3, -0.5)] do
-      let v := ((logExponentialCoalescentNegS N₀ g t).map (·.1)).getD (0.0 / 0.0)
-      out := out ++ [entry "phylospec.distributions.tree.Coalescent"
-        "PhyloLean.Spec.exponentialCoalescent"
-        ([("populationSize", jstr ("exponentialPopulationFunction(populationSize=" ++ num N₀ ++
-          ", growthRate=" ++ num g ++ ")"))] ++ taxa) name nw
-        "PhyloLean.HTree.exponentialCoalescent_dens_mem_of_neg" v
-        (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
-    for (N₀, g, N_A) in [(1.3, 0.4, 0.2), (0.8, 1.2, 2.0)] do
-      let v := logExpansionCoalescent N₀ g N_A t
-      out := out ++ [entry "phylospec.distributions.tree.Coalescent"
-        "PhyloLean.Spec.exponentialAsymCoalescent"
-        ([("populationSize", jstr ("exponentialPopulationFunction(populationSize=" ++ num N₀ ++
-          ", growthRate=" ++ num g ++ ", ancestralPopulationSize=" ++ num N_A ++ ")"))] ++ taxa)
-        name nw "PhyloLean.HTree.exponentialAsymCoalescent_dens_eq" v
-        (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
-    for (t₅₀, K, g) in [(0.6, 1.7, 0.9), (0.3, 1.2, -0.5)] do
-      let v := logLogisticCoalescent t₅₀ K g t
-      out := out ++ [entry "phylospec.distributions.tree.Coalescent"
-        "PhyloLean.Spec.logisticCoalescent"
-        ([("populationSize", jstr ("logisticPopulationFunction(inflectionAge=" ++ num t₅₀ ++
-          ", carryingCapacity=" ++ num K ++ ", growthRate=" ++ num g ++ ")"))] ++ taxa)
-        name nw "PhyloLean.HTree.logisticCoalescent_dens_eq" v
-        (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
-    for (N_C, g, x) in [(1.1, 0.7, 0.5)] do
-      let v := logExponentialPlateauCoalescent N_C g x t
-      out := out ++ [entry "phylospec.distributions.tree.Coalescent"
-        "PhyloLean.Spec.exponentialPlateauCoalescent"
-        ([("populationSize", jstr ("expansionPopulationFunction(populationSize=" ++ num N_C ++
-          ", growthRate=" ++ num g ++ ", transitionAge=" ++ num x ++ ")"))] ++ taxa)
-        name nw "PhyloLean.HTree.exponentialPlateauCoalescent_dens_eq" v
-        (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
-    for (N_C, g, x, N_A) in [(1.1, 0.7, 0.5, 0.3)] do
-      let v := logExponentialPlateauAsymCoalescent N_C g x N_A t
-      out := out ++ [entry "phylospec.distributions.tree.Coalescent"
-        "PhyloLean.Spec.exponentialPlateauAsymCoalescent"
-        ([("populationSize", jstr ("expansionPopulationFunction(populationSize=" ++ num N_C ++
-          ", growthRate=" ++ num g ++ ", transitionAge=" ++ num x ++
-          ", ancestralPopulationSize=" ++ num N_A ++ ")"))] ++ taxa)
-        name nw "PhyloLean.HTree.exponentialPlateauAsymCoalescent_dens_eq" v
-        (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
-    let n := leafCount t
-    for (θs, gs) in [(if n == 5 then [0.9, 0.4, 1.6] else [0.9, 0.4],
-        if n == 5 then [1, 2, 1] else [1, n - 2]), ([1.5], [n - 1])] do
-      let v := logClassicSkylineCoalescent θs gs t
-      out := out ++ [entry "phylospec.distributions.tree.SkylineCoalescent"
-        "PhyloLean.Spec.classicSkylineCoalescent"
-        ([("populationSizes", numList θs),
-          ("groupSizes", "[" ++ ", ".intercalate (gs.map toString) ++ "]")] ++ taxa) name nw
-        "PhyloLean.HTree.classicSkylineCoalescent_dens_eq" v
-        (some (orientedLog t v, "PhyloLean.Spec.classicSkylineCoalescentOriented"))]
-    for (θs, cs) in [([0.9, 0.4, 1.6], [0.35, 1.1]), ([1.5], [])] do
-      let v := logSkylineCoalescent θs cs t
-      out := out ++ [entry "phylospec.distributions.tree.SkylineCoalescent"
-        "PhyloLean.Spec.skylineCoalescent"
-        ([("populationSizes", numList θs), ("changeTimes", numList cs)] ++ taxa) name nw
-        "PhyloLean.HTree.skylineCoalescent_dens_eq" v
-        (some (orientedLog t v, "PhyloLean.Spec.popCoalescentOriented"))]
-  for (name, nw) in datedTrees do
-    let some t := parseNewick nw | continue
-    for θ in [0.7, 1.5] do
-      out := out ++ [entry "phylospec.distributions.tree.Coalescent" "PhyloLean.Spec.coalescent"
-        [("populationSize", num θ), ("taxa", jstr (agesString t))] name nw
-        "PhyloLean.HTree.coalescent_dated_dens_eq" (logCoalescentDated θ t)
-        (some (orientedLog t (logCoalescentDated θ t), "PhyloLean.Spec.coalescentOriented"))]
-  for (name, nw) in saTrees do
-    let some t := parseNewick nw | continue
-    let t := snapTips t
-    for (l, m, p, ρ) in [(1.5, 0.5, 0.4, 0.7), (0.8, 1.1, 0.6, 1.0)] do
-      let rates := [("speciationRate", num l), ("extinctionRate", num m),
-        ("serialSamplingRate", num p), ("samplingProbability", num ρ)]
-      let taxa := [("taxa", jstr (agesString t))]
-      let spec := "phylospec.distributions.tree.FossilizedBirthDeath"
-      if (checkSATree false t).isNone then
-        let v := logFBDOriginAgesS l m p ρ 2.5 t
-        out := out ++ [entry "phylolean.FossilizedBirthDeathGivenOrigin" "PhyloLean.saPrior" (rates ++ [("origin", num 2.5)] ++ taxa)
-          name nw "PhyloLean.HTree.fbdOriginAgesS_eq" v
-          (some (orientedLog t v, "PhyloLean.OrientedSATree.orientLaw_saPrior"))
-          (some (logFBDOriginNormS l m p ρ 2.5 t))]
-        let v := logFBDAgesS l m p ρ t
-        out := out ++ [entry spec "PhyloLean.Spec.fbdGivenAgesTaxa" (rates ++ taxa) name nw
-          "PhyloLean.HTree.fbdGivenAgesTaxa_dens_eq" v
-          (some (orientedLog t v, "PhyloLean.OrientedSATree.orientLaw_fbdAgesLaw"))
-          (some (logFBDAgesNormS l m p ρ t))]
-      if (checkSATree true t).isNone then
-        let v := logFBDRootAgesS l m p ρ t
-        out := out ++ [entry spec "PhyloLean.Spec.fbdGivenAges"
-          (rates ++ [("rootAge", num t.height)] ++ taxa) name nw
-          "PhyloLean.HTree.fbdRootAgesS_eq" v
-          (some (orientedLog t v, "PhyloLean.OrientedSATree.map_forget_orientLaw_saRootPrior"))
-          (some (logFBDRootNormS l m p ρ t))]
-  -- the numbers of extant and fossil taxa given, the fossil ages random
-  for (name, nw) in saTrees do
-    let some t := parseNewick nw | continue
-    let t := snapTips t
-    if (checkSATree false t).isSome then continue
-    let labels := (t.tips.zip (leafHeights t)).partition fun x => x.2 == 0
-    let list (xs : List (String × Float)) := jstr (", ".intercalate (xs.map (·.1)))
-    for (l, m, p, ρ) in [(1.5, 0.5, 0.4, 0.7), (0.8, 1.1, 0.6, 1.0)] do
-      let v := logFBDTaxaDens l m p ρ t
-      out := out ++ [entry "phylolean.FossilizedBirthDeathGivenTaxa" "PhyloLean.fbdGivenTaxaLaw"
-        [("speciationRate", num l), ("extinctionRate", num m), ("serialSamplingRate", num p),
-          ("samplingProbability", num ρ), ("extantTaxa", list labels.1), ("fossilTaxa", list labels.2)]
-        name nw "PhyloLean.HTree.fbdTaxaDens_eq" v
-        (some (orientedLog t v, "PhyloLean.OrientedSATree.lintegral_orientJoint_fbdGivenTaxaLaw"))
-        (some (logFBDTaxaNorm l m p ρ t))]
+  if (checkSATree false t).isNone then
+    let v := logFBDOriginAgesS l m p ρ origin t
+    out := out ++ [entry "phylolean.FossilizedBirthDeathGivenOrigin" "PhyloLean.saPrior"
+      (rates ++ [("origin", num origin)] ++ s.taxa) s.name s.newick
+      "PhyloLean.HTree.fbdOriginAgesS_eq" v
+      (some (orientedLog t v, "PhyloLean.OrientedSATree.orientLaw_saPrior"))
+      (some (logFBDOriginNormS l m p ρ origin t))]
+    let v := logFBDAgesS l m p ρ t
+    out := out ++ [entry spec "PhyloLean.Spec.fbdGivenAgesTaxa" (rates ++ s.taxa) s.name s.newick
+      "PhyloLean.HTree.fbdGivenAgesTaxa_dens_eq" v
+      (some (orientedLog t v, "PhyloLean.OrientedSATree.orientLaw_fbdAgesLaw"))
+      (some (logFBDAgesNormS l m p ρ t))]
+  if (checkSATree true t).isNone then
+    let v := logFBDRootAgesS l m p ρ t
+    out := out ++ [entry spec "PhyloLean.Spec.fbdGivenAges"
+      (rates ++ [("rootAge", num t.height)] ++ s.taxa) s.name s.newick
+      "PhyloLean.HTree.fbdRootAgesS_eq" v
+      (some (orientedLog t v, "PhyloLean.OrientedSATree.map_forget_orientLaw_saRootPrior"))
+      (some (logFBDRootNormS l m p ρ t))]
   return out
+
+/-- The fossilized birth-death law given the numbers of extant and fossil taxa, the fossil ages random. -/
+def fbdTaxa : Float × Float × Float × Float → List String := fun (l, m, p, ρ) =>
+  if (checkSATree false s.t).isSome then [] else
+  let labels := (s.t.tips.zip (leafHeights s.t)).partition fun x => x.2 == 0
+  let list (xs : List (String × Float)) := jstr (", ".intercalate (xs.map (·.1)))
+  let v := logFBDTaxaDens l m p ρ s.t
+  [entry "phylolean.FossilizedBirthDeathGivenTaxa" "PhyloLean.fbdGivenTaxaLaw"
+    [("speciationRate", num l), ("extinctionRate", num m), ("serialSamplingRate", num p),
+      ("samplingProbability", num ρ), ("extantTaxa", list labels.1), ("fossilTaxa", list labels.2)]
+    s.name s.newick "PhyloLean.HTree.fbdTaxaDens_eq" v
+    (some (orientedLog s.t v, "PhyloLean.OrientedSATree.lintegral_orientJoint_fbdGivenTaxaLaw"))
+    (some (logFBDTaxaNorm l m p ρ s.t))]
+
+end SuiteTree
+
+/-- The cases on three, four and five taxa. -/
+def smallSuite : List String := Id.run do
+  let mut out := []
+  let present := trees.filterMap (SuiteTree.read false)
+  let dated := datedTrees.filterMap (SuiteTree.read true)
+  for s in present do
+    out := out ++ [0.5, 2.0].map s.yule ++ [0.7, 1.5].map s.coalescent
+    for r in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0), (0.5, 2.0, 0.5)] do
+      out := out ++ [s.birthDeathTaxa r, s.birthDeathRootAge r]
+    out := out ++ [((4.0 / 3.0 : Float), [0.25, 0.25, 0.25, 0.25]),
+      (1.0 / (1.0 - (0.01 + 0.04 + 0.09 + 0.16)), [0.1, 0.2, 0.3, 0.4])].map
+        (s.phyloCTMC ((alignments.lookup s.name).getD []))
+  for s in present ++ dated do
+    let n := leafCount s.t
+    out := out ++ [(1.3, 0.4), (0.8, 0.0), (1.3, -0.5)].map s.exponential
+      ++ [(1.3, 0.4, 0.2), (0.8, 1.2, 2.0)].map s.expansion
+      ++ [(0.6, 1.7, 0.9), (0.3, 1.2, -0.5)].map s.logistic
+      ++ [s.plateau (1.1, 0.7, 0.5), s.plateauAsym (1.1, 0.7, 0.5, 0.3)]
+      ++ [if n == 5 then ([0.9, 0.4, 1.6], [1, 2, 1]) else ([0.9, 0.4], [1, n - 2]),
+        ([1.5], [n - 1])].map s.classicSkyline
+      ++ [([0.9, 0.4, 1.6], [0.35, 1.1]), ([1.5], [])].map s.skyline
+  for s in dated do
+    out := out ++ [0.7, 1.5].map s.coalescent
+  let rates := [(1.5, 0.5, 0.4, 0.7), (0.8, 1.1, 0.6, 1.0)]
+  let sa := saTrees.filterMap SuiteTree.readSA
+  out := out ++ sa.flatMap fun s => rates.flatMap (s.fbdAges 2.5)
+  -- the numbers of extant and fossil taxa given, the fossil ages random
+  return out ++ sa.flatMap fun s => rates.flatMap s.fbdTaxa
+
+/-! ### Trees of 10, 30 and 100 taxa, by a fixed rule -/
+
+/-- A length of `k / 1024`, exactly: at most ten decimals, and a sum of such lengths is exact in
+floating point, so every reader gets the same heights and the samples at the present at `0`. -/
+def dyadic (k : Nat) : String :=
+  let f := toString (k % 1024 * 9765625)
+  let f := String.ofList (List.replicate (10 - f.length) '0') ++ f
+  let ds := (f.toList.reverse.dropWhile (· == '0')).reverse
+  toString (k / 1024) ++ "." ++ (if ds.isEmpty then "0" else String.ofList ds)
+
+/-- A tree grown from the present back in time, every choice a term of the sequence
+`x ↦ 48271 x mod (2³¹ - 1)` from `seed`. It starts with `extant` lineages at height `0`, and `later`
+samples remain to be placed. With `k` lineages the next event is `1 + (x mod ⌊2048 / k⌋)` units of
+`1 / 1024` further back, so that no two events have the same height. With `r` samples remaining it is a
+sample with chance `r / (r + k - 1)`: a new tip, or, with `ancestors` and `k > 1`, for an even term a
+sampled ancestor of one of the lineages; otherwise two of the lineages join. With `rootAncestor` one
+more sample is an ancestor of the whole tree. -/
+def grownTree (seed extant later : Nat) (ancestors rootAncestor : Bool := false) : String := Id.run do
+  let mut x := seed
+  let mut h := 0
+  let mut left := later
+  let mut live := (Array.range extant).map fun i => (s!"t{i + 1}", 0)
+  let up (h : Nat) (c : String × Nat) : String := c.1 ++ ":" ++ dyadic (h - c.2)
+  let step (x : Nat) : Nat := 48271 * x % 2147483647
+  let label (left : Nat) : String := s!"t{extant + later - left + 1}"
+  for _ in [0 : 2 * (extant + later)] do
+    let k := live.size
+    if left == 0 && k == 1 then break
+    x := step x
+    h := h + 1 + x % (2048 / k)
+    x := step x
+    if x % (left + k - 1) < left then
+      x := step x
+      if ancestors && k > 1 && x % 2 == 0 then
+        x := step x
+        live := live.modify (x % k) fun c => (s!"({up h c},{label left}:0.0)", h)
+      else live := live.push (label left, h)
+      left := left - 1
+    else
+      x := step x
+      let i := x % k
+      let a := live.getD i ("", 0)
+      live := live.eraseIdxIfInBounds i
+      x := step x
+      live := live.modify (x % (k - 1)) fun c => (s!"({up h a},{up h c})", h)
+  let c := live.getD 0 ("", 0)
+  if rootAncestor then return s!"({up (c.2 + 512) c},t{extant + later + 1}:0.0);"
+  return c.1 ++ ";"
+
+/-- The cases on 10, 30 and 100 taxa: `n…`, the tips at the present; `dated…`, half of them sampled
+later; `fossil…`, three in ten fossil tips; `sa…`, four in ten fossils, tips and sampled ancestors;
+`saRoot…`, the same with the root a sampled ancestor. The population sizes and the rates are such that
+the trees, with about `1 / k` between the events at `k` lineages, are not far from typical. -/
+def largeSuite : List String := Id.run do
+  let sizes := [10, 30, 100]
+  let present := sizes.filterMap fun n => SuiteTree.read false (s!"n{n}", grownTree n n 0)
+  let dated := sizes.filterMap fun n =>
+    SuiteTree.read true (s!"dated{n}", grownTree (n + 1) (n / 2) (n / 2))
+  let mut out := []
+  for s in present do
+    out := out ++ [0.8, 1.5].map s.yule ++ [20.0, 8.0].map s.coalescent
+      ++ [(1.5, 0.5, 0.7), (0.8, 1.2, 0.5)].map s.birthDeathTaxa
+      ++ [(1.5, 0.5, 1.0), (0.8, 1.2, 0.5)].map s.birthDeathRootAge
+  for s in present ++ dated do
+    let g := leafCount s.t / 3
+    out := out ++ [(20.0, 0.3), (20.0, -0.1)].map s.exponential
+      ++ [s.expansion (20.0, 0.3, 5.0)]
+      ++ [(1.5, 25.0, 0.9), (0.6, 20.0, -0.5)].map s.logistic
+      ++ [s.plateau (20.0, 0.4, 0.8), s.plateauAsym (20.0, 0.4, 0.8, 6.0)]
+      ++ [s.classicSkyline ([25.0, 15.0, 8.0], [g, g, leafCount s.t - 1 - 2 * g]),
+        s.skyline ([25.0, 15.0, 8.0], [0.35, 1.1])]
+  for s in dated do
+    out := out ++ [20.0, 8.0].map s.coalescent
+  let sa := sizes.flatMap fun n => [
+    (s!"fossil{n}", grownTree (n + 2) (n - 3 * (n / 10)) (3 * (n / 10))),
+    (s!"sa{n}", grownTree (n + 3) (n - 4 * (n / 10)) (4 * (n / 10)) true),
+    (s!"saRoot{n}", grownTree (n + 4) (n - 4 * (n / 10)) (4 * (n / 10) - 1) true true)]
+  let sa := sa.filterMap SuiteTree.readSA
+  let rates := (1.3, 0.4, 0.5, 0.7)
+  out := out ++ sa.flatMap fun s => s.fbdAges (s.t.height + 1) rates
+  return out ++ sa.flatMap fun s => s.fbdTaxa rates
+
+def suite : List String := smallSuite ++ largeSuite
 
 
 /-- Print a tree prior's log-density on oriented trees, the stated space, and on unoriented trees. -/

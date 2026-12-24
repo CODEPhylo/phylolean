@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntToDoubleFunction;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -57,6 +58,23 @@ public final class BeastXCheck {
     /** What the reference is multiplied by before the comparison, for the site's table. */
     static final Map<String, String> DETAILS = new LinkedHashMap<>();
 
+    /** For a family that differs by a constant: the constant, BEAST X less the oriented reference, as a
+     * function of the number of taxa. The check fails under --strict when it is another. */
+    record Constant(String formula, IntToDoubleFunction of) {}
+
+    static final Map<String, Constant> CONSTANTS = new LinkedHashMap<>();
+
+    static double logFactorial(int n) {
+        double v = 0;
+        for (int k = 2; k <= n; k++) v += Math.log(k);
+        return v;
+    }
+
+    static final Constant GERNHARD = new Constant("log (n-1)!", n -> logFactorial(n - 1));
+    static final Constant GERNHARD_ROOT =
+            new Constant("log (n! (n-1))", n -> logFactorial(n) + Math.log(n - 1));
+    static final Constant LABELLINGS = new Constant("log n!", n -> logFactorial(n));
+
     static final String ORIENTED = "agrees with the oriented reference";
     static final String UNORIENTED = "agrees with the unoriented reference";
     static final String CONSTANT = "differs by a constant that depends only on the number of taxa";
@@ -69,19 +87,23 @@ public final class BeastXCheck {
         String bd = "BirthDeath(…, taxa) vs BirthDeathGernhard08Model, type ";
         String bdRoot = "BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot), type ";
         EXPECTED.put(yule + "UNSCALED", CONSTANT);
+        CONSTANTS.put(yule + "UNSCALED", GERNHARD);
         NOTES.put(yule + "UNSCALED", "BEAST X = oriented reference + log (n-1)!: the density of the node ages alone "
                 + "without its n!. The yuleModel XML element is always UNSCALED and birthDeathModel is by default.");
         EXPECTED.put(yule + "LABELED", UNORIENTED);
         EXPECTED.put(bd + "UNSCALED", CONSTANT);
+        CONSTANTS.put(bd + "UNSCALED", GERNHARD);
         NOTES.put(bd + "UNSCALED", "BEAST X = oriented reference + log (n-1)!, as for Yule.");
         EXPECTED.put(bd + "LABELED", UNORIENTED);
         EXPECTED.put(bdRoot + "UNSCALED", CONSTANT);
+        CONSTANTS.put(bdRoot + "UNSCALED", GERNHARD_ROOT);
         NOTES.put(bdRoot + "UNSCALED", "BEAST X = oriented reference + log (n! (n-1)).");
         EXPECTED.put(bdRoot + "LABELED", UNORIENTED);
         for (String cond : new String[]{"", ", conditioned"}) {
             String fbd = "FossilizedBirthDeath given the taxa and ages, origin vs NewBirthDeathSerialSamplingModel(r = 0"
                     + cond + "), trees with no sampled ancestor";
             EXPECTED.put(fbd, CONSTANT);
+            CONSTANTS.put(fbd, LABELLINGS);
             NOTES.put(fbd, "BEAST X less the log-density of the sampling ages" + (cond.isEmpty() ? "" : " given a sample")
                     + " = oriented reference + log n!: the product of the rates, with neither the 2 of each "
                     + "branching nor the 1/n! of the labellings.");
@@ -295,7 +317,7 @@ public final class BeastXCheck {
         List<String> report = new ArrayList<>();
         for (var e : families.entrySet()) {
             System.out.println("\n" + e.getKey());
-            System.out.printf("  %-7s %2s %22s %22s %22s %14s %14s%n", "tree", "n", "BEAST", "oriented",
+            System.out.printf("  %-9s %3s %22s %22s %22s %14s %14s%n", "tree", "n", "BEAST", "oriented",
                     "unoriented", "BEAST-orient.", "BEAST-unorient.");
             double worstO = 0, worstU = 0;
             Map<Integer, double[]> byN = new LinkedHashMap<>();   // n -> min, max of BEAST - oriented
@@ -306,7 +328,7 @@ public final class BeastXCheck {
                 double[] mm = byN.computeIfAbsent(r.n, k -> new double[]{dO, dO});
                 mm[0] = Math.min(mm[0], dO);
                 mm[1] = Math.max(mm[1], dO);
-                System.out.printf("  %-7s %2d %22.15f %22.15f %22.15f %14.3e %14.3e%n", r.tree, r.n, r.beast,
+                System.out.printf("  %-9s %3d %22.15f %22.15f %22.15f %14.3e %14.3e%n", r.tree, r.n, r.beast,
                         r.oriented, r.unoriented, dO, dU);
             }
             boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOL);
@@ -320,11 +342,21 @@ public final class BeastXCheck {
                     + ", \"note\": " + quote(NOTES.getOrDefault(e.getKey(), "")) + "}");
             if (!state.equals(DIFFERS)) {
                 // the reference integrates to 1 over oriented trees, so this is BEAST's total mass there
-                StringBuilder sb = new StringBuilder("     total mass of BEAST's density over oriented trees:");
-                byN.forEach((n, mm) -> sb.append(String.format("  n=%d: %.6f", n, Math.exp(mm[0]))));
+                StringBuilder sb = new StringBuilder("     log of the total mass of BEAST's density over oriented trees:");
+                byN.forEach((n, mm) -> sb.append(String.format("  n=%d: %.9f", n, mm[0])));
                 System.out.println(sb);
             }
             if (NOTES.containsKey(e.getKey())) System.out.println("     " + NOTES.get(e.getKey()));
+            Constant constantOf = CONSTANTS.get(e.getKey());
+            if (constantOf != null) {
+                StringBuilder sb = new StringBuilder("     " + constantOf.formula + ":");
+                byN.keySet().forEach(n -> sb.append(String.format("  n=%d: %.9f", n, constantOf.of.applyAsDouble(n))));
+                System.out.println(sb);
+                if (!byN.entrySet().stream().allMatch(b -> Math.abs(b.getValue()[0] - constantOf.of.applyAsDouble(b.getKey())) < TOL)) {
+                    moved = true;
+                    System.out.println("  !! the constant is not " + constantOf.formula);
+                }
+            }
             String want = EXPECTED.get(e.getKey());
             if (want == null || !want.equals(state)) {
                 moved = true;

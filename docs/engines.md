@@ -5,7 +5,7 @@ tree priors by engine: for each prior and each of BEAST 3, BEAST X and RevBayes,
 agrees with the reference, differs by a constant in the number of taxa, differs, or gives no value.
 It is written by `scripts/render-site.py --engines` from the JSON reports of the three checks below
 (`--json`). The BEAST 3 report is made by every build; the BEAST X and RevBayes reports are recorded
-runs, `engines/beastx.json` and `engines/revbayes.json`, to be made again when those engines change:
+runs, `engines/beastx.json` and `engines/revbayes.json`, to be made again when those engines or the suite change:
 
     mvn -q -f beastx-check/pom.xml compile exec:java \
         -Dexec.args="$PWD/ref.json --strict --json $PWD/engines/beastx.json"
@@ -30,7 +30,17 @@ reference:
 A family of cases agrees with a reference when every difference is below `1e-9`, and differs by a
 constant when the difference depends only on the number of taxa. With `--strict` the check fails
 when a family leaves the state recorded in `BeastCheck.java`, so a change in BEAST or in a
-reference is noticed. With BEAST 2.8.0-rc5:
+reference is noticed. A constant is compared with its formula at the six sizes of the suite, 3, 4, 5,
+10, 30 and 100 taxa, to `1e-9`:
+
+| Constant over the oriented reference | n = 3 | 4 | 5 | 10 | 30 | 100 |
+|---|---|---|---|---|---|---|
+| `log (n-1)!` | 0.693147 | 1.791759 | 3.178054 | 12.801827 | 71.257039 | 359.134205 |
+| `log (n! (n-1))` | 2.484907 | 4.276666 | 6.173786 | 17.301637 | 78.025532 | 368.334495 |
+| `log n!` | 1.791759 | 3.178054 | 4.787492 | 15.104413 | 74.658236 | 363.739376 |
+| `log n! + (n-1) log 2` | 3.178054 | 5.257495 | 7.560080 | 21.342737 | 94.759505 | 432.360946 |
+
+With BEAST 2.8.0-rc5:
 
 | PhyloSpec | BEAST 3 | Result |
 |---|---|---|
@@ -39,7 +49,7 @@ reference is noticed. With BEAST 2.8.0-rc5:
 | the same, `growthRate < 0` | `Coalescent` with `ExponentialGrowth` | **differs**: BEAST is the unoriented reference plus `log Z`, `Z` the probability that the coalescent completes. BEAST does not divide by `Z`, which depends on the parameters and the sampling ages, so its density integrates to `Z < 1` |
 | `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` | PopFunc `ExponentialGrowth` | as `ExponentialGrowth` of `beast-base`: agrees at `growthRate ≥ 0`, the unoriented reference plus `log Z` at `growthRate < 0` |
 | Expansion: the same with `ancestralPopulationSize` | PopFunc `ExponentialGrowth` with `NA` | agrees with the unoriented reference |
-| `Coalescent(logisticPopulationFunction(…), taxa)`, `growthRate ≥ 0` | PopFunc `LogisticGrowth` | agrees with the unoriented reference |
+| `Coalescent(logisticPopulationFunction(…), taxa)`, `growthRate ≥ 0` | PopFunc `LogisticGrowth` | agrees with the unoriented reference, to `1e-8`: see below |
 | exponential plateau: `Coalescent(expansionPopulationFunction(…), taxa)`, with or without `ancestralPopulationSize` | PopFunc `ExpansionGrowth` | agrees with the unoriented reference |
 | `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `BayesianSkyline` | agrees with the unoriented reference |
 | `Yule(birthRate, taxa)` | `YuleModel` | differs by a constant: BEAST is the oriented reference plus `log (n-1)!` |
@@ -65,10 +75,17 @@ heights below a given root) and are not comparable with the others as they stand
 where the reference is the law of the tree given the ages. The two differ by the density of the
 ages, which depends on the rates and the ages but not on the tree, and by `n!`: on every tree of
 the suite, with and without sampled ancestors, BEAST's value less that density is the unoriented
-reference plus `log n!` to `1e-14`. So trees with and without sampled ancestors are weighted as in
+reference plus `log n!` to a relative `1e-14`. So trees with and without sampled ancestors are weighted as in
 the reference (BEAST has the `2` of each branching, and a sampled ancestor has none). With the
 taxa and their ages fixed, the density is not normalised over the trees the sampler visits: its
 mass depends on the rates, as it must when the ages are treated as data.
+
+**`LogisticGrowth` integrates numerically.** PopFunc's logistic function computes the integral of `1/N`
+by Gauss-Legendre quadrature, to the absolute accuracy `1e-8`, where its other functions compared
+here have a closed form. The error is multiplied by the number of pairs of lineages: the log-density
+differs from the reference by less than `1e-14` on 3 to 5 taxa, `8e-11` on 30 dated taxa and
+`2.5e-9` on 100. The check allows `1e-8` for this family and `1e-9` for every other; the others
+agree to `1e-12` on 100 taxa.
 
 Not compared, for want of a class in `beast-base`, PopFunc or sampled-ancestors: `BirthDeath` with
 `deathRate ≥ birthRate` (BEAST's `birthDiffRate` is positive), the logistic function at a negative
@@ -120,8 +137,8 @@ the fossilized birth-death prior on a tree with a sampled ancestor, or given the
 
 `NewBirthDeathSerialSamplingModel` (through `EfficientSpeciationLikelihood`) is the product of the
 rates along the tree, a density of the tree and the sampling ages jointly with neither the `2` of
-each branching nor the `1/n!` of the labellings: on the suite's three trees with fossil tips and no
-sampled ancestor (3, 4 and 5 taxa), its value less the log-density of the ages is the oriented
+each branching nor the `1/n!` of the labellings: on the suite's six trees with fossil tips and no
+sampled ancestor (3 to 100 taxa), its value less the log-density of the ages is the oriented
 reference plus `log n!`. BEAST 3's `SABirthDeathModel` has the `2`s and is the unoriented reference
 plus `log n!`; BEAST X's `BirthDeathGernhard08Model` at its default is the oriented reference plus
 `log (n-1)!`.
@@ -138,7 +155,7 @@ rounds to 0.
 
 It writes a Rev script for each case (`x ~ dn…`, `x.clamp(tree)`, `x.lnProbability()`), with the
 output precision set to 17 digits. With a development build of RevBayes (it reports
-`1.5.0-preview`; `revbayes` at `d17fe42d0`, 163 commits after `v1.4.2`):
+`1.5.0-preview`; `revbayes` at `3969edb45`, the head of `development`, 193 commits after `v1.4.2`):
 
 | PhyloSpec | RevBayes | Result |
 |---|---|---|
@@ -162,7 +179,7 @@ is the reference times `(n-1) (1-u)^2 u^(n-2)` (and `(1-p0)^2` without the survi
 
 `dnFBDP` is a density of the tree and the sampling ages jointly, on labelled unoriented trees, the
 `1/n!` of the labellings included: with `condition="time"` and `"sampling"` it is the reference
-times the density of the ages to `1e-15`, on trees with and without sampled ancestors. With
+times the density of the ages to a relative `1e-14`, on trees with and without sampled ancestors. With
 `condition="survival"` it divides by `pSurvival(age, 0) = (1 - E(age)) / (1 - E(0))`, and
 `1 - E(0)` is `rho`: the probability of a sample at the present, divided by `rho`. The density is
 then `rho` times the one conditioned on a sample at the present with `originAge`, and `rho^2` times
@@ -182,5 +199,8 @@ Expansion and the logistic function (RevBayes has constant, exponential and line
 functions), the exponential plateau with an ancestral size, and the fossilized birth-death prior
 with the origin integrated out (`dnFBDP` is given an origin or a root age). `dfExponential` is defined between
 its two ages only, so the exponential is given up to age 100. A case is tried with several seeds
-because `x ~ dn…` draws a tree first, and at a negative growth rate that draw can fail.
+because `x ~ dn…` draws a tree first, and that draw can fail. At a negative growth rate it completes with
+probability `Z` only, about `e^-8` on 100 taxa: there the tree is drawn at a constant size, and the
+sizes are set to those of the case once the reference tree is clamped. The recorded run is on the whole
+suite, 3 to 100 taxa, and each state holds at every size.
 

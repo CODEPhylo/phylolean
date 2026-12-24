@@ -356,8 +356,13 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=()):
         lines = theorem_lines()
         for x in json.load(open(ref_path, encoding="utf-8")):
             where = lines.get(x["theorem"].split(".")[-1], [])
+            # above five taxa the page has the tree by name and size, and no list of the taxa: the
+            # Newick string and the ages are in reference-densities.json
+            taxa = x["newick"].count(",") + 1
+            large = taxa > 5
             examples.setdefault(x.get("binding"), []).append({
-                "tree": x["tree"], "newick": x["newick"], "arguments": x["arguments"],
+                "tree": x["tree"], "newick": None if large else x["newick"], "taxa": taxa,
+                "arguments": {k: v for k, v in x["arguments"].items() if not (large and k == "taxa")},
                 "logDensity": x["logDensity"], "theorem": x["theorem"],
                 "logDensityOriented": x.get("logDensityOriented"),
                 "orientedBinding": x.get("orientedBinding"),

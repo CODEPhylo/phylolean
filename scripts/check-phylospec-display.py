@@ -32,6 +32,7 @@ coordinates) and `P(t)` are computed here by hand.
 
 Exit code 1 on a disagreement or if a formula cannot be evaluated.
 """
+import functools
 import json
 import math
 import os
@@ -620,7 +621,10 @@ def main(map_path, ref_path):
         if b + "_N" in ds:  # a population function: N and I from their generated definitions, Z = 1
             F["Z"] = lambda: 1.0
             F["N"] = lambda u: ev(ds[b + "_N"]["py"], {**V, "u": u}, F)
-            F["I"] = lambda t: ev(ds[b + "_I"]["py"], {**V, "t": t}, F)
+            F["I"] = functools.lru_cache(None)(lambda t: ev(ds[b + "_I"]["py"], {**V, "t": t}, F))
+            if b == "exponentialCoalescent" and V["g"] < 0 and n > 30:
+                print(f"--  {b} {c['tree']} (g={V['g']}): Z on {n} taxa takes this script too long, skipped")
+                continue
             if b == "exponentialCoalescent" and V["g"] < 0:
                 # the intensity has the limit 1 / (-g N₀): Z is the probability of completing before it
                 zc = completion(1 / (-V["g"] * V["N₀"]), [F["I"](s) for s in ages])
@@ -917,6 +921,9 @@ def main(map_path, ref_path):
             if len(taxa) < 2:
                 continue
             seen.add(c["newick"])
+            if len(taxa) > 10:  # the covariance matrix entry by entry, from its recursion
+                print(f"--  phyloBM {c['tree']}: {len(taxa)} taxa take this script too long, skipped")
+                continue
             order = sorted(clades(o), key=lambda C: (len(C), sorted(C, reverse=True)))
             rates = [rb.uniform(0.2, 3.0) for _ in range(2 * len(taxa) - 2)]
             pos = {C: i for i, C in enumerate(order)}
@@ -994,6 +1001,9 @@ def main(map_path, ref_path):
             if len(taxa) < 2:
                 continue
             seen.add(c["newick"])
+            if len(taxa) > 10:  # the covariance matrix entry by entry, from its recursion
+                print(f"--  phyloOU {c['tree']}: {len(taxa)} taxa take this script too long, skipped")
+                continue
             m_, al = 3, rb.uniform(0.3, 2.0)
             var = [rb.uniform(0.3, 2.0) for _ in range(m_)]
             opt = [rb.uniform(-1.0, 1.0) for _ in range(m_)]
@@ -1202,7 +1212,6 @@ def main(map_path, ref_path):
     # pi_j, times kappa for a transition and omega for a change of amino acid, scaled to mean rate 1
     if "phyloCTMCGY94" in entries:
         import itertools
-        import functools
         ncbi = "FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG"
         aa_of = {"".join(t): a for t, a in zip(itertools.product("TCAG", repeat=3), ncbi)}
         lean_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "PhyloLean",
@@ -1249,7 +1258,6 @@ def main(map_path, ref_path):
     # than by Lean's pamlIndex, with the lower triangle unpacked independently, and the model
     # frequencies divided by their sum
     if "phyloCTMCWAG" in entries:
-        import functools
         aa_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "PhyloLean",
                                    "Spec", "AminoAcid.lean"), encoding="utf-8").read()
         paml_order, state_order = "ARNDCQEGHILKMFPSTWYV", "ACDEFGHIKLMNPQRSTVWY"

@@ -1,9 +1,11 @@
 """Independent recomputation of `lake exe phylospec-ref`: textbook formulas for the tree priors,
 and the F81 likelihoods by brute force over the internal states with a numerical matrix exponential.
 
-Usage: lake exe phylospec-ref > ref.json; python3 scripts/check-phylospec-ref.py ref.json  (needs numpy, scipy)
+Usage: lake exe phylospec-ref > ref.json; python3 scripts/check-phylospec-ref.py ref.json [--all]  (needs numpy, scipy)
+The Runge-Kutta normalisers on 100 taxa (exponential growth at a negative rate, the fossilized birth-death
+laws) take over a minute and are skipped without --all. Exit code 1 on a disagreement.
 """
-import json, math, re, sys, itertools
+import functools, json, math, re, sys, itertools
 import numpy as np
 from scipy.linalg import expm
 import os
@@ -73,6 +75,7 @@ def popcoalescent(N, I, h):
     """The coalescent with the size N and the intensity I, coalescence by coalescence as the library
     defines the density (`popStepDens`): -log N(σ) - Σ_q (I(σ) - I(start q))⁺ over the pairs."""
     nodes = []
+    I = functools.lru_cache(None)(I)   # by quadrature in some cases, and asked for each pair
     def collect(n):
         if n[0] == "n": nodes.append(n); collect(n[2]); collect(n[3])
     collect(h)
@@ -221,9 +224,13 @@ def f81(mu, pi, seqs, h):
         total += math.log(site)
     return total
 
-ref = json.load(open(sys.argv[1])); worst = 0.0
+ref = json.load(open(sys.argv[1])); worst = 0.0; skipped = 0
 for e in ref:
     h = heights(parse(e["newick"])); a = e["arguments"]; name = e["distribution"].split(".")[-1]
+    if (len(leaves(h)) > 30 and "--all" not in sys.argv and (name in ("FossilizedBirthDeath", "FossilizedBirthDeathGivenOrigin")
+                                                             or "growthRate=-" in str(a.get("populationSize")) and "exponential" in a["populationSize"])):
+        print(f"{name:11} {e['tree']:6} lean {e['logDensity']: .15f}  skipped: slow at this size (--all)"); skipped += 1
+        continue
     if name in ("FossilizedBirthDeath", "FossilizedBirthDeathGivenOrigin"):
         # given the taxa and their ages (PhyloSpec's law with or without a root age, and given the origin):
         # the normaliser by integrating over the number of lineages (scripts/fbd_ages_check.py)
@@ -254,4 +261,5 @@ for e in ref:
         w = v - (n - 1) * math.log(2)
         err = abs(w - e["logDensityOriented"]) / max(1, abs(w)); worst = max(worst, err)
         print(f"{'  oriented':11} {e['tree']:6} lean {e['logDensityOriented']: .15f}  python {w: .15f}  rel {err:.1e}")
-print("worst relative difference", worst)
+print(f"worst relative difference {worst}; {skipped} cases skipped as slow at their size")
+sys.exit(worst > 1e-9)

@@ -1,7 +1,7 @@
 # Reference densities for engine tests
 
-`lake exe phylospec-ref` (`PhyloSpecRef.lean`) prints, as JSON, reference log-densities on three,
-four and five taxa for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`,
+`lake exe phylospec-ref` (`PhyloSpecRef.lean`) prints, as JSON, reference log-densities on trees of
+3, 4, 5, 10, 30 and 100 taxa (`PhyloCTMC` on the first three sizes) for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`,
 `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` at every growth rate
 (at a negative rate the coalescent need not complete and the density is divided by the probability
 `Z` that it does, which is enclosed and not given exactly: see below), Expansion (the same
@@ -25,6 +25,21 @@ is proved positive on every such tree, `Coalescent/Support.lean`). A one-epoch s
 exponential growth at rate `0` give the values of `Coalescent` at that size. Rounding, the Newick reader and
 the parsing of sequences are not verified.
 
+**The trees.** 180 cases are on trees of three to five taxa, written out in `PhyloSpecRef.lean`; 117
+are on trees of 10, 30 and 100 taxa, for each family of tree priors with one or two sets of
+parameters. The large trees are grown from the present back in time by a fixed rule (`grownTree`),
+each choice a term of the sequence `x ↦ 48271 x mod (2³¹ - 1)`: with `k` lineages the next event is
+about `1 / k` further back, and it is a sample or the joining of two lineages. Every height is a
+multiple of `1/1024`, so the branch lengths are exact decimals whose sums are exact in floating
+point: no two nodes, and no two fossils, are closer than `1/1024`, and every sample at the present
+is at age `0`. `n10`, `n30`, `n100` have every tip at the present; `dated…` half of the tips sampled
+later; `fossil…` three in ten taxa fossil tips; `sa…` four in ten taxa fossils, tips and sampled
+ancestors; `saRoot…` the same with the root a sampled ancestor. `scripts/check-phylospec-ref.py`
+recomputes the cases in CI by another route, except the law given the numbers of extant and fossil
+taxa and, on 100 taxa, where its Runge-Kutta integration takes over a minute, exponential growth at
+a negative rate and the fossilized birth-death laws; with `--all` it recomputes these ten too, and
+agrees to a relative `1e-12`.
+
 **Exponential growth at a negative rate.** The population was ever larger back in time, the coalescent
 completes with a probability `Z < 1`, and the density is divided by it. The program
 (`logExponentialCoalescentNegS`, `Exec/CompletionStable.lean`) carries the law of the number of
@@ -44,7 +59,7 @@ all that it leaves out.
   present and 3 to 12 with 10000; with dated tips, up to 4 seconds with 1000.
 - `Exec/Completion.lean` has `Z` exactly over the real numbers, from a closed form with coefficients
   of alternating sign (`exponentialCoalescent_dens_eq_of_neg`); over floating point its relative
-  error is about `1e-14 / Z`. The two agree to `3e-15` on the trees of the suite.
+  error is about `1e-14 / Z`. The two agree to `3e-15` on the trees of three to five taxa.
 
 **Fossilized birth-death.** The suite has sampled-ancestor trees, a sampled ancestor written as a
 leaf on a branch of length zero, with the fossilized birth-death prior given the taxa and their
@@ -82,9 +97,9 @@ density of the tree and the ages jointly is made.
   60-digit arithmetic the programs agree to `1e-10` on trees of up to 2000 taxa, in two seconds.
 - **Checked numerically, all three**: `scripts/fbd_ages_check.py` recomputes every case, with the
   normaliser from an equation over the number of lineages instead of the recursion, and agrees to
-  `1e-12`; `scripts/check-phylospec-display.py` evaluates the density and the normaliser displayed
+  a relative `1e-12`; `scripts/check-phylospec-display.py` evaluates the density and the normaliser displayed
   for the bindings, the recursion of `Ψ` in exact arithmetic, and agrees to `1e-9`; BEAST 3 and
-  RevBayes give the same product to `1e-15`, given the origin or the root age (below).
+  RevBayes give the same product to a relative `1e-14`, given the origin or the root age (below).
 
 The last cases are the same trees under the law **given the numbers of extant and fossil taxa, the
 fossil ages random** and the origin integrated out (`fbdGivenTaxaLaw`), without removal: a density in
@@ -109,7 +124,7 @@ ages of the masses above; `Z_{k,m} = ∫₀^∞ P_T(k fossils, m extant samples)
   second.
 - **Checked numerically**: `SABirthDeathModel(conditionOnExtantAndFossilCounts)` of
   CompEvol/sampled-ancestors, built from its branch, agrees with the oriented reference on every case
-  to `1e-14`; the released version that CI compares does not have that option.
+  to a relative `1e-14`, up to 100 taxa; the released version that CI compares does not have that option.
 
 Single cases (refused, with the reason, when the tree does not meet the theorem's hypotheses:
 repeated tips, a child not below its parent, two nodes at one height; `yule`, `birthDeath` and

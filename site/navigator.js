@@ -142,7 +142,8 @@
       const named = x.theoremSource ? `<a href="${esc(x.theoremSource)}"><code>${esc(short(x.theorem))}</code></a>`
         : `<code>${esc(short(x.theorem))}</code>`;
       const thm = x.theorem ? named : '';
-      return `<tr><td><code class="newick">${esc(x.newick)}</code></td><td>${args}</td>
+      const tree = x.newick ? `<code class="newick">${esc(x.newick)}</code>` : `<code>${esc(x.tree)}</code>, ${x.taxa} taxa`;
+      return `<tr><td>${tree}</td><td>${args}</td>
         ${any ? `<td class="ld">${x.logDensityOriented == null ? '—' : esc(String(x.logDensityOriented))}</td>` : ''}
         <td class="ld">${esc(String(x.logDensity))}</td><td>${thm}</td></tr>`;
     }).join('');
@@ -152,7 +153,8 @@
       <p class="caveat">${any ? `An engine that stores a left and a right child at each node holds an <b>oriented</b> tree:
       compare with the first number, the second less (n − 1) log 2. ` : ''}From <code>lake exe phylospec-ref</code>, in floating point. Where a theorem is named, over the reals the program is
       proved equal to the log of the density above, on the reference measure above, by that theorem; the
-      Newick reader and rounding are not verified. All the reference values, to test an engine against:
+      Newick reader and rounding are not verified. A tree given by its name is in the data file, with its
+      Newick string and sampling ages. All the reference values, to test an engine against:
       <a href="data/reference-densities.json" download>reference-densities.json</a>.</p>`;
   }
 

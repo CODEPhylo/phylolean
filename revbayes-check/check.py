@@ -175,11 +175,14 @@ def main():
     def skip(what):
         skipped[what] = skipped.get(what, 0) + 1
 
-    def add(family, c, dist, shift=0.0):
+    def add(family, c, dist, shift=0.0, late=()):
+        # `late`: (variable, value for the draw of a tree, value for the density)
         i = len(rows)
         rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"] + shift,
                          ori=c["logDensityOriented"] + shift, rb=None, error="",
-                         rev=["x ~ %s" % dist, "x.clamp(%s)" % trees[c["tree"]],
+                         rev=[l for v, a, _ in late for l in ("%s ~ dnUniform(0.0, 1.0E9)" % v, "%s.setValue(%s)" % (v, a))]
+                         + ["x ~ %s" % dist, "x.clamp(%s)" % trees[c["tree"]]]
+                         + ["%s.setValue(%s)" % (v, b) for v, _, b in late] + [
                               'print("CASE", %d, x.lnProbability())' % i]))
 
     for c in cases:
@@ -203,19 +206,24 @@ def main():
             if pop.startswith("exponentialPopulationFunction") and "ancestralPopulationSize" not in q:
                 n0, g = q["populationSize"], q["growthRate"]
                 family = EXP_NEG if g < 0 else EXP_POS
+                end = rev(n0 * math.exp(-g * T_END))
+                # at g < 0 a tree is drawn at the constant size n0 and the size then changed: the draw
+                # at g completes with probability Z only, about e^-8 on 100 taxa
                 one = ("dnCoalescentDemography([dfExponential(N0=%s, N1=%s, t0=0.0, t1=%s)], %s)"
-                       % (rev(n0), rev(n0 * math.exp(-g * T_END)), rev(T_END), taxa))
+                       % (rev(n0), "n1" if g < 0 else end, rev(T_END), taxa))
+                late = [("n1", rev(n0), end)] if g < 0 else ()
                 if name.startswith("dated"):
                     h = T_END / 2
                     mid = n0 * math.exp(-g * h)
-                    add(family + DATED_ONE, c, one)
-                    add(family + DATED_TWO, c,
+                    add(family + DATED_ONE, c, one, late=late)
+                    add(family + DATED_TWO, c, late=[("nm", rev(n0), rev(mid)), ("n1", rev(n0), end)] if g < 0 else (), dist=
                         "dnCoalescentDemography([dfExponential(N0=%s, N1=%s, t0=0.0, t1=%s), "
                         "dfExponential(N0=%s, N1=%s, t0=%s, t1=%s)], changePoints=[%s], %s)"
-                        % (rev(n0), rev(mid), rev(h), rev(mid), rev(n0 * math.exp(-g * T_END)), rev(h), rev(T_END),
+                        % (rev(n0), "nm" if g < 0 else rev(mid), rev(h), "nm" if g < 0 else rev(mid),
+                           "n1" if g < 0 else end, rev(h), rev(T_END),
                            rev(h), taxa))
                 else:
-                    add(family, c, one)
+                    add(family, c, one, late=late)
             elif pop.startswith("expansionPopulationFunction") and "ancestralPopulationSize" not in q:
                 # growth at rate g up to the size N_C, reached at age x and kept since
                 nc, g, x = q["populationSize"], q["growthRate"], q["transitionAge"]
@@ -272,9 +280,8 @@ def main():
         else:
             skip("%s(%s)" % (dist, ", ".join(a)))
     # one run of rb per case: an error in Rev ends the script
-    # `x ~ dn…` draws a tree before the reference tree is clamped, and the draw can fail (at a
-    # negative growth rate the simulated coalescent may not complete before the end of the last
-    # demographic function), so a case is tried with several seeds
+    # `x ~ dn…` draws a tree before the reference tree is clamped, and the draw can fail, so a case
+    # is tried with several seeds
     for i, r in enumerate(rows):
         script = os.path.join(work, "case%d.Rev" % i)
         for attempt in range(1, SEEDS + 1):
@@ -307,6 +314,10 @@ def main():
                 print("  %-8s %22.15f %22.15f %22.15f %14.3e %14.3e"
                       % (r["tree"], r["rb"], r["ori"], r["un"], r["rb"] - r["ori"], r["rb"] - r["un"]))
         ok = all(r["rb"] is not None and math.isfinite(r["rb"]) for r in rs)
+        missing = sum(r["rb"] is None for r in rs)
+        if 0 < missing < len(rs):   # a value for some cases only is no recorded state
+            moved = True
+            print("  !! no value for %d of %d cases" % (missing, len(rs)))
         if all(r["rb"] is None for r in rs):
             state = NO_VALUE
         elif ok and all(abs(r["rb"] - r["un"]) < TOL for r in rs):

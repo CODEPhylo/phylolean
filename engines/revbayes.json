@@ -1,34 +1,34 @@
 {
  "engine": "RevBayes",
- "version": "1.5.0-preview (development build, revbayes d17fe42d0)",
- "date": "2026-12-23",
+ "version": "1.5.0-preview (development build, revbayes 3969edb45)",
+ "date": "2026-12-24",
  "families": [
   {
    "family": "Coalescent(populationSize, taxa) vs dnCoalescent",
    "state": "unoriented",
    "detail": "",
-   "cases": 6,
+   "cases": 12,
    "note": ""
   },
   {
    "family": "BirthDeath(…, rootAge) vs dnBDP(rootAge, condition=nTaxa)",
    "state": "unoriented",
    "detail": "",
-   "cases": 9,
+   "cases": 15,
    "note": ""
   },
   {
    "family": "BirthDeath(…, rootAge) vs dnBDP(rootAge, condition=survival)",
    "state": "unoriented",
    "detail": "times the probability of n taxa given survival",
-   "cases": 9,
+   "cases": 15,
    "note": ""
   },
   {
    "family": "BirthDeath(…, rootAge) vs dnBDP(rootAge, condition=time)",
    "state": "unoriented",
    "detail": "times the probability of n taxa",
-   "cases": 9,
+   "cases": 15,
    "note": ""
   },
   {
@@ -56,35 +56,35 @@
    "family": "Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs dnCoalescentDemography(dfExponential)",
    "state": "unoriented",
    "detail": "",
-   "cases": 6,
+   "cases": 9,
    "note": ""
   },
   {
    "family": "Coalescent(exponentialPopulationFunction, growthRate < 0) vs dnCoalescentDemography(dfExponential)",
    "state": "differs",
    "detail": "",
-   "cases": 3,
+   "cases": 6,
    "note": "RevBayes = unoriented reference + log Z, with Z < 1 the probability that the coalescent completes: the density is not divided by Z. (dfExponential ends at its t1, here 100, where the size is N0 e^{-g t1}; Z is that of the size continued beyond.)"
   },
   {
    "family": "exponential plateau: Coalescent(expansionPopulationFunction) vs dnCoalescentDemography(dfConstant, dfExponential)",
    "state": "unoriented",
    "detail": "",
-   "cases": 6,
+   "cases": 12,
    "note": ""
   },
   {
    "family": "SkylineCoalescent(populationSizes, groupSizes) vs dnCoalescentSkyline(method=events)",
    "state": "unoriented",
    "detail": "",
-   "cases": 12,
+   "cases": 18,
    "note": ""
   },
   {
    "family": "SkylineCoalescent(populationSizes, changeTimes) vs dnCoalescentSkyline(method=specified)",
    "state": "unoriented",
    "detail": "",
-   "cases": 5,
+   "cases": 8,
    "note": ""
   },
   {
@@ -98,35 +98,35 @@
    "family": "Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs dnCoalescentDemography(dfExponential), dated taxa, one function",
    "state": "novalue",
    "detail": "",
-   "cases": 6,
+   "cases": 9,
    "note": "dnCoalescentDemography with a single demographic function and no change point stops with \"Vector index out of range: 0 of 0\" when the taxa are dated. The same size given as two pieces with a change point is evaluated."
   },
   {
    "family": "Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs dnCoalescentDemography(dfExponential), dated taxa, as two pieces",
    "state": "unoriented",
    "detail": "",
-   "cases": 6,
+   "cases": 9,
    "note": ""
   },
   {
    "family": "Coalescent(exponentialPopulationFunction, growthRate < 0) vs dnCoalescentDemography(dfExponential), dated taxa, one function",
    "state": "novalue",
    "detail": "",
-   "cases": 3,
+   "cases": 6,
    "note": "dnCoalescentDemography with a single demographic function and no change point stops with \"Vector index out of range: 0 of 0\" when the taxa are dated. The same size given as two pieces with a change point is evaluated."
   },
   {
    "family": "Coalescent(exponentialPopulationFunction, growthRate < 0) vs dnCoalescentDemography(dfExponential), dated taxa, as two pieces",
    "state": "differs",
    "detail": "",
-   "cases": 3,
+   "cases": 6,
    "note": "As with taxa at the present: RevBayes = unoriented reference + log Z."
   },
   {
    "family": "SkylineCoalescent(populationSizes, changeTimes, dated taxa) vs dnCoalescentSkyline(method=specified)",
    "state": "unoriented",
    "detail": "",
-   "cases": 5,
+   "cases": 8,
    "note": ""
   },
   {
@@ -140,76 +140,80 @@
    "family": "Coalescent(populationSize, dated taxa) vs dnCoalescent",
    "state": "unoriented",
    "detail": "",
-   "cases": 6,
+   "cases": 12,
    "note": ""
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, origin vs dnFBDP(originAge, condition=time)",
    "state": "unoriented",
    "detail": "times the density of the sampling ages",
-   "cases": 14,
+   "cases": 23,
    "note": ""
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, origin vs dnFBDP(originAge, condition=sampling)",
    "state": "unoriented",
    "detail": "times the density of the sampling ages given a sample",
-   "cases": 14,
+   "cases": 23,
    "note": ""
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, origin vs dnFBDP(originAge, condition=survival)",
    "state": "differs",
    "detail": "",
-   "cases": 14,
+   "cases": 23,
    "note": "Against the reference times the density of the sampling ages given a sample at the present: RevBayes = that + log rho for each lineage at the start (one from the origin, two from the root), and agrees at rho = 1. pSurvival(age, 0) is (1 - E(age)) / (1 - E(0)), and 1 - E(0) is rho, so the density is divided by the probability of a sample at the present over rho: it integrates to rho, or rho^2, not 1."
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, rootAge vs dnFBDP(rootAge, condition=time)",
    "state": "unoriented",
    "detail": "times the density of the sampling ages",
-   "cases": 12,
+   "cases": 18,
    "note": ""
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, rootAge vs dnFBDP(rootAge, condition=sampling)",
    "state": "unoriented",
    "detail": "times the density of the sampling ages given a sample",
-   "cases": 12,
+   "cases": 18,
    "note": ""
   },
   {
    "family": "FossilizedBirthDeath given the taxa and ages, rootAge vs dnFBDP(rootAge, condition=survival)",
    "state": "differs",
    "detail": "",
-   "cases": 12,
+   "cases": 18,
    "note": "Against the reference times the density of the sampling ages given a sample at the present: RevBayes = that + log rho for each lineage at the start (one from the origin, two from the root), and agrees at rho = 1. pSurvival(age, 0) is (1 - E(age)) / (1 - E(0)), and 1 - E(0) is rho, so the density is divided by the probability of a sample at the present over rho: it integrates to rho, or rho^2, not 1."
   }
  ],
  "skipped": [
   {
    "what": "Yule(birthRate) without a root age (dnBDP is given a root age or an origin)",
-   "cases": 6
+   "cases": 12
   },
   {
    "what": "BirthDeath(birthRate, deathRate, samplingProbability) without a root age (dnBDP is given a root age or an origin)",
-   "cases": 12
+   "cases": 18
   },
   {
    "what": "Coalescent(exponentialPopulationFunction, ancestralPopulationSize)",
-   "cases": 12
+   "cases": 18
   },
   {
    "what": "Coalescent(logisticPopulationFunction)",
-   "cases": 12
+   "cases": 24
   },
   {
    "what": "Coalescent(expansionPopulationFunction, ancestralPopulationSize)",
-   "cases": 6
+   "cases": 12
   },
   {
    "what": "FossilizedBirthDeath(speciationRate, extinctionRate, serialSamplingRate, samplingProbability, taxa)",
-   "cases": 14
+   "cases": 23
+  },
+  {
+   "what": "FossilizedBirthDeathGivenTaxa(speciationRate, extinctionRate, serialSamplingRate, samplingProbability, extantTaxa, fossilTaxa)",
+   "cases": 23
   }
  ]
 }
