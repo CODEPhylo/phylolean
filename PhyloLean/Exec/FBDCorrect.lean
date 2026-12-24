@@ -1,6 +1,6 @@
 import PhyloLean.Exec.FBD
 import PhyloLean.Exec.DensityCorrect
-import PhyloLean.BirthDeath.Forward.FossilAgesCPP
+import PhyloLean.BirthDeath.Forward.FBDAgesCorner
 
 /-!
 # The programs of `Exec/FBD.lean` compute the library's normalisers
@@ -23,8 +23,10 @@ ages `d` of the taxa, as a multiset, they are the recursion's values, which are 
 | `fbdRootNorm_eq` | `exp (logFBDRootNorm λ μ ψ ρ t)` is `saRootMeasure … d R univ`, `R` the height of `t`, the normaliser of `saRootPrior` (`fbdGivenAges`) |
 | `fbdAgesNorm_eq` | `exp (logFBDAgesNorm λ μ ψ ρ t)` is `fbdAgesMeasure … d univ`, the normaliser of `fbdAgesLaw` |
 
-Hypotheses: `λ, μ, ψ > 0`, `0 < ρ ≤ 1`, ages `≥ 0` below the origin (or the root age) with the
-fossil ages distinct, and a sample at the present.
+Hypotheses: `λ, ψ > 0`, `μ ≥ 0`, `0 < ρ ≤ 1`, ages `≥ 0` below the origin (or the root age) with
+the fossil ages distinct, and a sample at the present. Given the root age also `ρ < 1`, `μ > 0`, or
+two samples at the present: otherwise the normaliser is `0` (`fbdRootAgesNorm_pos_iff`) and has no
+log.
 
 Not proved here: that the rest of each log-density, the sum of the logs of the tree's factors
 (`logFBDTaxa`, `logBranchings`), is the log of the library's density `saDens` at the tree.
@@ -271,19 +273,19 @@ theorem fossilAgesL_eq {t : HTree ℝ ι} {d : ι → ℝ}
 /-- **The program's normaliser given the origin is the library's**: for a tree whose leaf ages are
 the ages `d` of the taxa, `exp (logFBDOriginNorm λ μ ψ ρ T t)` is the mass `saMeasure … T d univ`
 of the labelled unoriented sampled-ancestor trees with those ages. -/
-theorem fbdOriginNorm_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem fbdOriginNorm_eq (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {T : ℝ} {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hdT : ∀ i, d i < T) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
     ENNReal.ofReal (Real.exp (logFBDOriginNorm lam mu psi rho T t))
       = fbdOriginAgesNorm lam mu psi rho 0 T d := by
-  have hp := bdsrParams_zero hl hmu.le hpsi hrho.le hrho1
+  have hp := bdsrParams_zero hl hmu hpsi hrho.le hrho1
   have hc1 := bdsC1_pos (mu := mu) hl hpsi
   have hc2 := bdsC2_gt (mu := mu) hl hpsi hrho.le
   have hT : 0 ≤ T := (hd0 (Classical.arbitrary ι)).trans (hdT _).le
   have hg := bdsG_pos hc1 hc2 hT
   have hrec := fbdOriginAgesNorm_eq_rec hp hl hpsi hd0 hdT hinj hm
-  have hpos := fbdOriginAgesNorm_pos hp hl hpsi hrho (Or.inr (by simpa using hmu)) hd0 hdT
+  have hpos := fbdOriginAgesNorm_pos_of_extant hp hl hpsi hrho hd0 hdT hinj hm
   rw [hrec, ENNReal.ofReal_pos] at hpos
   rw [hrec]
   congr 1
@@ -311,16 +313,16 @@ theorem fbdOriginNorm_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 
 /-- **The program's normaliser given the root age is the library's**: for a tree on `n ≥ 2` taxa
 whose leaf ages are the ages `d`, `exp (logFBDRootNorm λ μ ψ ρ t)` is the mass
 `saRootMeasure … d R univ`, `R` the height of the tree. -/
-theorem fbdRootNorm_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem fbdRootNorm_eq (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) (hn : 2 ≤ Fintype.card ι) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hdR : ∀ i, d i < height t) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j)
-    (hm : 1 ≤ extantNum d) :
+    (hm : 1 ≤ extantNum d) (hc : (rho < 1 ∨ 0 < mu) ∨ 2 ≤ extantNum d) :
     ENNReal.ofReal (Real.exp (logFBDRootNorm lam mu psi rho t))
       = fbdRootAgesNorm lam mu psi rho 0 (height t) d := by
-  have hp := bdsrParams_zero hl hmu.le hpsi hrho.le hrho1
+  have hp := bdsrParams_zero hl hmu hpsi hrho.le hrho1
   have hrec := fbdRootAgesNorm_eq_rec hp hl hpsi hn hd0 hdR hinj hm
-  have hpos := fbdRootAgesNorm_pos hp hl hpsi hrho (Or.inr (by simpa using hmu)) hd0 hdR
+  have hpos := (fbdRootAgesNorm_pos_iff hp hl hpsi hrho hn hd0 hdR hinj).2 (by simpa using hc)
   rw [hrec, ENNReal.ofReal_pos] at hpos
   rw [hrec]
   congr 1
@@ -347,15 +349,15 @@ theorem fbdRootNorm_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 
 /-- **The program's normaliser with the origin integrated out is the library's**: for a tree whose
 leaf ages are the ages `d` of the taxa, `exp (logFBDAgesNorm λ μ ψ ρ t)` is the mass
 `fbdAgesMeasure … d univ`. -/
-theorem fbdAgesNorm_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem fbdAgesNorm_eq (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
     ENNReal.ofReal (Real.exp (logFBDAgesNorm lam mu psi rho t))
       = fbdAgesNorm lam mu psi rho 0 d := by
-  have hp := bdsrParams_zero hl hmu.le hpsi hrho.le hrho1
+  have hp := bdsrParams_zero hl hmu hpsi hrho.le hrho1
   have hrec := fbdAgesNorm_eq_rec hp hl hpsi hd0 hinj hm
-  have hpos := fbdAgesNorm_pos hp hl hpsi hrho (Or.inr (by simpa using hmu)) hd0
+  have hpos := fbdAgesNorm_pos_of_extant hp hl hpsi hrho hd0 hinj hm
   rw [hrec, ENNReal.ofReal_pos] at hpos
   rw [hrec]
   congr 1

@@ -13,7 +13,8 @@ the coefficients of `Ψ` about `0`; so the theorems of `Exec/FBDCorrect.lean` an
 `Ψ(c + y')` as `(e₀ + e₁ y' + e₂ y'²) d/dy'` (`comp_agesStepL`), a recurrence on the coefficients
 (`coeff_quad_mul_derivative`). The state of the program is the logs of the coefficients of order
 below `W`, those past the end of the list being `0` (`LogCoefs`): this holds at the start
-(`logCoefs_stableInit`), is kept by a step, `W` falling by one (`LogCoefs.step`), and at the end
+(`logCoefs_stableInit`), is kept by a step, `W` falling by one (`LogCoefs.step`, and
+`LogCoefs.step0` at a factor `w = 0`), and at the end
 `W = 3`.
 
 | Theorem | Statement |
@@ -23,7 +24,13 @@ below `W`, those past the end of the list being `0` (`LogCoefs`): this holds at 
 | `logFBDOriginNormS_eq`, `logFBDRootNormS_eq`, `logFBDAgesNormS_eq` | the normalisers are those of `Exec/FBD` |
 | `logFBDOriginAgesS_eq`, `logFBDRootAgesS_eq`, `logFBDAgesS_eq` | the densities are those of `Exec/FBD` |
 
-Hypotheses: those of `fbdOriginNorm_eq`, `fbdRootNorm_eq` and `fbdAgesNorm_eq`.
+Hypotheses: those of `fbdOriginNorm_eq`, `fbdRootNorm_eq` and `fbdAgesNorm_eq`. For `μ = 0`, `ρ = 1`
+the factor `w` of a fossil tip is `0` (`saTip_eq_zero_of_corner`) and a step leaves out the term with
+that factor (`stableStepL0`, `LogCoefs.step0`), so these theorems hold there too: given the origin,
+or with it integrated out, with one sample at the present; given the root age with two, fewer giving
+the normaliser `0`. There the equalities of the log-densities say only that the two programs agree:
+a tree with a fossil tip has density `0`, which has no log, and the value is the density of the law
+under `ρ < 1` or `μ > 0` (`Exec/FBDStableTreeCorrect`).
 -/
 
 open Polynomial
@@ -188,11 +195,56 @@ theorem LogCoefs.step {a b : ℕ → ℝ} {W : ℕ} {l : List ℝ} (h : LogCoefs
       hz (j - 1) (by omega) (by omega)]
     simp
 
+/-- One step of the program at a fossil whose tip has factor `0` is one step of the recurrence with
+`e₂ = 0`: the list does not grow. -/
+theorem LogCoefs.step0 {a b : ℕ → ℝ} {W : ℕ} {l : List ℝ} (h : LogCoefs a W l) (hW : 4 ≤ W)
+    {e0 e1 : ℝ} (h0 : 0 < e0) (h1 : 0 < e1)
+    (hb : ∀ j, b j = e0 * ((j + 1 : ℕ) : ℝ) * a (j + 1) + e1 * (j : ℝ) * a j) :
+    LogCoefs b (W - 1) (stableStepL0 (Real.log e0) (Real.log e1) W l) := by
+  obtain ⟨hl, hexp, hz⟩ := h
+  have hlen : (stableStepL0 (Real.log e0) (Real.log e1) W l).length = min l.length (W - 1) := by
+    simp [stableStepL0]
+  refine ⟨by omega, fun j hj => ?_, fun j hj hjW => ?_⟩
+  · rw [hlen] at hj
+    have hterm {e : ℝ} (he : 0 < e) {k i : ℕ} (hk : 0 < k) (hi : i < l.length) :
+        Real.exp (Real.log e + Real.log (k : ℝ) + l.getD i 0) = e * (k : ℝ) * a i := by
+      rw [Real.exp_add, Real.exp_add, Real.exp_log he, Real.exp_log (by exact_mod_cast hk),
+        hexp i hi]
+    have hget : (stableStepL0 (Real.log e0) (Real.log e1) W l).getD j 0
+        = logSumExp
+          ((if j + 1 < l.length then
+              [Real.log e0 + Real.log ((j + 1 : ℕ) : ℝ) + l.getD (j + 1) 0] else [])
+            ++ (if 1 ≤ j ∧ j < l.length then
+              [Real.log e1 + Real.log (j : ℝ) + l.getD j 0] else [])) := by
+      simp only [stableStepL0, List.getD_eq_getElem?_getD, List.getElem?_map,
+        List.getElem?_range hj, Option.map_some, Option.getD_some,
+        Array.getD_eq_getD_getElem?, List.getElem?_toArray]
+      rfl
+    have hne : ((if j + 1 < l.length then
+              [Real.log e0 + Real.log ((j + 1 : ℕ) : ℝ) + l.getD (j + 1) 0] else [])
+            ++ (if 1 ≤ j ∧ j < l.length then
+              [Real.log e1 + Real.log (j : ℝ) + l.getD j 0] else [])) ≠ [] := by
+      rcases Nat.eq_zero_or_pos j with h | h
+      · rw [ite_eq_left (by omega)]; simp
+      · rw [ite_eq_left (c := 1 ≤ j ∧ j < l.length) (by omega)]; simp
+    rw [hget, exp_logSumExp hne, List.map_append, List.sum_append, hb]
+    congr 1
+    · split_ifs with hc
+      · simpa using hterm h0 (Nat.succ_pos j) hc
+      · rw [hz (j + 1) (by omega) (by omega)]; simp
+    · split_ifs with hc
+      · simpa using hterm h1 (k := j) (by omega) hc.2
+      · have : j = 0 := by omega
+        simp [this]
+  · rw [hlen] at hj
+    rw [hb, hz (j + 1) (by omega) (by omega), hz j (by omega) (by omega)]
+    simp
+
 /-- The state after the fossil ages `L`. -/
 theorem logCoefs_foldl (hpsi : 0 < psi) (gX : ℝ) {c : ℝ}
     (hc : c = lam * (fbdGTail lam mu psi rho 0 - gX)) :
     ∀ (L : List ℝ), (∀ s ∈ L, 0 < lam * (fbdGTail lam mu psi rho s - gX)) →
-      (∀ s ∈ L, 0 < fbdTip lam mu psi rho s) → ∀ (p l : List ℝ),
+      (∀ s ∈ L, 0 ≤ fbdTip lam mu psi rho s) → ∀ (p l : List ℝ),
       LogCoefs ((polyOf p).comp (X + C c)).coeff (L.length + 3) l →
       LogCoefs ((polyOf (L.foldl (fun p s => agesStepL lam mu psi rho s p) p)).comp
         (X + C c)).coeff 3 (L.foldl (stableStep lam mu psi rho gX) (l, L.length + 3)).1
@@ -203,18 +255,24 @@ theorem logCoefs_foldl (hpsi : 0 < psi) (gX : ℝ) {c : ℝ}
     rw [List.foldl_cons, List.foldl_cons]
     refine logCoefs_foldl hpsi gX hc L (fun x hx => hδ x (List.mem_cons_of_mem _ hx))
       (fun x hx => hw x (List.mem_cons_of_mem _ hx)) _ _ ?_
-    refine h.step (W := L.length + 1 + 3) (by omega) (by positivity) ?_ hws fun j => ?_
-    · show 0 < psi + ((2 : ℕ) : ℝ) * _
-      positivity
-    · rw [comp_agesStepL gX s p hc rfl rfl, coeff_quad_mul_derivative]
-      norm_cast
+    rcases hws.eq_or_lt with hw0 | hws
+    · rw [ite_eq_left (by simp [ExpLog.ble, ← hw0])]
+      refine h.step0 (W := L.length + 1 + 3) (by omega) (by positivity) hpsi fun j => ?_
+      rw [comp_agesStepL gX s p hc rfl rfl, coeff_quad_mul_derivative, ← hw0]
+      ring
+    · rw [ite_eq_right (by simpa [ExpLog.ble] using hws)]
+      refine h.step (W := L.length + 1 + 3) (by omega) (by positivity) ?_ hws fun j => ?_
+      · show 0 < psi + ((2 : ℕ) : ℝ) * _
+        positivity
+      · rw [comp_agesStepL gX s p hc rfl rfl, coeff_quad_mul_derivative]
+        norm_cast
 
 /-- **The stable program computes `log Ψ^{(e)}(c)`**, `c = λ (Ḡ(0) - gX)`, `e ≤ 2`, wherever that
-derivative is positive. -/
+derivative is positive. The factors `w` of the fossil tips may be `0`. -/
 theorem logPsiAt_eq (hpsi : 0 < psi) (hrho : 0 < rho) {gX c : ℝ}
     (hc : c = lam * (fbdGTail lam mu psi rho 0 - gX)) (hc0 : 0 < c) {m : ℕ} (hm : 1 ≤ m)
     {L : List ℝ} (hδ : ∀ s ∈ L, 0 < lam * (fbdGTail lam mu psi rho s - gX))
-    (hw : ∀ s ∈ L, 0 < fbdTip lam mu psi rho s) {e : ℕ} (he : e < 3)
+    (hw : ∀ s ∈ L, 0 ≤ fbdTip lam mu psi rho s) {e : ℕ} (he : e < 3)
     (hpos : 0 < (derivative^[e] (polyOf (agesPolyL lam mu psi rho m L))).eval c) :
     logPsiAt lam mu psi rho gX m L e
       = Real.log ((derivative^[e] (polyOf (agesPolyL lam mu psi rho m L))).eval c) := by
@@ -261,7 +319,7 @@ theorem bdsGTail_lt (hc1 : 0 < bdsC1 lam mu psi) (hc2 : -1 < bdsC2 lam mu psi rh
 variable {ι : Type} [Fintype ι] [DecidableEq ι] [Nonempty ι]
 
 /-- `logPsiAt_eq` for the ages of a tree: `gX` is below `Ḡ` at `0` and at the ages. -/
-theorem logTreePsiAt_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem logTreePsiAt_eq (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hm : 1 ≤ extantNum d) {gX c : ℝ} (hc : c = lam * (fbdGTail lam mu psi rho 0 - gX))
@@ -278,20 +336,20 @@ theorem logTreePsiAt_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0
     exact mul_pos hl (sub_pos.2 (hd i))
   · obtain ⟨i, rfl⟩ := hmem s hs
     rw [fbdTip_eq hl hpsi]
-    exact saTip_zero_pos hl hmu hpsi hrho.le hrho1 (hd0 i) fun _ => hrho
+    exact saTip_nonneg (bdsrParams_zero hl hmu hpsi hrho.le hrho1) hl hpsi (hd0 i)
 
 /-! ### The values are positive -/
 
 /-- `Ψ'(u(T)) > 0`. -/
-theorem polyEval_treePoly_origin_pos (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi)
+theorem polyEval_treePoly_origin_pos (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi)
     (hrho : 0 < rho) (hrho1 : rho ≤ 1) {T : ℝ} {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hdT : ∀ i, d i < T) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
     0 < polyEval (fbdU lam mu psi rho T) (polyDeriv (treePoly lam mu psi rho t)) := by
-  have hp := bdsrParams_zero hl hmu.le hpsi hrho.le hrho1
+  have hp := bdsrParams_zero hl hmu hpsi hrho.le hrho1
   have hT : 0 ≤ T := (hd0 (Classical.arbitrary ι)).trans (hdT _).le
   have hg := bdsG_pos (bdsC1_pos (mu := mu) hl hpsi) (bdsC2_gt (mu := mu) hl hpsi hrho.le) hT
-  have hpos := fbdOriginAgesNorm_pos hp hl hpsi hrho (Or.inr (by simpa using hmu)) hd0 hdT
+  have hpos := fbdOriginAgesNorm_pos_of_extant hp hl hpsi hrho hd0 hdT hinj hm
   rw [fbdOriginAgesNorm_eq_rec hp hl hpsi hd0 hdT hinj hm, ENNReal.ofReal_pos,
     fbdOriginAgesRec] at hpos
   rw [← eval_polyOf, polyOf_polyDeriv, treePoly, polyOf_agesPolyL hl hpsi, extantCount_eq ht,
@@ -301,15 +359,15 @@ theorem polyEval_treePoly_origin_pos (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < p
     (mul_nonpos_of_nonneg_of_nonpos hg.le (not_lt.1 h)) (by positivity)))
 
 /-- `Ψ''(u(R)) > 0`, `R` the height of the tree. -/
-theorem polyEval_treePoly_root_pos (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi)
+theorem polyEval_treePoly_root_pos (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi)
     (hrho : 0 < rho) (hrho1 : rho ≤ 1) (hn : 2 ≤ Fintype.card ι) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hdR : ∀ i, d i < height t) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j)
-    (hm : 1 ≤ extantNum d) :
+    (hm : 1 ≤ extantNum d) (hc : (rho < 1 ∨ 0 < mu) ∨ 2 ≤ extantNum d) :
     0 < polyEval (fbdU lam mu psi rho (height t))
       (polyDeriv (polyDeriv (treePoly lam mu psi rho t))) := by
-  have hp := bdsrParams_zero hl hmu.le hpsi hrho.le hrho1
-  have hpos := fbdRootAgesNorm_pos hp hl hpsi hrho (Or.inr (by simpa using hmu)) hd0 hdR
+  have hp := bdsrParams_zero hl hmu hpsi hrho.le hrho1
+  have hpos := (fbdRootAgesNorm_pos_iff hp hl hpsi hrho hn hd0 hdR hinj).2 (by simpa using hc)
   rw [fbdRootAgesNorm_eq_rec hp hl hpsi hn hd0 hdR hinj hm, ENNReal.ofReal_pos,
     fbdRootAgesRec] at hpos
   rw [← eval_polyOf, polyOf_polyDeriv, polyOf_polyDeriv, treePoly, polyOf_agesPolyL hl hpsi,
@@ -318,13 +376,13 @@ theorem polyEval_treePoly_root_pos (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi
   exact absurd hpos (not_lt.2 (div_nonpos_of_nonpos_of_nonneg (not_lt.1 h) (by positivity)))
 
 /-- `Ψ(λ Ḡ(0)) > 0`. -/
-theorem polyEval_treePoly_ages_pos (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi)
+theorem polyEval_treePoly_ages_pos (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi)
     (hrho : 0 < rho) (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
     0 < polyEval (lam * fbdGTail lam mu psi rho 0) (treePoly lam mu psi rho t) := by
-  have hp := bdsrParams_zero hl hmu.le hpsi hrho.le hrho1
-  have hpos := fbdAgesNorm_pos hp hl hpsi hrho (Or.inr (by simpa using hmu)) hd0
+  have hp := bdsrParams_zero hl hmu hpsi hrho.le hrho1
+  have hpos := fbdAgesNorm_pos_of_extant hp hl hpsi hrho hd0 hinj hm
   rw [fbdAgesNorm_eq_rec hp hl hpsi hd0 hinj hm, ENNReal.ofReal_pos, fbdAgesRec] at hpos
   rw [← eval_polyOf, treePoly, polyOf_agesPolyL hl hpsi, extantCount_eq ht, fossilAgesL_eq ht,
     fbdGTail_eq hl hpsi]
@@ -340,7 +398,7 @@ theorem fbdGTail_lt (hl : 0 < lam) (hpsi : 0 < psi) (hrho : 0 < rho) {a b : ℝ}
   exact bdsGTail_lt (bdsC1_pos hl hpsi) (bdsC2_gt hl hpsi hrho.le) ha hab
 
 /-- The stable program for `log Ψ'(u(T))` is that of `Exec/FBD`. -/
-theorem logTreePsiAt_origin (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem logTreePsiAt_origin (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {T : ℝ} {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hdT : ∀ i, d i < T) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
@@ -354,22 +412,22 @@ theorem logTreePsiAt_origin (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho
     (fun i => fbdGTail_lt hl hpsi hrho (hd0 i) (hdT i)) (by norm_num) hpos
 
 /-- The stable program for `log Ψ''(u(R))`, `R` the height of the tree, is that of `Exec/FBD`. -/
-theorem logTreePsiAt_root (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem logTreePsiAt_root (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) (hn : 2 ≤ Fintype.card ι) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hdR : ∀ i, d i < height t) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j)
-    (hm : 1 ≤ extantNum d) :
+    (hm : 1 ≤ extantNum d) (hc : (rho < 1 ∨ 0 < mu) ∨ 2 ≤ extantNum d) :
     logTreePsiAt lam mu psi rho (fbdGTail lam mu psi rho (height t)) t 2
       = Real.log (polyEval (fbdU lam mu psi rho (height t))
         (polyDeriv (polyDeriv (treePoly lam mu psi rho t)))) := by
-  have hpos := polyEval_treePoly_root_pos hl hmu hpsi hrho hrho1 hn ht hd0 hdR hinj hm
+  have hpos := polyEval_treePoly_root_pos hl hmu hpsi hrho hrho1 hn ht hd0 hdR hinj hm hc
   rw [← eval_polyOf, polyOf_polyDeriv, polyOf_polyDeriv] at hpos ⊢
   exact logTreePsiAt_eq hl hmu hpsi hrho hrho1 ht hd0 hm rfl
     (fbdGTail_lt hl hpsi hrho le_rfl ((hd0 (Classical.arbitrary ι)).trans_lt (hdR _)))
     (fun i => fbdGTail_lt hl hpsi hrho (hd0 i) (hdR i)) (by norm_num) hpos
 
 /-- The stable program for `log Ψ(λ Ḡ(0))` is that of `Exec/FBD`. -/
-theorem logTreePsiAt_ages (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem logTreePsiAt_ages (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
@@ -386,7 +444,7 @@ theorem logTreePsiAt_ages (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho :
 /-! ### The programs -/
 
 /-- **The stable normaliser given the origin is that of `Exec/FBD`.** -/
-theorem logFBDOriginNormS_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem logFBDOriginNormS_eq (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {T : ℝ} {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hdT : ∀ i, d i < T) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
@@ -395,17 +453,17 @@ theorem logFBDOriginNormS_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrh
   rfl
 
 /-- **The stable normaliser given the root age is that of `Exec/FBD`.** -/
-theorem logFBDRootNormS_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem logFBDRootNormS_eq (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) (hn : 2 ≤ Fintype.card ι) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hdR : ∀ i, d i < height t) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j)
-    (hm : 1 ≤ extantNum d) :
+    (hm : 1 ≤ extantNum d) (hc : (rho < 1 ∨ 0 < mu) ∨ 2 ≤ extantNum d) :
     logFBDRootNormS lam mu psi rho t = logFBDRootNorm lam mu psi rho t := by
-  rw [logFBDRootNormS, logTreePsiAt_root hl hmu hpsi hrho hrho1 hn ht hd0 hdR hinj hm]
+  rw [logFBDRootNormS, logTreePsiAt_root hl hmu hpsi hrho hrho1 hn ht hd0 hdR hinj hm hc]
   rfl
 
 /-- **The stable normaliser with the origin integrated out is that of `Exec/FBD`.** -/
-theorem logFBDAgesNormS_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem logFBDAgesNormS_eq (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
@@ -414,7 +472,7 @@ theorem logFBDAgesNormS_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho 
   rfl
 
 /-- **The stable log-density given the origin is that of `Exec/FBD`.** -/
-theorem logFBDOriginAgesS_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem logFBDOriginAgesS_eq (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {T : ℝ} {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hdT : ∀ i, d i < T) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
@@ -423,17 +481,17 @@ theorem logFBDOriginAgesS_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrh
   rfl
 
 /-- **The stable log-density given the root age is that of `Exec/FBD`.** -/
-theorem logFBDRootAgesS_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem logFBDRootAgesS_eq (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) (hn : 2 ≤ Fintype.card ι) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hdR : ∀ i, d i < height t) (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j)
-    (hm : 1 ≤ extantNum d) :
+    (hm : 1 ≤ extantNum d) (hc : (rho < 1 ∨ 0 < mu) ∨ 2 ≤ extantNum d) :
     logFBDRootAgesS lam mu psi rho t = logFBDRootAges lam mu psi rho t := by
-  rw [logFBDRootAgesS, logTreePsiAt_root hl hmu hpsi hrho hrho1 hn ht hd0 hdR hinj hm]
+  rw [logFBDRootAgesS, logTreePsiAt_root hl hmu hpsi hrho hrho1 hn ht hd0 hdR hinj hm hc]
   rfl
 
 /-- **The stable log-density with the origin integrated out is that of `Exec/FBD`.** -/
-theorem logFBDAgesS_eq (hl : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem logFBDAgesS_eq (hl : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ}
     (ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d) (hd0 : ∀ i, 0 ≤ d i)
     (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :

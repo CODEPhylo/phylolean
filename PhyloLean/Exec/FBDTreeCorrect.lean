@@ -24,6 +24,8 @@ of the library it stands for: the set of ancestors, and the time-tree in which e
 leaf is moved down by `1`. The hypotheses are those `phylospec-ref` checks before it gives a value:
 distinct node heights, ages `d ≥ 0` at the leaves, distinct fossil ages, a sample at the present,
 and the root below the origin, or given the root age every age below the root.
+The rates are `λ, ψ > 0`, `μ ≥ 0`, `0 < ρ ≤ 1`, with `ρ < 1` or `μ > 0` for the programs' values: at
+`μ = 0`, `ρ = 1` a fossil tip has factor `0`, which has no log.
 
 **The law given the root age** puts the root at `R`, so it has no density against `saRef d`; its
 reference measure is `saRootRef d R` (`BirthDeath/SampledAncestorsRootRef`,
@@ -551,17 +553,17 @@ theorem prod_map_ite_zero {f : ℝ → ℝ} (hf : ∀ h, 0 ≤ f h) {L Z B : Lis
     exact ite_eq_left hh
 
 /-- The factor of the taxa is nonnegative. -/
-theorem taxaFactor_nonneg (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem taxaFactor_nonneg (hlam : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hage : ∀ p ∈ leafPairs t, d p.1 = p.2)
     (hd0 : ∀ i, 0 ≤ d i) :
     0 ≤ (psi / 2) ^ ancestorCount t * ((tipAges t).map (saTip lam mu psi rho 0)).prod := by
   refine mul_nonneg (pow_nonneg (half_pos hpsi).le _) (List.prod_nonneg fun y hy => ?_)
   obtain ⟨u, hu, rfl⟩ := List.mem_map.1 hy
   obtain ⟨p, hp, rfl⟩ := tipAges_mem hu
-  exact (saTip_zero_pos hlam hmu hpsi hrho.le hrho1 (hage p hp ▸ hd0 p.1) fun _ => hrho).le
+  exact saTip_nonneg (bdsrParams_zero hlam hmu hpsi hrho.le hrho1) hlam hpsi (hage p hp ▸ hd0 p.1)
 
 /-- **The library's factor of the taxa at the program's tree**: `(ψ/2)^k ∏_{tips} w(d_i)`. -/
-theorem saTaxa_eq (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem saTaxa_eq (hlam : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hl : Legal (toOriented t))
     (hage : ∀ p ∈ leafPairs t, d p.1 = p.2) (hd0 : ∀ i, 0 ≤ d i) :
     saTaxa lam mu psi rho 0 d (ancestors (toOriented t))
@@ -578,7 +580,7 @@ theorem saTaxa_eq (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < r
   rw [h1, ← ENNReal.ofReal_prod_of_nonneg fun i _ => by
     split_ifs
     · exact (half_pos hpsi).le
-    · exact (saTip_zero_pos hlam hmu hpsi hrho.le hrho1 (hd0 i) fun _ => hrho).le]
+    · exact saTip_nonneg (bdsrParams_zero hlam hmu hpsi hrho.le hrho1) hlam hpsi (hd0 i)]
   congr 1
   rw [← hl.1]
   exact prod_taxa (psi / 2) (saTip lam mu psi rho 0) _ hl.2 hage fun i _ => Iff.rfl
@@ -587,7 +589,7 @@ theorem saTaxa_eq (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < r
 sampled ancestors as zero-length leaves, distinct node heights, and leaf ages `d`, `saDens` at the
 sampled-ancestor tree it forgets to is `(ψ/2)^k ∏_{tips} w(d_i) · g(T) ∏_{branchings} λ g(x_j)`
 when the nodes are below the origin `T`, and `0` otherwise. -/
-theorem saDens_eq_ite (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem saDens_eq_ite (hlam : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hl : Legal (toOriented t))
     (hdist : (toOriented t).DistinctHeights) (hage : ∀ p ∈ leafPairs t, d p.1 = p.2)
     (hd0 : ∀ i, 0 ≤ d i) :
@@ -627,7 +629,7 @@ theorem saDens_eq_ite (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0
 
 /-- **The library's density at the program's tree is the product of the tree's factors**, the
 nodes below the origin `T`. -/
-theorem saDens_eq (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem saDens_eq (hlam : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hl : Legal (toOriented t))
     (hdist : (toOriented t).DistinctHeights) (hage : ∀ p ∈ leafPairs t, d p.1 = p.2)
     (hd0 : ∀ i, 0 ≤ d i) (hT : ∀ h ∈ nodeHeights t, h < T) :
@@ -653,7 +655,8 @@ theorem nodeHeights_le_height {s : HTree ℝ ι} (hs : SAForm (toOriented s)) :
     · exact (ihr hsr x hx).trans hr
 
 /-- The exponential of the sums over the taxa and over some of the branchings, `B`. -/
-theorem exp_taxa_heights (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem exp_taxa_heights (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hs : SAForm (toOriented t))
     (hage : ∀ p ∈ leafPairs t, d p.1 = p.2) (hd0 : ∀ i, 0 ≤ d i)
     {B : List ℝ} (hB : ∀ h ∈ B, h ∈ branchHeights t) :
@@ -668,7 +671,8 @@ theorem exp_taxa_heights (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho 
     intro u hu
     obtain ⟨p, hp, rfl⟩ := tipAges_mem hu
     rw [fbdTip_eq hlam hpsi]
-    exact saTip_zero_pos hlam hmu hpsi hrho.le hrho1 (hage p hp ▸ hd0 p.1) fun _ => hrho
+    exact saTip_pos_of_corner (bdsrParams_zero hlam hmu hpsi hrho.le hrho1) hlam hpsi hrho
+      (by simpa using hcr) (hage p hp ▸ hd0 p.1)
   have hbr : ∀ h ∈ B, 0 < lam * fbdG lam mu psi rho h := by
     intro h hh
     have hmem : h ∈ nodeHeights t :=
@@ -685,7 +689,8 @@ theorem exp_taxa_heights (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho 
   rw [e1, e2]
 
 /-- The exponential of the sums over the taxa and the branchings. -/
-theorem exp_taxa_branchings (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem exp_taxa_branchings (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hs : SAForm (toOriented t))
     (hage : ∀ p ∈ leafPairs t, d p.1 = p.2) (hd0 : ∀ i, 0 ≤ d i) :
     Real.exp ((ancestorCount t : ℝ) * Real.log (psi / 2)
@@ -693,12 +698,13 @@ theorem exp_taxa_branchings (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hr
         + sumL ((branchHeights t).map fun h => Real.log (lam * fbdG lam mu psi rho h)))
       = (psi / 2) ^ ancestorCount t * ((tipAges t).map (saTip lam mu psi rho 0)).prod
           * ((branchHeights t).map fun h => lam * bdsG lam mu psi rho h).prod :=
-  exp_taxa_heights hlam hmu hpsi hrho hrho1 hs hage hd0 fun _ h => h
+  exp_taxa_heights hlam hmu hcr hpsi hrho hrho1 hs hage hd0 fun _ h => h
 
 /-- **The exponential of the program's sum is the product of the tree's factors**: the
 log-density given the origin plus the log of its normaliser is the log of
 `(ψ/2)^k ∏_{tips} w(d_i) · g(T) ∏_{branchings} λ g(x_j)`. -/
-theorem exp_logFBDOrigin (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem exp_logFBDOrigin (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hs : SAForm (toOriented t))
     (hage : ∀ p ∈ leafPairs t, d p.1 = p.2) (hd0 : ∀ i, 0 ≤ d i) (hT0 : 0 ≤ T) :
     Real.exp (logFBDOriginAges lam mu psi rho T t + logFBDOriginNorm lam mu psi rho T t)
@@ -719,12 +725,13 @@ theorem exp_logFBDOrigin (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho 
   have hg : 0 < fbdG lam mu psi rho T := by
     rw [fbdG_eq hlam hpsi]; exact bdsG_pos hc1 hc2 hT0
   rw [hE, Real.exp_add, Real.exp_log hg, fbdG_eq hlam hpsi,
-    exp_taxa_branchings hlam hmu hpsi hrho hrho1 hs hage hd0]
+    exp_taxa_branchings hlam hmu hcr hpsi hrho hrho1 hs hage hd0]
   ring
 
 /-- The log-density with the origin integrated out plus the log of its normaliser is the log of
 `(ψ/2)^k ∏_{tips} w(d_i) ∏_{branchings} λ g(x_j) · Ḡ(R)`, `R` the height of the tree. -/
-theorem exp_logFBDAges (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem exp_logFBDAges (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hs : SAForm (toOriented t))
     (hage : ∀ p ∈ leafPairs t, d p.1 = p.2) (hd0 : ∀ i, 0 ≤ d i) (hR : 0 ≤ height t) :
     Real.exp (logFBDAges lam mu psi rho t + logFBDAgesNorm lam mu psi rho t)
@@ -744,7 +751,7 @@ theorem exp_logFBDAges (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 
     ring
   have hG : 0 < bdsGTail lam mu psi rho (height t) := bdsGTail_pos hc1 hc2 hR
   rw [hE, Real.exp_add, Real.exp_sub, fbdGTail_eq hlam hpsi, Real.exp_log (mul_pos hlam hG),
-    Real.exp_log hlam, exp_taxa_branchings hlam hmu hpsi hrho hrho1 hs hage hd0]
+    Real.exp_log hlam, exp_taxa_branchings hlam hmu hcr hpsi hrho hrho1 hs hage hd0]
   field_simp
 
 theorem ofReal_exp_div (a b : ℝ) :
@@ -757,7 +764,8 @@ ancestors as zero-length leaves, distinct node heights, root below the origin `T
 the ages `d` of the taxa, `exp (logFBDOriginAges λ μ ψ ρ T t)` is `saDens` at the sampled-ancestor
 tree it forgets to, divided by the mass `saMeasure … univ`: the density of `saPrior` with respect
 to `saRef d`. -/
-theorem fbdOriginAges_eq [Nonempty ι] (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi)
+theorem fbdOriginAges_eq [Nonempty ι] (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu) (hpsi : 0 < psi)
     (hrho : 0 < rho) (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hl : Legal (toOriented t))
     (hdist : (toOriented t).DistinctHeights) (hage : ∀ p ∈ leafPairs t, d p.1 = p.2)
     (hd0 : ∀ i, 0 ≤ d i) (hdT : ∀ i, d i < T) (hT : height t < T)
@@ -773,7 +781,7 @@ theorem fbdOriginAges_eq [Nonempty ι] (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0
   have hN := fbdOriginNorm_eq hlam hmu hpsi hrho hrho1 (T := T) ht hd0 hdT hinj hm
   have hD := saDens_eq hlam hmu hpsi hrho hrho1 hl hdist hage hd0
     (fun h hh => (nodeHeights_le_height hl.2 h hh).trans_lt hT)
-  have hE := exp_logFBDOrigin hlam hmu hpsi hrho hrho1 (T := T) hl.2 hage hd0 hT0
+  have hE := exp_logFBDOrigin hlam hmu hcr hpsi hrho hrho1 (T := T) hl.2 hage hd0 hT0
   have hmass : saMeasure lam mu psi rho 0 T d Set.univ
       = ENNReal.ofReal (Real.exp (logFBDOriginNorm lam mu psi rho T t)) := hN.symm
   rw [hD, hmass, ← hE]
@@ -800,7 +808,7 @@ theorem height_mem_nodeHeights (hn : 2 ≤ Fintype.card ι) {t : HTree ℝ ι}
 
 /-- **The library's density with the origin integrated out, at the program's tree**:
 `(ψ/2)^k ∏_{tips} w(d_i) ∏_{branchings} λ g(x_j) · Ḡ(R)`, `R` the height of the tree. -/
-theorem fbdAgesDens_eq (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi)
+theorem fbdAgesDens_eq (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 ≤ mu) (hpsi : 0 < psi)
     (hrho : 0 < rho) (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hl : Legal (toOriented t))
     (hdist : (toOriented t).DistinctHeights) (hage : ∀ p ∈ leafPairs t, d p.1 = p.2)
     (hd0 : ∀ i, 0 ≤ d i) (hdR : ∀ i, d i ≤ height t) :
@@ -853,7 +861,8 @@ on two or more taxa with sampled ancestors as zero-length leaves, distinct node 
 ages the ages `d` of the taxa, `exp (logFBDAges λ μ ψ ρ t)` is `fbdAgesDens` at the
 sampled-ancestor tree it forgets to, divided by the mass `fbdAgesMeasure … univ`: the density of
 `fbdAgesLaw` with respect to `saRef d`. -/
-theorem fbdAges_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi)
+theorem fbdAges_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu) (hpsi : 0 < psi)
     (hrho : 0 < rho) (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hl : Legal (toOriented t))
     (hdist : (toOriented t).DistinctHeights) (hage : ∀ p ∈ leafPairs t, d p.1 = p.2)
     (hd0 : ∀ i, 0 ≤ d i) (hdR : ∀ i, d i ≤ height t)
@@ -868,7 +877,7 @@ theorem fbdAges_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (
   have hmass : fbdAgesMeasure lam mu psi rho 0 d Set.univ
       = ENNReal.ofReal (Real.exp (logFBDAgesNorm lam mu psi rho t)) := hN.symm
   rw [fbdAgesDens_eq hn hlam hmu hpsi hrho hrho1 hl hdist hage hd0 hdR, hmass,
-    ← exp_logFBDAges hlam hmu hpsi hrho hrho1 hl.2 hage hd0 hR0]
+    ← exp_logFBDAges hlam hmu hcr hpsi hrho hrho1 hl.2 hage hd0 hR0]
   exact ofReal_exp_div _ _
 
 /-! ### The root age given -/
@@ -934,7 +943,7 @@ theorem rootHeights_of_perm (hn : 2 ≤ Fintype.card ι) {t : HTree ℝ ι} {d :
 more taxa, every age below the root (so that the root is a branching), `saRootTreeDens` at the
 sampled-ancestor tree it forgets to is `(ψ/2)^k ∏_{tips} w(d_i) ∏ λ g(x_j)`, the last product over
 the branchings below the root. -/
-theorem saRootTreeDens_eq (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 < mu)
+theorem saRootTreeDens_eq (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 ≤ mu)
     (hpsi : 0 < psi) (hrho : 0 < rho) (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ}
     (hl : Legal (toOriented t)) (hdist : (toOriented t).DistinctHeights)
     (hage : ∀ p ∈ leafPairs t, d p.1 = p.2) (hd0 : ∀ i, 0 ≤ d i) (hdR : ∀ i, d i < height t) :
@@ -969,7 +978,8 @@ theorem saRootTreeDens_eq (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0
 
 /-- The log-density given the root age plus the log of its normaliser is the log of
 `(ψ/2)^k ∏_{tips} w(d_i) ∏ λ g(x_j)`, the last product over the branchings below the root. -/
-theorem exp_logFBDRootAges (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
+theorem exp_logFBDRootAges (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu) (hpsi : 0 < psi) (hrho : 0 < rho)
     (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hs : SAForm (toOriented t))
     (hage : ∀ p ∈ leafPairs t, d p.1 = p.2) (hd0 : ∀ i, 0 ≤ d i) :
     Real.exp (logFBDRootAges lam mu psi rho t + logFBDRootNorm lam mu psi rho t)
@@ -983,7 +993,7 @@ theorem exp_logFBDRootAges (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi) (hrh
     simp only [show ∀ x : ℝ, ExpLog.log x = Real.log x from fun _ => rfl,
       show ∀ n : ℕ, (ExpLog.ofNat n : ℝ) = (n : ℝ) from fun _ => rfl, Nat.cast_ofNat]
     ring
-  rw [hE, exp_taxa_heights hlam hmu hpsi hrho hrho1 hs hage hd0 fun h hh =>
+  rw [hE, exp_taxa_heights hlam hmu hcr hpsi hrho hrho1 hs hage hd0 fun h hh =>
     List.mem_of_mem_tail hh]
 
 /-- **The program's density given the root age is the library's**: for a legal tree on two or more
@@ -992,7 +1002,8 @@ the taxa, all below the root, `exp (logFBDRootAges λ μ ψ ρ t)` is `saRootTre
 sampled-ancestor tree it forgets to, divided by the mass `saRootMeasure … univ`, the root age the
 height of the tree. By `saRootMeasure_eq_withDensity` (`saRootPrior_eq_withDensity`) this is the
 density of `saRootPrior` with respect to `saRootRef d (height t)`. -/
-theorem fbdRootAges_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 < mu)
+theorem fbdRootAges_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu)
     (hpsi : 0 < psi) (hrho : 0 < rho) (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ}
     (hl : Legal (toOriented t)) (hdist : (toOriented t).DistinctHeights)
     (hage : ∀ p ∈ leafPairs t, d p.1 = p.2) (hd0 : ∀ i, 0 ≤ d i) (hdR : ∀ i, d i < height t)
@@ -1004,9 +1015,9 @@ theorem fbdRootAges_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < la
     rw [leafHeights_eq_map_tips hl.2 hage, hl.1]
   have hmass : saRootMeasure lam mu psi rho 0 d (height t) Set.univ
       = ENNReal.ofReal (Real.exp (logFBDRootNorm lam mu psi rho t)) :=
-    (fbdRootNorm_eq hlam hmu hpsi hrho hrho1 hn ht hd0 hdR hinj hm).symm
+    (fbdRootNorm_eq hlam hmu hpsi hrho hrho1 hn ht hd0 hdR hinj hm (Or.inl hcr)).symm
   rw [saRootTreeDens_eq hn hlam hmu hpsi hrho hrho1 hl hdist hage hd0 hdR, hmass,
-    ← exp_logFBDRootAges hlam hmu hpsi hrho hrho1 hl.2 hage hd0]
+    ← exp_logFBDRootAges hlam hmu hcr hpsi hrho hrho1 hl.2 hage hd0]
   exact ofReal_exp_div _ _
 
 /-- The diagonal of the matrix of heights is the leaf ages. -/

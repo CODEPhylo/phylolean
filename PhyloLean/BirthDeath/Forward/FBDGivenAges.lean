@@ -35,7 +35,8 @@ density carrying the constant `2^{n-1}/n! · g(R)²` (`lintegral_fbdRootTaxaLaw_
 every normaliser is positive when `ρ < 1` or `μ + r ψ > 0` (the corner condition of
 `fbdRootTaxaNorm_one_pos`): then every fossil tip has a positive factor (`saTip_pos_of_corner`),
 and the trees with no sampled ancestor have positive mass. In the corner `r = 0, μ = 0, ρ = 1` a
-fossil tip has factor `0`, and only sampled-ancestor configurations remain.
+fossil tip has factor `0`, and only sampled-ancestor configurations remain; the normalisers are then
+positive with enough samples at the present, and exactly then (`FBDAgesCorner`).
 
 | Object | Meaning |
 |---|---|

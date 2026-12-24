@@ -14,7 +14,9 @@ subtraction.
   `Ψ ↦ (y' + δ) (ψ + w δ + w y') Ψ'`,  `δ = u(X) - u(s) = λ (Ḡ(s) - Ḡ(X)) > 0`,
 
 so `a_j ↦ e₀ (j + 1) a_{j+1} + e₁ j a_j + e₂ (j - 1) a_{j-1}` with `e₀ = δ (ψ + w δ)`,
-`e₁ = ψ + 2 w δ`, `e₂ = w`, all positive: every coefficient is positive and nothing cancels. The
+`e₁ = ψ + 2 w δ`, `e₂ = w`, all positive: every coefficient is positive and nothing cancels. At
+`μ = 0`, `ρ = 1` every lineage leaves a sample and `w = 0`: the last term is left out, the degree of
+`Ψ` stays `m`, and the coefficients of order up to `m` are positive (`stableStepL0`). The
 coefficients are kept by their logarithms (`logSumExp`), so nothing overflows either, and only
 those of order at most `k - i + 2` are kept after `i` of the `k` fossils, the derivative lowering
 the order by one at each: `Ψ(c)`, `Ψ'(c)` and `Ψ''(c)` are `a_0`, `a_1` and `2 a_2` at the end.
@@ -23,7 +25,7 @@ The cost is `O(k (k + m))` for `m` samples at the present.
 | Program | Value |
 |---|---|
 | `logSumExp xs` | `log ∑ exp x` |
-| `stableInit`, `stableStep`, `stableCoefs` | the logs of the coefficients of `Ψ` about `c` |
+| `stableInit`, `stableStepL`, `stableStepL0`, `stableStep`, `stableCoefs` | the logs of the coefficients of `Ψ` about `c` |
 | `logPsiAt λ μ ψ ρ gX m L e` | `log Ψ^{(e)}(c)`, `e ≤ 2`, `c = λ (Ḡ(0) - gX)` |
 | `logFBDOriginNormS`, `logFBDRootNormS`, `logFBDAgesNormS` | the normalisers of `Exec/FBD` |
 | `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` | the densities of `Exec/FBD` |
@@ -58,7 +60,7 @@ def stableInit (rho c : α) (m W : Nat) : List α :=
 
 /-- One fossil, on the logs `l` of the coefficients, keeping the orders below `W - 1`:
 `a_j ↦ e₀ (j + 1) a_{j+1} + e₁ j a_j + e₂ (j - 1) a_{j-1}`, a term left out when its coefficient
-is not in the list or its factor is `0`. -/
+is not in the list or its factor is `0`. The factors `e₀`, `e₁`, `e₂` are positive. -/
 def stableStepL (le0 le1 le2 : α) (W : Nat) (l : List α) : List α :=
   let a := l.toArray
   (List.range (min (l.length + 1) (W - 1))).map fun j =>
@@ -68,12 +70,23 @@ def stableStepL (le0 le1 le2 : α) (W : Nat) (l : List α) : List α :=
         ++ (if 2 ≤ j ∧ j - 1 < l.length then [le2 + log (ofNat (j - 1)) + a.getD (j - 1) 0]
             else [])))
 
+/-- One fossil whose tip has factor `w = 0`, so `e₂ = 0`: `a_j ↦ e₀ (j + 1) a_{j+1} + e₁ j a_j`.
+The degree does not rise, so the list does not grow, and each of its orders has a term. -/
+def stableStepL0 (le0 le1 : α) (W : Nat) (l : List α) : List α :=
+  let a := l.toArray
+  (List.range (min l.length (W - 1))).map fun j =>
+    logSumExp
+      ((if j + 1 < l.length then [le0 + log (ofNat (j + 1)) + a.getD (j + 1) 0] else [])
+        ++ (if 1 ≤ j ∧ j < l.length then [le1 + log (ofNat j) + a.getD j 0] else []))
+
 /-- One fossil at the age `s`, about `c = λ (Ḡ(0) - gX)`: `δ = λ (Ḡ(s) - gX)`, `w` the factor of
-a fossil tip. The state is the logs of the coefficients and the number of orders kept. -/
+a fossil tip, which is `0` for `μ = 0`, `ρ = 1`; there rounding can also leave it below `0`, and it
+is taken as `0`. The state is the logs of the coefficients and the number of orders kept. -/
 def stableStep (lam mu psi rho gX : α) (st : List α × Nat) (s : α) : List α × Nat :=
   let δ := lam * (fbdGTail lam mu psi rho s - gX)
   let w := fbdTip lam mu psi rho s
-  (stableStepL (log (δ * (psi + w * δ))) (log (psi + ofNat 2 * (w * δ))) (log w) st.2 st.1,
+  (if ble w 0 then stableStepL0 (log (δ * psi)) (log psi) st.2 st.1
+    else stableStepL (log (δ * (psi + w * δ))) (log (psi + ofNat 2 * (w * δ))) (log w) st.2 st.1,
     st.2 - 1)
 
 /-- The logs of the coefficients of order `0`, `1`, `2` of `Ψ` about `c = λ (Ḡ(0) - gX)`, after
@@ -84,7 +97,8 @@ def stableCoefs (lam mu psi rho gX : α) (m : Nat) (L : List α) : List α :=
       L.length + 3)).1
 
 /-- **`log Ψ^{(e)}(c)`**, `c = λ (Ḡ(0) - gX)`, for `e ≤ 2`: `log e!` and the log of the
-coefficient of order `e`. -/
+coefficient of order `e`. For `μ = 0`, `ρ = 1` the degree of `Ψ` is `m`, and the value is meaningful
+for `e ≤ m` only: beyond, `Ψ^{(e)} = 0` has no log. -/
 def logPsiAt (lam mu psi rho gX : α) (m : Nat) (L : List α) (e : Nat) : α :=
   logFact e + (stableCoefs lam mu psi rho gX m L).getD e 0
 

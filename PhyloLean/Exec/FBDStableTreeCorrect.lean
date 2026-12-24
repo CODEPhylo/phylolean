@@ -9,7 +9,8 @@ import PhyloLean.Exec.FBDStableCorrect
 `Exec/FBDStableCorrect` proves that over the real numbers the two have the same values. With
 `Exec/FBDTreeCorrect`, the values of the stable programs are the densities of the three laws given
 the taxa and their ages, at the tree the program is given. These are the theorems `phylospec-ref`
-names for its values.
+names for its values. They assume `ρ < 1` or `μ > 0`: at `μ = 0`, `ρ = 1` a fossil tip has factor `0`,
+which has no log; the normalisers are right there too (`logFBDOriginNormS_eq` and the others).
 
 | Theorem | Statement |
 |---|---|
@@ -30,7 +31,8 @@ variable {ι : Type} [DecidableEq ι] [Fintype ι] {lam mu psi rho T : ℝ}
 
 /-- **The stable program given the origin is the density of `saPrior`** against `saRef d`
 (`fbdOriginAges_eq`). -/
-theorem fbdOriginAgesS_eq [Nonempty ι] (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 0 < psi)
+theorem fbdOriginAgesS_eq [Nonempty ι] (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu) (hpsi : 0 < psi)
     (hrho : 0 < rho) (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ} (hl : Legal (toOriented t))
     (hdist : (toOriented t).DistinctHeights) (hage : ∀ p ∈ leafPairs t, d p.1 = p.2)
     (hd0 : ∀ i, 0 ≤ d i) (hdT : ∀ i, d i < T) (hT : height t < T)
@@ -41,11 +43,12 @@ theorem fbdOriginAgesS_eq [Nonempty ι] (hlam : 0 < lam) (hmu : 0 < mu) (hpsi : 
   have ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d := by
     rw [leafHeights_eq_map_tips hl.2 hage, hl.1]
   rw [logFBDOriginAgesS_eq hlam hmu hpsi hrho hrho1 ht hd0 hdT hinj hm]
-  exact fbdOriginAges_eq hlam hmu hpsi hrho hrho1 hl hdist hage hd0 hdT hT hinj hm
+  exact fbdOriginAges_eq hlam hmu hcr hpsi hrho hrho1 hl hdist hage hd0 hdT hT hinj hm
 
 /-- **The stable program given the root age is the density of `saRootPrior`** against
 `saRootRef d R`, `R` the height of the tree (`fbdRootAges_eq`, `saRootPrior_eq_withDensity`). -/
-theorem fbdRootAgesS_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 < mu)
+theorem fbdRootAgesS_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu)
     (hpsi : 0 < psi) (hrho : 0 < rho) (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ}
     (hl : Legal (toOriented t)) (hdist : (toOriented t).DistinctHeights)
     (hage : ∀ p ∈ leafPairs t, d p.1 = p.2) (hd0 : ∀ i, 0 ≤ d i) (hdR : ∀ i, d i < height t)
@@ -55,12 +58,13 @@ theorem fbdRootAgesS_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < l
           / saRootMeasure lam mu psi rho 0 d (height t) Set.univ := by
   have ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d := by
     rw [leafHeights_eq_map_tips hl.2 hage, hl.1]
-  rw [logFBDRootAgesS_eq hlam hmu hpsi hrho hrho1 hn ht hd0 hdR hinj hm]
-  exact fbdRootAges_eq hn hlam hmu hpsi hrho hrho1 hl hdist hage hd0 hdR hinj hm
+  rw [logFBDRootAgesS_eq hlam hmu hpsi hrho hrho1 hn ht hd0 hdR hinj hm (Or.inl hcr)]
+  exact fbdRootAges_eq hn hlam hmu hcr hpsi hrho hrho1 hl hdist hage hd0 hdR hinj hm
 
 /-- **The stable program with the origin integrated out is the density of `fbdAgesLaw`** against
 `saRef d` (`fbdAges_eq`). -/
-theorem fbdAgesS_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 < mu)
+theorem fbdAgesS_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) (hmu : 0 ≤ mu)
+    (hcr : rho < 1 ∨ 0 < mu)
     (hpsi : 0 < psi) (hrho : 0 < rho) (hrho1 : rho ≤ 1) {t : HTree ℝ ι} {d : ι → ℝ}
     (hl : Legal (toOriented t)) (hdist : (toOriented t).DistinctHeights)
     (hage : ∀ p ∈ leafPairs t, d p.1 = p.2) (hd0 : ∀ i, 0 ≤ d i) (hdR : ∀ i, d i ≤ height t)
@@ -71,7 +75,7 @@ theorem fbdAgesS_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) (hlam : 0 < lam) 
   have ht : (leafHeights t : Multiset ℝ) = Finset.univ.val.map d := by
     rw [leafHeights_eq_map_tips hl.2 hage, hl.1]
   rw [logFBDAgesS_eq hlam hmu hpsi hrho hrho1 ht hd0 hinj hm]
-  exact fbdAges_eq hn hlam hmu hpsi hrho hrho1 hl hdist hage hd0 hdR hinj hm
+  exact fbdAges_eq hn hlam hmu hcr hpsi hrho hrho1 hl hdist hage hd0 hdR hinj hm
 
 /-- **The stable program with the origin integrated out is the density of PhyloSpec's
 `FossilizedBirthDeath` without a root age**, `fbdGivenAgesTaxa` (`fbdAgesS_eq`). -/
@@ -86,7 +90,8 @@ theorem fbdGivenAgesTaxa_dens_eq [Nonempty ι] (hn : 2 ≤ Fintype.card ι) («�
   have hm : 1 ≤ extantNum fun i => (d i : ℝ) := by
     obtain ⟨i, hi⟩ := h0
     exact Finset.card_pos.2 ⟨i, Finset.mem_filter.2 ⟨Finset.mem_univ i, hi⟩⟩
-  exact (fbdAgesS_eq hn «λ».2 μ.2 ψ.2 ρ.2.1 ρ.2.2 hl hdist hage (fun i => (d i).2) hdR hinj hm).symm
+  exact (fbdAgesS_eq hn «λ».2 μ.2.le (Or.inr μ.2) ψ.2 ρ.2.1 ρ.2.2 hl hdist hage
+    (fun i => (d i).2) hdR hinj hm).symm
 
 end HTree
 
