@@ -95,7 +95,7 @@ AREAS = [
     ("Continuous traits", ("Spec.PhyloBM", "Spec.PhyloOU")),
 ]
 # what a cell says of the engine's density: a multiple of the reference, the density on labelled oriented trees
-ENGINE_STATES = {"unoriented": "2<sup>n−1</sup> × reference", "oriented": "= reference",
+ENGINE_STATES = {"unoriented": "unoriented: 2<sup>n−1</sup> × reference", "oriented": "= reference",
                  "constant": "a constant in n × reference", "differs": "differs", "novalue": "no value"}
 # the constants of the checks, which are logs, as multiples
 ENGINE_CONSTANTS = {"log (n-1)!": "(n−1)!", "log (n! (n-1))": "n! (n−1)", "log n!": "n!",

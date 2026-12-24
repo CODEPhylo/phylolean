@@ -41,10 +41,14 @@ sampler visits:</p>
 <ul class="legend">
   <li><span class="eng oriented"><span class="state">= reference</span></span> the engine's value is the
   reference log-density, to <code>1e-9</code>.</li>
-  <li><span class="eng unoriented"><span class="state">2<sup><i>n</i>−1</sup> × reference</span></span> the engine gives the
-  density on unoriented trees, the form in which the literature writes it: a labelled tree counted
-  once, whichever way its nodes are drawn. Its log-density is the reference plus (<i>n</i> − 1) log 2,
-  to <code>1e-9</code>.</li>
+  <li><span class="eng unoriented"><span class="state">unoriented: 2<sup><i>n</i>−1</sup> × reference</span></span> the engine
+  differs by the orientation constant alone: it gives the density on unoriented trees, the form in which
+  the literature writes it, a labelled tree counted once, whichever way its nodes are drawn. Its
+  log-density is the reference plus (<i>n</i> − 1) log 2, to <code>1e-9</code>. This is a standard of
+  its own: an engine whose tree priors were all in this state would compare them without bias.
+  RevBayes keeps to it in the priors compared here; BEAST 3 and BEAST X do not, their Yule and
+  birth-death priors at the default and their fossilized birth-death densities being at other
+  constants.</li>
   <li><span class="eng constant"><span class="state">(n−1)! × reference</span></span> and the like: another
   constant that depends only on the number of taxa <i>n</i>.</li>
   <li><span class="eng differs"><span class="state">differs</span></span> the difference depends on
