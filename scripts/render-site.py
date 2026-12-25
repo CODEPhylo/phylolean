@@ -185,7 +185,7 @@ def landing_page(site, report_paths, commit):
         agreement = "<p>Not run in this build.</p>"
     else:
         agreement = ('<table>\n<tr><th>Engine</th><th>Families compared</th><th>The reference</th>'
-                     '<th>The reference times a constant in the number of taxa</th><th>Differs</th>'
+                     '<th>The reference times a constant in the number of taxa <i>n</i></th><th>Differs</th>'
                      '<th>No value</th></tr>\n')
         differ = ""
         for path in report_paths:
@@ -193,8 +193,18 @@ def landing_page(site, report_paths, commit):
             # as on the engines page: a family on the convention at a change time is a note there
             fams = [f for f in rep["families"] if CONVENTION not in f["family"]]
             n = {state: sum(1 for f in fams if f["state"] == state) for state in ENGINE_STATES}
+            # the constants of the engine, each with the number of families at it
+            consts = {}
+            for f in fams:
+                if f["state"] in ("constant", "oriented"):
+                    c = (ENGINE_CONSTANTS.get(f.get("constant", ""), "another constant") if f["state"] == "constant"
+                         else "1 / 2<sup>n−1</sup>")
+                    if "sampling ages" in f.get("detail", ""):
+                        c += ", times the density of the sampling ages"
+                    consts[c] = consts.get(c, 0) + 1
             agreement += (f'<tr><td>{esc(rep["engine"])}</td><td>{len(fams)}</td><td>{n["reference"]}</td>'
-                          f'<td>{n["constant"] + n["oriented"]}</td><td>{n["differs"]}</td><td>{n["novalue"]}</td></tr>\n')
+                          f'<td>{"; ".join(f"{k} at {c}" for c, k in consts.items()) or "0"}</td>'
+                          f'<td>{n["differs"]}</td><td>{n["novalue"]}</td></tr>\n')
             off = sorted({f["family"].partition(" vs ")[0] for f in fams if f["state"] in ("differs", "novalue")})
             if off:
                 differ += (f'<li>{esc(rep["engine"])}: '

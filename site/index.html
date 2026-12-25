@@ -46,8 +46,13 @@ engine.</p>
 
 <!--AGREEMENT-->
 
-<p>A constant that depends only on the number of taxa is how the engine counts trees (with their
-orientations, or without their labels), and does not change what is sampled. Agreement is the
+<p>A constant in the number of taxa cancels from the posterior of an analysis with one tree prior
+and its taxa fixed. It does not cancel when two tree priors are compared, by their marginal
+likelihoods or by a move between them, unless both are at the same constant: within BEAST 3 and
+within BEAST X the tree priors are at different constants, as the table shows, so such a comparison
+is off by their ratio. The density of the sampling ages, in the fossilized birth-death priors, is not
+a constant: there the engine gives the density of the tree and the ages, where the law is given the
+ages. Agreement is the
 result the project is after. Where an engine differs, the <a href="engines.html">engines</a> page
 says by what; where the amount is known the build holds the engine to it, and a difference that is
 an error is reported to the engine's developers.</p>
