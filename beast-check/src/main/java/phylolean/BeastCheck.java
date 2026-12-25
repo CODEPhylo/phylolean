@@ -145,11 +145,12 @@ public final class BeastCheck {
                 + "vs Coalescent(PopFunc ExpansionGrowth)", REFERENCE);
         EXPECTED.put("exponential plateau: Coalescent(expansionPopulationFunction, ancestralPopulationSize) "
                 + "vs Coalescent(PopFunc ExpansionGrowth)", REFERENCE);
-        // sampled-ancestors with conditionOnFossilAges (CompEvol/sampled-ancestors#31): the law itself
+        // sampled-ancestors with conditionOnFossilAges (CompEvol/sampled-ancestors#31): the law itself,
+        // normalised over labelled unoriented trees
         for (String f : List.of("taxa" + FOSSIL_AGES_VS + ")", "rootAge" + FOSSIL_AGES_VS + ", conditionOnRoot)",
                 "origin" + FOSSIL_AGES_VS + ", origin)"))
-            EXPECTED.put(FOSSIL_AGES + f, ORIENTED);
-        EXPECTED.put(FOSSIL_COUNT, ORIENTED);
+            EXPECTED.put(FOSSIL_AGES + f, REFERENCE);
+        EXPECTED.put(FOSSIL_COUNT, REFERENCE);
         // sampled-ancestors (CompEvol/sampled-ancestors)
         for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
                 "origin vs SABirthDeathModel(conditionOnRhoSampling)",
