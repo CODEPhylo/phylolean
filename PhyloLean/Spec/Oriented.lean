@@ -168,7 +168,10 @@ namespace PSDistribution
 /-- **A tree prior on oriented trees.** A distribution on time-trees with a density against
 `refMeasure s`, the orientation of the tree chosen uniformly at random: a distribution on the
 oriented tree space, with the reference measure `orientedSARef s` and the density of `D` over
-`2 ^ (n - 1)` on the trees with no sampled ancestor. -/
+`2 ^ (n - 1)` on the trees with no sampled ancestor. It is what a tree prior is compared through
+with a model that tells the two children of a node apart, such as the fossilized birth-death model
+for stratigraphic ranges under asymmetric speciation, the sources cited. -/
+@[cites stadler2018 warnock2020 stolz2025]
 noncomputable def oriented (D : PSDistribution Args (TimeTree ι)) (s : ι → ℝ)
     (hs : ∀ i, 0 ≤ s i) (href : D.ref = refMeasure s) :
     PSDistribution Args (OrientedSATree ι) where
