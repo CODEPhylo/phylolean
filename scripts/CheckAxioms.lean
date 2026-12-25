@@ -2,7 +2,7 @@ import Lean
 import PhyloLean
 
 /-!
-Every declaration of the library uses no axioms beyond `propext`, `Classical.choice` and
+Every declaration of the library, private and compiler-generated ones included, uses no axioms beyond `propext`, `Classical.choice` and
 `Quot.sound`: in particular no `sorryAx`. Run with `lake env lean scripts/CheckAxioms.lean`; it
 fails, listing the offending declarations, otherwise.
 -/
@@ -18,7 +18,6 @@ open Lean Elab Command
     let some idx := env.getModuleIdxFor? n | continue
     let some mod := env.header.moduleNames[idx.toNat]? | continue
     unless (`PhyloLean).isPrefixOf mod do continue
-    if n.isInternal then continue
     count := count + 1
     let axs ← liftCoreM (collectAxioms n)
     let extra := axs.filter (· ∉ allowed)

@@ -2,7 +2,7 @@
 
 Every theorem of the library follows from the library's definitions, with no `sorry`, by Lean's
 logic and the axioms `propext`, `Classical.choice` and `Quot.sound` alone; CI checks this for every
-declaration. That is a statement about the proofs, not about the definitions. Nearly all of the
+declaration, private and compiler-generated ones included. That is a statement about the proofs, not about the definitions. Nearly all of the
 definitions are this project's own, about 1,370 beside more than 4,000 theorems, and no proof
 checker can say that the thing called a fossilized birth-death prior is the one in the literature.
 A person has to read that. This page lists what to read.
@@ -47,7 +47,7 @@ Lean; an equation number is as cited there. A name links to its source.
 | Definition | What it says | Compare with | Held by |
 |---|---|---|---|
 | [`PSDistribution`](../PhyloLean/Spec/Distribution.lean) | A family of laws on $T$ indexed by arguments $a$: one s-finite reference measure $\nu$ that does not depend on $a$; a density $f(a, x)$, finite and jointly measurable; and a proof that $\int f(a, x)\,\nu(dx) = 1$ for every $a$ | Project | Reading. The proof of normalisation is a field, so no binding exists without it |
-| [`PSDistribution.law`](../PhyloLean/Spec/Distribution.lean) | The law at $a$: $\nu$ with the density $f(a, \cdot)$ | Project | Each binding has a theorem that states its law |
+| [`PSDistribution.law`](../PhyloLean/Spec/Distribution.lean) | The law at $a$: $\nu$ with the density $f(a, \cdot)$ | Project | Each binding has a theorem that states its law; for half of them it holds by definition (weakness 19) |
 | [`Model.law`](../PhyloLean/Spec/Model.lean) | The joint law of a model: the kernels of its statements composed in order | Project | [`Model.law_eq_withDensity`](../PhyloLean/Spec/Model.lean): it is the product of the densities against the product of the reference measures |
 
 A law whose support moves with an argument (a tree prior given the root age) has no density against
@@ -182,3 +182,19 @@ What a reviewer should press on. No definition is known to be wrong.
     $g > 0$ gives a size that decreases with age.
 16. *Names.* PhyloSpec's `expansionPopulationFunction` is a plateau, [`SizeFun.exponentialPlateau`](../PhyloLean/Coalescent/PopulationFunction.lean); Expansion as BEAST X
     has it is [`SizeFun.exponentialAsym`](../PhyloLean/Coalescent/PopulationFunction.lean). [`jukesCantor`](../PhyloLean/Substitution/Models.lean) is not scaled to rate one; [`jc69QM`](../PhyloLean/Spec/SubstitutionModels.lean) is.
+
+**Stated, and less than it may seem.**
+
+17. *The substitution process is given by its transition probabilities.* [`chainPMF`](../PhyloLean/Substitution/TreeChain.lean), the law of
+    the states at the vertices of a tree, is the product of the entries of $e^{tQ}$ along the branches.
+    No jump process with the rates $Q$ is constructed, and no theorem derives $e^{tQ}$ from one. What is
+    proved is that pruning computes the sum over the states at the internal vertices.
+18. *A law given the ages is given for almost every vector of ages.* The theorems that make a law the
+    conditional law of the forward process given the sampling ages or the root age
+    ([`lintegral_bdsrLabelled_eq_saPrior`](../PhyloLean/BirthDeath/Forward/LabelledSA.lean) and those like it) are identities between integrals over the
+    ages. They determine the conditional law outside a set of ages of measure zero, not at each vector
+    of ages; the law at each is the one defined, by its density.
+19. *Half of the theorems that state the law of a binding hold by definition.* Of the 71 theorems
+    tagged as the law of a binding, 36 are proved by `rfl`: the binding is defined as that law. What
+    carries the content is the theorem about the law itself, on the page of its family: that it is the
+    law of a process, or that its density has mass one.

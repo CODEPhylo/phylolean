@@ -26,7 +26,8 @@ Lean 4.36.0, Mathlib v4.36.0.
 ## What is proved, and what is not
 
 No `sorry`, and no axioms beyond `propext`, `Classical.choice` and `Quot.sound`: CI checks this
-for every declaration of the library (`scripts/CheckAxioms.lean`). That is about the proofs. Whether
+for every declaration of the library, private and compiler-generated ones included
+(`scripts/CheckAxioms.lean`). That is about the proofs. Whether
 the definitions are those of the literature is for a person to judge:
 [docs/definitions.md](docs/definitions.md) lists the ones to read.
 

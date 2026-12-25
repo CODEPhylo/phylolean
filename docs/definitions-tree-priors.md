@@ -72,5 +72,5 @@ theorem. [`ofDivTurnover`](../PhyloLean/Spec/Bindings.lean) is $\lambda = d/(1-\
 
 ## Weaknesses of this page
 
-Of the [known weaknesses](definitions.md#known-weaknesses), items 2, 7, 8, 11, 12, 14 and 15 are
+Of the [known weaknesses](definitions.md#known-weaknesses), items 2, 7, 8, 11, 12, 14, 15 and 19 are
 about the definitions of this page.

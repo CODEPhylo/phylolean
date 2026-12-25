@@ -45,5 +45,5 @@ parametrisation: the standard deviation, not the variance; the rate, not the sca
 
 ## Weaknesses of this page
 
-Of the [known weaknesses](definitions.md#known-weaknesses), items 1, 3, 4, 5, 6, 9 and 16 are
+Of the [known weaknesses](definitions.md#known-weaknesses), items 1, 3, 4, 5, 6, 9, 16 and 17 are
 about the definitions of this page.

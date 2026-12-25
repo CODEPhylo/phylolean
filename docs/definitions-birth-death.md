@@ -49,5 +49,5 @@ by the theorems on the right.
 
 ## Weaknesses of this page
 
-Of the [known weaknesses](definitions.md#known-weaknesses), items 2, 5, 7, 8, 10, 11, 13 and 14 are
+Of the [known weaknesses](definitions.md#known-weaknesses), items 2, 5, 7, 8, 10, 11, 13, 14 and 18 are
 about the definitions of this page.
