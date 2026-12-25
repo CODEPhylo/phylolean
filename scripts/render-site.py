@@ -14,8 +14,9 @@ log-densities of REF whose `binding` it is, as worked examples, each with the so
 theorem; and the library's size, counted from the sources. REF is also copied to
 `OUT/data/reference-densities.json`, for engines to download. Each REPORT is the JSON written by
 one of the engine checks (`beast-check`, `beastx-check`, `revbayes-check`, with `--json`); from
-them `OUT/engines.html` is written, the table of tree priors by engine, with the trees that
-BEAST 3's tree moves sample from the report of `beast-check`'s `SamplingCheck` (`--sampling`). `OUT/definitions.html` and
+them `OUT/engines.html` is written, the table of tree priors by engine; `OUT/sampled-trees.html`, a page under
+it, has the trees that BEAST 3's tree moves sample, from the report of `beast-check`'s `SamplingCheck`
+(`--sampling`). `OUT/definitions.html` and
 the pages under it are written from `docs/definitions*.md`: a link there whose text is one code span and whose target is a
 file of `PhyloLean/` names a declaration, and the render fails if that file has no such declaration.
 """
@@ -158,7 +159,7 @@ def references_page(m, commit):
             .replace("<!--SOURCE-->", f"{REPO}/tree/{ref}"))
 
 
-def engines_page(report_paths, commit, m, sampling_path=None):
+def engines_page(report_paths, commit, m):
     """The page of tree priors by engine, from the reports of the engine checks."""
     refs = {r["key"]: r for r in m["references"]}
     sources = {e["lean"].split(".")[-1]: [s["key"] for s in e["sources"]] for e in m["entries"]}
@@ -228,7 +229,14 @@ def engines_page(report_paths, commit, m, sampling_path=None):
     with open(os.path.join(ROOT, "site", "engines.template.html"), encoding="utf-8") as h:
         page = h.read()
     return (page.replace("<!--HEAD-->", head).replace("<!--BODY-->", body).replace("<!--SECTIONS-->", sections)
-            .replace("<!--SAMPLING-->", sampling_section(sampling_path))
+            .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
+
+
+def sampling_page(path, commit):
+    """The page under Engines on the trees a sampler samples."""
+    with open(os.path.join(ROOT, "site", "sampled-trees.template.html"), encoding="utf-8") as h:
+        page = h.read()
+    return (page.replace("<!--SAMPLING-->", sampling_section(path))
             .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
 
 
@@ -511,11 +519,14 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sa
         shutil.rmtree(out)
     shutil.copytree(os.path.join(ROOT, "site"), out)
     os.remove(os.path.join(out, "engines.template.html"))
+    os.remove(os.path.join(out, "sampled-trees.template.html"))
     os.remove(os.path.join(out, "references.template.html"))
     os.remove(os.path.join(out, "definitions.template.html"))
     if engine_reports:
         with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
-            h.write(engines_page(engine_reports, commit, m, sampling))
+            h.write(engines_page(engine_reports, commit, m))
+    with open(os.path.join(out, "sampled-trees.html"), "w", encoding="utf-8") as h:
+        h.write(sampling_page(sampling, commit))
     with open(os.path.join(out, "references.html"), "w", encoding="utf-8") as h:
         h.write(references_page(m, commit))
     # engines.html is a page of the site even when this render was given no engine reports

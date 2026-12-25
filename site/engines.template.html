@@ -34,7 +34,7 @@ distributions on labelled unoriented trees.</p>
 <p>The <b>reference</b> is the density of a tree prior on labelled unoriented trees, a labelled tree
 counted once, whichever way its nodes are drawn: the form in which the literature writes it (the
 <a href="tree-spaces.html">tree spaces</a> page). It integrates to one over those trees, and they are
-the trees a sampler's tree moves sample, <a href="#sampled">measured below</a> for BEAST 3. Each
+the trees a sampler's tree moves sample, <a href="sampled-trees.html">measured</a> for BEAST 3. Each
 engine's class is built directly and asked for the log-density of a fixed tree, and a cell gives the
 engine's density as a multiple of the reference, for every case of that row. The multiple is the total
 mass of the engine's density over labelled unoriented trees:</p>
@@ -81,23 +81,6 @@ sampled-ancestors from Maven Central and PopFunc built from source
 (<a href="<!--SOURCE-->/beastx-check"><code>beastx-check/</code></a>); RevBayes built from source at a
 pinned commit (<a href="<!--SOURCE-->/revbayes-check"><code>revbayes-check/</code></a>). The build fails
 when a family of cases leaves its recorded state.</p>
-
-<h2 id="sampled">The trees a sampler samples</h2>
-
-<p>An engine stores a left and a right child at each node, so a labelled tree on <i>n</i> taxa has
-2<sup><i>n</i>−1</sup> stored forms. If its tree moves made them equally frequent, the stored trees
-would be the space sampled and a prior would have to integrate to one over them. They do not. BEAST 3,
-sampling a tree prior alone with the tree operators and weights that BEAUti writes, gives each topology
-its exact frequency and the stored forms of a topology unequal ones: a move that prunes a subtree and
-attaches it again makes it the right child. With the operators for sampled-ancestor trees, the
-frequency of each topology, and so of each number of sampled ancestors, is the one given by
-<code>SABirthDeathModel</code>'s density read on unoriented trees. The moves are correct on unoriented
-trees and on those only, which is why the reference is the density there.</p>
-
-<!--SAMPLING-->
-<p>Computed by every build (<a href="<!--SOURCE-->/beast-check/src/main/java/phylolean/SamplingCheck.java"><code>SamplingCheck</code></a>);
-the build fails when a frequency leaves its exact value or the stored forms become equally frequent.
-BEAST X and RevBayes are not measured.</p>
 
 <h2>Notes, engine by engine</h2>
 <!--SECTIONS-->

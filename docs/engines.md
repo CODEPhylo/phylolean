@@ -95,6 +95,10 @@ origin or conditions on the root).
 
 ## The trees BEAST 3's tree moves sample
 
+On the site this is a page under Engines,
+[the trees a sampler samples](https://codephylo.github.io/phylolean/sampled-trees.html), written by
+`scripts/render-site.py --sampling` from the report of the check below.
+
 BEAST stores a left and a right child at each node, so a labelled tree on `n` taxa has `2^(n-1)`
 stored forms. Were they equally frequent under BEAST's tree moves, the stored trees would be the
 space sampled and the density to integrate to one would be the one on oriented trees.
