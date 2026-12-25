@@ -14,7 +14,8 @@ of `rb` of its own, tried with up to 20 seeds, because `x ~ dn…` draws a tree 
 tree is clamped and an error ends a Rev script. For dnBDP with
 condition "time" or "survival" the reference, which is the density given the root age and the
 number of taxa, is multiplied by the probability of that number of taxa (see `log_prob_n`).
-With --strict the exit code is 1 unless every family is in the state recorded in EXPECTED and every
+With --strict the exit code is 1 unless every family is in the state recorded in EXPECTED, a family
+of KNOWN differs by the amount recorded, and every
 family recorded there was compared.
 """
 import json
@@ -35,6 +36,9 @@ SEEDS = 20      # seeds tried before a case is given up as having no value
 T_END = 100.0   # dfExponential is defined on [t0, t1] only: an age beyond every tree of the suite
 
 EXPECTED = {}
+# The families that differ from the reference by a known amount that is not a constant, and what it
+# is. The check fails under --strict when the difference of a case is another.
+KNOWN = {}
 NOTES = {}
 
 
@@ -75,6 +79,7 @@ for f in (EXP_POS, EXP_NEG):
            "\"Vector index out of range: 0 of 0\" when the taxa are dated. The same size given as two "
            "pieces with a change point is evaluated.")
 expect(EXP_NEG + DATED_TWO, DIFFERS, "As with taxa at the present: RevBayes = reference + log Z.")
+KNOWN[EXP_NEG] = KNOWN[EXP_NEG + DATED_TWO] = "log Z, Z the probability that the coalescent completes"
 expect(EXP_NEG, DIFFERS,
        "RevBayes = reference + log Z, with Z < 1 the probability that the coalescent completes: "
        "the density is not divided by Z, so when the growth rate or the size is sampled the posterior is "
@@ -94,6 +99,7 @@ for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
            "root), and is equal to it at rho = 1. pSurvival(age, 0) is (1 - E(age)) / (1 - E(0)), and 1 - E(0) is "
            "rho, so the density is divided by the probability of a sample at the present over rho: it "
            "integrates to rho, or rho^2, not 1.")
+    KNOWN[FBD % (form, age, "survival")] = "log rho for each lineage at the start"
 for cond in ("nTaxa", "survival", "time"):
     expect(BD_EQ % cond, NO_VALUE,
            "`x ~ dnBDP(lambda, mu, …)` with mu = lambda stops with \"Unexpected number of taxa … in tree "
@@ -178,10 +184,11 @@ def main():
     def skip(what):
         skipped[what] = skipped.get(what, 0) + 1
 
-    def add(family, c, dist, shift=0.0, late=()):
+    def add(family, c, dist, shift=0.0, late=(), known=None):
         # `late`: (variable, value for the draw of a tree, value for the density)
+        # `known`: for a family of KNOWN, what RevBayes less the reference is on this case
         i = len(rows)
-        rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"] + shift,
+        rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"] + shift, known=known,
                          ori=c["logDensityOriented"] + shift, rb=None, error="",
                          rev=[l for v, a, _ in late for l in ("%s ~ dnUniform(0.0, 1.0E9)" % v, "%s.setValue(%s)" % (v, a))]
                          + ["x ~ %s" % dist, "x.clamp(%s)" % trees[c["tree"]]]
@@ -219,14 +226,14 @@ def main():
                     h = T_END / 2
                     mid = n0 * math.exp(-g * h)
                     add(family + DATED_ONE, c, one, late=late)
-                    add(family + DATED_TWO, c, late=[("nm", rev(n0), rev(mid)), ("n1", rev(n0), end)] if g < 0 else (), dist=
+                    add(family + DATED_TWO, c, known=c.get("logNormaliser"), late=[("nm", rev(n0), rev(mid)), ("n1", rev(n0), end)] if g < 0 else (), dist=
                         "dnCoalescentDemography([dfExponential(N0=%s, N1=%s, t0=0.0, t1=%s), "
                         "dfExponential(N0=%s, N1=%s, t0=%s, t1=%s)], changePoints=[%s], %s)"
                         % (rev(n0), "nm" if g < 0 else rev(mid), rev(h), "nm" if g < 0 else rev(mid),
                            "n1" if g < 0 else end, rev(h), rev(T_END),
                            rev(h), taxa))
                 else:
-                    add(family, c, one, late=late)
+                    add(family, c, one, late=late, known=c.get("logNormaliser"))
             elif pop.startswith("expansionPopulationFunction") and "ancestralPopulationSize" not in q:
                 # growth at rate g up to the size N_C, reached at age x and kept since
                 nc, g, x = q["populationSize"], q["growthRate"], q["transitionAge"]
@@ -277,7 +284,7 @@ def main():
                 add(FBD % ("rootAge" if root else "origin", "rootAge" if root else "originAge", cond), c,
                     'dnFBDP(%s=%s, lambda=%s, mu=%s, psi=%s, rho=%s, condition="%s", %s)'
                     % ("rootAge" if root else "originAge", rev(t), rev(lam), rev(mu), rev(psi), rev(rho), cond, taxa),
-                    ages - lineages * given)
+                    ages - lineages * given, known=lineages * math.log(rho) if cond == "survival" else None)
         elif dist in ("BirthDeath", "Yule"):
             skip("%s(%s) without a root age (dnBDP is given a root age or an origin)" % (dist, ", ".join(a)))
         else:
@@ -343,6 +350,19 @@ def main():
             print("     (the reference %s)" % expected[len(state) + 2:])
         if family in NOTES:
             print("     " + NOTES[family])
+        # a family that differs by a known amount: the difference is that amount, case by case
+        if family in KNOWN:
+            if all(r["rb"] is not None and r["known"] is not None for r in rs):
+                worst = max(abs(r["rb"] - r["un"] - r["known"]) for r in rs)
+                if worst < TOL:
+                    print("     RevBayes - reference = %s, to %.1e" % (KNOWN[family], worst))
+                else:
+                    moved = True
+                    print("  !! the difference is not %s: off by up to %.3e" % (KNOWN[family], worst))
+            else:
+                moved = True
+                print("  !! the difference is not %s: a case has no value or no amount to compare with"
+                      % KNOWN[family])
     if skipped:
         print("\nReference cases with no distribution used here in RevBayes, not compared:")
         for what, k in skipped.items():

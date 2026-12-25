@@ -253,7 +253,8 @@ def orientedLog (t : HTree Float String) (v : Float) : Float :=
 tree prior with an oriented form: the log-density of the law carried to oriented trees and the Lean
 definition whose density it is. `norm`, for a fossilized birth-death law:
 the log of its normaliser, the mass of the labelled unoriented trees with the given ages, or with the
-fossil ages integrated out. -/
+fossil ages integrated out; for the coalescent with exponential growth at a negative rate, the log of
+the probability `Z` that the coalescent completes, by which the density is divided. -/
 def entry (dist binding : String) (args : List (String × String)) (treeName newick : String)
     (theorem_ : String) (v : Float) (oriented : Option (Float × String) := none)
     (norm : Option Float := none) : String :=
@@ -324,12 +325,12 @@ def phyloCTMC (seqs : List (String × String)) : Float × List Float → String 
 
 /-- The coalescent with a population function: its name and arguments, the binding, the theorem. -/
 def pop (function : String) (args : List (String × Float)) (binding theorem_ : String)
-    (v : Float) : String :=
+    (v : Float) (norm : Option Float := none) : String :=
   entry "phylospec.distributions.tree.Coalescent" ("PhyloLean.Spec." ++ binding)
     ([("populationSize", jstr (function ++ "(" ++
       ", ".intercalate (args.map fun (k, x) => k ++ "=" ++ num x) ++ ")"))] ++ s.taxa)
     s.name s.newick ("PhyloLean.HTree." ++ theorem_) v
-    (some (orientedLog s.t v, "PhyloLean.Spec.popCoalescentOriented"))
+    (some (orientedLog s.t v, "PhyloLean.Spec.popCoalescentOriented")) norm
 
 def exponential : Float × Float → String := fun (N₀, g) =>
   let args := [("populationSize", N₀), ("growthRate", g)]
@@ -337,6 +338,7 @@ def exponential : Float × Float → String := fun (N₀, g) =>
     s.pop "exponentialPopulationFunction" args "exponentialCoalescent"
       "exponentialCoalescent_dens_mem_of_neg"
       (((logExponentialCoalescentNegS N₀ g s.t).map (·.1)).getD (0.0 / 0.0))
+      ((logCompletionNeg N₀ g s.t).map (·.1))
   else
     s.pop "exponentialPopulationFunction" args "exponentialCoalescent" "exponentialCoalescent_dens_eq"
       (logExponentialCoalescent N₀ g s.t)

@@ -61,6 +61,9 @@ all that it leaves out.
 - `Exec/Completion.lean` has `Z` exactly over the real numbers, from a closed form with coefficients
   of alternating sign (`exponentialCoalescent_dens_eq_of_neg`); over floating point its relative
   error is about `1e-14 / Z`. The two agree to `3e-15` on the trees of three to five taxa.
+- A case at a negative growth rate has `logNormaliser`, the log of `Z` from the first of these
+  programs, so that `logDensity + logNormaliser` is the log of the density that is not divided by
+  `Z`: what BEAST 3, BEAST X and RevBayes give there, and the engine checks hold them to it.
 
 **Fossilized birth-death.** The suite has sampled-ancestor trees, a sampled ancestor written as a
 leaf on a branch of length zero, with the fossilized birth-death prior given the taxa and their

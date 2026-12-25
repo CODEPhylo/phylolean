@@ -8,7 +8,10 @@ on labelled unoriented trees, the trees a sampler's tree moves sample (see
 [below](#the-trees-beast-3s-tree-moves-sample)), and integrates to one over them.
 It is written by `scripts/render-site.py --engines` from the JSON reports of the three checks below
 (`--json`). The three reports are made by every build, each check run with `--strict`: the build
-fails when a family of cases leaves its recorded state in any of the three engines. It fails too when a
+fails when a family of cases leaves its recorded state in any of the three engines. A family that differs by a known amount that is not a constant is held to it, case by case and to
+the tolerance of the check: the reference plus `log Z` at a negative growth rate in all three engines,
+`Z` being the `logNormaliser` of the case, and `log rho` for each lineage at the start in RevBayes'
+`dnFBDP` given survival; the build fails when the difference is another. It fails too when a
 comparison is lost: when the engine throws an exception on a case, or when a family recorded in a
 check has no case compared. The exceptions are named in the check with their reason and listed in
 its report: in `BeastCheck`, the families of `conditionOnFossilAges` and

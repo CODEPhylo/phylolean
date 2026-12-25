@@ -45,12 +45,18 @@ import java.util.regex.Pattern;
  * there.
  *
  * <p>Usage: {@code BeastXCheck reference-densities.json [--strict] [--json report.json]}. With {@code --strict} the exit
- * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}, every family recorded there
+ * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}, a family of {@link #KNOWN} differs by the
+ * amount recorded, every family recorded there
  * was compared (those of {@link #absent} apart) and no case threw an exception.
  */
 public final class BeastXCheck {
 
     static final double TOL = 1e-9;
+
+    /** The families that differ from the reference by a known amount, which is not a constant: the
+     * {@code logNormaliser} of each case, here the log of the probability Z that the coalescent
+     * completes. The check fails under --strict when the difference of a case is another. */
+    static final Map<String, String> KNOWN = new LinkedHashMap<>();
 
     /** What each family is expected to do; the check fails under --strict when a family moves. */
     static final Map<String, String> EXPECTED = new LinkedHashMap<>();
@@ -119,6 +125,7 @@ public final class BeastXCheck {
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs ExponentialGrowthModel", REFERENCE);
         String neg = "Coalescent(exponentialPopulationFunction, growthRate < 0) vs ExponentialGrowthModel";
         EXPECTED.put(neg, DIFFERS);
+        KNOWN.put(neg, "log Z, Z the probability that the coalescent completes");
         NOTES.put(neg, "BEAST X = reference + log Z, with Z < 1 the probability that the coalescent "
                 + "completes, which depends on the tip ages and the parameters: BEAST X's density integrates to Z, "
                 + "the reference divides by it. When the growth rate or the size is sampled the posterior is "
@@ -168,11 +175,21 @@ public final class BeastXCheck {
         boolean strict = options.contains("--strict");
         String jsonPath = options.contains("--json") ? options.get(options.indexOf("--json") + 1) : null;
         Object json = new Json(Files.readString(Path.of(args[0]))).value();
-        List<Row> rows = new ArrayList<>();
+        // the difference from the reference of a row of a family of KNOWN: the logNormaliser of its case
+        @SuppressWarnings("unchecked") Map<String, Object>[] current = new Map[1];
+        Map<Row, Double> known = new java.util.IdentityHashMap<>();
+        List<Row> rows = new ArrayList<>() {
+            @Override public boolean add(Row r) {
+                Object z = current[0] == null ? null : current[0].get("logNormaliser");
+                if (KNOWN.containsKey(r.family) && z != null) known.put(r, (Double) z);
+                return super.add(r);
+            }
+        };
         Map<String, Integer> skipped = new LinkedHashMap<>();
         List<String> errors = new ArrayList<>();
         for (Object o : (List<?>) json) {
             @SuppressWarnings("unchecked") Map<String, Object> c = (Map<String, Object>) o;
+            current[0] = c;
             if (!c.containsKey("logDensityOriented")) continue;   // not a tree prior
             @SuppressWarnings("unchecked") Map<String, Object> a = (Map<String, Object>) c.get("arguments");
             String dist = ((String) c.get("distribution")).replaceAll(".*\\.", "");
@@ -361,6 +378,23 @@ public final class BeastXCheck {
                 System.out.println(sb);
             }
             if (NOTES.containsKey(e.getKey())) System.out.println("     " + NOTES.get(e.getKey()));
+            // a family that differs by a known amount: the difference is that amount, case by case
+            if (KNOWN.containsKey(e.getKey())) {
+                double worst = 0;
+                boolean all = true;
+                for (Row r : e.getValue()) {
+                    Double z = known.get(r);
+                    if (z == null) all = false;
+                    else worst = Math.max(worst, Math.abs(r.beast - r.unoriented - z));
+                }
+                if (all && worst < TOL)
+                    System.out.printf("     BEAST X - reference = %s, to %.1e%n", KNOWN.get(e.getKey()), worst);
+                else {
+                    moved = true;
+                    System.out.println("  !! the difference is not " + KNOWN.get(e.getKey())
+                            + (all ? String.format(": off by up to %.3e", worst) : ": a case has no logNormaliser"));
+                }
+            }
             Constant constantOf = CONSTANTS.get(e.getKey());
             if (constantOf != null) {
                 StringBuilder sb = new StringBuilder("     " + constantOf.formula + ":");
