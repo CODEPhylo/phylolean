@@ -5,7 +5,7 @@ the functions of its density, the sampled-ancestor and fossilized birth-death la
 classical priors on extant taxa. The trees, the reference measures and the bindings are on the
 [tree priors](definitions-tree-priors.md) page.
 [The definitions](definitions.md) page says how to read the tables and the Lean, and has the
-[known soft spots](definitions.md#known-soft-spots) of every page.
+[known weaknesses](definitions.md#known-weaknesses) of every page.
 
 ## The forward process
 
@@ -47,7 +47,7 @@ by the theorems on the right.
 | [`bdRootPrior`](../PhyloLean/BirthDeath/RootAge.lean) | Given the root age $R$: the root at $R$, the $n - 2$ other heights as above on $(0, R)$ | [Gernhard 2008](../references.bib#gernhard2008); [Yang and Rannala 1997](../references.bib#yang1997) | [`bdPrior_eq_bind`](../PhyloLean/BirthDeath/RootAge.lean): it is `bdPrior` given its root height. RevBayes gives this density, as does BEAST with its `labeled` type; BEAST by default is off it by a constant in $n$ |
 | [`yuleTaxaPrior`](../PhyloLean/BirthDeath/YuleTaxa.lean), [`bdTaxaPrior`](../PhyloLean/BirthDeath/BDTaxa.lean) | Given $n$ alone: a root height with the density [`bdRootReal`](../PhyloLean/BirthDeath/BDTaxa.lean), then `bdRootPrior` | [Gernhard 2008](../references.bib#gernhard2008); for $\lambda = \mu$, [Aldous and Popovic 2005](../references.bib#aldous2005) | [`bdTaxaPrior_eq_withDensity`](../PhyloLean/BirthDeath/BDTaxa.lean), [`bdTaxaPrior_yule`](../PhyloLean/BirthDeath/BDTaxa.lean), and BEAST for $\mu < \lambda$, exactly with its `labeled` type; for $\mu \ge \lambda$ no engine was compared. [`lintegral_bdTaxaPrior_origin`](../PhyloLean/BirthDeath/Forward/BDTaxaOrigin.lean), [`lintegral_yuleTaxaPrior_origin`](../PhyloLean/BirthDeath/Forward/BDTaxaOrigin.lean): for $n \ge 2$ it is the forward process given $n$, the origin uniform on $(0, \infty)$ and integrated out |
 
-## Soft spots of this page
+## Weaknesses of this page
 
-Of the [known soft spots](definitions.md#known-soft-spots), items 2, 5, 7, 8, 11, 12, 14 and 15 are
+Of the [known weaknesses](definitions.md#known-weaknesses), items 2, 5, 7, 8, 10, 11, 13 and 14 are
 about the definitions of this page.

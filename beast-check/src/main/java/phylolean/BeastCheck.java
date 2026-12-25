@@ -125,7 +125,8 @@ public final class BeastCheck {
         NOTES.put("Coalescent(exponentialPopulationFunction, growthRate < 0) vs Coalescent(ExponentialGrowth)",
                 "BEAST = reference + log Z, Z the probability that the coalescent completes: BEAST does not "
                 + "divide by Z, which depends on the parameters and the sampling ages, so its density "
-                + "integrates to Z < 1.");
+                + "integrates to Z < 1, and when the growth rate or the size is sampled the posterior is multiplied "
+                + "by Z on the negative side only.");
         EXPECTED.put("SkylineCoalescent(populationSizes, groupSizes) vs BayesianSkyline", REFERENCE);
         // PopFunc (LinguaPhylo/PopFunc), built from source at the commit in install-popfunc.sh
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs Coalescent(PopFunc ExponentialGrowth)",

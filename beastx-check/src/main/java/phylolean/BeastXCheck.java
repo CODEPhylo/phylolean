@@ -121,7 +121,8 @@ public final class BeastXCheck {
         EXPECTED.put(neg, DIFFERS);
         NOTES.put(neg, "BEAST X = reference + log Z, with Z < 1 the probability that the coalescent "
                 + "completes, which depends on the tip ages and the parameters: BEAST X's density integrates to Z, "
-                + "the reference divides by it.");
+                + "the reference divides by it. When the growth rate or the size is sampled the posterior is "
+                + "multiplied by Z on the negative side only.");
         EXPECTED.put("Expansion: Coalescent(exponentialPopulationFunction, ancestralPopulationSize) vs ExpansionModel",
                 REFERENCE);
         EXPECTED.put("Coalescent(logisticPopulationFunction, growthRate ≥ 0) vs LogisticGrowthModel", REFERENCE);

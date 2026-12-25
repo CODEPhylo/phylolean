@@ -10,7 +10,7 @@ A person has to read that. This page lists what to read.
 It is far less than 1,370. Most definitions are steps of a proof, and an error in one makes a
 theorem fail. The ones listed are those where an error could pass unnoticed, and those that head a
 chain of theorems, so that reading the head covers the chain. The last section lists the
-[known soft spots](#known-soft-spots): what rests on reading alone.
+[known weaknesses](#known-weaknesses): what rests on reading alone.
 
 **What comes from Mathlib**, and has been reviewed by its community: measures, Lebesgue measure,
 counting and product measures, Markov kernels and their composition, densities, conditional
@@ -36,7 +36,7 @@ Lean; an equation number is as cited there. A name links to its source.
 
 | Page | What it has |
 |---|---|
-| This page | What a distribution is, the programs, what is not covered, and the known soft spots of every page |
+| This page | What a distribution is, the programs, what is not covered, where the engines differ from the law, and the known weaknesses of every page |
 | [Tree priors](definitions-tree-priors.md) | Trees, reference measures and the reference log-density, and the bindings of the tree priors |
 | [The coalescent](definitions-coalescent.md) | The process, its law on trees, the population functions and the classic skyline |
 | [Birth-death processes](definitions-birth-death.md) | The forward process, the sampled-ancestor and fossilized birth-death laws, and the priors on extant taxa |
@@ -97,7 +97,21 @@ sequences. See [reference densities](reference-densities.md).
   trees, not a law on it: a wrong definition there would not change any density above. Markov chain
   Monte Carlo, how to sample a law, is not in the library.
 
-## Known soft spots
+## Where the engines differ from the law
+
+One difference from the engines is not a choice of this library. Where the cumulative intensity
+$\int du / N(u)$ is bounded (exponential growth at a negative rate is the case compared), the
+lineages coalesce with probability $Z < 1$ only, and $Z$ depends on the parameters of the size and on
+the sampling ages. [`coalescentCond`](../PhyloLean/Coalescent/PopulationDensity.lean) divides by it: the law of the tree given that the sample has a
+common ancestor, which a sample of sequences always has, and the limit of the coalescent conditioned
+to finish by $T$ ([`tendsto_coalescentCond`](../PhyloLean/Coalescent/PopulationDensity.lean)). BEAST 3, BEAST X and RevBayes do not divide. Their density has
+mass one where the intensity is unbounded and mass $Z$ where it is bounded, so when the growth rate or
+the size is sampled the posterior is multiplied by $Z$ on one side of the boundary and not on the
+other: a chain that crosses a growth rate of zero samples the wrong posterior, the more so the more
+negative the rate. The [Engines](https://codephylo.github.io/phylolean/engines.html) page has the
+comparison.
+
+## Known weaknesses
 
 What a reviewer should press on. No definition is known to be wrong.
 
@@ -139,15 +153,13 @@ What a reviewer should press on. No definition is known to be wrong.
 8. *Conditioning on the ages.* `FossilizedBirthDeath` is a law of the tree given the ages of the
     fossils, not of the tree and the ages. Its normaliser depends on the rates. Engines, by default, give the
     joint density, so the two differ by a function of the rates.
-9. *Conditioning on coalescence.* For a bounded intensity, [`coalescentCond`](../PhyloLean/Coalescent/PopulationDensity.lean) divides by $Z < 1$; BEAST
-    and RevBayes do not.
-10. *The order of the branch rates*, [`cladeIndex`](../PhyloLean/Substitution/BranchRates.lean), needs an order on the taxa, and PhyloSpec fixes
+9. *The order of the branch rates*, [`cladeIndex`](../PhyloLean/Substitution/BranchRates.lean), needs an order on the taxa, and PhyloSpec fixes
     none. With independent and identically distributed rates it makes no difference.
-11. *Labels are uniform* over the samples, extant and fossil together.
+10. *Labels are uniform* over the samples, extant and fossil together.
 
 **Where a reader may stumble.**
 
-12. *Dummy heights.* In a [`SATree`](../PhyloLean/BirthDeath/SampledAncestors.lean) the tip of a sampled ancestor is at $s_a - 1$, which may be
+11. *Dummy heights.* In a [`SATree`](../PhyloLean/BirthDeath/SampledAncestors.lean) the tip of a sampled ancestor is at $s_a - 1$, which may be
     negative, and means nothing. The type also contains pairs that are no tree at all; the measures give them
     mass zero, and [`SATree.IsLegal`](../PhyloLean/BirthDeath/OrientedSA.lean) says which are meant. A
     `TimeTree` may have only some of the taxa as tips; the priors charge only those with all of them.
@@ -155,18 +167,18 @@ What a reviewer should press on. No definition is known to be wrong.
     sampled ancestors of one age get no mass: the fossilized birth-death laws are specified for distinct fossil ages,
     and at a tie the library's law is a convention, not the limit of its neighbours. The reference programs and BEAST
     evaluate the recursion there, which gives the limit; no theorem covers a tie.
-13. *Factors of two.* Bindings, their formulas and the reference log-density are on unoriented trees. Engines store
+12. *Factors of two.* Bindings, their formulas and the reference log-density are on unoriented trees. Engines store
     oriented ones, where the same law with its orientation uniform has the density over $2^{n-1}$; their tree moves sample the unoriented trees. In the oriented space a sampled ancestor may be on either side, a convention of storage: in the
     forward process ([`Planar.sa`](../PhyloLean/BirthDeath/Forward/ProcessSA.lean)) it is always on the left.
-14. *Missing constants.* [`saDens`](../PhyloLean/BirthDeath/SampledAncestors.lean) leaves out $2^{n-1}$, and [`bdsG`](../PhyloLean/BirthDeath/SamplingFunctions.lean) has $g(0) = 1/4$ with the $4$ in
+13. *Missing constants.* [`saDens`](../PhyloLean/BirthDeath/SampledAncestors.lean) leaves out $2^{n-1}$, and [`bdsG`](../PhyloLean/BirthDeath/SamplingFunctions.lean) has $g(0) = 1/4$ with the $4$ in
     [`saTip`](../PhyloLean/BirthDeath/SampledAncestors.lean). They cancel in every normalised law. Do not read `saDens` as a density of anything by itself.
-15. *Values outside the domain.* [`treeOfGen`](../PhyloLean/Coalescent/TreeLaw.lean) returns a one-tip tree for a matrix that is not a tree's;
+14. *Values outside the domain.* [`treeOfGen`](../PhyloLean/Coalescent/TreeLaw.lean) returns a one-tip tree for a matrix that is not a tree's;
     [`vecRates`](../PhyloLean/Substitution/BranchRates.lean) and [`skySize`](../PhyloLean/Spec/ClassicSkyline.lean) return $1$ past the end; a law with a normaliser of $0$ or $\infty$ would be the zero measure.
     Theorems exclude each where it would matter: [`ae_treePrior`](../PhyloLean/Coalescent/TreeLaw.lean), [`isProbabilityMeasure_saPrior`](../PhyloLean/BirthDeath/SampledAncestors.lean),
     [`fbdAgesNorm_pos`](../PhyloLean/BirthDeath/Forward/FBDGivenAges.lean).
     At $\lambda = \mu$, $\psi = 0$, $c_1 = 0$ and [`bdsG`](../PhyloLean/BirthDeath/SamplingFunctions.lean) is the constant $1/4$ ([`bdsG_self`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean)), so [`bdsPrior`](../PhyloLean/BirthDeath/Sampling.lean) is not
     the law of the process there; [`bdPrior`](../PhyloLean/BirthDeath/Prior.lean) is, from Kendall's functions [`bdP0`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean) and [`bdG`](../PhyloLean/BirthDeath/Forward/ExtantOnly.lean).
-16. *Time and age.* Heights and ages increase into the past. Growth rates are forward in time, so
+15. *Time and age.* Heights and ages increase into the past. Growth rates are forward in time, so
     $g > 0$ gives a size that decreases with age.
-17. *Names.* PhyloSpec's `expansionPopulationFunction` is a plateau, [`SizeFun.exponentialPlateau`](../PhyloLean/Coalescent/PopulationFunction.lean); Expansion as BEAST X
+16. *Names.* PhyloSpec's `expansionPopulationFunction` is a plateau, [`SizeFun.exponentialPlateau`](../PhyloLean/Coalescent/PopulationFunction.lean); Expansion as BEAST X
     has it is [`SizeFun.exponentialAsym`](../PhyloLean/Coalescent/PopulationFunction.lean). [`jukesCantor`](../PhyloLean/Substitution/Models.lean) is not scaled to rate one; [`jc69QM`](../PhyloLean/Spec/SubstitutionModels.lean) is.

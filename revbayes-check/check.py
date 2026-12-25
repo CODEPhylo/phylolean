@@ -77,7 +77,8 @@ for f in (EXP_POS, EXP_NEG):
 expect(EXP_NEG + DATED_TWO, DIFFERS, "As with taxa at the present: RevBayes = reference + log Z.")
 expect(EXP_NEG, DIFFERS,
        "RevBayes = reference + log Z, with Z < 1 the probability that the coalescent completes: "
-       "the density is not divided by Z. (dfExponential ends at its t1, here %g, where the size is "
+       "the density is not divided by Z, so when the growth rate or the size is sampled the posterior is "
+       "multiplied by Z on the negative side only. (dfExponential ends at its t1, here %g, where the size is "
        "N0 e^{-g t1}; Z is that of the size continued beyond.)" % T_END)
 expect(BD % "nTaxa", REFERENCE)
 expect(BD % "survival", REFERENCE + ", times the probability of n taxa given survival")

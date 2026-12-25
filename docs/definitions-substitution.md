@@ -3,7 +3,7 @@
 The definitions behind the likelihood: rate matrices, Felsenstein's pruning, site and branch rates
 and continuous traits; and the scalar and vector distributions.
 [The definitions](definitions.md) page says how to read the tables and the Lean, and has the
-[known soft spots](definitions.md#known-soft-spots) of every page. The tree priors are on pages of their own, from [tree priors](definitions-tree-priors.md).
+[known weaknesses](definitions.md#known-weaknesses) of every page. The tree priors are on pages of their own, from [tree priors](definitions-tree-priors.md).
 
 ## Substitution models and the likelihood
 
@@ -43,7 +43,7 @@ success). Written here, with normalisation proved here: [`logNormal`](../PhyloLe
 independent copies. For these, compare the density in the navigator with a textbook, and check the
 parametrisation: the standard deviation, not the variance; the rate, not the scale.
 
-## Soft spots of this page
+## Weaknesses of this page
 
-Of the [known soft spots](definitions.md#known-soft-spots), items 1, 3, 4, 5, 6, 10 and 17 are
+Of the [known weaknesses](definitions.md#known-weaknesses), items 1, 3, 4, 5, 6, 9 and 16 are
 about the definitions of this page.

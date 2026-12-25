@@ -5,7 +5,7 @@ reference log-density, and the bindings that attach PhyloSpec's names to the law
 are on pages of their own: [the coalescent](definitions-coalescent.md) and
 [birth-death processes](definitions-birth-death.md).
 [The definitions](definitions.md) page says how to read the tables and the Lean, and has the
-[known soft spots](definitions.md#known-soft-spots) of every page.
+[known weaknesses](definitions.md#known-weaknesses) of every page.
 
 ## Trees
 
@@ -32,7 +32,7 @@ tree prior here is a law on topologies alone.
 | Definition | What it says | Compare with | Held by |
 |---|---|---|---|
 | [`refMeasure`](../PhyloLean/Coalescent/TreeDensity.lean) | On time-trees with tips at the ages $s$: for each labelled ranked tree, Lebesgue measure $dx_0 \cdots dx_{n-2}$ on the node heights in order of rank, where they are valid for $s$; summed over ranked trees. Taken on unoriented trees, with no factor for symmetry | Project; the convention of BEAST's coalescent priors | [`treePrior_eq_withDensity`](../PhyloLean/Coalescent/TreeDensity.lean): against it, the coalescent, built from exponential clocks without it, has the textbook density. A wrong factor would show there. [`ae_sampledAt_refMeasure`](../PhyloLean/Coalescent/Support.lean): its trees have tips at $s$ |
-| [`saRef`](../PhyloLean/BirthDeath/SampledAncestors.lean) | On sampled-ancestor trees: for each set $A$ and each ranked tree that can carry it ([`FitsAncestors`](../PhyloLean/BirthDeath/SampledAncestors.lean)), the point mass at $s_a$ for the height of the parent of $a \in A$ and Lebesgue measure for every other height; summed over $A$ and ranked trees. The pieces have $n - 1 - \lvert A \rvert$ dimensions | Project | [`saFiberRef_empty`](../PhyloLean/BirthDeath/SampledAncestors.lean): for $A = \varnothing$ it is `refMeasure`. For other $A$ only its product with the density is held: see [soft spots](definitions.md#known-soft-spots) |
+| [`saRef`](../PhyloLean/BirthDeath/SampledAncestors.lean) | On sampled-ancestor trees: for each set $A$ and each ranked tree that can carry it ([`FitsAncestors`](../PhyloLean/BirthDeath/SampledAncestors.lean)), the point mass at $s_a$ for the height of the parent of $a \in A$ and Lebesgue measure for every other height; summed over $A$ and ranked trees. The pieces have $n - 1 - \lvert A \rvert$ dimensions | Project | [`saFiberRef_empty`](../PhyloLean/BirthDeath/SampledAncestors.lean): for $A = \varnothing$ it is `refMeasure`. For other $A$ only its product with the density is held: see [weaknesses](definitions.md#known-weaknesses) |
 | [`saRootRef`](../PhyloLean/BirthDeath/SampledAncestorsRootRef.lean) | The same with the root at $R$: the root is a branching, never a sampled ancestor, and the measure is on the heights below it | Project | [`saRootPrior_eq_withDensity`](../PhyloLean/BirthDeath/SampledAncestorsRootRef.lean) and the forward derivation on the [birth-death](definitions-birth-death.md) page, as for `saRef` |
 | [`orientedSARef`](../PhyloLean/BirthDeath/OrientedSARef.lean), [`orientLaw`](../PhyloLean/BirthDeath/OrientedSARef.lean) | On oriented trees: the sum over the $2^{n-1}$ orientations of the image of `saRef`; and a law with its orientation drawn uniformly | Project | [`orientLaw_withDensity`](../PhyloLean/BirthDeath/OrientedSARef.lean): densities are divided by $2^{n-1}$. [`OrientedSATree.map_forget_orientLaw`](../PhyloLean/BirthDeath/OrientedSARef.lean): forgetting the orientation gives the law back |
 | [`bdsTipRef`](../PhyloLean/BirthDeath/Forward/Labelled.lean) | For a random sampling age: $\delta_0$ plus Lebesgue measure on $(0, \infty)$ | Project; $\rho$ and $\psi$ enter as weights | [`bdsrLaw_labelled`](../PhyloLean/BirthDeath/Forward/LabelledSA.lean) |
@@ -70,7 +70,7 @@ argument types, its law and its density, the formula generated from the statemen
 theorem. [`ofDivTurnover`](../PhyloLean/Spec/Bindings.lean) is $\lambda = d/(1-\varepsilon)$, $\mu = \varepsilon\lambda$
 ([`ofDivTurnover_spec`](../PhyloLean/Spec/Bindings.lean)).
 
-## Soft spots of this page
+## Weaknesses of this page
 
-Of the [known soft spots](definitions.md#known-soft-spots), items 2, 7, 8, 12, 13, 15 and 16 are
+Of the [known weaknesses](definitions.md#known-weaknesses), items 2, 7, 8, 11, 12, 14 and 15 are
 about the definitions of this page.

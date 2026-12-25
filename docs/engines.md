@@ -50,7 +50,7 @@ With BEAST 2.8.0-rc5:
 |---|---|---|
 | `Coalescent(populationSize, taxa)`, taxa at the present or dated | `Coalescent` with `ConstantPopulation` | the reference |
 | `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)`, `growthRate ≥ 0` | `Coalescent` with `ExponentialGrowth` | the reference |
-| the same, `growthRate < 0` | `Coalescent` with `ExponentialGrowth` | **differs**: BEAST is the reference plus `log Z`, `Z` the probability that the coalescent completes. BEAST does not divide by `Z`, which depends on the parameters and the sampling ages, so its density integrates to `Z < 1` |
+| the same, `growthRate < 0` | `Coalescent` with `ExponentialGrowth` | **differs**: BEAST is the reference plus `log Z`, `Z` the probability that the coalescent completes. BEAST does not divide by `Z`, which depends on the parameters and the sampling ages, so its density integrates to `Z < 1`, and the posterior is wrong when the growth rate or the size is sampled: see below |
 | `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` | PopFunc `ExponentialGrowth` | as `ExponentialGrowth` of `beast-base`: the reference at `growthRate ≥ 0`, the reference plus `log Z` at `growthRate < 0` |
 | Expansion: the same with `ancestralPopulationSize` | PopFunc `ExponentialGrowth` with `NA` | the reference |
 | `Coalescent(logisticPopulationFunction(…), taxa)`, `growthRate ≥ 0` | PopFunc `LogisticGrowth` | the reference, to `1e-8`: see below |
@@ -73,6 +73,15 @@ against a coalescent prior in BEAST carries a factor `(n-1)! / 2^(n-1)` in favou
 not evidence: `1.5` at 5 taxa, about `e^290` at 100 (CompEvol/beast3#408). Sampling under one prior with a fixed number of
 taxa is unaffected. The priors conditioned on the root age are laws on a different space (the
 heights below a given root) and are not comparable with the others as they stand.
+
+**At a negative growth rate the engines sample the wrong posterior.** `Z` is not a constant: it
+depends on the growth rate, the population size and the sampling ages. The reference is the law of
+the tree given that the sample has a common ancestor, which a sample of sequences always has, the
+density divided by `Z`; BEAST's density has mass one at a rate of zero or above and mass `Z` below.
+When the growth rate or the population size is sampled, the posterior is multiplied by `Z` on the
+negative side and not on the other, so a chain that crosses zero gives too little weight to negative
+rates, the less the more negative the rate. Only with every parameter of the population size fixed is
+sampling unaffected. The same holds of BEAST X and RevBayes, which do not divide by `Z` either.
 
 **`SABirthDeathModel` is a density of the tree and the sampling ages jointly**, given survival,
 where the reference is the law of the tree given the ages. The two differ by the density of the

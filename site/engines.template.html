@@ -63,6 +63,17 @@ likelihood, so a comparison or an average of two tree priors in one engine is bi
 of their constants: by nothing between two priors at the reference, and by (<i>n</i> − 1)! / 2<sup><i>n</i>−1</sup> between a
 prior at (<i>n</i> − 1)! / 2<sup><i>n</i>−1</sup> and one at the reference.</p>
 
+<p><b>Exponential growth at a negative rate is another matter: there the engines sample the wrong
+posterior.</b> At a negative growth rate the lineages coalesce with probability <i>Z</i> &lt; 1 only,
+and <i>Z</i> depends on the growth rate, the population size and the sampling ages. The reference is
+the law of the tree given that the sample has a common ancestor, which a sample of sequences always
+has: the density divided by <i>Z</i>. None of the three engines divides, so its density has mass one
+at a rate of zero or above and mass <i>Z</i> below. <i>Z</i> is not a constant: when the growth rate
+or the population size is sampled, the posterior is multiplied by <i>Z</i> on the negative side and
+not on the other, so a chain that crosses zero gives too little weight to negative rates, the less
+the more negative the rate. Only with every parameter of the population size fixed is sampling
+unaffected.</p>
+
 <p>The fossilized birth-death rows compare with the law of the tree given the taxa and their
 sampling ages, the law PhyloSpec's <code>FossilizedBirthDeath</code> is bound to with a root age, on trees with sampled ancestors (BEAST X on those without, its trees having none). The engines give the density of the tree and the
 ages jointly; the density of the ages, which does not depend on the tree, is taken off first, and
