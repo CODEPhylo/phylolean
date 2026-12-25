@@ -45,3 +45,9 @@ one whose types the Lean types equal by name is taken.
     python3 scripts/check-phylospec-map.py phylolean-map.json \
       ../phylospec/core/java/src/main/resources/phylospec-core-component-library.json
 
+
+The build runs the check against PhyloSpec at the commit pinned in `.github/workflows/build.yml`
+(`PHYLOSPEC_COMMIT`), as the engines are pinned, and fails on a failure; the site is made from that
+report. A second step runs it against PhyloSpec's `main` and warns, without failing the build, when
+the pin is behind: to move the pin, change the commit and bring the map and its `accepted` list up
+to date.

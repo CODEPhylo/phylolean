@@ -73,8 +73,6 @@ def accepted : List (String × String × String) := [
     "p = 0 never succeeds, so the number of failures is infinite with probability 1 and there is no law on the naturals"),
   ("dirichlet", "len concentration = k + 1 for some natural numbers (from the Lean types)",
     "a Dirichlet on an empty vector has no simplex to live on"),
-  ("dirichlet", "concentration : Fin (k + 1) → PositiveReal",
-    "a concentration ≤ 0 makes the Dirichlet normaliser diverge; PhyloSpec types concentration as Vector<Real> where it means Vector<PositiveReal>"),
   ("uniform", "lower < upper (Lean constraint)",
     "lower = upper is a point mass, which has no density against Lebesgue measure; PhyloSpec allows equality (lessThanOrEqual)"),
   ("truncatedNormal", "lower < upper (Lean constraint)",

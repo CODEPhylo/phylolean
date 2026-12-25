@@ -109,14 +109,31 @@ jobs:
       - name: Coalescent transition probabilities against Tavaré's closed form
         run: python3 scripts/check-death-formula.py
 
-      # PhyloSpec's library changes on its own schedule: report drift without failing the build
-      - name: PhyloSpec mapping against PhyloSpec main
-        continue-on-error: true
+      # PhyloSpec's component library at the commit pinned here, as the engines are pinned: the
+      # mapping is checked against it and the build fails on a failure. To move the pin, change the
+      # commit and bring the map and its `accepted` list up to date
+      - name: PhyloSpec mapping against the pinned PhyloSpec
+        env:
+          PHYLOSPEC_COMMIT: 14063f6e26719a3127503de9d4c08deb886411b8
         run: |
-          git clone --depth 1 https://github.com/CODEPhylo/phylospec.git /tmp/phylospec
+          git init -q /tmp/phylospec
+          git -C /tmp/phylospec fetch -q --depth 1 https://github.com/CODEPhylo/phylospec.git "$PHYLOSPEC_COMMIT"
+          git -C /tmp/phylospec checkout -q FETCH_HEAD
           python3 scripts/check-phylospec-map.py phylolean-map.json \
             /tmp/phylospec/core/java/src/main/resources/phylospec-core-component-library.json \
-            --json check.json
+            --json check.json > map-check.txt || { tail -n 20 map-check.txt; exit 1; }
+          tail -n 1 map-check.txt
+
+      # PhyloSpec changes on its own schedule: the same check against its main, to say when the pin
+      # is behind. It does not fail the build and nothing of the site is made from it
+      - name: Drift of PhyloSpec main from the pin (does not fail the build)
+        continue-on-error: true
+        run: |
+          git clone -q --depth 1 https://github.com/CODEPhylo/phylospec.git /tmp/phylospec-main
+          python3 scripts/check-phylospec-map.py phylolean-map.json \
+            /tmp/phylospec-main/core/java/src/main/resources/phylospec-core-component-library.json \
+            > drift.txt || { echo "::warning::PhyloSpec main has moved from the pinned commit: the mapping check fails against it"; tail -n 20 drift.txt; exit 1; }
+          tail -n 1 drift.txt
 
       # The site (https://codephylo.github.io/phylolean/): the landing page and the navigator,
       # from the map, the checker's report and the reference densities (ref.json, written above)
