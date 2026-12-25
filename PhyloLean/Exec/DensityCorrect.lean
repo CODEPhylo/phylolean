@@ -1,4 +1,4 @@
-import PhyloLean.Exec.Correct
+import PhyloLean.Exec.TreeCorrect
 import PhyloLean.Exec.Density
 import PhyloLean.BirthDeath.YuleTaxa
 import PhyloLean.BirthDeath.RootAge

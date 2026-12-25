@@ -87,7 +87,7 @@ ENGINE_ROWS = [
 # the areas of the references page, by the module of the declaration that carries the attribute
 AREAS = [
     ("Combinatorics of trees", ("TreeTopology", "TimeTree")),
-    ("Markov chains and Monte Carlo", ("Probability", "CoalescentSPR")),
+    ("Exponential clocks", ("Probability",)),
     ("Substitution models and the likelihood",
      ("Substitution", "Spec.SubstitutionModels", "Spec.Codon", "Spec.AminoAcid", "Spec.Combinators")),
     ("The coalescent", ("Coalescent", "Spec.ClassicSkyline")),

@@ -22,10 +22,7 @@ jobs:
         run: lake env lean scripts/CheckAxioms.lean
 
       - name: Build the executables
-        run: lake build heatbath phylospec-ref phylospec-map
-
-      - name: Heat-bath self-test
-        run: lake exe heatbath --self-test 2000 1
+        run: lake build phylospec-ref phylospec-map
 
       - uses: actions/setup-python@v6
         with:

@@ -14,10 +14,6 @@ rev = "v4.36.0"
 name = "PhyloLean"
 
 [[lean_exe]]
-name = "heatbath"
-root = "Main"
-
-[[lean_exe]]
 name = "phylospec-map"
 root = "PhyloSpecMap"
 supportInterpreter = true

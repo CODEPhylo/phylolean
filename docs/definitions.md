@@ -93,8 +93,9 @@ sequences. See [reference densities](reference-densities.md).
   no engine was compared. The type does not require the species tree to be well formed. Its anchors are
   [`msc_threeSpecies`](../PhyloLean/MultiSpecies/ThreeSpecies.lean), the classical $1 - \frac{2}{3}e^{-t}$, and [`msc_leaf_univ`](../PhyloLean/MultiSpecies/Model.lean).
 - **Coalescent point processes** ([`cppTree`](../PhyloLean/PointProcess/Basic.lean)). Studied for themselves; no prior is defined by them.
-- **Tree moves and Markov chain Monte Carlo** ([`stepKernel`](../PhyloLean/CoalescentSPR/Kernel.lean), [`NNI`](../PhyloLean/TreeTopology/NNI.lean), [`RNNI`](../PhyloLean/TreeTopology/RNNI.lean) and the rest). They say how to
-  sample a law, not what it is: a wrong definition there would not change any density above.
+- **Tree moves** ([`NNI`](../PhyloLean/TreeTopology/NNI.lean), [`RNNI`](../PhyloLean/TreeTopology/RNNI.lean) and the rest). They are about the space of
+  trees, not a law on it: a wrong definition there would not change any density above. Markov chain
+  Monte Carlo, how to sample a law, is not in the library.
 
 ## Known soft spots
 

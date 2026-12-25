@@ -3,7 +3,7 @@
 
 A rooted binary tree with heights, generic in the type `α` of numbers, written with the core
 library only so that it compiles to a program. Over `α = Float` it is run; over `α = ℝ` it is the
-`OrientedTimeTree` of the library (`Exec/Correct.lean`).
+`OrientedTimeTree` of the library (`Exec/TreeCorrect.lean`).
 
 | Object | Meaning |
 |---|---|

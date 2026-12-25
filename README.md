@@ -48,16 +48,15 @@ no removal (`Exec/FBDTaxaCount`); PhyloSpec has no signature for it.
 
 | Directory | Content |
 |---|---|
-| `Probability` | exponential clocks; Markov kernels, Metropolis–Hastings, reversibility, and mixing times from a Poincaré inequality |
+| `Probability` | exponential clocks; a family of densities as a kernel in its parameters |
 | `TimeTree`, `TreeTopology` | time-trees, ranked trees and rooted topologies; counting formulas; NNI, SPR and RNNI moves, connectivity and diameter bounds |
 | `Coalescent` | the coalescent with dated tips as a probability measure on time-trees, and its density; Kingman's theorem; population functions as time changes, and the law conditioned on full coalescence; the skyline |
-| `CoalescentSPR` | the coalescent heat-bath subtree prune and regraft: reversible for the prior, and with the likelihood ratio for the posterior |
 | `PointProcess` | coalescent point processes |
 | `MultiSpecies` | the multispecies coalescent |
 | `BirthDeath` | Yule and birth-death priors; the birth-death-sampling forward process with any removal probability; the sampled-ancestor and fossilized birth-death densities derived from it, with their normalisers |
 | `Substitution` | rate matrices, Felsenstein's likelihood, site and branch rates, the posterior |
 | `Spec` | the PhyloSpec bindings: each distribution as a reference measure and a density, with its law and its density in textbook form |
-| `Exec` | programs that run: the heat-bath move and the reference log-densities, proved correct over the real numbers |
+| `Exec` | programs that run: the reference log-densities, proved correct over the real numbers |
 
 [docs/modules.md](docs/modules.md) describes every module and names its main theorems.
 
@@ -81,7 +80,6 @@ samples, and the log-density on oriented trees, smaller by `(n - 1) log 2`.
 | [docs/phylospec-mapping.md](docs/phylospec-mapping.md) | how the bindings are tagged, exported and checked against PhyloSpec's component library |
 | [docs/reference-densities.md](docs/reference-densities.md) | the reference suite: its cases, commands, and what is proved of each |
 | [docs/engines.md](docs/engines.md) | running the BEAST 3, BEAST X and RevBayes checks, and their results in full |
-| [docs/heatbath.md](docs/heatbath.md) | the heat-bath move as an executable, and what is verified of it |
 | [docs/references.md](docs/references.md) | the `@[cites]` attribute and `references.bib` |
 | [docs/conventions.md](docs/conventions.md) | the conventions below, at more length |
 
