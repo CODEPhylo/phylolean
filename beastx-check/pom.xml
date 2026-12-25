@@ -17,6 +17,9 @@
         <!-- BEAST X is not on Maven Central: install its beast.jar into the local repository first,
              see the README -->
         <beastx.version>10.6.0</beastx.version>
+        <!-- the main class: BeastXCheck, the tree priors against the reference densities;
+             with -Dexec.mainClass=phylolean.BeastXSamplingCheck the trees that the tree moves sample -->
+        <exec.mainClass>phylolean.BeastXCheck</exec.mainClass>
     </properties>
 
     <dependencies>
@@ -34,7 +37,7 @@
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.5.0</version>
                 <configuration>
-                    <mainClass>phylolean.BeastXCheck</mainClass>
+                    <mainClass>${exec.mainClass}</mainClass>
                     <systemProperties>
                         <systemProperty><key>beastx.version</key><value>${beastx.version}</value></systemProperty>
                     </systemProperties>

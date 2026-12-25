@@ -64,6 +64,10 @@ jobs:
       - name: BEAST X tree priors against the reference densities
         run: mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beastx.json"
 
+      # Which trees BEAST X's tree moves sample, as for BEAST 3 above. Fixed seeds
+      - name: BEAST X samples unoriented trees
+        run: mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.BeastXSamplingCheck -Dexec.args="--strict --json $PWD/sampling-beastx.json"
+
       # RevBayes on the same trees, built from source at the commit pinned in the script: about
       # half an hour when the commit changes or the cache has lapsed, restored otherwise
       - uses: actions/cache@v4
@@ -84,6 +88,14 @@ jobs:
           commit=$(sed -n 's/^REVBAYES_COMMIT=//p' revbayes-check/install-revbayes.sh)
           python3 revbayes-check/check.py ref.json ~/revbayes/rb --strict \
             --build "development build, revbayes ${commit:0:9}" --json revbayes.json
+
+      # Which trees RevBayes' tree moves sample, as for BEAST 3 above: a single Java source file that
+      # runs rb and counts the stored trees it writes. Fixed seeds
+      - name: RevBayes samples unoriented trees
+        run: |
+          commit=$(sed -n 's/^REVBAYES_COMMIT=//p' revbayes-check/install-revbayes.sh)
+          java revbayes-check/SamplingCheck.java ~/revbayes/rb --strict \
+            --build "development build, revbayes ${commit:0:9}" --json sampling-revbayes.json
 
       # Fails if a tagged binding has no law theorem, or its theorem does not mention it, or it has
       # no display theorem, or the printer has no notation for a symbol of a display theorem
@@ -143,7 +155,7 @@ jobs:
           python3 scripts/render-site.py phylolean-map.json check.json _site \
             --commit ${{ github.sha }} --ref ref.json \
             --engines beast3.json beastx.json revbayes.json \
-            --sampling sampling.json
+            --sampling sampling.json sampling-beastx.json sampling-revbayes.json
 
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

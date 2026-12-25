@@ -194,7 +194,7 @@ public final class SamplingCheck {
         Tally t = run(tree, prior, ops, chain, seed);
 
         int fibre = 1 << (n - 1);
-        double worst = 0, lo = Double.MAX_VALUE, hi = 0, total = 0;
+        double worst = 0, lo = Double.MAX_VALUE, hi = 0, total = 0, z = 0, cherryFirst = 0;
         System.out.println("\nYule on " + n + " taxa, the tree operators of BEAUti's Standard template, "
                 + chain + " steps, seed " + seed);
         for (var e : t.topology.entrySet()) {
@@ -210,10 +210,16 @@ public final class SamplingCheck {
         Map<String, double[]> byTopology = new TreeMap<>();
         for (var e : t.stored.entrySet()) {
             String topology = key(new TreeParser(e.getKey() + ";", false).getRoot(), false);
-            double share = t.frequency(e.getValue())[0] * fibre / t.frequency(t.topology.get(topology))[0];
+            double[] f = t.frequency(e.getValue());
+            double scale = fibre / t.frequency(t.topology.get(topology))[0], share = f[0] * scale;
+            // how far the share is from 1, in its standard errors
+            if (f[1] > 0) z = Math.max(z, Math.abs(share - 1) / (f[1] * scale));
             lo = Math.min(lo, share);
             hi = Math.max(hi, share);
-            if (n == 3) byTopology.put(e.getKey(), t.frequency(e.getValue()));
+            if (n == 3) {
+                byTopology.put(e.getKey(), f);
+                if (e.getKey().startsWith("((")) cherryFirst += f[0];
+            }
         }
         int storedAll = t.topology.size() * fibre;
         System.out.printf(Locale.ROOT, "  topologies: %d, largest difference of a frequency from its exact value %.5f%n",
@@ -225,8 +231,9 @@ public final class SamplingCheck {
         if (t.stored.size() < storedAll) fail("a stored orientation is not visited");
         if (hi / lo < 1.5) fail("the stored orientations have become equally frequent: recorded as not");
         REPORT.add(String.format(Locale.ROOT, "{\"taxa\": %d, \"steps\": %d, \"topologies\": %d, \"topologyWorst\": %.5f, "
-                + "\"stored\": %d, \"storedVisited\": %d, \"shareMin\": %.3f, \"shareMax\": %.3f}",
-                n, chain, t.topology.size(), worst, storedAll, t.stored.size(), lo, hi));
+                + "\"stored\": %d, \"storedVisited\": %d, \"shareMin\": %.3f, \"shareMax\": %.3f, \"shareZ\": %.1f%s}",
+                n, chain, t.topology.size(), worst, storedAll, t.stored.size(), lo, hi, z,
+                n == 3 ? String.format(Locale.ROOT, ", \"cherryFirst\": %.4f", cherryFirst) : ""));
     }
 
     // ---- the fossilized birth-death prior given the origin: A at 0, B at 1, C at 2 ----

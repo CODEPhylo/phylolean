@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble the PhyloLean site (https://codephylo.github.io/phylolean/).
 
-    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF] [--engines REPORT...] [--sampling REPORT]
+    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF] [--engines REPORT...] [--sampling REPORT...]
 
 MAP is `phylolean-map.json` (`lake exe phylospec-map`), CHECK the JSON written by
 `scripts/check-phylospec-map.py MAP LIBRARY --json CHECK`, REF the reference log-densities of
@@ -15,7 +15,7 @@ theorem; and the library's size, counted from the sources. REF is also copied to
 `OUT/data/reference-densities.json`, for engines to download. Each REPORT is the JSON written by
 one of the engine checks (`beast-check`, `beastx-check`, `revbayes-check`, with `--json`); from
 them `OUT/engines.html` is written, the table of tree priors by engine; `OUT/sampled-trees.html`, a page under
-it, has the trees that BEAST 3's tree moves sample, from the report of `beast-check`'s `SamplingCheck`
+it, has the trees that each engine's tree moves sample, from the reports of the three sampling checks
 (`--sampling`). `OUT/definitions.html` and
 the pages under it are written from `docs/definitions*.md`: a link there whose text is one code span and whose target is a
 file of `PhyloLean/` names a declaration, and the render fails if that file has no such declaration.
@@ -232,40 +232,51 @@ def engines_page(report_paths, commit, m):
             .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
 
 
-def sampling_page(path, commit):
+def sampling_page(paths, commit):
     """The page under Engines on the trees a sampler samples."""
     with open(os.path.join(ROOT, "site", "sampled-trees.template.html"), encoding="utf-8") as h:
         page = h.read()
-    return (page.replace("<!--SAMPLING-->", sampling_section(path))
+    return (page.replace("<!--SAMPLING-->", sampling_section(paths))
             .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
 
 
-def sampling_section(path):
-    """What the tree moves of BEAST 3 sample, from the report of `beast-check`'s SamplingCheck."""
-    if not path:
+def sampling_section(paths):
+    """What the tree moves of each engine sample, from the reports of the three sampling checks
+    (`SamplingCheck` of beast-check, `BeastXSamplingCheck` of beastx-check, `SamplingCheck.java` of
+    revbayes-check)."""
+    if not paths:
         return "<p>Not run in this build.</p>\n"
-    rep = json.load(open(path, encoding="utf-8"))
-    yule = [r for r in rep["runs"] if not r.get("fossilized")]
-    fossil = next(r for r in rep["runs"] if r.get("fossilized"))
-    out = (f'<p>{esc(rep["engine"])} {esc(rep["version"])}, checked {esc(rep["date"])}; '
-           f'{yule[0]["steps"]:,} steps a run, with fixed seeds.</p>\n'
-           '<table>\n<tr><th>Yule, taxa</th><th>Topologies</th><th>Largest difference of a topology\'s frequency from its '
-           'exact value</th><th>Stored trees visited</th><th>Frequency of a stored tree over that of its topology, '
-           'times 2<sup><i>n</i>−1</sup></th></tr>\n')
-    for r in yule:
-        out += (f'<tr><td>{r["taxa"]}</td><td>{r["topologies"]}</td><td>{r["topologyWorst"]:.5f}</td>'
-                f'<td>{r["storedVisited"]} of {r["stored"]}</td><td>{r["shareMin"]:.2f} to {r["shareMax"]:.2f}</td></tr>\n')
-    out += ('</table>\n<p>The last column would be 1 throughout if the stored orientations of a topology were equally '
-            'frequent.</p>\n'
-            '<table>\n<tr><th>Fossilized birth-death, sampled ancestors <i>k</i></th><th>Sampled</th>'
-            '<th>From the density on unoriented trees</th><th>From that density × 2<sup>−<i>k</i></sup></th>'
-            '<th>From that density × 2<sup><i>k</i></sup></th></tr>\n')
-    for r in fossil["byAncestors"]:
-        out += (f'<tr><td>{r["k"]}</td><td>{r["sampled"]:.4f}</td><td>{r["density"]:.4f}</td>'
-                f'<td>{r["half"]:.4f}</td><td>{r["double"]:.4f}</td></tr>\n')
-    out += (f'</table>\n<p>Over the {fossil["topologies"]} topologies of the three taxa, a sampled ancestor being part '
-            f'of the topology, the largest difference between a sampled frequency and the one from the density is '
-            f'{fossil["topologyWorst"]:.5f}.</p>\n')
+    reports = [json.load(open(p, encoding="utf-8")) for p in paths]
+    out = ('<table>\n<tr><th>Engine</th><th>On three taxa, the cherry is the first child of the root</th>'
+           '<th>Frequency of a stored tree over that of its topology, times 2<sup><i>n</i>−1</sup>, on three taxa</th></tr>\n')
+    for rep in reports:
+        three = next(r for r in rep["runs"] if r.get("taxa") == 3)
+        out += (f'<tr><td>{esc(rep["engine"])}</td><td>{100 * three["cherryFirst"]:.1f}% of the time</td>'
+                f'<td>{three["shareMin"]:.2f} to {three["shareMax"]:.2f}</td></tr>\n')
+    out += ('</table>\n<p>Equally frequent orientations would give 50% and 1 throughout.</p>\n')
+    for rep in reports:
+        yule = [r for r in rep["runs"] if not r.get("fossilized")]
+        fossil = next((r for r in rep["runs"] if r.get("fossilized")), None)
+        out += (f'<h2>{esc(rep["engine"])}</h2>\n<p>{esc(rep["version"])}, checked {esc(rep["date"])}; '
+                f'{yule[0]["steps"]:,} steps a run, with fixed seeds.</p>\n'
+                '<table>\n<tr><th>Yule, taxa</th><th>Topologies</th><th>Largest difference of a topology\'s frequency from its '
+                'exact value</th><th>Stored trees visited</th><th>Frequency of a stored tree over that of its topology, '
+                'times 2<sup><i>n</i>−1</sup></th><th>The furthest from 1, in standard errors</th></tr>\n')
+        for r in yule:
+            out += (f'<tr><td>{r["taxa"]}</td><td>{r["topologies"]}</td><td>{r["topologyWorst"]:.5f}</td>'
+                    f'<td>{r["storedVisited"]} of {r["stored"]}</td><td>{r["shareMin"]:.2f} to {r["shareMax"]:.2f}</td>'
+                    f'<td>{r["shareZ"]:.1f}</td></tr>\n')
+        out += '</table>\n'
+        if fossil:
+            out += ('<table>\n<tr><th>Fossilized birth-death, sampled ancestors <i>k</i></th><th>Sampled</th>'
+                    '<th>From the density on unoriented trees</th><th>From that density × 2<sup>−<i>k</i></sup></th>'
+                    '<th>From that density × 2<sup><i>k</i></sup></th></tr>\n')
+            for r in fossil["byAncestors"]:
+                out += (f'<tr><td>{r["k"]}</td><td>{r["sampled"]:.4f}</td><td>{r["density"]:.4f}</td>'
+                        f'<td>{r["half"]:.4f}</td><td>{r["double"]:.4f}</td></tr>\n')
+            out += (f'</table>\n<p>Over the {fossil["topologies"]} topologies of the three taxa, a sampled ancestor being part '
+                    f'of the topology, the largest difference between a sampled frequency and the one from the density is '
+                    f'{fossil["topologyWorst"]:.5f}.</p>\n')
     return out
 
 
@@ -576,5 +587,9 @@ if __name__ == "__main__":
             if x.startswith("--"):
                 break
             engines.append(x)
-    sampling = a[a.index("--sampling") + 1] if "--sampling" in a else None
+    sampling = []
+    if "--sampling" in a:
+        i = a.index("--sampling")
+        while i + 1 < len(a) and not a[i + 1].startswith("--"):
+            sampling.append(a.pop(i + 1))
     main(a[0], a[1], a[2], commit, ref_path, engines, sampling)

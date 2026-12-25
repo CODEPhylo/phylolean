@@ -5,7 +5,7 @@ tree priors by engine: for each prior and each of BEAST 3, BEAST X and RevBayes,
 as a multiple of the reference (the reference itself, the reference over `2^(n-1)`, or another
 constant in the number of taxa), or that it differs, or gives no value. The reference is the density
 on labelled unoriented trees, the trees a sampler's tree moves sample (see
-[below](#the-trees-beast-3s-tree-moves-sample)), and integrates to one over them.
+[below](#the-trees-the-tree-moves-sample)), and integrates to one over them.
 It is written by `scripts/render-site.py --engines` from the JSON reports of the three checks below
 (`--json`). The three reports are made by every build, each check run with `--strict`: the build
 fails when a family of cases leaves its recorded state in any of the three engines. A family that differs by a known amount that is not a constant is held to it, case by case and to
@@ -109,15 +109,28 @@ birth-death prior with the origin integrated out, PhyloSpec's `FossilizedBirthDe
 age, or given the numbers of extant and fossil taxa (the released `SABirthDeathModel` is given an
 origin or conditions on the root).
 
-## The trees BEAST 3's tree moves sample
+## The trees the tree moves sample
 
 On the site this is a page under Engines,
 [the trees a sampler samples](https://codephylo.github.io/phylolean/sampled-trees.html), written by
-`scripts/render-site.py --sampling` from the report of the check below.
+`scripts/render-site.py --sampling` from the reports of the three checks below.
 
-BEAST stores a left and a right child at each node, so a labelled tree on `n` taxa has `2^(n-1)`
-stored forms. Were they equally frequent under BEAST's tree moves, the stored trees would be the
-space sampled and the density to integrate to one would be the one on oriented trees.
+An engine stores a first and a second child at each node, so a labelled tree on `n` taxa has
+`2^(n-1)` stored forms. Were they equally frequent under its tree moves, the stored trees would be
+the space sampled and the density to integrate to one would be the one on oriented trees. They are
+not, in any of the three engines, each run on the Yule prior alone with tree moves of its own:
+
+| Engine | On three taxa, the cherry is the first child of the root | Frequency of a stored tree over that of its topology, times `2^(n-1)`, on three taxa |
+|---|---|---|
+| BEAST 3 | 88.8% of the time | 0.22 to 1.78 |
+| BEAST X | 59.6% | 0.81 to 1.19 |
+| RevBayes | 91.7% | 0.16 to 1.84 |
+
+Equally frequent orientations would give 50% and 1. In each engine every topology has its exact
+frequency.
+
+### BEAST 3
+
 `SamplingCheck`, in `beast-check/`, runs BEAST's MCMC on a tree prior alone, with the tree operators
 and weights of the BEAUti templates and fixed seeds, and counts the stored trees visited:
 
@@ -157,8 +170,52 @@ integrate to one over them, and the reference is the density there. A model that
 children of a node apart needs its orientation in the state, with moves of its own; it is compared
 with a tree prior through the prior's density on oriented trees, the reference over `2^(n-1)`
 (`Spec/Oriented.lean`). With `--strict` the check fails when a frequency leaves its exact value,
-when a stored tree is not visited, or when the stored forms become equally frequent. BEAST X and
-RevBayes are not measured.
+when a stored tree is not visited, or when the stored forms become equally frequent.
+
+### BEAST X
+
+`BeastXSamplingCheck`, in `beastx-check/`, does the same with BEAST X's MCMC on the Yule prior
+(`Gernhard08BirthDeathModel` with a birth rate alone), with `SubtreeSlideOperator` (weight 30),
+narrow and wide `ExchangeOperator` (30 and 3), `WilsonBalding` (3), a `ScaleOperator` on the root
+height (3) and a `UniformOperator` on the internal node heights (30), the weights BEAUti writes:
+
+    mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.BeastXSamplingCheck -Dexec.args="--strict"
+
+With BEAST X 10.6.0, 20 million steps a run:
+
+| Yule, taxa | Topologies | Largest difference of a topology's frequency from its exact value | Stored trees visited | Frequency of a stored tree over that of its topology, times `2^(n-1)` | The furthest from 1, in standard errors |
+|---|---|---|---|---|---|
+| 3 | 3 | 0.00057 | 12 of 12 | 0.81 to 1.19 | 62.5 |
+| 4 | 15 | 0.00031 | 120 of 120 | 0.93 to 1.07 | 8.4 |
+| 5 | 105 | 0.00028 | 1680 of 1680 | 0.85 to 1.15 | 4.4 |
+
+The stored forms are nearer to equally frequent than in BEAST 3, and not equally: on three taxa
+each stored tree with the cherry first has the frequency 0.099 and each with the cherry second
+0.067, to 0.0003. On five taxa the 1680 stored trees have shares within 0.85 to 1.15, which 20
+million steps do not tell from equal; the check holds BEAST X to unequal frequencies (a share more
+than six standard errors from equal) on three and four taxa, and to the exact frequencies of the
+topologies and every stored tree visited on all three.
+
+### RevBayes
+
+`revbayes-check/SamplingCheck.java`, a single Java source file, writes a Rev script for the Yule
+prior given the root age (`dnBDP` with `mu = 0`), with `mvNarrow` (weight 15), `mvNNI` (15),
+`mvFNPR` (3), `mvNodeTimeSlideUniform` (30) and `mvSubtreeScale` (3), one move an iteration, runs
+`rb` on it and counts the stored trees that `mnFile` writes, children in their stored order:
+
+    java revbayes-check/SamplingCheck.java ~/revbayes/rb --strict
+
+With RevBayes at `3969edb45`, 5 million steps a run:
+
+| Yule, taxa | Topologies | Largest difference of a topology's frequency from its exact value | Stored trees visited | Frequency of a stored tree over that of its topology, times `2^(n-1)` | The furthest from 1, in standard errors |
+|---|---|---|---|---|---|
+| 3 | 3 | 0.00038 | 12 of 12 | 0.16 to 1.84 | 457.8 |
+| 4 | 15 | 0.00065 | 120 of 120 | 0.07 to 2.70 | 241.6 |
+| 5 | 105 | 0.00059 | 1680 of 1680 | 0.01 to 4.02 | 175.8 |
+
+As in BEAST 3 the cherry of a tree on three taxa is the first child of the root about nine times in
+ten, and on five taxa the least frequent stored form of a topology has less than a hundredth of an
+equal share. Given the root age the topologies have the same exact frequencies as without.
 
 ## BEAST X against the reference densities
 

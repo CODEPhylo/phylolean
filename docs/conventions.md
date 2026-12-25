@@ -20,7 +20,7 @@ A tree prior is stated on labelled unoriented trees: each law is derived there, 
 gives it, and has mass one there. The reference log-density is the log of that density, and the
 formulas of the navigator are its formulas. An engine stores a left and a right child at each node,
 but its tree moves do not make the stored orientations of a tree equally frequent
-(`beast-check`'s `SamplingCheck`, [engines.md](engines.md)), so the unoriented trees are the space
+(measured for BEAST 3, BEAST X and RevBayes by the three sampling checks, [engines.md](engines.md)), so the unoriented trees are the space
 it samples, and the one a prior has to integrate to one over. Carried to labelled oriented trees
 with the orientation uniform (`OrientedSATree`, with a sampled ancestor as a zero-length leaf), a
 law has the unoriented density over `2 ^ (n - 1)` (`Spec/Oriented.lean`), whose log is the

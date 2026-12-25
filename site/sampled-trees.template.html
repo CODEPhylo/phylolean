@@ -27,20 +27,34 @@
 <p><a href="engines.html">Engines</a></p>
 <h1>The trees a sampler samples</h1>
 
-<p>An engine stores a left and a right child at each node, so a labelled tree on <i>n</i> taxa has
+<p>An engine stores a first and a second child at each node, so a labelled tree on <i>n</i> taxa has
 2<sup><i>n</i>−1</sup> stored forms. If its tree moves made them equally frequent, the stored trees
-would be the space sampled and a prior would have to integrate to one over them. They do not. BEAST 3,
-sampling a tree prior alone with the tree operators and weights that BEAUti writes, gives each topology
-its exact frequency and the stored forms of a topology unequal ones: a move that prunes a subtree and
-attaches it again makes it the right child. With the operators for sampled-ancestor trees, the
-frequency of each topology, and so of each number of sampled ancestors, is the one given by
-<code>SABirthDeathModel</code>'s density read on unoriented trees. The moves are correct on unoriented
-trees and on those only, which is why the reference is the density there.</p>
+would be the space sampled and a prior would have to integrate to one over them. They do not, in any
+of the three engines. Sampling the Yule prior alone, each gives every topology its exact frequency and
+the stored forms of a topology unequal ones. In BEAST 3 and in RevBayes the cherry of a tree on three
+taxa is the first child of the root about nine times in ten (in BEAST 3 a subtree that is pruned and
+attached again becomes the second child); in BEAST X it is six times in ten, nearer to equally
+frequent and still not equally. With BEAST 3's operators for sampled-ancestor trees, the frequency of each topology, and
+so of each number of sampled ancestors, is the one given by <code>SABirthDeathModel</code>'s density
+read on unoriented trees. The moves are correct on unoriented trees and on those only, which is why
+the reference is the density there.</p>
 
 <!--SAMPLING-->
-<p>Computed by every build (<a href="<!--SOURCE-->/beast-check/src/main/java/phylolean/SamplingCheck.java"><code>SamplingCheck</code></a>);
-the build fails when a frequency leaves its exact value or the stored forms become equally frequent.
-BEAST X and RevBayes are not measured.</p>
+<p>Each engine is run with tree moves of its own: BEAST 3 with the tree operators and weights of
+BEAUti's Standard template, and of the sampled-ancestors template for the fossilized birth-death
+prior; BEAST X with subtreeSlide, narrow and wide exchange, wilsonBalding, a scale of the root height
+and a uniform move of the internal node heights, at the weights BEAUti writes; RevBayes, given the
+root age, with <code>mvNarrow</code>, <code>mvNNI</code>, <code>mvFNPR</code>,
+<code>mvNodeTimeSlideUniform</code> and <code>mvSubtreeScale</code>. A stored form is counted as
+unequally frequent when its share is more than six standard errors from equal; in BEAST X on five
+taxa the shares are too near to equal for the length of the run to tell.</p>
+
+<p>Computed by every build
+(<a href="<!--SOURCE-->/beast-check/src/main/java/phylolean/SamplingCheck.java"><code>SamplingCheck</code></a> for BEAST 3,
+<a href="<!--SOURCE-->/beastx-check/src/main/java/phylolean/BeastXSamplingCheck.java"><code>BeastXSamplingCheck</code></a> for BEAST X,
+<a href="<!--SOURCE-->/revbayes-check/SamplingCheck.java"><code>SamplingCheck.java</code></a> for RevBayes);
+the build fails when a frequency leaves its exact value or the stored forms become equally frequent
+where they are recorded as not.</p>
 
 </main>
 

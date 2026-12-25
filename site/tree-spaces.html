@@ -70,9 +70,10 @@ sampled ancestors: the density that integrates to one over labelled unoriented t
 <p>An engine stores a left and a right child at each node, so a tree on <span class="math">n</span> samples has
 <span class="math">2^{n-1}</span> stored forms. If its tree moves made those equally frequent, the oriented trees would
 be the space sampled, and the density to integrate to one would be the one there. They do not.
-BEAST 3, sampling a tree prior alone with the tree operators BEAUti writes, gives each topology its
-exact frequency and the stored forms of a topology unequal ones: on three taxa the cherry is the left
-child of the root about nine times in ten. With sampled ancestors, the topologies have the frequencies of
+BEAST 3, BEAST X and RevBayes, each sampling the Yule prior alone with tree moves of its own, give each
+topology its exact frequency and the stored forms of a topology unequal ones: on three taxa the cherry
+is the first child of the root about nine times in ten in BEAST 3 and in RevBayes, and six times in ten
+in BEAST X. With sampled ancestors, the topologies have the frequencies of
 BEAST's density read on unoriented trees. The page on <a href="sampled-trees.html">the trees a sampler samples</a> has the
 numbers, from a check that every build runs. The moves are correct on unoriented trees and on those
 only, and orientation is thrown away by every summary of a posterior.</p>
