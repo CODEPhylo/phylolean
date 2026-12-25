@@ -8,7 +8,11 @@ on labelled unoriented trees, the trees a sampler's tree moves sample (see
 [below](#the-trees-beast-3s-tree-moves-sample)), and integrates to one over them.
 It is written by `scripts/render-site.py --engines` from the JSON reports of the three checks below
 (`--json`). The three reports are made by every build, each check run with `--strict`: the build
-fails when a family of cases leaves its recorded state in any of the three engines.
+fails when a family of cases leaves its recorded state in any of the three engines. It fails too when a
+comparison is lost: when the engine throws an exception on a case, or when a family recorded in a
+check has no case compared. The exceptions are named in the check with their reason and listed in
+its report: in `BeastCheck`, the families of `conditionOnFossilAges` and
+`conditionOnExtantAndFossilCounts` while the released sampled-ancestors does not have the options.
 
 ## BEAST 3 against the reference densities
 

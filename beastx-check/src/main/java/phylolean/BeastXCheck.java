@@ -45,7 +45,8 @@ import java.util.regex.Pattern;
  * there.
  *
  * <p>Usage: {@code BeastXCheck reference-densities.json [--strict] [--json report.json]}. With {@code --strict} the exit
- * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}.
+ * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}, every family recorded there
+ * was compared (those of {@link #absent} apart) and no case threw an exception.
  */
 public final class BeastXCheck {
 
@@ -151,6 +152,12 @@ public final class BeastXCheck {
         return new Parameter.Default(x);
     }
 
+    /** The families of {@link #EXPECTED} that may have no case compared, each with the reason: none.
+     * A family with no case compared fails the check under --strict. */
+    static Map<String, String> absent() {
+        return Map.of();
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
             System.err.println("usage: BeastXCheck reference-densities.json [--strict] [--json report.json]");
@@ -162,6 +169,7 @@ public final class BeastXCheck {
         Object json = new Json(Files.readString(Path.of(args[0]))).value();
         List<Row> rows = new ArrayList<>();
         Map<String, Integer> skipped = new LinkedHashMap<>();
+        List<String> errors = new ArrayList<>();
         for (Object o : (List<?>) json) {
             @SuppressWarnings("unchecked") Map<String, Object> c = (Map<String, Object>) o;
             if (!c.containsKey("logDensityOriented")) continue;   // not a tree prior
@@ -311,6 +319,7 @@ public final class BeastXCheck {
                 }
             } catch (Throwable e) {
                 System.out.printf("ERROR %s on %s: %s%n", family, name, e);
+                errors.add((family != null ? family : c.get("distribution")) + " on " + name + ": " + e);
             }
         }
 
@@ -379,8 +388,26 @@ public final class BeastXCheck {
                     + ",\n \"families\": [\n  " + String.join(",\n  ", report)
                     + "],\n \"skipped\": [\n  " + String.join(",\n  ", skips) + "]}\n");
         }
+        // a comparison that is lost is a failure too: a family recorded in EXPECTED with no case
+        // compared, unless it is absent for a reason given in absent(), and a case that threw
+        Map<String, String> absent = absent();
+        List<String> lost = new ArrayList<>();
+        for (String family : EXPECTED.keySet())
+            if (!families.containsKey(family)) {
+                if (absent.containsKey(family))
+                    System.out.println("\nNot compared, " + absent.get(family) + ": " + family);
+                else lost.add(family);
+            }
+        if (!lost.isEmpty()) {
+            System.out.println("\nRecorded in EXPECTED, with no case compared:");
+            lost.forEach(f -> System.out.println("  !! " + f));
+        }
+        if (!errors.isEmpty()) {
+            System.out.println("\nCases that threw an exception, not compared:");
+            errors.forEach(x -> System.out.println("  !! " + x));
+        }
         if (moved) System.out.println("\nA family is not in its recorded state.");
-        if (strict && moved) System.exit(1);
+        if (strict && (moved || !lost.isEmpty() || !errors.isEmpty())) System.exit(1);
     }
 
     /**

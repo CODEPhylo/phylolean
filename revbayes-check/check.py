@@ -14,7 +14,8 @@ of `rb` of its own, tried with up to 20 seeds, because `x ~ dn…` draws a tree 
 tree is clamped and an error ends a Rev script. For dnBDP with
 condition "time" or "survival" the reference, which is the density given the root age and the
 number of taxa, is multiplied by the probability of that number of taxa (see `log_prob_n`).
-With --strict the exit code is 1 unless every family is in the state recorded in EXPECTED.
+With --strict the exit code is 1 unless every family is in the state recorded in EXPECTED and every
+family recorded there was compared.
 """
 import json
 import math
@@ -353,9 +354,15 @@ def main():
                        "skipped": [{"what": what, "cases": k} for what, k in skipped.items()]},
                       h, ensure_ascii=False, indent=1)
             h.write("\n")
+    # a comparison that is lost is a failure too: a family recorded in EXPECTED with no case compared
+    lost = [family for family in EXPECTED if family not in families]
+    if lost:
+        print("\nRecorded in EXPECTED, with no case compared:")
+        for family in lost:
+            print("  !! " + family)
     if moved:
         print("\nA family is not in its recorded state.")
-    sys.exit(1 if strict and moved else 0)
+    sys.exit(1 if strict and (moved or lost) else 0)
 
 
 if __name__ == "__main__":
