@@ -14,7 +14,8 @@ log-densities of REF whose `binding` it is, as worked examples, each with the so
 theorem; and the library's size, counted from the sources. REF is also copied to
 `OUT/data/reference-densities.json`, for engines to download. Each REPORT is the JSON written by
 one of the engine checks (`beast-check`, `beastx-check`, `revbayes-check`, with `--json`); from
-them `OUT/engines.html` is written, the table of tree priors by engine; `OUT/sampled-trees.html`, a page under
+them `OUT/engines.html` is written, the table of tree priors by engine, and the counts of families by engine
+on `OUT/index.html`, the landing page, which also has the counts of the library; `OUT/sampled-trees.html`, a page under
 it, has the trees that each engine's tree moves sample, from the reports of the three sampling checks
 (`--sampling`). `OUT/definitions.html` and
 the pages under it are written from `docs/definitions*.md`: a link there whose text is one code span and whose target is a
@@ -157,6 +158,54 @@ def references_page(m, commit):
         page = h.read()
     return (page.replace("<!--TABLES-->", tables).replace("<!--BIBLIOGRAPHY-->", bib)
             .replace("<!--SOURCE-->", f"{REPO}/tree/{ref}"))
+
+
+def landing_page(site, report_paths, commit):
+    """The landing page: `site/index.html` with the counts of the library and, from the reports of
+    the engine checks, how many families of each engine are the reference."""
+    with open(os.path.join(ROOT, "site", "index.html"), encoding="utf-8") as h:
+        page = h.read()
+    stats = ('<div class="stats">\n'
+             f'  <div><b>{site["mappedOverloads"]} / {site["distributionOverloads"]}</b>'
+             '<span>PhyloSpec distribution overloads given a law</span></div>\n'
+             f'  <div><b>{site["examples"]}</b><span>reference log-densities, each from a program proved '
+             'equal to the log of the density</span></div>\n'
+             '  <div><b>3</b><span>engines compared with them in every build</span></div>\n'
+             '  <div><b>0</b><span><code>sorry</code>s; no axioms beyond Lean\'s standard three</span></div>\n'
+             '</div>')
+    size = (f'<p class="fine" style="margin-top:.5rem">The library is {site["lines"]:,} lines of Lean in '
+            f'{site["files"]} files, with {site["theorems"]:,} theorems and lemmas.</p>')
+    narrowings = (f'{site["acceptedNarrowings"]} argument domains are narrower than PhyloSpec\'s, where no law '
+                  'exists at a value PhyloSpec allows, each with its reason.' if site["acceptedNarrowings"] else "")
+    cover = (f'There are {site["examples"]} cases, for {site["exampleBindings"]} of the {site["bindings"]} '
+             f'bindings: {", ".join(f"<code>{esc(n)}</code>" for n in site["exampleNames"])}.')
+    built = (f' Built from <a href="{REPO}/commit/{commit}">{commit[:7]}</a>.' if commit
+             else " Built from a local build.")
+    if not report_paths:
+        agreement = "<p>Not run in this build.</p>"
+    else:
+        agreement = ('<table>\n<tr><th>Engine</th><th>Families compared</th><th>The reference</th>'
+                     '<th>The reference times a constant in the number of taxa</th><th>Differs</th>'
+                     '<th>No value</th></tr>\n')
+        differ = ""
+        for path in report_paths:
+            rep = json.load(open(path, encoding="utf-8"))
+            # as on the engines page: a family on the convention at a change time is a note there
+            fams = [f for f in rep["families"] if CONVENTION not in f["family"]]
+            n = {state: sum(1 for f in fams if f["state"] == state) for state in ENGINE_STATES}
+            agreement += (f'<tr><td>{esc(rep["engine"])}</td><td>{len(fams)}</td><td>{n["reference"]}</td>'
+                          f'<td>{n["constant"] + n["oriented"]}</td><td>{n["differs"]}</td><td>{n["novalue"]}</td></tr>\n')
+            off = sorted({f["family"].partition(" vs ")[0] for f in fams if f["state"] in ("differs", "novalue")})
+            if off:
+                differ += (f'<li>{esc(rep["engine"])}: '
+                           + "; ".join(f"<code>{esc(x)}</code>" for x in off) + '</li>\n')
+        agreement += "</table>"
+        if differ:
+            agreement += ('\n<p>The priors where an engine differs from the reference or gives no value:</p>\n<ul>\n'
+                          + differ + "</ul>")
+    return (page.replace("<!--STATS-->", stats).replace("<!--SIZE-->", size)
+            .replace("<!--NARROWINGS-->", narrowings).replace("<!--REFCOVER-->", cover)
+            .replace("<!--BUILT-->", built).replace("<!--AGREEMENT-->", agreement))
 
 
 def engines_page(report_paths, commit, m):
@@ -536,6 +585,8 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sa
     if engine_reports:
         with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
             h.write(engines_page(engine_reports, commit, m))
+    with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as h:
+        h.write(landing_page(site, engine_reports, commit))
     with open(os.path.join(out, "sampled-trees.html"), "w", encoding="utf-8") as h:
         h.write(sampling_page(sampling, commit))
     with open(os.path.join(out, "references.html"), "w", encoding="utf-8") as h:

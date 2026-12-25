@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PhyloLean</title>
-<meta name="description" content="Machine-checked mathematics for statistical phylogenetics, and formal meanings for PhyloSpec's model components, in Lean 4 and Mathlib.">
+<meta name="description" content="The tree priors of statistical phylogenetics as probability laws proved in Lean 4 and Mathlib, and BEAST 3, BEAST X and RevBayes checked against them in every build.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -26,26 +26,66 @@
 <main class="prose">
 <h1>Introducing PhyloLean</h1>
 
-<p class="lede">PhyloLean is a library of machine-checked mathematics for statistical phylogenetics,
-written in <a href="https://lean-lang.org" target="_blank">Lean 4</a> on
-<a href="https://leanprover-community.github.io/mathlib4_docs/" target="_blank">Mathlib</a>. It sets out to give each of
-<a href="https://phylospec.com">PhyloSpec</a>'s model components a precise meaning as a probability law, and to prove what that law is.</p>
+<p class="lede">PhyloLean states the tree priors and other model components of statistical
+phylogenetics as probability laws in <a href="https://lean-lang.org" target="_blank">Lean 4</a> on
+<a href="https://leanprover-community.github.io/mathlib4_docs/" target="_blank">Mathlib</a>, proves what each law is,
+and checks in every build that BEAST 3, BEAST X and RevBayes compute it. The point is to know that
+the engines compute what they say they compute.</p>
 
-<div class="stats" id="stats" hidden>
-  <div><b id="s-overloads">–</b><span>PhyloSpec distribution overloads given a law</span></div>
-  <div><b id="s-formulas">–</b><span>bindings whose formula is generated from a proved theorem</span></div>
-  <div><b id="s-examples">–</b><span>reference log-densities to test an engine against</span></div>
-  <div><b>0</b><span><code>sorry</code>s; no axioms beyond Lean's standard three</span></div>
-</div>
-<p class="fine" id="size" hidden></p>
+<!--STATS-->
 
-<p><a class="cta" href="navigator.html">Open the PhyloSpec navigator →</a></p>
+<p><a class="cta" href="engines.html">The engines against the laws →</a></p>
 
-<h2>Why formalise phylogenetic models?</h2>
+<h2>Do the engines compute the law?</h2>
 
-<p>PhyloSpec standardises the names, arguments and types of model components, so that one model
+<p>For each tree prior that has one, a program proved equal to the log of the law's density gives
+the <b>reference log-density</b> of a tree. Every build runs the three engines on the same trees
+and arguments and compares what each computes with the reference, to 10<sup>−8</sup> or better
+in the log-density. A family of cases is one prior of PhyloSpec against one class or distribution of an
+engine.</p>
+
+<!--AGREEMENT-->
+
+<p>A constant that depends only on the number of taxa is how the engine counts trees (with their
+orientations, or without their labels), and does not change what is sampled. Agreement is the
+result the project is after. Where an engine differs, the <a href="engines.html">engines</a> page
+says by what; where the amount is known the build holds the engine to it, and a difference that is
+an error is reported to the engine's developers.</p>
+
+<h2>What the assurance rests on</h2>
+
+<table>
+  <tr><th>What is known</th><th>How</th><th>What that does not cover</th></tr>
+  <tr><td>Each law is a probability law, and its density is the formula shown</td>
+      <td>Theorems checked by Lean, with no <code>sorry</code> and no axioms beyond
+      <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>; the build
+      checks this for every declaration</td>
+      <td>That the definitions are those of the literature. That takes a reader:
+      <a href="definitions.html">the definitions</a> pages say what to read, and list the
+      <a href="definitions.html#known-weaknesses">known weaknesses</a></td></tr>
+  <tr><td>The formula in the <a href="navigator.html">navigator</a> is the one proved</td>
+      <td>It is generated from the statement of the theorem, never written by hand</td>
+      <td>For half of the bindings that theorem holds by definition; the content is in the theorems
+      about the law, on the page of its family</td></tr>
+  <tr><td>A reference log-density is the log of that density</td>
+      <td>The program that computes it is proved equal to it over the real numbers</td>
+      <td>It runs in floating point; rounding and the Newick reader are not verified</td></tr>
+  <tr><td>An engine computes the reference</td>
+      <td>Every build runs a pinned version of the engine on the reference cases, and fails when a
+      family leaves its recorded state or a comparison is lost</td>
+      <td>Other versions, arguments outside the cases, and the engine's code outside its density:
+      the reading of a model file, and the moves</td></tr>
+  <tr><td>A name of PhyloSpec means the law bound to it</td>
+      <td>The build checks names, arguments and types against a pinned PhyloSpec, and compares the
+      argument domains at points on their boundaries</td>
+      <td>The comparison of domains tests points; it is not a proof</td></tr>
+</table>
+
+<h2>Why a name is not enough</h2>
+
+<p><a href="https://phylospec.com">PhyloSpec</a> standardises the names, arguments and types of model components, so that one model
 description can run in several inference engines. For that to work, every engine has to compute
-the same thing. A component's name and arguments don't settle that on their own. For example:</p>
+the same thing, and a component's name and arguments do not settle what that is:</p>
 
 <ul>
   <li><b>What is conditioned on?</b> A fossilized birth-death prior “conditioned on the number of taxa
@@ -54,88 +94,60 @@ the same thing. A component's name and arguments don't settle that on their own.
   (<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>). Here
   <code>FossilizedBirthDeath</code> is the law given the taxa and their ages, with the root age or
   with the origin integrated out.</li>
-  <li><b>Which argument values are valid?</b> A coalescent with exponential growth and a negative
-  growth rate does not coalesce with probability one. Its likelihood is defective unless it is
-  conditioned on full coalescence
+  <li><b>Which argument values are valid?</b> With exponential growth at a negative rate the
+  lineages coalesce with a probability <i>Z</i> below one, which depends on the rate, the population
+  size and the sampling ages. The law is the density divided by <i>Z</i>; a density that is not
+  divided by it gives the wrong posterior when the rate or the size is sampled
   (<a href="https://github.com/CODEPhylo/phylospec/issues/205">phylospec#205</a>).</li>
   <li><b>Do the stated domains match the mathematics?</b> Root ages of zero, turnover of one and
   sampling probability zero are allowed by some component signatures but have no meaning as a law
   (<a href="https://github.com/CODEPhylo/phylospec/issues/206">phylospec#206</a>).</li>
+  <li><b>On which trees?</b> A density means nothing until its space of trees is named. Labelled or
+  not, oriented or not, and with sampled ancestors stored one way or another, the same law gives
+  log-densities that differ by large constants. The <a href="tree-spaces.html">tree spaces</a>
+  page names each space and says how densities convert between them.</li>
 </ul>
 
 <p>In PhyloLean each component is a Lean definition: a probability distribution, or a Markov kernel
-in its arguments. Its argument types carry the constraints under which the law exists. Lean checks
-every proof, down to the axioms. It cannot check that the definitions are those of the literature: that
-takes a reader, and <a href="definitions.html">the definitions</a> page lists what to read.</p>
-
-<h2>What is in the library</h2>
-
-<table>
-  <tr><th>Area</th><th>Highlights</th></tr>
-  <tr><td>Trees</td><td>Time-trees, ranked trees and rooted topologies; counting formulas; NNI, SPR and RNNI moves, connectivity and diameter bounds</td></tr>
-  <tr><td>Coalescent</td><td>The coalescent with dated tips as a probability measure on time-trees, and its density. Population functions as time changes, with the law conditioned on full coalescence where the intensity is finite</td></tr>
-  <tr><td>Birth–death</td><td>Yule and birth–death priors conditioned on the root age or the origin. The birth–death–sampling forward process with any removal probability. The sampled-ancestor density, derived from that process. The generating function of the number of samples</td></tr>
-  <tr><td>Substitution</td><td>Rate matrices, the phylogenetic CTMC on alignments, and site-rate models</td></tr>
-  <tr><td>Executable code</td><td>Reference log-densities for testing engines, each program proved correct over the reals</td></tr>
-</table>
-
-<p>A tree prior is a density, and a density means nothing until its space of trees is named.
-Different engines store trees differently. Labelled or not, oriented or not, and with sampled
-ancestors stored one way or another, the same law gives log-densities that differ by large
-constants. The <a href="tree-spaces.html">tree spaces</a> page names each space, gives its size and
-reference measure, and says how densities convert between spaces.</p>
+in its arguments. Its argument types carry the constraints under which the law exists.</p>
 
 <h2>The PhyloSpec navigator</h2>
 
-<p>Each binding is tagged with the PhyloSpec overload it gives a meaning to. On every push, CI
-exports these tags and checks them against PhyloSpec's component library. It checks that names,
-arguments and types match, and compares the argument domains by testing points on their boundaries.
-The <a href="navigator.html">navigator</a> shows the result for every PhyloSpec distribution:</p>
-<ul>
-  <li>which Lean definition formalises it, its type and docstring, and its source;</li>
-  <li>its law: the density as a formula, generated from the statement of a proved theorem and
-  never written by hand, with its reference measure, its normalising constant and the theorem
-  that states the law;</li>
-  <li>worked examples, where there are reference values: trees and arguments with the log-density,
-  computed by a program proved equal to the log of the density;</li>
-  <li>how each PhyloSpec argument domain compares with the Lean one: where the Lean domain is
-  narrower, because no law exists at a value PhyloSpec allows, and where it is wider;</li>
-  <li>the reason, where a component is not formalised yet.</li>
-</ul>
+<p>Each binding is tagged with the PhyloSpec overload it gives a meaning to. The
+<a href="navigator.html">navigator</a> shows, for every distribution of PhyloSpec, the Lean
+definition that formalises it, its law as a formula with its reference measure and the theorem that
+states it, worked examples with their reference log-densities, how each argument domain of
+PhyloSpec compares with the Lean one, and the reason where a component has no law yet.
+<!--NARROWINGS--></p>
 
-<div class="hint">The domain comparison tests points; it is not a proof. A <b>failure</b> means a value
-PhyloSpec allows has no formal meaning in PhyloLean. Each failure is raised as an issue upstream.</div>
+<h2>Testing an engine of your own</h2>
 
-<h2>Testing an engine against it</h2>
-
-<p>The question an engine developer brings is: for this tree and these arguments, what number
-should my engine print? For the bindings that have a reference program,
+<p>For this tree and these arguments, what number should an engine print?
 <a href="data/reference-densities.json" download>reference-densities.json</a> answers it: each case
 is a tree in Newick, the arguments, the log-density, the binding it belongs to and the theorem
-that proves the program equal to the log of the binding's density over the real numbers.
-<span id="ref-cover"></span></p>
+that proves the program equal to the log of the binding's density. <!--REFCOVER--></p>
 
-<p>A tree prior is stated on <b>labelled unoriented trees</b>, a labelled tree counted once
-however its nodes are drawn. Its <b>reference log-density</b> is the log of its density on those
-trees, which integrates to one over them: the form the theorems derive and the navigator shows as
-a formula. Each case of a tree prior gives it (<code>logDensity</code>). An engine stores a left
-and a right child at each node, but its tree moves do not make the stored orientations of a tree
-equally frequent, so the unoriented trees are the space it samples; the
-page on <a href="sampled-trees.html">the trees a sampler samples</a> has the measurement. Beside the reference each
-case gives the log-density of the same law on labelled oriented trees, its orientation uniform
-(<code>logDensityOriented</code>), the reference less (<i>n</i> − 1) log 2 for a tree on
-<i>n</i> taxa: the number to compare with a model that tells the two children of a node apart.
-The navigator shows the same cases beside each law; the <a href="tree-spaces.html">tree
-spaces</a> page gives the constants between the other spaces, and the
-<a href="engines.html">engines</a> page what BEAST 3, BEAST X and RevBayes give as a multiple of
-the reference.</p>
+<p>The reference is the density on <b>labelled unoriented trees</b>, a labelled tree counted once
+however its nodes are drawn: the trees the three engines sample, as
+<a href="sampled-trees.html">measured</a>. Each case also gives the density of the same law on
+labelled oriented trees (<code>logDensityOriented</code>), the reference less
+(<i>n</i> − 1) log 2 on <i>n</i> taxa, for a model that tells the two children of a node apart.</p>
 
 <p>For a single tree of your own:</p>
 <pre><code>lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"
 lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"</code></pre>
 
-<p>Each prints the reference log-density, on unoriented trees, and the log-density on oriented trees. The programs run in floating
-point; rounding and the Newick reader are not verified.</p>
+<h2>What is in the library</h2>
+
+<table>
+  <tr><th>Area</th><th>What is proved</th></tr>
+  <tr><td>Trees</td><td>Time-trees, ranked trees and rooted topologies, with their counts and the measures densities are taken against</td></tr>
+  <tr><td>Coalescent</td><td>The coalescent with dated tips as a probability measure on time-trees, and its density. Population functions as time changes, with the law given that the lineages coalesce where that has probability below one</td></tr>
+  <tr><td>Birth–death</td><td>Yule and birth–death priors given the root age, the origin or the taxa. The birth–death–sampling forward process with any removal probability, and the sampled-ancestor density derived from it</td></tr>
+  <tr><td>Substitution</td><td>Rate matrices, the likelihood of an alignment on a tree, and site-rate models</td></tr>
+  <tr><td>Executable code</td><td>The programs of the reference log-densities, each proved correct over the reals</td></tr>
+</table>
+<!--SIZE-->
 
 <h2>Building it</h2>
 
@@ -152,24 +164,6 @@ and the <a href="references.html">references</a> give the original source of eac
 Open work is tracked in the <a href="https://github.com/CODEPhylo/phylolean/issues">issues</a>.</p>
 </main>
 
-<footer class="site" id="footer">PhyloLean is part of the <a href="https://github.com/CODEPhylo">CODEPhylo</a> project, alongside PhyloSpec.</footer>
-
-<script>
-fetch('data/navigator.json').then(r => r.json()).then(d => {
-  const s = d.site;
-  document.getElementById('s-overloads').textContent = `${s.mappedOverloads} / ${s.distributionOverloads}`;
-  document.getElementById('s-formulas').textContent = `${s.displayedBindings} / ${s.bindings}`;
-  document.getElementById('s-examples').textContent = s.examples;
-  document.getElementById('stats').hidden = false;
-  const size = document.getElementById('size');
-  size.textContent = `The library is ${s.lines.toLocaleString('en')} lines of Lean in ${s.files} files, with ${s.theorems.toLocaleString('en')} theorems and lemmas.`
-    + (s.acceptedNarrowings ? ` ${s.acceptedNarrowings} argument domains are narrower than PhyloSpec's, each with its reason; the navigator lists them.` : '');
-  size.hidden = false;
-  document.getElementById('ref-cover').textContent =
-    `There are ${s.examples} cases, for ${s.exampleBindings} of the ${s.bindings} bindings: ${s.exampleNames.join(', ')}.`;
-  const c = s.commit ? `<a href="https://github.com/CODEPhylo/phylolean/commit/${s.commit}">${s.commit.slice(0, 7)}</a>` : 'a local build';
-  document.getElementById('footer').insertAdjacentHTML('beforeend', ` Built from ${c}.`);
-}).catch(() => {});
-</script>
+<footer class="site">PhyloLean is part of the <a href="https://github.com/CODEPhylo">CODEPhylo</a> project, alongside PhyloSpec.<!--BUILT--></footer>
 </body>
 </html>
