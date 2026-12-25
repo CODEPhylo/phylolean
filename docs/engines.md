@@ -36,8 +36,8 @@ oriented trees, which is the reference less `(n-1) log 2`:
 A family of cases is the reference, or the reference over `2^(n-1)`, when every difference is below `1e-9`,
 and the reference times another constant when the difference depends only on the number of taxa. With `--strict` the check fails
 when a family leaves the state recorded in `BeastCheck.java`, so a change in BEAST or in the
-reference is noticed. A constant is compared with its formula at the six sizes of the suite, 3, 4, 5,
-10, 30 and 100 taxa, to `1e-9`:
+reference is noticed. A constant is compared with its formula at the sizes of the suite, 2 to 6, 8,
+10, 30 and 100 taxa, to `1e-9`; at six of them:
 
 | Log of the constant over the reference | n = 3 | 4 | 5 | 10 | 30 | 100 |
 |---|---|---|---|---|---|---|
@@ -237,7 +237,7 @@ The classes are constructed directly, without XML. With BEAST X 10.6.0:
 | Expansion: the same with `ancestralPopulationSize` below `populationSize` | `ExpansionModel` | the reference |
 | `Coalescent(logisticPopulationFunction(…), taxa)`, every growth rate | `LogisticGrowthModel` | the reference |
 | exponential plateau: `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge), taxa)` | `ExponentialConstantModel` | **differs**: `dr.evolution.coalescent.ExpConstant` extends `ExponentialGrowth` and inherits its `getIntegral`, `(e^{r b} - e^{r a}) / (r N0)`, so on the plateau the integral of `1/N` is that of the exponential. It is the reference only on trees with fewer than two lineages during the plateau; the difference is 0.21 on 3 taxa at the present and 16.7 on 100 (beast-dev/beast-mcmc#1323, reported on 10.5.0 and still present in 10.6.0) |
-| `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `BayesianSkylineLikelihood`, stepwise | the reference |
+| `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `BayesianSkylineLikelihood`, stepwise | the reference; on a tree of two taxa at the present it throws an `ArrayIndexOutOfBoundsException` and gives no value, which the check records (`THROWS`) and holds it to |
 | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, taxa at the present or dated | `PiecewisePopulationModel` | the reference, except on a tree with a coalescence exactly at a change time, where BEAST X takes the size on the younger side and the reference the size on the older side (a convention on a set of probability 0) |
 | `Yule(birthRate, taxa)` | `Gernhard08BirthDeathModel` as the `yuleModel` element builds it (`UNSCALED`) | differs by a constant: the reference plus `log (n-1)! - (n-1) log 2` |
 | `BirthDeath(…, taxa)`, `deathRate < birthRate` | `Gernhard08BirthDeathModel`, `UNSCALED` (the default of the XML element `Gernhard08BirthDeathModel`) | differs by a constant: the reference plus `log (n-1)! - (n-1) log 2` |
@@ -328,7 +328,8 @@ integrates to `rho` or `rho^2`, so a sampler that moves `rho` is affected.
 Two cases give no value, in every one of 20 seeds:
 
 - `dnBDP` with `mu = lambda` stops with "Unexpected number of taxa … in tree simulation": the tree
-  drawn to initialise the node cannot be simulated (revbayes/revbayes#1188).
+  drawn to initialise the node cannot be simulated (revbayes/revbayes#1188). On two taxa the tree is
+  drawn and the density printed is `nan`, which the check counts as no value.
 - `dnCoalescentDemography` with a single demographic function and dated taxa stops with "Vector index
   out of range: 0 of 0". The same size given as two pieces with a change point is evaluated, and
   agrees (revbayes/revbayes#1189).

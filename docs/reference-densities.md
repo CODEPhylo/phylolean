@@ -1,7 +1,7 @@
 # Reference densities for engine tests
 
 `lake exe phylospec-ref` (`PhyloSpecRef.lean`) prints, as JSON, reference log-densities on trees of
-3, 4, 5, 10, 30 and 100 taxa (`PhyloCTMC` on the first three sizes) for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`,
+2 to 8, 10, 30 and 100 taxa (`PhyloCTMC` on 3, 4 and 5) for `Yule(birthRate, taxa)`, `Coalescent(populationSize, taxa)`,
 `Coalescent(exponentialPopulationFunction(populationSize, growthRate), taxa)` at every growth rate
 (at a negative rate the coalescent need not complete and the density is divided by the probability
 `Z` that it does, which is enclosed and not given exactly: see below), Expansion (the same
@@ -26,20 +26,31 @@ is proved positive on every such tree, `Coalescent/Support.lean`). A one-epoch s
 exponential growth at rate `0` give the values of `Coalescent` at that size. Rounding, the Newick reader and
 the parsing of sequences are not verified.
 
-**The trees.** 180 cases are on trees of three to five taxa, written out in `PhyloSpecRef.lean`; 117
-are on trees of 10, 30 and 100 taxa, for each family of tree priors with one or two sets of
-parameters. The large trees are grown from the present back in time by a fixed rule (`grownTree`),
+**The trees and the arguments.** 612 cases are on trees of two to eight taxa, written out in
+`PhyloSpecRef.lean`: three, four and five taxa, two taxa, a ladder on six and a balanced tree on
+eight, each with its tips at the present, the first four also with dated tips, and six taxa of which
+three have the same age (`tied6`). Each family has there values of its arguments that are ordinary
+and values near the boundaries of its domain or where a formula may lose accuracy: birth rates and
+population sizes of `0.01` and of `50` or `100`, a death rate of `0.999` times the birth rate, equal
+to it and fifteen times it, a sampling probability of `0.01`, growth rates of `±0.0001`, `6`, `8` and
+`-3`, sizes in a skyline that differ by a factor of thousands, a change time above the root, and for
+the fossilized birth-death laws rates with `lambda = mu + psi`, a small `psi`, and `mu > lambda`.
+201 are on trees of 10, 30 and 100 taxa, two trees at each size for the laws without fossils, for
+each family of tree priors with one or two sets of parameters. The large trees are grown from the present back in time by a fixed rule (`grownTree`),
 each choice a term of the sequence `x ↦ 48271 x mod (2³¹ - 1)`: with `k` lineages the next event is
 about `1 / k` further back, and it is a sample or the joining of two lineages. Every height is a
 multiple of `1/1024`, so the branch lengths are exact decimals whose sums are exact in floating
 point: no two nodes, and no two fossils, are closer than `1/1024`, and every sample at the present
 is at age `0`. `n10`, `n30`, `n100` have every tip at the present; `dated…` half of the tips sampled
-later; `fossil…` three in ten taxa fossil tips; `sa…` four in ten taxa fossils, tips and sampled
+later (`n…b` and `dated…b` are second trees, from other seeds, the latter with two thirds sampled later); `fossil…` three in ten taxa fossil tips; `sa…` four in ten taxa fossils, tips and sampled
 ancestors; `saRoot…` the same with the root a sampled ancestor. `scripts/check-phylospec-ref.py`
 recomputes the cases in CI by another route, except the law given the numbers of extant and fossil
 taxa and, on 100 taxa, where its Runge-Kutta integration takes over a minute, exponential growth at
-a negative rate and the fossilized birth-death laws; with `--all` it recomputes these ten too, and
-agrees to a relative `1e-12`.
+a negative rate and the fossilized birth-death laws; with `--all` it recomputes these twelve too, and
+agrees to a relative `1e-11`. `scripts/check-phylospec-display.py` evaluates the formula
+displayed for each binding, as it is written, on the same cases; on 25 of them (a population size of
+`0.01` on eight taxa, growth rates of `-0.0001`, `6` and `8`) the formula has a term outside the range
+of floating point, and the script lists those as not evaluated.
 
 **Exponential growth at a negative rate.** The population was ever larger back in time, the coalescent
 completes with a probability `Z < 1`, and the density is divided by it. The program

@@ -63,6 +63,10 @@ public final class BeastXCheck {
 
     /** What is known about a family that does not agree with a reference. */
     static final Map<String, String> NOTES = new LinkedHashMap<>();
+
+    /** The cases on which BEAST X is recorded as throwing an exception, "family on tree" to the
+     * exception: such a case is not compared, and the check fails when it no longer throws it. */
+    static final Map<String, String> THROWS = new LinkedHashMap<>();
     /** What the reference is multiplied by before the comparison, for the site's table. */
     static final Map<String, String> DETAILS = new LinkedHashMap<>();
 
@@ -138,9 +142,15 @@ public final class BeastXCheck {
         EXPECTED.put(plateau, DIFFERS);
         NOTES.put(plateau, "dr.evolution.coalescent.ExpConstant extends ExponentialGrowth and inherits its "
                 + "getIntegral, (e^{r b} - e^{r a}) / (r N0), which CoalescentLikelihood uses: on the plateau the "
-                + "integral of 1/N is that of the exponential. BEAST X is 2^(n-1) times the reference, as for its other coalescent priors, on the trees with "
-                + "fewer than two lineages during the plateau (dated3, dated4) and on no other.");
+                + "integral of 1/N is that of the exponential. BEAST X is the reference, as for its other coalescent priors, on the trees with "
+                + "fewer than two lineages during the plateau (dated2, dated3, dated4, and dated5 when the plateau is short) and on no other.");
         EXPECTED.put("SkylineCoalescent(populationSizes, groupSizes) vs BayesianSkylineLikelihood", REFERENCE);
+        THROWS.put("SkylineCoalescent(populationSizes, groupSizes) vs BayesianSkylineLikelihood on two",
+                "java.lang.ArrayIndexOutOfBoundsException");
+        NOTES.put("SkylineCoalescent(populationSizes, groupSizes) vs BayesianSkylineLikelihood",
+                "On a tree of two taxa at the present BayesianSkylineLikelihood throws an ArrayIndexOutOfBoundsException "
+                + "(OldAbstractCoalescentLikelihood.getTreeIntervals) and gives no value; on two taxa of different ages "
+                + "and on every larger tree it is the reference.");
         String piece = "SkylineCoalescent(populationSizes, changeTimes) vs PiecewisePopulationModel";
         String pieceDated = "SkylineCoalescent(populationSizes, changeTimes, dated taxa) vs PiecewisePopulationModel";
         EXPECTED.put(piece, REFERENCE);
@@ -187,6 +197,7 @@ public final class BeastXCheck {
         };
         Map<String, Integer> skipped = new LinkedHashMap<>();
         List<String> errors = new ArrayList<>();
+        Map<String, Integer> threw = new LinkedHashMap<>();
         for (Object o : (List<?>) json) {
             @SuppressWarnings("unchecked") Map<String, Object> c = (Map<String, Object>) o;
             current[0] = c;
@@ -336,8 +347,13 @@ public final class BeastXCheck {
                     skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
                 }
             } catch (Throwable e) {
-                System.out.printf("ERROR %s on %s: %s%n", family, name, e);
-                errors.add((family != null ? family : c.get("distribution")) + " on " + name + ": " + e);
+                String thrown = THROWS.get(family + " on " + name);
+                if (thrown != null && e.getClass().getName().equals(thrown)) {
+                    threw.merge(family + " on " + name, 1, Integer::sum);
+                } else {
+                    System.out.printf("ERROR %s on %s: %s%n", family, name, e);
+                    errors.add((family != null ? family : c.get("distribution")) + " on " + name + ": " + e);
+                }
             }
         }
 
@@ -440,6 +456,15 @@ public final class BeastXCheck {
         if (!errors.isEmpty()) {
             System.out.println("\nCases that threw an exception, not compared:");
             errors.forEach(x -> System.out.println("  !! " + x));
+        }
+        for (var e : THROWS.entrySet()) {
+            Integer k = threw.get(e.getKey());
+            if (k != null) {
+                System.out.println("\nThrows " + e.getValue() + ", as recorded, on " + k + " cases: " + e.getKey());
+            } else {
+                System.out.println("\n  !! recorded as throwing " + e.getValue() + ", and did not: " + e.getKey());
+                moved = true;
+            }
         }
         if (moved) System.out.println("\nA family is not in its recorded state.");
         if (strict && (moved || !lost.isEmpty() || !errors.isEmpty())) System.exit(1);

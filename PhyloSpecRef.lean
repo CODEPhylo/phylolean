@@ -216,14 +216,21 @@ def agesString (t : HTree Float String) : String :=
 def trees : List (String × String) := [
   ("three", "((A:1.0,B:1.0):0.5,C:1.5);"),
   ("four", "((A:0.3,B:0.3):0.9,(C:0.7,D:0.7):0.5);"),
-  ("five", "(((A:0.2,B:0.2):0.3,C:0.5):0.6,(D:0.4,E:0.4):0.7);")]
+  ("five", "(((A:0.2,B:0.2):0.3,C:0.5):0.6,(D:0.4,E:0.4):0.7);"),
+  ("two", "(A:0.8,B:0.8);"),
+  ("ladder6", "(((((A:0.1,B:0.1):0.2,C:0.3):0.3,D:0.6):0.4,E:1.0):0.5,F:1.5);"),
+  ("balanced8", "(((A:0.2,B:0.2):0.5,(C:0.4,D:0.4):0.3):0.6,((E:0.1,F:0.1):0.8,(G:0.6,H:0.6):0.3):0.4);")]
 
-/-- Trees with serially sampled tips: the issue's case (ages `0, 0.5, 0.5`), and trees on four and
-five taxa with tips sampled after unrelated coalescences. -/
+/-- Trees with serially sampled tips: the issue's case (ages `0, 0.5, 0.5`), trees on four and
+five taxa with tips sampled after unrelated coalescences, two taxa, and six taxa of which three
+have the same age `0.375` (`tied6`, its lengths multiples of `1/8` so that the ages are equal
+exactly). -/
 def datedTrees : List (String × String) := [
   ("dated3", "((A:1.0,B:0.5):0.5,C:1.0);"),
   ("dated4", "((A:0.4,B:0.9):0.6,(C:0.3,D:0.5):0.4);"),
-  ("dated5", "(((A:0.2,B:0.5):0.3,C:0.4):0.6,(D:0.3,E:1.4):0.2);")]
+  ("dated5", "(((A:0.2,B:0.5):0.3,C:0.4):0.6,(D:0.3,E:1.4):0.2);"),
+  ("dated2", "(A:1.0,B:0.4);"),
+  ("tied6", "(((A:0.25,B:0.25):0.5,(C:0.25,D:0.25):0.125):0.625,(E:0.875,F:0.375):0.125);")]
 
 /-- Sampled-ancestor trees, a sampled ancestor a leaf on a branch of length zero: a fossil tip
 (`fossil3`, `fossil4`, `fossil5`); a sampled ancestor on a tip's lineage (`sa3`); one sample at the present with a
@@ -424,30 +431,40 @@ def fbdTaxa : Float × Float × Float × Float → List String := fun (l, m, p, 
 
 end SuiteTree
 
-/-- The cases on three, four and five taxa. -/
+/-- The cases on two to eight taxa. The values of the arguments are ordinary ones and ones near the
+boundaries of the domains or where a formula may lose accuracy: rates near zero and large, a death
+rate near the birth rate and far above it, a small sampling probability, growth rates near zero on
+both sides and large, sizes in a skyline that differ by a factor of thousands. -/
 def smallSuite : List String := Id.run do
   let mut out := []
   let present := trees.filterMap (SuiteTree.read false)
   let dated := datedTrees.filterMap (SuiteTree.read true)
   for s in present do
-    out := out ++ [0.5, 2.0].map s.yule ++ [0.7, 1.5].map s.coalescent
-    for r in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0), (0.5, 2.0, 0.5)] do
+    out := out ++ [0.5, 2.0, 0.01, 50.0].map s.yule ++ [0.7, 1.5, 0.01, 100.0].map s.coalescent
+    for r in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0), (0.5, 2.0, 0.5),
+        (1.0, 0.999, 1.0), (3.0, 0.1, 0.01), (0.2, 3.0, 0.3), (1.0, 0.0, 0.2), (1.0, 1.0, 0.5)] do
       out := out ++ [s.birthDeathTaxa r, s.birthDeathRootAge r]
-    out := out ++ [((4.0 / 3.0 : Float), [0.25, 0.25, 0.25, 0.25]),
-      (1.0 / (1.0 - (0.01 + 0.04 + 0.09 + 0.16)), [0.1, 0.2, 0.3, 0.4])].map
-        (s.phyloCTMC ((alignments.lookup s.name).getD []))
+    if let some seqs := alignments.lookup s.name then
+      out := out ++ [((4.0 / 3.0 : Float), [0.25, 0.25, 0.25, 0.25]),
+        (1.0 / (1.0 - (0.01 + 0.04 + 0.09 + 0.16)), [0.1, 0.2, 0.3, 0.4])].map (s.phyloCTMC seqs)
   for s in present ++ dated do
     let n := leafCount s.t
-    out := out ++ [(1.3, 0.4), (0.8, 0.0), (1.3, -0.5)].map s.exponential
-      ++ [(1.3, 0.4, 0.2), (0.8, 1.2, 2.0)].map s.expansion
-      ++ [(0.6, 1.7, 0.9), (0.3, 1.2, -0.5)].map s.logistic
-      ++ [s.plateau (1.1, 0.7, 0.5), s.plateauAsym (1.1, 0.7, 0.5, 0.3)]
-      ++ [if n == 5 then ([0.9, 0.4, 1.6], [1, 2, 1]) else ([0.9, 0.4], [1, n - 2]),
-        ([1.5], [n - 1])].map s.classicSkyline
-      ++ [([0.9, 0.4, 1.6], [0.35, 1.1]), ([1.5], [])].map s.skyline
+    out := out ++ [(1.3, 0.4), (0.8, 0.0), (1.3, -0.5),
+        (1.3, 0.0001), (1.3, -0.0001), (0.05, 6.0), (2.0, -3.0)].map s.exponential
+      ++ [(1.3, 0.4, 0.2), (0.8, 1.2, 2.0), (1.0, 0.0001, 0.5), (1.0, 5.0, 0.01)].map s.expansion
+      ++ [(0.6, 1.7, 0.9), (0.3, 1.2, -0.5), (0.6, 1.7, 0.001), (0.1, 0.5, 8.0)].map s.logistic
+      ++ [(1.1, 0.7, 0.5), (1.1, 4.0, 0.1), (1.1, 0.001, 0.5)].map s.plateau
+      ++ [(1.1, 0.7, 0.5, 0.3), (1.1, 4.0, 0.1, 0.9)].map s.plateauAsym
+      ++ (if n == 2 then [([1.5], [1]), ([0.02], [1])]
+          else if n == 5 then [([0.9, 0.4, 1.6], [1, 2, 1]), ([1.5], [n - 1]), ([0.02, 30.0], [2, 2])]
+          else [([0.9, 0.4], [1, n - 2]), ([1.5], [n - 1]), ([0.02, 30.0], [n - 2, 1])]).map
+        s.classicSkyline
+      ++ [([0.9, 0.4, 1.6], [0.35, 1.1]), ([1.5], []), ([0.01, 50.0, 1.0], [0.15, 0.95]),
+        ([0.9, 0.4], [5.0])].map s.skyline
   for s in dated do
-    out := out ++ [0.7, 1.5].map s.coalescent
-  let rates := [(1.5, 0.5, 0.4, 0.7), (0.8, 1.1, 0.6, 1.0)]
+    out := out ++ [0.7, 1.5, 0.01, 100.0].map s.coalescent
+  let rates := [(1.5, 0.5, 0.4, 0.7), (0.8, 1.1, 0.6, 1.0),
+    (1.0, 0.7, 0.3, 0.5), (2.0, 0.1, 0.05, 1.0), (0.5, 1.5, 0.8, 0.2)]
   let sa := saTrees.filterMap SuiteTree.readSA
   out := out ++ sa.flatMap fun s => rates.flatMap (s.fbdAges 2.5)
   -- the numbers of extant and fossil taxa given, the fossil ages random
@@ -503,14 +520,17 @@ def grownTree (seed extant later : Nat) (ancestors rootAncestor : Bool := false)
   return c.1 ++ ";"
 
 /-- The cases on 10, 30 and 100 taxa: `n…`, the tips at the present; `dated…`, half of them sampled
-later; `fossil…`, three in ten fossil tips; `sa…`, four in ten fossils, tips and sampled ancestors;
+later, each with a second tree from another seed (`n…b`, `dated…b`); `fossil…`, three in ten fossil tips; `sa…`, four in ten fossils, tips and sampled ancestors;
 `saRoot…`, the same with the root a sampled ancestor. The population sizes and the rates are such that
 the trees, with about `1 / k` between the events at `k` lineages, are not far from typical. -/
 def largeSuite : List String := Id.run do
   let sizes := [10, 30, 100]
-  let present := sizes.filterMap fun n => SuiteTree.read false (s!"n{n}", grownTree n n 0)
-  let dated := sizes.filterMap fun n =>
-    SuiteTree.read true (s!"dated{n}", grownTree (n + 1) (n / 2) (n / 2))
+  let present := sizes.filterMap (fun n => SuiteTree.read false (s!"n{n}", grownTree n n 0))
+    ++ sizes.filterMap fun n => SuiteTree.read false (s!"n{n}b", grownTree (n + 11) n 0)
+  let dated := sizes.filterMap (fun n =>
+      SuiteTree.read true (s!"dated{n}", grownTree (n + 1) (n / 2) (n / 2)))
+    ++ sizes.filterMap fun n =>
+      SuiteTree.read true (s!"dated{n}b", grownTree (n + 12) (n / 3) (n - n / 3))
   let mut out := []
   for s in present do
     out := out ++ [0.8, 1.5].map s.yule ++ [20.0, 8.0].map s.coalescent

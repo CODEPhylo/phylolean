@@ -541,6 +541,7 @@ def main(map_path, ref_path):
     m = json.load(open(map_path, encoding="utf-8"))
     entries = {e["lean"].split(".")[-1]: e for e in m["entries"]}
     bad = 0
+    out_of_range = []
     count = 0
 
     def compare(what, got, want):
@@ -651,7 +652,17 @@ def main(map_path, ref_path):
         if d["kind"] == "density":  # the heights below the root
             V["y"] = lambda j: x[j]
         args = ", ".join(f"{k}={v}" for k, v in c["arguments"].items())
-        compare(f"{b} {c['tree']} ({args})", math.log(ev(d["py"], V, F)), c["logDensity"])
+        # the formula is evaluated as written, not in logs: a density below the smallest float, or
+        # a formula with a term that overflows (the normaliser at a growth rate just below zero, a
+        # ratio of two such terms), has no value in floating point and is counted apart
+        try:
+            value = ev(d["py"], V, F)
+        except (OverflowError, ZeroDivisionError):
+            value = float("nan")
+        if value != value or value in (float("inf"), -float("inf")) or (value == 0.0 and c["logDensity"] < -600):
+            out_of_range.append(f"{b} {c['tree']} ({args})")
+            continue
+        compare(f"{b} {c['tree']} ({args})", math.log(value), c["logDensity"])
 
     # 1b. site rates: the generated PhyloCTMC(tree, qMatrix, siteRates) against the generated
     # PhyloCTMC(tree, qMatrix), checked above, one site at a time with mu multiplied by the rate
@@ -1477,6 +1488,10 @@ def main(map_path, ref_path):
         compare(f"classicSkylineCoalescent n={n}, groups {g}, {dated} dated tips", got, logref)
 
     print(f"{count - bad} of {count} agree")
+    if out_of_range:
+        print(f"{len(out_of_range)} cases not evaluated: the formula as written is outside the range of floating point")
+        for x in out_of_range:
+            print("    " + x[:150])
     return 1 if bad else 0
 
 

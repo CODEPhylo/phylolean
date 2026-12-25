@@ -104,7 +104,7 @@ for cond in ("nTaxa", "survival", "time"):
     expect(BD_EQ % cond, NO_VALUE,
            "`x ~ dnBDP(lambda, mu, …)` with mu = lambda stops with \"Unexpected number of taxa … in tree "
            "simulation\": the tree drawn to initialise the node cannot be simulated, so the density is "
-           "not reached.")
+           "not reached. On two taxa the tree is drawn and the density is nan.")
 
 
 def named(call):
@@ -222,7 +222,7 @@ def main():
                 one = ("dnCoalescentDemography([dfExponential(N0=%s, N1=%s, t0=0.0, t1=%s)], %s)"
                        % (rev(n0), "n1" if g < 0 else end, rev(T_END), taxa))
                 late = [("n1", rev(n0), end)] if g < 0 else ()
-                if name.startswith("dated"):
+                if "taxa" in a:
                     h = T_END / 2
                     mid = n0 * math.exp(-g * h)
                     add(family + DATED_ONE, c, one, late=late)
@@ -300,6 +300,8 @@ def main():
             m = re.search(r"CASE\s+%d\s+(\S+)" % i, out)
             if m:
                 r["rb"] = float(m.group(1))
+                if not math.isfinite(r["rb"]):      # nan or an infinity is no value
+                    r["rb"], r["error"] = None, "RevBayes prints " + m.group(1)
                 break
             e = re.search(r"Error:\s*(.*)", out)
             r["error"] = e.group(1).strip() if e else "no output"
