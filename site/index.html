@@ -29,8 +29,10 @@
 <p class="lede">PhyloLean states the tree priors and other model components of statistical
 phylogenetics as probability laws in <a href="https://lean-lang.org" target="_blank">Lean 4</a> on
 <a href="https://leanprover-community.github.io/mathlib4_docs/" target="_blank">Mathlib</a>, proves what each law is,
-and checks in every build that BEAST 3, BEAST X and RevBayes compute it. The point is to know that
-the engines compute what they say they compute.</p>
+and checks in every build that BEAST 3, BEAST X and RevBayes compute it. The point is one canonical
+density for each tree prior of <a href="https://phylospec.com">PhyloSpec</a>, the same number in every engine, and to know
+that the engines compute it: so that tree priors can be averaged over, and compared by their marginal
+likelihoods, with no constant left out by a short cut.</p>
 
 <!--STATS-->
 
@@ -46,13 +48,13 @@ engine.</p>
 
 <!--AGREEMENT-->
 
-<p>A constant in the number of taxa cancels from the posterior of an analysis with one tree prior
-and its taxa fixed. It does not cancel when two tree priors are compared, by their marginal
-likelihoods or by a move between them, unless both are at the same constant: within BEAST 3 and
-within BEAST X the tree priors are at different constants, as the table shows, so such a comparison
-is off by their ratio. The density of the sampling ages, in the fossilized birth-death priors, is not
+<p>Only the reference is the standard. A constant in the number of taxa is a short cut: it cancels
+from the posterior of an analysis with one tree prior and its taxa fixed, and it does not cancel when
+tree priors are averaged over or compared by their marginal likelihoods, unless all of them are at
+the same constant. Within BEAST 3 and within BEAST X they are at different constants, as the table
+shows, so such a comparison is off by their ratio. The density of the sampling ages, in the fossilized birth-death priors, is not
 a constant: there the engine gives the density of the tree and the ages, where the law is given the
-ages. Agreement is the
+ages. An engine at the reference throughout is the
 result the project is after. Where an engine differs, the <a href="engines.html">engines</a> page
 says by what; where the amount is known the build holds the engine to it, and a difference that is
 an error is reported to the engine's developers.</p>
