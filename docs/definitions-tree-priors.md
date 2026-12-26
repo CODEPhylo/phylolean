@@ -47,7 +47,7 @@ the density on this page over $2^{n-1}$, which integrates to one against
 [`PSDistribution.oriented_dens`](../PhyloLean/Spec/Oriented.lean)): the form to compare with a model that tells the
 two children of a node apart. Where this page says that an engine gives a
 density written here, the engine's value is the reference; the
-[engines](https://codephylo.github.io/phylolean/engines.html) page has each engine as a multiple of it.
+[tree priors by engine](https://codephylo.github.io/phylolean/tree-priors.html) page has each engine as a multiple of it.
 
 ## The bindings
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Engines · PhyloLean</title>
-<meta name="description" content="Tree priors in BEAST 3, BEAST X and RevBayes against PhyloLean's reference densities: which agree, which differ by a constant, which differ.">
+<meta name="description" content="BEAST 3, BEAST X and RevBayes against PhyloLean's reference values: tree priors, likelihoods, and the trees their moves sample.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -23,95 +23,36 @@
   </nav>
 </header>
 
-<main class="prose wide">
+<main class="prose">
 <h1>Engines</h1>
 
-<p class="lede">The tree priors of three inference engines, evaluated on the trees of the
-<a href="data/reference-densities.json" download>reference suite</a> and compared with the reference
-log-densities, which are proved in Lean to be the logs of the densities of the PhyloSpec
-distributions on labelled unoriented trees.</p>
+<p class="lede">Three inference engines, BEAST 3, BEAST X and RevBayes, are compared with the reference
+values of the library in every build of this site: each engine's own classes compute the cases of the
+<a href="data/reference-densities.json" download>reference suite</a>, and the build fails when an engine
+leaves the state recorded for it.</p>
 
-<p>The <b>reference</b> is the density of a tree prior on labelled unoriented trees, a labelled tree
-counted once, whichever way its nodes are drawn: the form in which the literature writes it (the
-<a href="tree-spaces.html">tree spaces</a> page). It integrates to one over those trees, and they are
-the trees a sampler's tree moves sample, <a href="sampled-trees.html">measured</a> for the three engines. Each
-engine's class is built directly and asked for the log-density of a fixed tree, and a cell gives the
-engine's density as a multiple of the reference, for every case of that row. The multiple is the total
-mass of the engine's density over labelled unoriented trees:</p>
+<h2><a href="tree-priors.html">Tree priors</a></h2>
 
-<ul class="legend">
-  <li><span class="eng reference"><span class="state">= reference</span></span> the engine's value is the
-  reference log-density, to <code>1e-9</code>. RevBayes is in this state in the priors compared here;
-  BEAST 3 and BEAST X are not throughout, their Yule and birth-death priors at the default and their
-  fossilized birth-death densities being at other constants.</li>
-  <li><span class="eng oriented"><span class="state">oriented: reference / 2<sup><i>n</i>−1</sup></span></span> the engine
-  differs by the orientation constant alone: it gives the density on labelled oriented trees, each node
-  with a left and a right child, where each of the 2<sup><i>n</i>−1</sup> orientations of a tree has the
-  same share. Its log-density is the reference less (<i>n</i> − 1) log 2, to <code>1e-9</code>. That is
-  the density to compare with a model that tells the two children of a node apart; beside a prior at the
-  reference it is biased by 2<sup><i>n</i>−1</sup>.</li>
-  <li><span class="eng constant"><span class="state">(n−1)! / 2<sup>n−1</sup> × reference</span></span> and the like: another
-  constant that depends only on the number of taxa <i>n</i>.</li>
-  <li><span class="eng differs"><span class="state">differs</span></span> the difference depends on
-  the tree or the parameters.</li>
-  <li><span class="eng novalue"><span class="state">no value</span></span> the engine stops with an
-  error.</li>
-</ul>
+<p>The density of each tree prior on the trees of the suite, against the reference density on labelled
+unoriented trees: the reference, the reference times a constant in the number of taxa, or neither.
+<a href="tree-priors.html">The table of tree priors by engine</a> has every prior, with the notes on
+each engine.</p>
 
-<p>A constant leaves sampling under that prior alone unaffected. It multiplies the marginal
-likelihood, so a comparison or an average of two tree priors in one engine is biased by the ratio
-of their constants: by nothing between two priors at the reference, and by (<i>n</i> − 1)! / 2<sup><i>n</i>−1</sup> between a
-prior at (<i>n</i> − 1)! / 2<sup><i>n</i>−1</sup> and one at the reference.</p>
+<!--AGREEMENT-->
 
-<p><b>Exponential growth at a negative rate is another matter: there the engines sample the wrong
-posterior.</b> At a negative growth rate the lineages coalesce with probability <i>Z</i> &lt; 1 only,
-and <i>Z</i> depends on the growth rate, the population size and the sampling ages. The reference is
-the law of the tree given that the sample has a common ancestor, which a sample of sequences always
-has: the density divided by <i>Z</i>. None of the three engines divides, so its density has mass one
-at a rate of zero or above and mass <i>Z</i> below. <i>Z</i> is not a constant: when the growth rate
-or the population size is sampled, the posterior is multiplied by <i>Z</i> on the negative side and
-not on the other, so a chain that crosses zero gives too little weight to negative rates, the less
-the more negative the rate. Only with every parameter of the population size fixed is sampling
-unaffected.</p>
+<h2><a href="likelihoods.html">Likelihoods</a></h2>
 
-<p>The fossilized birth-death rows compare with the law of the tree given the taxa and their
-sampling ages, the law PhyloSpec's <code>FossilizedBirthDeath</code> is bound to with a root age, on trees with sampled ancestors (BEAST X on those without, its trees having none). The engines give the density of the tree and the
-ages jointly; the density of the ages, which does not depend on the tree, is taken off first, and
-the cell says so. The reference is the density of that law on unoriented trees, given the origin and given the root
-age; the program that computes it is proved in Lean.</p>
+<p>The likelihood of an alignment given a tree, against the reference log-likelihood.
+<a href="likelihoods.html">The table of likelihoods by engine</a> has each engine's likelihood and how
+closely it agrees.</p>
 
-<p>Under each prior are its sources in the literature, from the <a href="references.html">references</a>.</p>
+<!--LIKELIHOOD-SUMMARY-->
 
-<table class="engines">
-  <tr><th>Tree prior</th><!--HEAD--></tr>
-<!--BODY--></table>
+<h2><a href="sampled-trees.html">The trees a sampler samples</a></h2>
 
-<p>The three columns are computed by every build of this site: BEAST 3 from Maven Central, with
-sampled-ancestors from Maven Central and PopFunc built from source
-(<a href="<!--SOURCE-->/beast-check"><code>beast-check/</code></a>); BEAST X from its release
-(<a href="<!--SOURCE-->/beastx-check"><code>beastx-check/</code></a>); RevBayes built from source at a
-pinned commit (<a href="<!--SOURCE-->/revbayes-check"><code>revbayes-check/</code></a>). The build fails
-when a family of cases leaves its recorded state.</p>
-
-<h2 id="likelihood">Likelihoods</h2>
-
-<p>The likelihood of an alignment given a tree, PhyloSpec's <code>PhyloCTMC</code>, is compared in the
-same way and apart from the tree priors: the reference is the log-likelihood computed by a program
-proved in Lean to be the likelihood of the library, and each engine computes the same cases with
-the likelihood of its own analyses. A likelihood is on no tree space and has no constant in the
-number of taxa: an engine is the reference or it is not. The cases are of the equal-input (F81)
-rate matrix, at equal and at unequal frequencies, the one rate matrix whose program is proved so
-far.</p>
-
-<!--LIKELIHOOD-->
-
-<p>BEAST 3 computes with <code>TreeLikelihood</code>, once with its likelihood core in Java and once in the
-BEAGLE library, BEAST X with <code>TreeDataLikelihood</code> in the
-BEAGLE library, RevBayes with <code>dnPhyloCTMC</code>. The build fails when an engine is not within the
-tolerance of its cell.</p>
-
-<h2>Notes, engine by engine</h2>
-<!--SECTIONS-->
+<p>Which trees each engine's tree moves visit when sampling a prior alone, and how often: the
+measurement behind the choice of labelled unoriented trees as the space of the reference.
+<a href="sampled-trees.html">The page</a> has the frequencies for the three engines.</p>
 </main>
 
 <footer class="site">PhyloLean is part of the <a href="https://github.com/CODEPhylo">CODEPhylo</a> project, alongside PhyloSpec.</footer>

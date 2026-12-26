@@ -19,7 +19,7 @@ into `phylolean-map.json` (`citations`, `references`, and `sources` on each bind
 definition, of its law theorem and of its display theorems). From that the site has its
 [references page](https://codephylo.github.io/phylolean/references.html) (the results with their
 sources, by area, and the bibliography), the literature of each model in the navigator and on the
-Engines page, and `sources` on every case of the reference densities.
+page of tree priors by engine, and `sources` on every case of the reference densities.
 
 `phylospec-map` fails if a declaration cites a key that is not in `references.bib`, if an entry of
 `references.bib` is cited by no declaration, or if a binding of a phylogenetic model (a tree

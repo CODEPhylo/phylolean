@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Likelihoods by engine · PhyloLean</title>
+<meta name="description" content="The likelihood of an alignment given a tree in BEAST 3, BEAST X and RevBayes against PhyloLean's reference log-likelihoods.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="./"><span>Phylo</span>Lean</a>
+  <nav>
+    <a href="./">Introduction</a>
+    <a href="tree-spaces.html">Tree spaces</a>
+    <a href="definitions.html">Definitions</a>
+    <a href="navigator.html">Navigator</a>
+    <a href="engines.html" aria-current="page">Engines</a>
+    <a href="references.html">References</a>
+    <a href="https://github.com/CODEPhylo/phylolean">GitHub</a>
+    <a href="https://phylospec.com">PhyloSpec</a>
+  </nav>
+</header>
+
+<main class="prose wide">
+<p><a href="engines.html">Engines</a></p>
+<h1>Likelihoods by engine</h1>
+
+<p class="lede">The likelihood of an alignment given a tree, PhyloSpec's <code>PhyloCTMC</code>, is compared in the
+same way and apart from the tree priors: the reference is the log-likelihood computed by a program
+proved in Lean to be the likelihood of the library, and each engine computes the same cases with
+the likelihood of its own analyses. A likelihood is on no tree space and has no constant in the
+number of taxa: an engine is the reference or it is not. The cases are of the equal-input (F81)
+rate matrix, at equal and at unequal frequencies, the one rate matrix whose program is proved so
+far.</p>
+
+<!--LIKELIHOOD-->
+
+<p>BEAST 3 computes with <code>TreeLikelihood</code>, once with its likelihood core in Java and once in the
+BEAGLE library, BEAST X with <code>TreeDataLikelihood</code> in the
+BEAGLE library, RevBayes with <code>dnPhyloCTMC</code>. The build fails when an engine is not within the
+tolerance of its cell.</p>
+
+<p>The checks are <a href="<!--SOURCE-->/beast-check"><code>beast-check/</code></a> (<code>LikelihoodCheck</code>),
+<a href="<!--SOURCE-->/beastx-check"><code>beastx-check/</code></a> (<code>BeastXLikelihoodCheck</code>) and
+<a href="<!--SOURCE-->/revbayes-check"><code>revbayes-check/</code></a> (<code>LikelihoodCheck.java</code>), run by every build of this site.</p>
+</main>
+
+<footer class="site">PhyloLean is part of the <a href="https://github.com/CODEPhylo">CODEPhylo</a> project, alongside PhyloSpec.</footer>
+</body>
+</html>

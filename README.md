@@ -13,7 +13,7 @@ library on every push to `main`.
 | [Tree spaces](https://codephylo.github.io/phylolean/tree-spaces.html) | the spaces of trees a prior can be stated on, their reference measures, and the constants between them |
 | [Definitions](https://codephylo.github.io/phylolean/definitions.html) | the definitions everything rests on: those that carry the meaning, what to compare each with, what holds it in place, and the known weaknesses; with pages for the [tree priors](https://codephylo.github.io/phylolean/definitions-tree-priors.html), the [coalescent](https://codephylo.github.io/phylolean/definitions-coalescent.html), the [birth-death processes](https://codephylo.github.io/phylolean/definitions-birth-death.html) and the [substitution models and other distributions](https://codephylo.github.io/phylolean/definitions-substitution.html) |
 | [Navigator](https://codephylo.github.io/phylolean/navigator.html) | every PhyloSpec distribution: the Lean definition that formalises it, its density (generated from the statement of a proved theorem), worked examples, and how its argument domains compare |
-| [Engines](https://codephylo.github.io/phylolean/engines.html) | the tree priors of BEAST 3, BEAST X and RevBayes against the reference densities: where each agrees, differs by a constant, or differs |
+| [Engines](https://codephylo.github.io/phylolean/engines.html) | BEAST 3, BEAST X and RevBayes against the reference values, with a page for the tree priors (where each agrees, differs by a constant, or differs), one for the likelihood, and one for the trees their moves sample |
 | [References](https://codephylo.github.io/phylolean/references.html) | each classical result proved, with its declaration and its source in the literature |
 
 ## Build

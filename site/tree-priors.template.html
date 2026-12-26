@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tree priors by engine · PhyloLean</title>
+<meta name="description" content="Tree priors in BEAST 3, BEAST X and RevBayes against PhyloLean's reference densities: which agree, which differ by a constant, which differ.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="site">
+  <a class="brand" href="./"><span>Phylo</span>Lean</a>
+  <nav>
+    <a href="./">Introduction</a>
+    <a href="tree-spaces.html">Tree spaces</a>
+    <a href="definitions.html">Definitions</a>
+    <a href="navigator.html">Navigator</a>
+    <a href="engines.html" aria-current="page">Engines</a>
+    <a href="references.html">References</a>
+    <a href="https://github.com/CODEPhylo/phylolean">GitHub</a>
+    <a href="https://phylospec.com">PhyloSpec</a>
+  </nav>
+</header>
+
+<main class="prose wide">
+<p><a href="engines.html">Engines</a></p>
+<h1>Tree priors by engine</h1>
+
+<p class="lede">The tree priors of three inference engines, evaluated on the trees of the
+<a href="data/reference-densities.json" download>reference suite</a> and compared with the reference
+log-densities, which are proved in Lean to be the logs of the densities of the PhyloSpec
+distributions on labelled unoriented trees.</p>
+
+<p>The <b>reference</b> is the density of a tree prior on labelled unoriented trees, a labelled tree
+counted once, whichever way its nodes are drawn: the form in which the literature writes it (the
+<a href="tree-spaces.html">tree spaces</a> page). It integrates to one over those trees, and they are
+the trees a sampler's tree moves sample, <a href="sampled-trees.html">measured</a> for the three engines. Each
+engine's class is built directly and asked for the log-density of a fixed tree, and a cell gives the
+engine's density as a multiple of the reference, for every case of that row. The multiple is the total
+mass of the engine's density over labelled unoriented trees:</p>
+
+<ul class="legend">
+  <li><span class="eng reference"><span class="state">= reference</span></span> the engine's value is the
+  reference log-density, to <code>1e-9</code>. RevBayes is in this state in the priors compared here;
+  BEAST 3 and BEAST X are not throughout, their Yule and birth-death priors at the default and their
+  fossilized birth-death densities being at other constants.</li>
+  <li><span class="eng oriented"><span class="state">oriented: reference / 2<sup><i>n</i>−1</sup></span></span> the engine
+  differs by the orientation constant alone: it gives the density on labelled oriented trees, each node
+  with a left and a right child, where each of the 2<sup><i>n</i>−1</sup> orientations of a tree has the
+  same share. Its log-density is the reference less (<i>n</i> − 1) log 2, to <code>1e-9</code>. That is
+  the density to compare with a model that tells the two children of a node apart; beside a prior at the
+  reference it is biased by 2<sup><i>n</i>−1</sup>.</li>
+  <li><span class="eng constant"><span class="state">(n−1)! / 2<sup>n−1</sup> × reference</span></span> and the like: another
+  constant that depends only on the number of taxa <i>n</i>.</li>
+  <li><span class="eng differs"><span class="state">differs</span></span> the difference depends on
+  the tree or the parameters.</li>
+  <li><span class="eng novalue"><span class="state">no value</span></span> the engine stops with an
+  error.</li>
+</ul>
+
+<p>A constant leaves sampling under that prior alone unaffected. It multiplies the marginal
+likelihood, so a comparison or an average of two tree priors in one engine is biased by the ratio
+of their constants: by nothing between two priors at the reference, and by (<i>n</i> − 1)! / 2<sup><i>n</i>−1</sup> between a
+prior at (<i>n</i> − 1)! / 2<sup><i>n</i>−1</sup> and one at the reference.</p>
+
+<p><b>Exponential growth at a negative rate is another matter: there the engines sample the wrong
+posterior.</b> At a negative growth rate the lineages coalesce with probability <i>Z</i> &lt; 1 only,
+and <i>Z</i> depends on the growth rate, the population size and the sampling ages. The reference is
+the law of the tree given that the sample has a common ancestor, which a sample of sequences always
+has: the density divided by <i>Z</i>. None of the three engines divides, so its density has mass one
+at a rate of zero or above and mass <i>Z</i> below. <i>Z</i> is not a constant: when the growth rate
+or the population size is sampled, the posterior is multiplied by <i>Z</i> on the negative side and
+not on the other, so a chain that crosses zero gives too little weight to negative rates, the less
+the more negative the rate. Only with every parameter of the population size fixed is sampling
+unaffected.</p>
+
+<p>The fossilized birth-death rows compare with the law of the tree given the taxa and their
+sampling ages, the law PhyloSpec's <code>FossilizedBirthDeath</code> is bound to with a root age, on trees with sampled ancestors (BEAST X on those without, its trees having none). The engines give the density of the tree and the
+ages jointly; the density of the ages, which does not depend on the tree, is taken off first, and
+the cell says so. The reference is the density of that law on unoriented trees, given the origin and given the root
+age; the program that computes it is proved in Lean.</p>
+
+<p>Under each prior are its sources in the literature, from the <a href="references.html">references</a>.</p>
+
+<table class="engines">
+  <tr><th>Tree prior</th><!--HEAD--></tr>
+<!--BODY--></table>
+
+<p>The three columns are computed by every build of this site: BEAST 3 from Maven Central, with
+sampled-ancestors from Maven Central and PopFunc built from source
+(<a href="<!--SOURCE-->/beast-check"><code>beast-check/</code></a>); BEAST X from its release
+(<a href="<!--SOURCE-->/beastx-check"><code>beastx-check/</code></a>); RevBayes built from source at a
+pinned commit (<a href="<!--SOURCE-->/revbayes-check"><code>revbayes-check/</code></a>). The build fails
+when a family of cases leaves its recorded state.</p>
+
+<h2>Notes, engine by engine</h2>
+<!--SECTIONS-->
+</main>
+
+<footer class="site">PhyloLean is part of the <a href="https://github.com/CODEPhylo">CODEPhylo</a> project, alongside PhyloSpec.</footer>
+</body>
+</html>

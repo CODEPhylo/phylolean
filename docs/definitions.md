@@ -108,7 +108,7 @@ to finish by $T$ ([`tendsto_coalescentCond`](../PhyloLean/Coalescent/PopulationD
 mass one where the intensity is unbounded and mass $Z$ where it is bounded, so when the growth rate or
 the size is sampled the posterior is multiplied by $Z$ on one side of the boundary and not on the
 other: a chain that crosses a growth rate of zero samples the wrong posterior, the more so the more
-negative the rate. The [Engines](https://codephylo.github.io/phylolean/engines.html) page has the
+negative the rate. The page of [tree priors by engine](https://codephylo.github.io/phylolean/tree-priors.html) has the
 comparison.
 
 ## Known weaknesses

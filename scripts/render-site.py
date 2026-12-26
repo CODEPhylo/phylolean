@@ -14,7 +14,7 @@ log-densities of REF whose `binding` it is, as worked examples, each with the so
 theorem; and the library's size, counted from the sources. REF is also copied to
 `OUT/data/reference-densities.json`, for engines to download. Each REPORT is the JSON written by
 one of the engine checks (`beast-check`, `beastx-check`, `revbayes-check`, with `--json`); from
-them `OUT/engines.html` is written, the table of tree priors by engine, and the counts of families by engine
+them `OUT/tree-priors.html` is written, the table of tree priors by engine (under `OUT/engines.html`, the page of the engines, with `OUT/likelihoods.html` from `--likelihood`), and the counts of families by engine
 on `OUT/index.html`, the landing page, which also has the counts of the library; `OUT/sampled-trees.html`, a page under
 it, has the trees that each engine's tree moves sample, from the reports of the three sampling checks
 (`--sampling`). `OUT/definitions.html` and
@@ -160,27 +160,9 @@ def references_page(m, commit):
             .replace("<!--SOURCE-->", f"{REPO}/tree/{ref}"))
 
 
-def landing_page(site, report_paths, commit):
-    """The landing page: `site/index.html` with the counts of the library and, from the reports of
-    the engine checks, how many families of each engine are the reference."""
-    with open(os.path.join(ROOT, "site", "index.html"), encoding="utf-8") as h:
-        page = h.read()
-    stats = ('<div class="stats">\n'
-             f'  <div><b>{site["mappedOverloads"]} / {site["distributionOverloads"]}</b>'
-             '<span>PhyloSpec distribution overloads given a law</span></div>\n'
-             f'  <div><b>{site["examples"]}</b><span>reference log-densities, each from a program proved '
-             'equal to the log of the density</span></div>\n'
-             '  <div><b>3</b><span>engines compared with them in every build</span></div>\n'
-             '  <div><b>0</b><span><code>sorry</code>s; no axioms beyond Lean\'s standard three</span></div>\n'
-             '</div>')
-    size = (f'<p class="fine" style="margin-top:.5rem">The library is {site["lines"]:,} lines of Lean in '
-            f'{site["files"]} files, with {site["theorems"]:,} theorems and lemmas.</p>')
-    narrowings = (f'{site["acceptedNarrowings"]} argument domains are narrower than PhyloSpec\'s, where no law '
-                  'exists at a value PhyloSpec allows, each with its reason.' if site["acceptedNarrowings"] else "")
-    cover = (f'There are {site["examples"]} cases, for {site["exampleBindings"]} of the {site["bindings"]} '
-             f'bindings: {", ".join(f"<code>{esc(n)}</code>" for n in site["exampleNames"])}.')
-    built = (f' Built from <a href="{REPO}/commit/{commit}">{commit[:7]}</a>.' if commit
-             else " Built from a local build.")
+def agreement_table(report_paths):
+    """How many families of tree priors of each engine are the reference, from the reports of the
+    engine checks: on the landing page and on the page of the engines."""
     if not report_paths:
         agreement = "<p>Not run in this build.</p>"
     else:
@@ -213,12 +195,37 @@ def landing_page(site, report_paths, commit):
         if differ:
             agreement += ('\n<p>The priors where an engine differs from the reference or gives no value:</p>\n<ul>\n'
                           + differ + "</ul>")
+    return agreement
+
+
+def landing_page(site, report_paths, commit):
+    """The landing page: `site/index.html` with the counts of the library and, from the reports of
+    the engine checks, how many families of each engine are the reference."""
+    with open(os.path.join(ROOT, "site", "index.html"), encoding="utf-8") as h:
+        page = h.read()
+    stats = ('<div class="stats">\n'
+             f'  <div><b>{site["mappedOverloads"]} / {site["distributionOverloads"]}</b>'
+             '<span>PhyloSpec distribution overloads given a law</span></div>\n'
+             f'  <div><b>{site["examples"]}</b><span>reference log-densities, each from a program proved '
+             'equal to the log of the density</span></div>\n'
+             '  <div><b>3</b><span>engines compared with them in every build</span></div>\n'
+             '  <div><b>0</b><span><code>sorry</code>s; no axioms beyond Lean\'s standard three</span></div>\n'
+             '</div>')
+    size = (f'<p class="fine" style="margin-top:.5rem">The library is {site["lines"]:,} lines of Lean in '
+            f'{site["files"]} files, with {site["theorems"]:,} theorems and lemmas.</p>')
+    narrowings = (f'{site["acceptedNarrowings"]} argument domains are narrower than PhyloSpec\'s, where no law '
+                  'exists at a value PhyloSpec allows, each with its reason.' if site["acceptedNarrowings"] else "")
+    cover = (f'There are {site["examples"]} cases, for {site["exampleBindings"]} of the {site["bindings"]} '
+             f'bindings: {", ".join(f"<code>{esc(n)}</code>" for n in site["exampleNames"])}.')
+    built = (f' Built from <a href="{REPO}/commit/{commit}">{commit[:7]}</a>.' if commit
+             else " Built from a local build.")
+    agreement = agreement_table(report_paths)
     return (page.replace("<!--STATS-->", stats).replace("<!--SIZE-->", size)
             .replace("<!--NARROWINGS-->", narrowings).replace("<!--REFCOVER-->", cover)
             .replace("<!--BUILT-->", built).replace("<!--AGREEMENT-->", agreement))
 
 
-def engines_page(report_paths, commit, m, likelihood_paths=()):
+def tree_priors_page(report_paths, commit, m):
     """The page of tree priors by engine, from the reports of the engine checks."""
     refs = {r["key"]: r for r in m["references"]}
     sources = {e["lean"].split(".")[-1]: [s["key"] for s in e["sources"]] for e in m["entries"]}
@@ -285,10 +292,35 @@ def engines_page(report_paths, commit, m, likelihood_paths=()):
         if r["skipped"]:
             sections += "<p>Not compared:</p>\n<ul>\n" + "".join(
                 f'<li>{esc(s["what"])}</li>\n' for s in r["skipped"]) + "</ul>\n"
-    with open(os.path.join(ROOT, "site", "engines.template.html"), encoding="utf-8") as h:
+    with open(os.path.join(ROOT, "site", "tree-priors.template.html"), encoding="utf-8") as h:
         page = h.read()
     return (page.replace("<!--HEAD-->", head).replace("<!--BODY-->", body).replace("<!--SECTIONS-->", sections)
-            .replace("<!--LIKELIHOOD-->", likelihood_section(likelihood_paths))
+            .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
+
+
+def engines_page(report_paths, likelihood_paths, commit):
+    """The page of the engines: what is compared, with the counts of each engine, and the pages
+    under it."""
+    with open(os.path.join(ROOT, "site", "engines.template.html"), encoding="utf-8") as h:
+        page = h.read()
+    summary = ""
+    for path in likelihood_paths:
+        rep = json.load(open(path, encoding="utf-8"))
+        ok = sum(1 for f in rep["families"] if f["state"] == "reference")
+        summary += (f'<li>{esc(rep["engine"])}: the reference in {ok} of {len(rep["families"])} '
+                    f'{"comparison" if len(rep["families"]) == 1 else "comparisons"}, '
+                    f'to {max(f["worst"] for f in rep["families"]):.0e}</li>\n')
+    summary = f"<ul>\n{summary}</ul>" if summary else "<p>Not run in this build.</p>"
+    return (page.replace("<!--AGREEMENT-->", agreement_table(report_paths))
+            .replace("<!--LIKELIHOOD-SUMMARY-->", summary)
+            .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
+
+
+def likelihoods_page(paths, commit):
+    """The page under Engines of likelihoods by engine."""
+    with open(os.path.join(ROOT, "site", "likelihoods.template.html"), encoding="utf-8") as h:
+        page = h.read()
+    return (page.replace("<!--LIKELIHOOD-->", likelihood_section(paths))
             .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
 
 
@@ -621,20 +653,26 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sa
         shutil.rmtree(out)
     shutil.copytree(os.path.join(ROOT, "site"), out)
     os.remove(os.path.join(out, "engines.template.html"))
+    os.remove(os.path.join(out, "tree-priors.template.html"))
+    os.remove(os.path.join(out, "likelihoods.template.html"))
     os.remove(os.path.join(out, "sampled-trees.template.html"))
     os.remove(os.path.join(out, "references.template.html"))
     os.remove(os.path.join(out, "definitions.template.html"))
     if engine_reports:
-        with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
-            h.write(engines_page(engine_reports, commit, m, likelihood))
+        with open(os.path.join(out, "tree-priors.html"), "w", encoding="utf-8") as h:
+            h.write(tree_priors_page(engine_reports, commit, m))
+    with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
+        h.write(engines_page(engine_reports, likelihood, commit))
+    with open(os.path.join(out, "likelihoods.html"), "w", encoding="utf-8") as h:
+        h.write(likelihoods_page(likelihood, commit))
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as h:
         h.write(landing_page(site, engine_reports, commit))
     with open(os.path.join(out, "sampled-trees.html"), "w", encoding="utf-8") as h:
         h.write(sampling_page(sampling, commit))
     with open(os.path.join(out, "references.html"), "w", encoding="utf-8") as h:
         h.write(references_page(m, commit))
-    # engines.html is a page of the site even when this render was given no engine reports
-    pages = ({f for f in os.listdir(out) if f.endswith(".html")} | {"engines.html"}
+    # tree-priors.html is a page of the site even when this render was given no engine reports
+    pages = ({f for f in os.listdir(out) if f.endswith(".html")} | {"tree-priors.html"}
              | {html for _, html, _, _ in Definitions.SOURCES})
     for name, page in Definitions(m, commit, pages).render().items():
         with open(os.path.join(out, name), "w", encoding="utf-8") as h:

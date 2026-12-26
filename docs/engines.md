@@ -1,6 +1,7 @@
 # Engines against the reference densities
 
-The [Engines](https://codephylo.github.io/phylolean/engines.html) page of the site is the table of
+Under the [Engines](https://codephylo.github.io/phylolean/engines.html) page of the site, the page of
+[tree priors by engine](https://codephylo.github.io/phylolean/tree-priors.html) is the table of
 tree priors by engine: for each prior and each of BEAST 3, BEAST X and RevBayes, the engine's density
 as a multiple of the reference (the reference itself, the reference over `2^(n-1)`, or another
 constant in the number of taxa), or that it differs, or gives no value. The reference is the density
@@ -370,7 +371,8 @@ its other 19 families have the states of the development build.
 ## Likelihoods against the reference
 
 The likelihood of an alignment given a tree, PhyloSpec's `PhyloCTMC`, is compared apart from the
-tree priors, in a table of its own on the Engines page (`scripts/render-site.py --likelihood`). The
+tree priors, on a page of its own under Engines,
+[likelihoods by engine](https://codephylo.github.io/phylolean/likelihoods.html) (`scripts/render-site.py --likelihood`). The
 reference is the log-likelihood of `lake exe phylospec-ref`, computed by `lik` with `f81P`, which is
 proved to be the likelihood of the library (`likelihood_f81_eq`). A likelihood is on no tree space
 and has no constant in the number of taxa: an engine is the reference or it is not.
