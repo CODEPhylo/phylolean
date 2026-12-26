@@ -10,8 +10,7 @@ unoriented trees (`logDensity`), and with the log-densities of the same laws car
 oriented trees (`logDensityOriented`), the reference less (n-1) log 2.
 
 A family of cases is one of the two when every difference is below 1e-9. The cases are
-run in a few Rev scripts; an error ends a script, and the case it ended on is tried alone with up
-to 3 seeds, because `x ~ dn…` draws a tree before the reference tree is clamped and that draw can fail. For dnBDP with
+run in a few Rev scripts; an error ends a script, and the case it ended on has no value. For dnBDP with
 condition "time" or "survival" the reference, which is the density given the root age and the
 number of taxa, is multiplied by the probability of that number of taxa (see `log_prob_n`).
 With --strict the exit code is 1 unless every family is in the state recorded in EXPECTED, a family
@@ -33,7 +32,6 @@ ORIENTED = "is the reference over 2^(n-1): the density on oriented trees"
 DIFFERS = "DIFFERS"
 NO_VALUE = "no value: RevBayes stops with an error"
 
-SEEDS = 3       # seeds tried before a case is given up as having no value
 T_END = 100.0   # dfExponential is defined on [t0, t1] only: an age beyond every tree of the suite
 
 EXPECTED = {}
@@ -291,17 +289,15 @@ def main():
         else:
             skip("%s(%s)" % (dist, ", ".join(a)))
     # The cases are run in a few scripts, one for each processor, each case under seed 1. An error
-    # in Rev ends a script: the case it ended on is then run alone, and the script is run again
-    # from the case after it, so that rb is started once for each batch and for each error
-    # `x ~ dn…` draws a tree before the reference tree is clamped, and the draw can fail, so a case
-    # that fails is tried alone with several seeds
+    # in Rev ends a script: the case it ended on has no value, and the script is run again from the
+    # case after it, so that rb is started once for each batch and for each error
     rb = os.path.abspath(os.path.expanduser(sys.argv[2]))
 
-    def rb_run(name, ids, seed):
+    def rb_run(name, ids):
         script = os.path.join(work, name + ".Rev")
         lines = list(head)
         for i in ids:
-            lines += ["seed(%d)" % seed] + rows[i]["rev"]
+            lines += ["seed(1)"] + rows[i]["rev"]
         open(script, "w").write("\n".join(lines + ["q()"]) + "\n")
         out = subprocess.run([rb, script], capture_output=True, text=True, cwd=work).stdout
         got = {int(m.group(1)): m.group(2) for m in re.finditer(r"CASE\s+(\d+)\s+(\S+)", out)}
@@ -318,20 +314,13 @@ def main():
         part = 0
         while ids:
             part += 1
-            got, error = rb_run("batch%d_%d" % (k, part), ids, 1)
+            got, error = rb_run("batch%d_%d" % (k, part), ids)
             done = 0
             while done < len(ids) and ids[done] in got:
                 record(ids[done], got[ids[done]])
                 done += 1
-            if done < len(ids):     # the script ended on this case
-                i = ids[done]
-                rows[i]["error"] = error
-                for attempt in range(2, SEEDS + 1):
-                    got, error = rb_run("case%d" % i, [i], attempt)
-                    if i in got:
-                        record(i, got[i])
-                        break
-                    rows[i]["error"] = error
+            if done < len(ids):     # the script ended on this case: an error, and the case has no value
+                rows[ids[done]]["error"] = error
                 done += 1
             ids = ids[done:]
 

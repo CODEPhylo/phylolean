@@ -341,7 +341,7 @@ then `rho` times the one conditioned on a sample at the present with `originAge`
 it with `rootAge` (differences of `log 0.7` and `2 log 0.7` at `rho = 0.7`, none at `rho = 1`); it
 integrates to `rho` or `rho^2`, so a sampler that moves `rho` is affected.
 
-Two cases give no value, with each of the three seeds they are tried with (and with each of 20):
+Two cases give no value: RevBayes stops with an error.
 
 - `dnBDP` with `mu = lambda` stops with "Unexpected number of taxa … in tree simulation": the tree
   drawn to initialise the node cannot be simulated (revbayes/revbayes#1188). On two taxa the tree is
@@ -354,8 +354,7 @@ Not compared: `Yule` and `BirthDeath` without a root age (`dnBDP` is given a roo
 Expansion and the logistic function (RevBayes has constant, exponential and linear demographic
 functions), the exponential plateau with an ancestral size, and the fossilized birth-death prior
 with the origin integrated out (`dnFBDP` is given an origin or a root age). `dfExponential` is defined between
-its two ages only, so the exponential is given up to age 100. A case is tried with several seeds
-because `x ~ dn…` draws a tree first, and that draw can fail. At a negative growth rate it completes with
+its two ages only, so the exponential is given up to age 100. `x ~ dn…` draws a tree before the reference tree is clamped. At a negative growth rate that draw completes with
 probability `Z` only, about `e^-8` on 100 taxa: there the tree is drawn at a constant size, and the
 sizes are set to those of the case once the reference tree is clamped. Each state holds at every
 size of the suite, 3 to 100 taxa.
