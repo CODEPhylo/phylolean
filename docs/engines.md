@@ -282,7 +282,6 @@ The classes are constructed directly, without XML. With BEAST X 10.6.0:
 | `BirthDeath(…, taxa)`, `deathRate < birthRate` | `Gernhard08BirthDeathModel`, `UNSCALED` (the default of the XML element `Gernhard08BirthDeathModel`) | differs by a constant: the reference plus `log (n-1)! - (n-1) log 2` |
 | `BirthDeath(…, rootAge)`, complete sampling | `Gernhard08BirthDeathModel`, `conditionalOnRoot`, `UNSCALED` | differs by a constant: the reference plus `log (n! (n-1)) - (n-1) log 2` |
 | `Yule` and `BirthDeath`, with `taxa` or `rootAge` | `Gernhard08BirthDeathModel`, `LABELED` | the reference |
-| fossilized birth-death given the taxa and their ages, given the origin, on trees with no sampled ancestor | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, with and without conditioning on a sample | **differs**: BEAST X's is the density of the tree and the sampling ages jointly |
 
 So BEAST X and BEAST 3 have the same constants: total mass `1` over labelled unoriented trees
 for the coalescent priors and for `LABELED`, `(n-1)! / 2^(n-1)` for Yule and birth-death at their defaults.
@@ -310,13 +309,15 @@ Not compared: `BirthDeath` with `deathRate ≥ birthRate`; `BirthDeath(…, root
 `samplingProbability < 1` (refused by BEAST X); Expansion with the ancestral size above the present
 size; the exponential plateau with an ancestral size (`ConstExpConstModel` is a different function);
 the skyline with a single size and no change time (`PiecewisePopulationModel` fails without an epoch);
-the fossilized birth-death prior on a tree with a sampled ancestor, or given the root age
-(`EpisodicBirthDeathSamplingModel` has every sample a tip and is given an origin).
+the fossilized birth-death prior.
 
-`EpisodicBirthDeathSamplingModel` (through `EfficientBirthDeathLikelihood`) is the product of the
-rates along the tree, a density of the tree and the sampling ages jointly, where the reference is
-the law of the tree given the ages: it differs from the reference on the suite's six trees with
-fossil tips and no sampled ancestor (3 to 100 taxa).
+**BEAST X has no fossilized birth-death distribution.** Its birth-death model with sampling through
+time, `EpisodicBirthDeathSamplingModel` (through `EfficientBirthDeathLikelihood`), has every sample a
+tip. On a tree with a branch of length zero it returns the value of the tree with a short branch
+there, to `1e-3` in the log, where the density of a sampled ancestor is lower by the log of the
+birth rate times the probability of no sampled descendant. The fossilized birth-death distribution
+is a law on sampled-ancestor trees, so a density that gives a tree with a sampled ancestor no
+probability is not that distribution, and it is not compared with it.
 The check puts tips within `1e-12` of age 0 at 0: `NewickImporter` leaves contemporaneous tips at
 heights that differ in the last bit, and on such a tree `CoalescentLikelihood` returns `-Infinity` for
 any size that is not constant, because the integral of `1/N` over an interval of length `2e-16`

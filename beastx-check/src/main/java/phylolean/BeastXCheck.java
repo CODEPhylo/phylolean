@@ -4,8 +4,6 @@ import dr.evolution.io.NewickImporter;
 import dr.evolution.tree.FlexibleTree;
 import dr.evolution.tree.Tree;
 import dr.evolution.util.Units;
-import dr.evomodel.birthdeath.EfficientBirthDeathLikelihood;
-import dr.evomodel.birthdeath.EpisodicBirthDeathSamplingModel;
 import dr.evomodel.coalescent.BayesianSkylineLikelihood;
 import dr.evomodel.coalescent.CoalescentLikelihood;
 import dr.evomodel.coalescent.TreeIntervals;
@@ -110,16 +108,6 @@ public final class BeastXCheck {
         CONSTANTS.put(bdRoot + "UNSCALED", GERNHARD_ROOT);
         NOTES.put(bdRoot + "UNSCALED", "BEAST X = reference + log (n! (n-1)) - (n-1) log 2.");
         EXPECTED.put(bdRoot + "LABELED", REFERENCE);
-        for (String cond : new String[]{"", ", conditioned"}) {
-            String fbd = "FossilizedBirthDeath given the taxa and ages, origin vs EpisodicBirthDeathSamplingModel(r = 0"
-                    + cond + "), trees with no sampled ancestor";
-            EXPECTED.put(fbd, DIFFERS);
-            NOTES.put(fbd, "EpisodicBirthDeathSamplingModel is the density of the tree and the sampling ages jointly"
-                    + (cond.isEmpty() ? "" : ", given a sample") + ", where the reference is the density of the tree "
-                    + "given the ages: another law, whose density differs from the reference by an amount that "
-                    + "depends on the rates and the ages. Compared on trees with no sampled ancestor, its trees "
-                    + "having none.");
-        }
         EXPECTED.put("Coalescent(populationSize, taxa) vs ConstantPopulationModel", REFERENCE);
         EXPECTED.put("Coalescent(populationSize, dated taxa) vs ConstantPopulationModel", REFERENCE);
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs ExponentialGrowthModel", REFERENCE);
@@ -308,28 +296,13 @@ public final class BeastXCheck {
                             rows.add(new Row(family, name, n, un, or, speciation(tree, m)));
                         }
                     }
-                } else if (dist.equals("FossilizedBirthDeathGivenOrigin")
-                        && !((String) c.get("newick")).matches(".*:0(\\.0*)?[,)].*")) {
-                    // a tree with no sampled ancestor: EpisodicBirthDeathSamplingModel at treatment
-                    // probability 0 is a density of the tree and the sampling ages jointly; its value
-                    // is compared as it is
-                    double lam = num(a, "speciationRate"), mu = num(a, "extinctionRate");
-                    double psi = num(a, "serialSamplingRate"), rho = num(a, "samplingProbability");
-                    double t0 = num(a, "origin");
-                    for (boolean condition : new boolean[]{false, true}) {
-                        EpisodicBirthDeathSamplingModel m = new EpisodicBirthDeathSamplingModel(p(lam), p(mu),
-                                p(psi), p(0.0), p(rho), p(t0), condition, 1, Double.POSITIVE_INFINITY, U);
-                        m.setupTimeline(null);
-                        double v = new EfficientBirthDeathLikelihood(new DefaultTreeModel(tree), m, null, "fbd")
-                                .getLogLikelihood();
-                        rows.add(new Row("FossilizedBirthDeath given the taxa and ages, origin vs "
-                                + "EpisodicBirthDeathSamplingModel(r = 0" + (condition ? ", conditioned" : "")
-                                + "), trees with no sampled ancestor", name, n, un, or, v));
-                    }
                 } else if (dist.equals("FossilizedBirthDeath") || dist.equals("FossilizedBirthDeathGivenOrigin")) {
-                    skipped.merge("the fossilized birth-death prior given the taxa and ages, on a tree with a sampled "
-                            + "ancestor or given the root age (EpisodicBirthDeathSamplingModel has every sample a tip "
-                            + "and is given an origin)", 1, Integer::sum);
+                    // EpisodicBirthDeathSamplingModel has every sample a tip: it gives no probability to
+                    // a tree with a sampled ancestor, so it is not the fossilized birth-death
+                    // distribution and is not compared with it
+                    skipped.merge("the fossilized birth-death prior given the taxa and ages (BEAST X has no density "
+                            + "on sampled-ancestor trees: EpisodicBirthDeathSamplingModel has every sample a tip)",
+                            1, Integer::sum);
                 } else {
                     skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
                 }
