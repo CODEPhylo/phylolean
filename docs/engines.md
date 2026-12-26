@@ -341,7 +341,7 @@ then `rho` times the one conditioned on a sample at the present with `originAge`
 it with `rootAge` (differences of `log 0.7` and `2 log 0.7` at `rho = 0.7`, none at `rho = 1`); it
 integrates to `rho` or `rho^2`, so a sampler that moves `rho` is affected.
 
-Two cases give no value, in every one of 20 seeds:
+Two cases give no value, with each of the three seeds they are tried with (and with each of 20):
 
 - `dnBDP` with `mu = lambda` stops with "Unexpected number of taxa … in tree simulation": the tree
   drawn to initialise the node cannot be simulated (revbayes/revbayes#1188). On two taxa the tree is

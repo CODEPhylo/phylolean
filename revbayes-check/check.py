@@ -9,9 +9,9 @@ runs it with the given `rb`, and compares the values with the reference log-dens
 unoriented trees (`logDensity`), and with the log-densities of the same laws carried to labelled
 oriented trees (`logDensityOriented`), the reference less (n-1) log 2.
 
-A family of cases is one of the two when every difference is below 1e-9. Each case is a run
-of `rb` of its own, tried with up to 20 seeds, because `x ~ dn…` draws a tree before the reference
-tree is clamped and an error ends a Rev script. For dnBDP with
+A family of cases is one of the two when every difference is below 1e-9. The cases are
+run in a few Rev scripts; an error ends a script, and the case it ended on is tried alone with up
+to 3 seeds, because `x ~ dn…` draws a tree before the reference tree is clamped and that draw can fail. For dnBDP with
 condition "time" or "survival" the reference, which is the density given the root age and the
 number of taxa, is multiplied by the probability of that number of taxa (see `log_prob_n`).
 With --strict the exit code is 1 unless every family is in the state recorded in EXPECTED, a family
@@ -33,7 +33,7 @@ ORIENTED = "is the reference over 2^(n-1): the density on oriented trees"
 DIFFERS = "DIFFERS"
 NO_VALUE = "no value: RevBayes stops with an error"
 
-SEEDS = 20      # seeds tried before a case is given up as having no value
+SEEDS = 3       # seeds tried before a case is given up as having no value
 T_END = 100.0   # dfExponential is defined on [t0, t1] only: an age beyond every tree of the suite
 
 EXPECTED = {}
@@ -290,29 +290,54 @@ def main():
             skip("%s(%s) without a root age (dnBDP is given a root age or an origin)" % (dist, ", ".join(a)))
         else:
             skip("%s(%s)" % (dist, ", ".join(a)))
-    # one run of rb per case: an error in Rev ends the script. The runs are independent and are
-    # made side by side, one for each processor
+    # The cases are run in a few scripts, one for each processor, each case under seed 1. An error
+    # in Rev ends a script: the case it ended on is then run alone, and the script is run again
+    # from the case after it, so that rb is started once for each batch and for each error
     # `x ~ dn…` draws a tree before the reference tree is clamped, and the draw can fail, so a case
-    # is tried with several seeds
+    # that fails is tried alone with several seeds
     rb = os.path.abspath(os.path.expanduser(sys.argv[2]))
 
-    def run(i):
-        r = rows[i]
-        script = os.path.join(work, "case%d.Rev" % i)
-        for attempt in range(1, SEEDS + 1):
-            open(script, "w").write("\n".join(head + ["seed(%d)" % attempt] + r["rev"] + ["q()"]) + "\n")
-            out = subprocess.run([rb, script], capture_output=True, text=True, cwd=work).stdout
-            m = re.search(r"CASE\s+%d\s+(\S+)" % i, out)
-            if m:
-                r["rb"] = float(m.group(1))
-                if not math.isfinite(r["rb"]):      # nan or an infinity is no value
-                    r["rb"], r["error"] = None, "RevBayes prints " + m.group(1)
-                break
-            e = re.search(r"Error:\s*(.*)", out)
-            r["error"] = e.group(1).strip() if e else "no output"
+    def rb_run(name, ids, seed):
+        script = os.path.join(work, name + ".Rev")
+        lines = list(head)
+        for i in ids:
+            lines += ["seed(%d)" % seed] + rows[i]["rev"]
+        open(script, "w").write("\n".join(lines + ["q()"]) + "\n")
+        out = subprocess.run([rb, script], capture_output=True, text=True, cwd=work).stdout
+        got = {int(m.group(1)): m.group(2) for m in re.finditer(r"CASE\s+(\d+)\s+(\S+)", out)}
+        e = re.search(r"Error:\s*(.*)", out)
+        return got, (e.group(1).strip() if e else "no output")
 
-    with ThreadPoolExecutor(os.cpu_count() or 1) as pool:
-        list(pool.map(run, range(len(rows))))
+    def record(i, text):
+        r = rows[i]
+        r["rb"] = float(text)
+        if not math.isfinite(r["rb"]):      # nan or an infinity is no value
+            r["rb"], r["error"] = None, "RevBayes prints " + text
+
+    def batch(k, ids):
+        part = 0
+        while ids:
+            part += 1
+            got, error = rb_run("batch%d_%d" % (k, part), ids, 1)
+            done = 0
+            while done < len(ids) and ids[done] in got:
+                record(ids[done], got[ids[done]])
+                done += 1
+            if done < len(ids):     # the script ended on this case
+                i = ids[done]
+                rows[i]["error"] = error
+                for attempt in range(2, SEEDS + 1):
+                    got, error = rb_run("case%d" % i, [i], attempt)
+                    if i in got:
+                        record(i, got[i])
+                        break
+                    rows[i]["error"] = error
+                done += 1
+            ids = ids[done:]
+
+    workers = os.cpu_count() or 1
+    with ThreadPoolExecutor(workers) as pool:
+        list(pool.map(lambda k: batch(k, list(range(k, len(rows), workers))), range(workers)))
     version = subprocess.run([sys.argv[2], "--version"], capture_output=True, text=True).stdout.strip()
     version = version.splitlines()[0] if version else ""
     if "--build" in sys.argv[3:]:     # what the binary was built from, when it is not a release
