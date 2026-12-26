@@ -109,6 +109,22 @@ birth-death prior with the origin integrated out, PhyloSpec's `FossilizedBirthDe
 age, or given the numbers of extant and fossil taxa (the released `SABirthDeathModel` is given an
 origin or conditions on the root).
 
+**The laws given the taxa, from the pull request.** `SABirthDeathModel` has these as options
+(`conditionOnFossilAges`, with the origin integrated out, an origin or the root age, and
+`conditionOnExtantAndFossilCounts`) in CompEvol/sampled-ancestors#31, which no release has.
+Every build installs sampled-ancestors from that pull request, at the commit pinned in
+`beast-check/pom.xml` (`beast-check/install-sampled-ancestors-pr.sh`), and runs the check again
+with it:
+
+    beast-check/install-sampled-ancestors-pr.sh
+    mvn -q -f beast-check/pom.xml -Dsampled-ancestors.version=2.3.0-SNAPSHOT compile exec:java -Dexec.args="ref.json --strict --fossil-laws"
+
+At `402ffb11f` the four families are the reference, to `1e-9`, on every case of the suite: 44, 44
+and 36 cases given the ages, and 44 given the numbers of extant and fossil taxa, on 3 to 100 taxa
+and five sets of rates. This is the one comparison of the law given the numbers of taxa outside
+the library. The normalisers are implemented there again, in Java; the code is by the authors of
+this library, from the same derivation, so it checks the programs and not the derivation. `--fossil-laws` fails the run when the options are missing.
+
 ## The trees the tree moves sample
 
 On the site this is a page under Engines,

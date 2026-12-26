@@ -45,7 +45,7 @@ is at age `0`. `n10`, `n30`, `n100` have every tip at the present; `dated…` ha
 later (`n…b` and `dated…b` are second trees, from other seeds, the latter with two thirds sampled later); `fossil…` three in ten taxa fossil tips; `sa…` four in ten taxa fossils, tips and sampled
 ancestors; `saRoot…` the same with the root a sampled ancestor. `scripts/check-phylospec-ref.py`
 recomputes the cases in CI by another route, except the law given the numbers of extant and fossil
-taxa and, on 100 taxa, where its Runge-Kutta integration takes over a minute, exponential growth at
+taxa (which the build compares with sampled-ancestors built from its pull request: [engines.md](engines.md)) and, on 100 taxa, where its Runge-Kutta integration takes over a minute, exponential growth at
 a negative rate and the fossilized birth-death laws; with `--all` it recomputes these twelve too, and
 agrees to a relative `1e-11`. `scripts/check-phylospec-display.py` evaluates the formula
 displayed for each binding, as it is written, on the same cases; on 25 of them (a population size of

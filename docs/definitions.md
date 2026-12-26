@@ -137,9 +137,12 @@ What a reviewer should press on. No definition is known to be wrong.
 5. *No engine has been compared for anything but tree priors.* The likelihood, site and branch
    rates, clocks and traits are checked by theorems and by this project's own scripts. The fossilized
    birth-death prior with the origin integrated out has been compared with no released engine:
-   `SABirthDeathModel(conditionOnFossilAges)` of CompEvol/sampled-ancestors#31, built from its branch,
-   agrees with it, and the check takes it up when that option is released. The same holds of the law
-   given the numbers of extant and fossil taxa and `SABirthDeathModel(conditionOnExtantAndFossilCounts)`.
+   every build compares it with `SABirthDeathModel(conditionOnFossilAges)` of
+   CompEvol/sampled-ancestors#31, built from the pull request at a pinned commit, and it is the
+   reference. The same holds of the law given the numbers of extant and fossil taxa and
+   `SABirthDeathModel(conditionOnExtantAndFossilCounts)`. That code is by the authors of this library,
+   from the same derivation, with the normalisers implemented again in Java: it checks the
+   programs and not the derivation.
 6. *HKY and K80 are defined twice.* [`hky`](../PhyloLean/Substitution/GTR.lean) and [`k80`](../PhyloLean/Substitution/GTR.lean) carry the theorems about nested
    models; the bindings use [`hkyQM`](../PhyloLean/Spec/SubstitutionModels.lean) and [`k80QM`](../PhyloLean/Spec/SubstitutionModels.lean), through [`revQ`](../PhyloLean/Spec/SubstitutionModels.lean). The second is the
    first scaled to mean rate $1$ ([`hkyQM_eq_hky`](../PhyloLean/Spec/SubstitutionModels.lean), [`k80QM_eq_k80`](../PhyloLean/Spec/SubstitutionModels.lean)), so reading one covers the other;

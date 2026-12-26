@@ -23,6 +23,9 @@
              with -Dexec.mainClass=phylolean.SamplingCheck the trees that the tree moves sample -->
         <exec.mainClass>phylolean.BeastCheck</exec.mainClass>
         <popfunc.commit>cb755fce768e1c32aed8df965ef8950afcf57165</popfunc.commit>
+        <!-- the commit of CompEvol/sampled-ancestors#31 that install-sampled-ancestors-pr.sh builds, for the
+             second run of the check, with the laws given the taxa -->
+        <sampled-ancestors.pr.commit>402ffb11f2a64241bcb44ef31e48b5e5395b81a5</sampled-ancestors.pr.commit>
     </properties>
 
     <dependencies>

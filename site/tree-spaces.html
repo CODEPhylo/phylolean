@@ -310,9 +310,8 @@ factor depends on the number of sampled ancestors, and the oriented density rewe
 and without them. BEAST's fossilized birth–death densities conditioned on the taxa
 (<a href="https://github.com/CompEvol/sampled-ancestors/pull/31" target="_blank">sampled-ancestors#31</a>)
 have no factor for orientations: they integrate to one over the unoriented trees that BEAST's moves
-sample. That option is on a branch of sampled-ancestors and in no release: built from the branch the
-densities are the reference to <span class="math">10^{-15}</span> on the suite, and the build compares them once
-the option is released.</p>
+sample. That option is in a pull request of sampled-ancestors and in no release: every build
+compares the densities built from it, at a pinned commit, and they are the reference.</p>
 
 <h2>Converting between spaces</h2>
 

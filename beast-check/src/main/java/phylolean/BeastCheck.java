@@ -231,11 +231,18 @@ public final class BeastCheck {
 
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
-            System.err.println("usage: BeastCheck reference-densities.json [--strict] [--json report.json]");
+            System.err.println("usage: BeastCheck reference-densities.json [--strict] [--json report.json] [--fossil-laws]");
             System.exit(2);
         }
         List<String> options = List.of(args).subList(1, args.length);
         boolean strict = options.contains("--strict");
+        // --fossil-laws: the run is of a sampled-ancestors that has the laws given the taxa, and
+        // fails when it has not, where without the option their families may be absent
+        if (options.contains("--fossil-laws") && !(HAS_FOSSIL_AGES && HAS_FOSSIL_COUNT)) {
+            System.err.println("--fossil-laws: this sampled-ancestors has no conditionOnFossilAges or no "
+                    + "conditionOnExtantAndFossilCounts");
+            System.exit(1);
+        }
         String jsonPath = options.contains("--json") ? options.get(options.indexOf("--json") + 1) : null;
         Object json = new Json(Files.readString(Path.of(args[0]))).value();
         // the difference from the reference of a row of a family of KNOWN: the logNormaliser of its case

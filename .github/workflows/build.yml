@@ -51,6 +51,16 @@ jobs:
       - name: BEAST 3 tree priors against the reference densities
         run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beast3.json"
 
+      # The laws given the taxa (the fossil ages fixed, or the numbers of extant and fossil taxa) are
+      # options of SABirthDeathModel in CompEvol/sampled-ancestors#31 and in no release: the check is
+      # run again with sampled-ancestors built from that pull request, at the commit pinned in
+      # beast-check/pom.xml, and fails when a family of theirs is not the reference
+      - name: sampled-ancestors from its pull request
+        run: beast-check/install-sampled-ancestors-pr.sh
+
+      - name: BEAST 3 with it, the fossilized birth-death laws given the taxa
+        run: mvn -q -f beast-check/pom.xml -Dsampled-ancestors.version=2.3.0-SNAPSHOT compile exec:java -Dexec.args="$PWD/ref.json --strict --fossil-laws --json $PWD/beast3-pr.json"
+
       # Which trees BEAST 3's tree moves sample, the prior alone: the topologies at their exact
       # frequencies, the stored orientations of a topology unequally. Fixed seeds
       - name: BEAST 3 samples unoriented trees
