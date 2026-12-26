@@ -297,8 +297,9 @@ jobs:
             sampling-revbayes.json
             likelihood-revbayes.json
           key: revbayes-report-${{ hashFiles('ref.json', 'revbayes-check/**', '.github/workflows/build.yml') }}
+      # restored in every run, also when the reports are kept, so that the binary stays in use and
+      # is not put out of the cache: building it again takes half an hour
       - uses: actions/cache@v4
-        if: steps.report.outputs.cache-hit != 'true'
         id: revbayes
         with:
           path: ~/revbayes/rb
