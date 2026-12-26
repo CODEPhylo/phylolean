@@ -61,6 +61,27 @@ result the project is after. Where an engine differs, the <a href="engines.html"
 says by what; where the amount is known the build holds the engine to it, and a difference that is
 an error is reported to the engine's developers.</p>
 
+<h2>The fossilized birth-death prior is not a law on the taxa given</h2>
+
+<p>Each engine has a Yule, a coalescent and a birth-death prior that is a probability law on the
+trees of the taxa it is given, exactly or up to a constant in their number. None has a fossilized
+birth-death prior that is, in a released version. BEAST 3's <code>SABirthDeathModel</code>, BEAST
+X's <code>EpisodicBirthDeathSamplingModel</code> and RevBayes' <code>dnFBDP</code> each compute the
+density of the tree and its sampling ages jointly, given a sample. In an analysis the taxa and their
+ages are given and only the tree is sampled, and over those trees that density has a mass below one
+that depends on the rates: it is defective as a prior on the tree. So the rates' posterior carries
+that mass as a factor, a sample of the prior alone is a sample of no law of the tree, and a marginal
+likelihood under it does not compare with one under a prior that is a law on the taxa.</p>
+
+<p>The law of the tree given the taxa and their ages is the density divided by that mass. It is
+proved here with its normaliser, and it is what
+PhyloSpec's <code>FossilizedBirthDeath</code> means. BEAST 3 computes it with
+<code>conditionOnFossilAges</code> of
+<a href="https://github.com/CompEvol/sampled-ancestors/pull/31">sampled-ancestors#31</a>, and the
+build that runs the pull request has it at the reference. That the engines' density is of the tree
+and the ages jointly is in the papers that introduced it; set beside tree priors that are laws on
+their taxa, it is the one that is not.</p>
+
 <h2>What the assurance rests on</h2>
 
 <table>

@@ -45,6 +45,15 @@ conditioned on the numbers of extant and fossil taxa, the fossil ages random, is
 (`BirthDeath/Forward/FBDGivenTaxa`), its reference program proved with the origin integrated out and
 no removal (`Exec/FBDTaxaCount`); PhyloSpec has no signature for it.
 
+No released engine computes that law. BEAST 3's `SABirthDeathModel`, BEAST X's
+`EpisodicBirthDeathSamplingModel` and RevBayes' `dnFBDP` compute the density of the tree and its
+sampling ages jointly, given a sample; with the taxa and their ages given, as in an analysis, its
+mass over the trees sampled is below one and depends on the rates, so it is defective as a prior on
+the tree, where each engine has Yule, coalescent and birth-death priors that are laws on their taxa. BEAST 3 computes the
+law with `conditionOnFossilAges` of
+[sampled-ancestors#31](https://github.com/CompEvol/sampled-ancestors/pull/31), at the reference in
+the build that runs the pull request ([docs/engines.md](docs/engines.md)).
+
 ## The library
 
 | Directory | Content |
