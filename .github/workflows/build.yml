@@ -6,6 +6,12 @@ on:
   pull_request:
   workflow_dispatch:
 
+# One run at a time for a branch: a push cancels the run in progress, so that two pushes close
+# together do not leave the site at the older commit, whose run can finish last
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
 # The library is built first; the checks that follow run side by side, each in its own job, and
 # the site is assembled from their reports. A check is a function of the files it reads (the
 # reference densities, the mapping, its own sources and the pins of the engine in them, with fixed
