@@ -23,6 +23,7 @@ import math
 import os
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 import sys
 import tempfile
 
@@ -289,14 +290,18 @@ def main():
             skip("%s(%s) without a root age (dnBDP is given a root age or an origin)" % (dist, ", ".join(a)))
         else:
             skip("%s(%s)" % (dist, ", ".join(a)))
-    # one run of rb per case: an error in Rev ends the script
+    # one run of rb per case: an error in Rev ends the script. The runs are independent and are
+    # made side by side, one for each processor
     # `x ~ dn…` draws a tree before the reference tree is clamped, and the draw can fail, so a case
     # is tried with several seeds
-    for i, r in enumerate(rows):
+    rb = os.path.abspath(os.path.expanduser(sys.argv[2]))
+
+    def run(i):
+        r = rows[i]
         script = os.path.join(work, "case%d.Rev" % i)
         for attempt in range(1, SEEDS + 1):
             open(script, "w").write("\n".join(head + ["seed(%d)" % attempt] + r["rev"] + ["q()"]) + "\n")
-            out = subprocess.run([sys.argv[2], script], capture_output=True, text=True).stdout
+            out = subprocess.run([rb, script], capture_output=True, text=True, cwd=work).stdout
             m = re.search(r"CASE\s+%d\s+(\S+)" % i, out)
             if m:
                 r["rb"] = float(m.group(1))
@@ -305,6 +310,9 @@ def main():
                 break
             e = re.search(r"Error:\s*(.*)", out)
             r["error"] = e.group(1).strip() if e else "no output"
+
+    with ThreadPoolExecutor(os.cpu_count() or 1) as pool:
+        list(pool.map(run, range(len(rows))))
     version = subprocess.run([sys.argv[2], "--version"], capture_output=True, text=True).stdout.strip()
     version = version.splitlines()[0] if version else ""
     if "--build" in sys.argv[3:]:     # what the binary was built from, when it is not a release

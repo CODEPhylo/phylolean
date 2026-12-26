@@ -6,10 +6,15 @@ on:
   pull_request:
   workflow_dispatch:
 
+# The library is built first; the checks that follow run side by side, each in its own job, and
+# the site is assembled from their reports. A check is a function of the files it reads (the
+# reference densities, the mapping, its own sources and the pins of the engine in them, with fixed
+# seeds), so its report is kept under the hash of those files and the check is run again only
+# when one of them has changed: a commit that changes none of them takes the reports as they are
 jobs:
-  build:
+  lean:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
@@ -24,112 +29,13 @@ jobs:
       - name: Build the executables
         run: lake build phylospec-ref phylospec-map
 
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-
-      - name: Reference densities agree with an independent recomputation
-        run: |
-          pip install --quiet numpy scipy
-          lake exe phylospec-ref > ref.json
-          python3 scripts/check-phylospec-ref.py ref.json
-
-      # BEAST 3 (io.github.compevol:beast-base, from Maven Central) on the trees of the reference
-      # suite: fails when a family of cases leaves its recorded state (the reference,
-      # the reference over `2^(n-1)`, another constant in the number of taxa times it, or differs)
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
-
-      # PopFunc's population functions for BEAST 3 are not on Maven Central: built from source at
-      # the commit pinned in the script
-      - name: PopFunc from source
-        run: beast-check/install-popfunc.sh
-
-      - name: BEAST 3 tree priors against the reference densities
-        run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beast3.json"
-
-      # The laws given the taxa (the fossil ages fixed, or the numbers of extant and fossil taxa) are
-      # options of SABirthDeathModel in CompEvol/sampled-ancestors#31 and in no release: the check is
-      # run again with sampled-ancestors built from that pull request, at the commit pinned in
-      # beast-check/pom.xml, and fails when a family of theirs is not the reference
-      - name: sampled-ancestors from its pull request
-        run: beast-check/install-sampled-ancestors-pr.sh
-
-      - name: BEAST 3 with it, the fossilized birth-death laws given the taxa
-        run: mvn -q -f beast-check/pom.xml -Dsampled-ancestors.version=2.3.0-SNAPSHOT compile exec:java -Dexec.args="$PWD/ref.json --strict --fossil-laws --json $PWD/beast3-pr.json"
-
-      # Which trees BEAST 3's tree moves sample, the prior alone: the topologies at their exact
-      # frequencies, the stored orientations of a topology unequally. Fixed seeds
-      - name: BEAST 3 samples unoriented trees
-        run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.SamplingCheck -Dexec.args="--strict --json $PWD/sampling.json"
-
-      # BEAST X (beast-dev/beast-mcmc) on the same trees, its beast.jar taken from the release named
-      # in beastx-check/pom.xml; kept with the Maven cache
-      - name: BEAST X from its release
-        run: beastx-check/install-beastx.sh
-
-      - name: BEAST X tree priors against the reference densities
-        run: mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beastx.json"
-
-      # Which trees BEAST X's tree moves sample, as for BEAST 3 above. Fixed seeds
-      - name: BEAST X samples unoriented trees
-        run: mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.BeastXSamplingCheck -Dexec.args="--strict --json $PWD/sampling-beastx.json"
-
-      # RevBayes on the same trees, built from source at the commit pinned in the script: about
-      # half an hour when the commit changes or the cache has lapsed, restored otherwise
-      - uses: actions/cache@v4
-        id: revbayes
-        with:
-          path: ~/revbayes/rb
-          key: revbayes-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('revbayes-check/install-revbayes.sh') }}
-
-      - name: RevBayes from source
-        if: steps.revbayes.outputs.cache-hit != 'true'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libboost-all-dev
-          revbayes-check/install-revbayes.sh ~/revbayes/rb
-
-      - name: RevBayes tree priors against the reference densities
-        run: |
-          commit=$(sed -n 's/^REVBAYES_COMMIT=//p' revbayes-check/install-revbayes.sh)
-          python3 revbayes-check/check.py ref.json ~/revbayes/rb --strict \
-            --build "development build, revbayes ${commit:0:9}" --json revbayes.json
-
-      # Which trees RevBayes' tree moves sample, as for BEAST 3 above: a single Java source file that
-      # runs rb and counts the stored trees it writes. Fixed seeds
-      - name: RevBayes samples unoriented trees
-        run: |
-          commit=$(sed -n 's/^REVBAYES_COMMIT=//p' revbayes-check/install-revbayes.sh)
-          java revbayes-check/SamplingCheck.java ~/revbayes/rb --strict \
-            --build "development build, revbayes ${commit:0:9}" --json sampling-revbayes.json
+      - name: Reference densities
+        run: lake exe phylospec-ref > ref.json
 
       # Fails if a tagged binding has no law theorem, or its theorem does not mention it, or it has
       # no display theorem, or the printer has no notation for a symbol of a display theorem
       - name: Export the PhyloSpec mapping, with the laws and the generated formulas
         run: lake exe phylospec-map
-
-      # A smoke test of the printer: the theorems are the guarantee
-      - name: Generated formulas agree with the reference densities and the per-coalescence form
-        run: python3 scripts/check-phylospec-display.py phylolean-map.json ref.json
-
-      # The generating function of the number of samples of the fossilized birth-death process: its
-      # coefficients at the root, against the density of the trees integrated and simulation
-      - name: Number of samples of the fossilized birth-death process
-        run: python3 scripts/sample_count_check.py
-
-      # BirthDeath(…, taxa) without a root age: the generated density against a port of BEAST's
-      # BirthDeathGernhard08Model, and its total mass where BEAST's parameters do not reach (d >= b)
-      - name: BirthDeath conditioned on the number of taxa against BEAST
-        run: python3 scripts/bd_taxa_check.py phylolean-map.json
-
-      # The closed form of the pure-death transition probabilities (deathCoef), by the Lean
-      # recursion in exact arithmetic, against Tavaré's formula and conservation of probability
-      - name: Coalescent transition probabilities against Tavaré's closed form
-        run: python3 scripts/check-death-formula.py
 
       # PhyloSpec's component library at the commit pinned here, as the engines are pinned: the
       # mapping is checked against it and the build fails on a failure. To move the pin, change the
@@ -157,9 +63,269 @@ jobs:
             > drift.txt || { echo "::warning::PhyloSpec main has moved from the pinned commit: the mapping check fails against it"; tail -n 20 drift.txt; exit 1; }
           tail -n 1 drift.txt
 
-      # The site (https://codephylo.github.io/phylolean/): the landing page and the navigator,
-      # from the map, the checker's report and the reference densities (ref.json, written above)
-      # of this build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lean
+          path: |
+            ref.json
+            phylolean-map.json
+            check.json
+
+  # The reference densities against an independent recomputation, and the smaller numeric checks
+  recompute:
+    needs: lean
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: lean
+      - uses: actions/cache@v4
+        id: done
+        with:
+          path: recompute.done
+          key: recompute-${{ hashFiles('ref.json', 'phylolean-map.json', 'scripts/*check*.py', '.github/workflows/build.yml') }}
+      - uses: actions/setup-python@v6
+        if: steps.done.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.12"
+
+      - name: Reference densities agree with an independent recomputation
+        if: steps.done.outputs.cache-hit != 'true'
+        run: |
+          pip install --quiet numpy scipy
+          python3 scripts/check-phylospec-ref.py ref.json
+
+      # The generating function of the number of samples of the fossilized birth-death process: its
+      # coefficients at the root, against the density of the trees integrated and simulation
+      - name: Number of samples of the fossilized birth-death process
+        if: steps.done.outputs.cache-hit != 'true'
+        run: python3 scripts/sample_count_check.py
+
+      # BirthDeath(…, taxa) without a root age: the generated density against a port of BEAST's
+      # BirthDeathGernhard08Model, and its total mass where BEAST's parameters do not reach (d >= b)
+      - name: BirthDeath conditioned on the number of taxa against BEAST
+        if: steps.done.outputs.cache-hit != 'true'
+        run: python3 scripts/bd_taxa_check.py phylolean-map.json
+
+      # The closed form of the pure-death transition probabilities (deathCoef), by the Lean
+      # recursion in exact arithmetic, against Tavaré's formula and conservation of probability
+      - name: Coalescent transition probabilities against Tavaré's closed form
+        if: steps.done.outputs.cache-hit != 'true'
+        run: python3 scripts/check-death-formula.py
+
+      - run: date > recompute.done
+
+  # A smoke test of the printer: the theorems are the guarantee
+  formulas:
+    needs: lean
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: lean
+      - uses: actions/cache@v4
+        id: done
+        with:
+          path: formulas.done
+          key: formulas-${{ hashFiles('ref.json', 'phylolean-map.json', 'scripts/*check*.py', '.github/workflows/build.yml') }}
+      - uses: actions/setup-python@v6
+        if: steps.done.outputs.cache-hit != 'true'
+        with:
+          python-version: "3.12"
+      - name: Generated formulas agree with the reference densities and the per-coalescence form
+        if: steps.done.outputs.cache-hit != 'true'
+        run: |
+          pip install --quiet numpy scipy
+          python3 scripts/check-phylospec-display.py phylolean-map.json ref.json
+      - run: date > formulas.done
+
+  # BEAST 3 (io.github.compevol:beast-base, from Maven Central) on the trees of the reference
+  # suite: fails when a family of cases leaves its recorded state (the reference,
+  # the reference over `2^(n-1)`, another constant in the number of taxa times it, or differs)
+  beast3:
+    needs: lean
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: lean
+      - uses: actions/cache@v4
+        id: report
+        with:
+          path: |
+            beast3.json
+            beast3-pr.json
+            sampling.json
+          key: beast3-${{ hashFiles('ref.json', 'beast-check/**', '.github/workflows/build.yml') }}
+      - uses: actions/setup-java@v5
+        if: steps.report.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: beast-check/pom.xml
+
+      # PopFunc's population functions for BEAST 3 are not on Maven Central: built from source at
+      # the commit pinned in the script
+      - name: PopFunc from source
+        if: steps.report.outputs.cache-hit != 'true'
+        run: beast-check/install-popfunc.sh
+
+      - name: BEAST 3 tree priors against the reference densities
+        if: steps.report.outputs.cache-hit != 'true'
+        run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beast3.json"
+
+      # The laws given the taxa (the fossil ages fixed, or the numbers of extant and fossil taxa) are
+      # options of SABirthDeathModel in CompEvol/sampled-ancestors#31 and in no release: the check is
+      # run again with sampled-ancestors built from that pull request, at the commit pinned in
+      # beast-check/pom.xml, and fails when a family of theirs is not the reference
+      - name: sampled-ancestors from its pull request
+        if: steps.report.outputs.cache-hit != 'true'
+        run: beast-check/install-sampled-ancestors-pr.sh
+
+      - name: BEAST 3 with it, the fossilized birth-death laws given the taxa
+        if: steps.report.outputs.cache-hit != 'true'
+        run: mvn -q -f beast-check/pom.xml -Dsampled-ancestors.version=2.3.0-SNAPSHOT compile exec:java -Dexec.args="$PWD/ref.json --strict --fossil-laws --json $PWD/beast3-pr.json"
+
+      # Which trees BEAST 3's tree moves sample, the prior alone: the topologies at their exact
+      # frequencies, the stored orientations of a topology unequally. Fixed seeds
+      - name: BEAST 3 samples unoriented trees
+        if: steps.report.outputs.cache-hit != 'true'
+        run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.SamplingCheck -Dexec.args="--strict --json $PWD/sampling.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beast3
+          path: |
+            beast3.json
+            sampling.json
+
+  # BEAST X (beast-dev/beast-mcmc) on the same trees, its beast.jar taken from the release named
+  # in beastx-check/pom.xml; kept with the Maven cache
+  beastx:
+    needs: lean
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: lean
+      - uses: actions/cache@v4
+        id: report
+        with:
+          path: |
+            beastx.json
+            sampling-beastx.json
+          key: beastx-${{ hashFiles('ref.json', 'beastx-check/**', '.github/workflows/build.yml') }}
+      - uses: actions/setup-java@v5
+        if: steps.report.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: beastx-check/pom.xml
+
+      - name: BEAST X from its release
+        if: steps.report.outputs.cache-hit != 'true'
+        run: beastx-check/install-beastx.sh
+
+      - name: BEAST X tree priors against the reference densities
+        if: steps.report.outputs.cache-hit != 'true'
+        run: mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beastx.json"
+
+      # Which trees BEAST X's tree moves sample, as for BEAST 3. Fixed seeds
+      - name: BEAST X samples unoriented trees
+        if: steps.report.outputs.cache-hit != 'true'
+        run: mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.BeastXSamplingCheck -Dexec.args="--strict --json $PWD/sampling-beastx.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: beastx
+          path: |
+            beastx.json
+            sampling-beastx.json
+
+  # RevBayes on the same trees, built from source at the commit pinned in the script: about
+  # half an hour when the commit changes or the cache has lapsed, restored otherwise
+  revbayes:
+    needs: lean
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: lean
+      - uses: actions/cache@v4
+        id: report
+        with:
+          path: |
+            revbayes.json
+            sampling-revbayes.json
+          key: revbayes-report-${{ hashFiles('ref.json', 'revbayes-check/**', '.github/workflows/build.yml') }}
+      - uses: actions/cache@v4
+        if: steps.report.outputs.cache-hit != 'true'
+        id: revbayes
+        with:
+          path: ~/revbayes/rb
+          key: revbayes-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('revbayes-check/install-revbayes.sh') }}
+
+      - name: RevBayes from source
+        if: steps.report.outputs.cache-hit != 'true' && steps.revbayes.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libboost-all-dev
+          revbayes-check/install-revbayes.sh ~/revbayes/rb
+
+      # one run of rb for each case, side by side on the processors of the runner
+      - name: RevBayes tree priors against the reference densities
+        if: steps.report.outputs.cache-hit != 'true'
+        run: |
+          commit=$(sed -n 's/^REVBAYES_COMMIT=//p' revbayes-check/install-revbayes.sh)
+          python3 revbayes-check/check.py ref.json ~/revbayes/rb --strict \
+            --build "development build, revbayes ${commit:0:9}" --json revbayes.json
+
+      # Which trees RevBayes' tree moves sample, as for BEAST 3: a single Java source file that
+      # runs rb and counts the stored trees it writes. Fixed seeds
+      - uses: actions/setup-java@v5
+        if: steps.report.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: RevBayes samples unoriented trees
+        if: steps.report.outputs.cache-hit != 'true'
+        run: |
+          commit=$(sed -n 's/^REVBAYES_COMMIT=//p' revbayes-check/install-revbayes.sh)
+          java revbayes-check/SamplingCheck.java ~/revbayes/rb --strict \
+            --build "development build, revbayes ${commit:0:9}" --json sampling-revbayes.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: revbayes
+          path: |
+            revbayes.json
+            sampling-revbayes.json
+
+  # The site (https://codephylo.github.io/phylolean/): the landing page and the navigator,
+  # from the map, the checker's report, the reference densities and the reports of the engines
+  # of this build
+  site:
+    needs: [lean, recompute, formulas, beast3, beastx, revbayes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+
       - name: Assemble the site
         run: |
           python3 scripts/render-site.py phylolean-map.json check.json _site \
@@ -174,7 +340,7 @@ jobs:
 
   deploy-site:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    needs: site
     runs-on: ubuntu-latest
     permissions:
       pages: write
