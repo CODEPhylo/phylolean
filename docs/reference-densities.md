@@ -47,10 +47,9 @@ ancestors; `saRoot…` the same with the root a sampled ancestor. The cases are 
 numbers; what is not proved is their rounding in floating point and the reading of the trees, and
 for these the cross-check is the engines, which read the same trees and compute the same cases in
 their own arithmetic ([engines.md](engines.md)). `BirthDeath` at a death rate above the birth rate is computed
-with a root age by RevBayes and by BDMM-Prime, and with and without one by sampled-ancestors built
-from its pull request, models that take the two rates as they are; at a death rate equal to the
-birth rate BDMM-Prime computes it with a root age, by numerical integration, and no engine without
-one; at a negative growth rate the engines compute the density without its
+with a root age by RevBayes, and with and without one by sampled-ancestors built from its pull
+request, whose model takes the two rates as they are; at a death rate equal to the birth rate no
+engine computes it; at a negative growth rate the engines compute the density without its
 normaliser `Z`; and the normalisers of the fossilized birth-death laws are computed by
 sampled-ancestors built from its pull request only. `scripts/check-phylospec-display.py` evaluates the formula
 displayed for each binding, as it is written, on the same cases; on 25 of them (a population size of
@@ -116,8 +115,8 @@ density of the tree and the ages jointly is made.
   taxa (`Exec/FBDStableCorrect.lean`). Rounding is not verified: against the same recursion in
   60-digit arithmetic the programs agree to `1e-10` on trees of up to 2000 taxa, in two seconds.
 - **Checked numerically, all three**: `scripts/check-phylospec-display.py` evaluates the density and the normaliser displayed
-  for the bindings, the recursion of `Ψ` in exact arithmetic, and agrees to `1e-9`; BEAST 3 and
-  RevBayes give the same product to a relative `1e-14`, given the origin or the root age (below).
+  for the bindings, the recursion of `Ψ` in exact arithmetic, and agrees to `1e-9`; sampled-ancestors
+  built from its pull request is the reference on every case ([engines.md](engines.md)).
 
 The last cases are the same trees under the law **given the numbers of extant and fossil taxa, the
 fossil ages random** and the origin integrated out (`fbdGivenTaxaLaw`), without removal: a density in

@@ -9,18 +9,15 @@ on labelled unoriented trees, the trees a sampler's tree moves sample (see
 [below](#the-trees-the-tree-moves-sample)), and integrates to one over them.
 It is written by `scripts/render-site.py --engines` from the JSON reports of the three checks below
 (`--json`). The three reports are made by every build, each check run with `--strict`: the build
-fails when a family of cases leaves its recorded state in any of the three engines. A family that differs by a known amount that is not a constant is held to it, case by case and to
-the tolerance of the check: the reference plus `log Z` at a negative growth rate in all three engines,
-`Z` being the `logNormaliser` of the case, and `log rho` for each lineage at the start in RevBayes'
-`dnFBDP` given survival; the build fails when the difference is another. A family whose engine computes **another law** than the reference is
-counted as differing, on the site and here, though its report has it as the reference with a
-`detail` that begins "times": the density given that the lineages have sampled descendants, where
-the reference is given the number of taxa (RevBayes' `dnBDP` with `condition="survival"` or
-`"time"`, BDMM-Prime), and the density of the tree and the sampling ages jointly, where the reference
-is given the ages (`SABirthDeathModel`, `EpisodicBirthDeathSamplingModel`, `dnFBDP`). Such a density
-is the reference times a factor that does not depend on the tree and does depend on the rates; the
-check computes the factor and holds the engine to it, which says that the engine computes the law it
-documents, not that it computes the reference. It fails too when a
+fails when a family of cases leaves its recorded state in any of the three engines. **The number an engine returns is compared with the reference as it is**: nothing is taken off it
+and nothing is put on the reference. The engine is given the inputs that state the PhyloSpec
+distribution, and is the reference, a constant in the number of taxa times it, or differs. Where an
+engine has no input that gives the law (it conditions on sampled descendants where the law is given
+the number of taxa, or gives the density of the tree and the sampling ages jointly where the law is
+given the ages) its nearest density is compared and differs, and the notes say what it is a density
+of. One thing is checked of a family that differs: at a negative growth rate, where all three engines
+are the reference plus `log Z`, `Z` being the `logNormaliser` of the case, the build fails when the
+difference is another. It fails too when a
 comparison is lost: when the engine throws an exception on a case, or when a family recorded in a
 check has no case compared. The exceptions are named in the check with their reason and listed in
 its report: in `BeastCheck`, the families of `conditionOnFossilAges` and
@@ -72,7 +69,7 @@ With BEAST 2.8.0-rc5:
 | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, `deathRate < birthRate` | `BirthDeathGernhard08Model` | differs by a constant: BEAST is the reference plus `log (n-1)! - (n-1) log 2` |
 | `BirthDeath(…, rootAge)` | `BirthDeathGernhard08Model`, `conditionalOnRoot` | differs by a constant: BEAST is the reference, the density of the heights below the root age, plus `log (n! (n-1)) - (n-1) log 2` |
 | `BirthDeath(…, taxa)` and `BirthDeath(…, rootAge)` | `BirthDeathGernhard08Model` with `type="labeled"` | the reference |
-| fossilized birth-death given the taxa and their ages, given the origin | `SABirthDeathModel` with `origin`, and `conditionOnSampling` or `conditionOnRhoSampling` | differs by a constant, once the density of the sampling ages is taken off: BEAST is the reference plus `log n!` plus the log-density of the ages given a sample (a sample at the present with `conditionOnRhoSampling`) |
+| fossilized birth-death given the taxa and their ages, given the origin | `SABirthDeathModel` with `origin`, and `conditionOnSampling` or `conditionOnRhoSampling` | **differs**: BEAST's is the density of the tree and the sampling ages jointly, given a sample (a sample at the present with `conditionOnRhoSampling`) |
 | the same, given the root age | `SABirthDeathModel` with `conditionOnRoot` | the same, the ages given a sample on each side of the root |
 
 **The total masses differ, which matters for averaging over tree priors.** The reference
@@ -96,11 +93,9 @@ rates, the less the more negative the rate. Only with every parameter of the pop
 sampling unaffected. The same holds of BEAST X and RevBayes, which do not divide by `Z` either.
 
 **`SABirthDeathModel` is a density of the tree and the sampling ages jointly**, given survival,
-where the reference is the law of the tree given the ages. The two differ by the density of the
-ages, which depends on the rates and the ages but not on the tree, and by `n!`: on every tree of
-the suite, with and without sampled ancestors, BEAST's value less that density is the reference
-plus `log n!` to a relative `1e-14`. So trees with and without sampled ancestors are weighted as in
-the reference (BEAST has the `2` of each branching, and a sampled ancestor has none). With the
+where the reference is the law of the tree given the ages: another law, and the released
+`SABirthDeathModel` differs from the reference on every case, by an amount that depends on the rates
+and the ages. With the
 taxa and their ages fixed, the density is not normalised over the trees the sampler visits: its
 mass depends on the rates, as it must when the ages are treated as data.
 
@@ -146,16 +141,12 @@ equal to the birth rate it gives an infinite value.
 Maven Central at the version in `beast-check/pom.xml`) takes the birth and death rates themselves
 too, with a root age or an origin. Its `BirthDeathMigrationDistribution` with `conditionOnRoot`, one
 type and every tip at the present is the density given the root age and sampled descendants on both
-sides of the root, not given the number of taxa: the probability of that number, a geometric number
-on each side, is taken off before the comparison. With its analytical solution it is then the
-reference on the 54 cases whose rates differ, to `6e-12`, a death rate above the birth rate
-included. At a death rate equal to the birth rate the analytical solution refuses, and the numerical
-one, an integration of the differential equations, is compared: the reference on those 12 cases
-to `4e-7`, held to `1e-5`. This is in every run of the check, with the released sampled-ancestors
-too.
+sides of the root, and it has no input that conditions on the number of taxa: it **differs** from
+the reference on the 54 cases whose rates differ, with its analytical solution, and on the 12 at a
+death rate equal to the birth rate, where that solution refuses and its numerical one is compared.
 
-What is compared with no engine is `BirthDeath` on the number of taxa, without a root age, at a
-death rate equal to the birth rate: 12 cases.
+No engine is the reference for `BirthDeath` at a death rate equal to the birth rate, with a root age
+or without one: 24 cases.
 
 ## The trees the tree moves sample
 
@@ -291,7 +282,7 @@ The classes are constructed directly, without XML. With BEAST X 10.6.0:
 | `BirthDeath(…, taxa)`, `deathRate < birthRate` | `Gernhard08BirthDeathModel`, `UNSCALED` (the default of the XML element `Gernhard08BirthDeathModel`) | differs by a constant: the reference plus `log (n-1)! - (n-1) log 2` |
 | `BirthDeath(…, rootAge)`, complete sampling | `Gernhard08BirthDeathModel`, `conditionalOnRoot`, `UNSCALED` | differs by a constant: the reference plus `log (n! (n-1)) - (n-1) log 2` |
 | `Yule` and `BirthDeath`, with `taxa` or `rootAge` | `Gernhard08BirthDeathModel`, `LABELED` | the reference |
-| fossilized birth-death given the taxa and their ages, given the origin, on trees with no sampled ancestor | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, with and without conditioning on a sample | differs by a constant, once the density of the sampling ages is taken off: the reference plus `log n! - (n-1) log 2` |
+| fossilized birth-death given the taxa and their ages, given the origin, on trees with no sampled ancestor | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, with and without conditioning on a sample | **differs**: BEAST X's is the density of the tree and the sampling ages jointly |
 
 So BEAST X and BEAST 3 have the same constants: total mass `1` over labelled unoriented trees
 for the coalescent priors and for `LABELED`, `(n-1)! / 2^(n-1)` for Yule and birth-death at their defaults.
@@ -323,12 +314,9 @@ the fossilized birth-death prior on a tree with a sampled ancestor, or given the
 (`EpisodicBirthDeathSamplingModel` has every sample a tip and is given an origin).
 
 `EpisodicBirthDeathSamplingModel` (through `EfficientBirthDeathLikelihood`) is the product of the
-rates along the tree, a density of the tree and the sampling ages jointly with neither the `2` of
-each branching nor the `1/n!` of the labellings: on the suite's six trees with fossil tips and no
-sampled ancestor (3 to 100 taxa), its value less the log-density of the ages is the
-reference plus `log n! - (n-1) log 2`. BEAST 3's `SABirthDeathModel` has the `2`s and is the reference
-plus `log n!`; BEAST X's `Gernhard08BirthDeathModel` at its default is the reference plus
-`log (n-1)! - (n-1) log 2`.
+rates along the tree, a density of the tree and the sampling ages jointly, where the reference is
+the law of the tree given the ages: it differs from the reference on the suite's six trees with
+fossil tips and no sampled ancestor (3 to 100 taxa).
 The check puts tips within `1e-12` of age 0 at 0: `NewickImporter` leaves contemporaneous tips at
 heights that differ in the last bit, and on such a tree `CoalescentLikelihood` returns `-Infinity` for
 any size that is not constant, because the integral of `1/N` over an interval of length `2e-16`
@@ -353,25 +341,23 @@ output precision set to 17 digits. With a development build of RevBayes (it repo
 | `SkylineCoalescent(populationSizes, groupSizes, taxa)` | `dnCoalescentSkyline`, `method="events"` | the reference |
 | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, taxa at the present or dated | `dnCoalescentSkyline`, `method="specified"` | the reference, except on a tree with a coalescence exactly at a change time, where RevBayes, like BEAST X, takes the size on the younger side |
 | `BirthDeath(…, rootAge)`, `deathRate` below or above `birthRate`, any sampling probability | `dnBDP(rootAge)`, `condition="nTaxa"` | the reference |
-| the same | `dnBDP(rootAge)`, `condition="survival"` | the reference times the probability of `n` taxa given that both lineages at the root have sampled descendants |
-| the same | `dnBDP(rootAge)`, `condition="time"` (the default) | the reference times the probability of `n` taxa |
-| fossilized birth-death given the taxa and their ages, given the origin or the root age | `dnFBDP(originAge)` or `dnFBDP(rootAge)`, `condition="time"` | the reference times the density of the sampling ages |
-| the same | `dnFBDP`, `condition="sampling"` | the reference times the density of the sampling ages given a sample (on each side of the root, with `rootAge`) |
-| the same | `dnFBDP`, `condition="survival"` | **differs** unless `rho = 1`: the reference times the density of the ages given a sample at the present, times `rho` for each lineage at the start (revbayes/revbayes#1190) |
+| the same | `dnBDP(rootAge)`, `condition="survival"` | **differs**: the density given the root age and sampled descendants on both sides of the root, not given the number of taxa |
+| the same | `dnBDP(rootAge)`, `condition="time"` (the default) | **differs**: the density given the root age alone |
+| fossilized birth-death given the taxa and their ages, given the origin or the root age | `dnFBDP(originAge)` or `dnFBDP(rootAge)`, `condition="time"` | **differs**: the density of the tree and the sampling ages jointly |
+| the same | `dnFBDP`, `condition="sampling"` | **differs**: the same, given a sample (on each side of the root, with `rootAge`) |
+| the same | `dnFBDP`, `condition="survival"` | **differs**: the same, given a sample at the present; it divides by the probability of one over `rho` (revbayes/revbayes#1190) |
 
-So RevBayes's densities are on labelled unoriented trees throughout, birth-death included: every family compared is the reference, up to the factors named. With
-`condition="time"` or `"survival"` the density is that of the tree and of its number of taxa, which
-is the density on unoriented trees times `(n-1) (1-u)^2 u^(n-2)` (and `(1-p0)^2` without the survival condition),
-`u` and `p0` the usual functions of the rates, the sampling probability and the root age.
+RevBayes is the reference in every family in which it computes the law: its densities are on
+labelled unoriented trees, `dnBDP` with `condition="nTaxa"` included. With `condition="time"`, the
+default, or `"survival"`, `dnBDP` is the density of the tree and of its number of taxa, another law
+than the one given the number of taxa, and differs by an amount that depends on the rates and the
+root age.
 
-`dnFBDP` is a density of the tree and the sampling ages jointly, on labelled unoriented trees, the
-`1/n!` of the labellings included: with `condition="time"` and `"sampling"` it is the reference
-times the density of the ages to a relative `1e-14`, on trees with and without sampled ancestors. With
-`condition="survival"` it divides by `pSurvival(age, 0) = (1 - E(age)) / (1 - E(0))`, and
-`1 - E(0)` is `rho`: the probability of a sample at the present, divided by `rho`. The density is
-then `rho` times the one conditioned on a sample at the present with `originAge`, and `rho^2` times
-it with `rootAge` (differences of `log 0.7` and `2 log 0.7` at `rho = 0.7`, none at `rho = 1`); it
-integrates to `rho` or `rho^2`, so a sampler that moves `rho` is affected.
+`dnFBDP` is a density of the tree and the sampling ages jointly, where the reference is the law of
+the tree given the ages, and differs under each of its conditions. With `condition="survival"` it
+divides by `pSurvival(age, 0) = (1 - E(age)) / (1 - E(0))`, and `1 - E(0)` is `rho`: the probability
+of a sample at the present, divided by `rho`, so that density integrates to `rho` with `originAge`
+and `rho^2` with `rootAge`, and a sampler that moves `rho` is affected.
 
 Two cases give no value: RevBayes stops with an error.
 

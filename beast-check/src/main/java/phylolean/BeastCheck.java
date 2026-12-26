@@ -81,10 +81,9 @@ public final class BeastCheck {
     static final String BD_RATES_TAXA = "BirthDeath(…, taxa)" + FOSSIL_AGES_VS + "), samplingRate = 0";
     static final String BD_RATES_ROOT = "BirthDeath(…, rootAge)" + FOSSIL_AGES_VS + ", conditionOnRoot), samplingRate = 0";
     /** BirthDeath with a root age by BDMM-Prime, which takes the birth and death rates themselves
-     * and conditions on sampled descendants on both sides of the root, not on the number of taxa:
-     * the probability of that number is taken off its value before the comparison. With its
-     * analytical solution, and at deathRate = birthRate, where that solution refuses, with its
-     * numerical one, which is held to the tolerance of an integration. */
+     * and conditions on sampled descendants on both sides of the root, not on the number of taxa.
+     * With its analytical solution, and at deathRate = birthRate, where that solution refuses, with
+     * its numerical one. */
     static final String BDMM = "BirthDeath(…, rootAge) vs BDMM-Prime BirthDeathMigrationDistribution(conditionOnRoot)";
     static final String BDMM_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs BDMM-Prime "
             + "BirthDeathMigrationDistribution(conditionOnRoot), numerical solution";
@@ -95,9 +94,6 @@ public final class BeastCheck {
 
     /** What is known about a family that does not agree with a reference. */
     static final Map<String, String> NOTES = new LinkedHashMap<>();
-
-    /** For a family compared after a known factor is taken off the engine's value: the factor. */
-    static final Map<String, String> DETAILS = new LinkedHashMap<>();
 
     /** For a family that differs by a constant: the constant, BEAST less the reference, as a
      * function of the number of taxa. The check fails under --strict when it is another. */
@@ -115,7 +111,6 @@ public final class BeastCheck {
     static final Constant GERNHARD_ROOT =
             new Constant("log (n! (n-1)) - (n-1) log 2",
                     n -> logFactorial(n) + Math.log(n - 1) - (n - 1) * Math.log(2));
-    static final Constant LABELLINGS = new Constant("log n!", n -> logFactorial(n));
 
     static final String REFERENCE = "is the reference";
     static final String ORIENTED = "is the reference over 2^(n-1): the density on oriented trees";
@@ -183,13 +178,13 @@ public final class BeastCheck {
         // the same option at a sampling rate of zero is the birth-death prior, with the birth and
         // death rates given as they are: every rate but deathRate = birthRate
         for (String family : List.of(BDMM, BDMM_EQ)) {
-            EXPECTED.put(family, REFERENCE);
-            DETAILS.put(family, "times the probability of the number of taxa given sampled descendants on "
-                    + "both sides of the root");
+            EXPECTED.put(family, DIFFERS);
+            NOTES.put(family, "BDMM-Prime is given a root age or an origin and conditions on sampled descendants, "
+                    + "on both sides of the root here, where the reference is given the number of taxa: another "
+                    + "law, whose density differs from the reference by an amount that depends on the rates."
+                    + (family.equals(BDMM_EQ) ? " At deathRate = birthRate its analytical solution refuses, and "
+                    + "this is its numerical one." : ""));
         }
-        TOLERANCES.put(BDMM_EQ, 1e-5);
-        NOTES.put(BDMM_EQ, "At deathRate = birthRate BDMM-Prime's analytical solution refuses and its numerical "
-                + "solution, an integration of the differential equations, is compared: within 4e-7 of the reference.");
         EXPECTED.put(BD_RATES_TAXA, REFERENCE);
         EXPECTED.put(BD_RATES_ROOT, REFERENCE);
         // sampled-ancestors (CompEvol/sampled-ancestors)
@@ -198,16 +193,12 @@ public final class BeastCheck {
                 "rootAge vs SABirthDeathModel(conditionOnRoot, conditionOnSampling)",
                 "rootAge vs SABirthDeathModel(conditionOnRoot, conditionOnRhoSampling)")) {
             String family = "FossilizedBirthDeath given the taxa and ages, " + f;
-            EXPECTED.put(family, CONSTANT);
-            CONSTANTS.put(family, LABELLINGS);
-            DETAILS.put(family, "times the density of the sampling ages given a sample"
-                    + (f.contains("Rho") ? " at the present" : ""));
-            NOTES.put(family, "BEAST = reference + log n! + the log-density of the sampling ages given "
+            EXPECTED.put(family, DIFFERS);
+            NOTES.put(family, "SABirthDeathModel is the density of the tree and the sampling ages jointly, given "
                     + (f.contains("Rho") ? "a sample at the present" : "a sample")
                     + (f.contains("Root") ? " on each side of the root" : "")
-                    + ": SABirthDeathModel is the density of the tree and the ages jointly, with 2 for each "
-                    + "branching and without the n! labellings. With the taxa and their ages fixed it is "
-                    + "not normalised over the trees: its mass depends on the rates.");
+                    + ", where the reference is the density of the tree given the ages: another law, whose "
+                    + "density differs from the reference by an amount that depends on the rates and the ages.");
         }
     }
 
@@ -385,8 +376,7 @@ public final class BeastCheck {
                     if (root)
                         rows.add(new Row(b == d ? BDMM_EQ : BDMM, (String) c.get("tree"), tree.getLeafNodeCount(),
                                 (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"),
-                                bdmm(tree, b, d, rho, b != d) - logProbTaxa(b, d, rho, tree.getRoot().getHeight(),
-                                        tree.getLeafNodeCount())));
+                                bdmm(tree, b, d, rho, b != d)));
                     if (b == d) {
                         if (!root)
                             skipped.merge("BirthDeath(…, taxa) with deathRate = birthRate (BirthDeathGernhard08Model "
@@ -419,25 +409,13 @@ public final class BeastCheck {
                 } else if ((dist.equals("FossilizedBirthDeath") || dist.equals("FossilizedBirthDeathGivenOrigin"))
                         && (a.containsKey("origin") || a.containsKey("rootAge"))) {
                     // SABirthDeathModel is a density of the tree and the sampling ages jointly, given
-                    // survival; the reference is the law of the tree given the ages. The density of
-                    // the ages, the reference's normaliser with the factors of the conditioning, is
-                    // taken off BEAST's value before the comparison.
+                    // survival; the reference is the law of the tree given the ages. BEAST's value
+                    // is compared as it is
                     boolean root = a.containsKey("rootAge");
                     double lam = num(a, "speciationRate"), mu = num(a, "extinctionRate");
                     double psi = num(a, "serialSamplingRate"), rho = num(a, "samplingProbability");
                     double t0 = root ? num(a, "rootAge") : num(a, "origin");
                     int n = tree.getLeafNodeCount();
-                    double logFactN = 0;
-                    for (int k = 2; k <= n; k++) logFactN += Math.log(k);
-                    double c1 = Math.sqrt((lam - mu - psi) * (lam - mu - psi) + 4 * lam * psi);
-                    double c2 = -(lam - mu - 2 * lam * rho - psi) / c1;
-                    double e = Math.exp(-c1 * t0);
-                    double p0 = (lam + mu + psi - c1 * ((1 + c2) - e * (1 - c2)) / ((1 + c2) + e * (1 - c2)))
-                            / (2 * lam);
-                    double bT = Math.exp(-c1 * t0 / 2) * (1 - c2) + Math.exp(c1 * t0 / 2) * (1 + c2);
-                    double logG = -2 * Math.log(bT);
-                    // the probability of a sample at the present, without removal
-                    double extant = rho * (lam - mu) / (lam * rho + (lam * (1 - rho) - mu) * Math.exp((mu - lam) * t0));
                     for (boolean atPresent : new boolean[]{false, true}) {
                         SABirthDeathModel m = new SABirthDeathModel();
                         List<Object> in = new ArrayList<>(List.of("tree", tree, "birthRate", pos(lam),
@@ -449,15 +427,12 @@ public final class BeastCheck {
                                 "conditionOnRoot", root));
                         if (!root) in.addAll(List.of("origin", pos(t0)));
                         m.initByName(in.toArray());
-                        double survive = Math.log(atPresent ? extant : 1 - p0);
-                        double logAges = (n - 1) * Math.log(2) - logFactN + (Double) c.get("logNormaliser")
-                                + (root ? 2 * logG - 2 * survive : -survive);
                         rows.add(new Row("FossilizedBirthDeath given the taxa and ages, "
                                 + (root ? "rootAge" : "origin") + " vs SABirthDeathModel("
                                 + (root ? "conditionOnRoot, " : "")
                                 + (atPresent ? "conditionOnRhoSampling" : "conditionOnSampling") + ")",
                                 (String) c.get("tree"), n, (Double) c.get("logDensity"),
-                                (Double) c.get("logDensityOriented"), m.calculateLogP() - logAges));
+                                (Double) c.get("logDensityOriented"), m.calculateLogP()));
                     }
                     if (HAS_FOSSIL_AGES)
                         rows.add(new Row(FOSSIL_AGES + (root ? "rootAge" : "origin") + FOSSIL_AGES_VS
@@ -519,7 +494,7 @@ public final class BeastCheck {
                     + quote(state.equals(REFERENCE) ? "reference" : state.equals(ORIENTED) ? "oriented"
                             : state.equals(CONSTANT) ? "constant" : "differs")
                     + ", \"constant\": " + quote(state.equals(CONSTANT) && CONSTANTS.containsKey(e.getKey()) ? CONSTANTS.get(e.getKey()).formula : "")
-                    + ", \"detail\": " + quote(DETAILS.getOrDefault(e.getKey(), ""))
+                    + ", \"detail\": \"\""
                     + ", \"cases\": " + e.getValue().size()
                     + ", \"note\": " + quote(NOTES.getOrDefault(e.getKey(), "")) + "}");
             if (!state.equals(DIFFERS)) {
@@ -528,8 +503,6 @@ public final class BeastCheck {
                 byN.forEach((n, mm) -> sb.append(String.format("  n=%d: %.9f", n, mm[0])));
                 System.out.println(sb);
             }
-            if (DETAILS.containsKey(e.getKey()))
-                System.out.println("     (the reference " + DETAILS.get(e.getKey()) + ")");
             if (NOTES.containsKey(e.getKey())) System.out.println("     " + NOTES.get(e.getKey()));
             // a family that differs by a known amount: the difference is that amount, case by case
             if (KNOWN.containsKey(e.getKey())) {
@@ -619,18 +592,6 @@ public final class BeastCheck {
 
     static <D extends Real> RealVectorParam<D> rates(double x, D domain) {
         return new RealVectorParam<>(new double[] {x}, domain);
-    }
-
-    /** log P(n sampled taxa at the present | two lineages at the root age t, each with sampled
-     * descendants): the number on each side is geometric. */
-    static double logProbTaxa(double b, double d, double rho, double t, int n) {
-        double u;
-        if (b == d) u = rho * b * t / (1 + rho * b * t);
-        else {
-            double e = Math.exp(-(b - d) * t);
-            u = rho * b * (1 - e) / (rho * b + (b * (1 - rho) - d) * e);
-        }
-        return Math.log(n - 1) + 2 * Math.log1p(-u) + (n - 2) * Math.log(u);
     }
 
     static double coalescent(Tree tree, beast.base.evolution.tree.coalescent.PopulationFunction p) {

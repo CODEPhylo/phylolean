@@ -67,8 +67,6 @@ public final class BeastXCheck {
     /** The cases on which BEAST X is recorded as throwing an exception, "family on tree" to the
      * exception: such a case is not compared, and the check fails when it no longer throws it. */
     static final Map<String, String> THROWS = new LinkedHashMap<>();
-    /** What the reference is multiplied by before the comparison, for the site's table. */
-    static final Map<String, String> DETAILS = new LinkedHashMap<>();
 
     /** For a family that differs by a constant: the constant, BEAST X less the reference, as a
      * function of the number of taxa. The check fails under --strict when it is another. */
@@ -86,7 +84,6 @@ public final class BeastXCheck {
     static final Constant GERNHARD_ROOT =
             new Constant("log (n! (n-1)) - (n-1) log 2",
                     n -> logFactorial(n) + Math.log(n - 1) - (n - 1) * Math.log(2));
-    static final Constant LABELLINGS = new Constant("log n! - (n-1) log 2", n -> logFactorial(n) - (n - 1) * Math.log(2));
 
     static final String REFERENCE = "is the reference";
     static final String ORIENTED = "is the reference over 2^(n-1): the density on oriented trees";
@@ -116,13 +113,12 @@ public final class BeastXCheck {
         for (String cond : new String[]{"", ", conditioned"}) {
             String fbd = "FossilizedBirthDeath given the taxa and ages, origin vs EpisodicBirthDeathSamplingModel(r = 0"
                     + cond + "), trees with no sampled ancestor";
-            EXPECTED.put(fbd, CONSTANT);
-            CONSTANTS.put(fbd, LABELLINGS);
-            NOTES.put(fbd, "BEAST X less the log-density of the sampling ages" + (cond.isEmpty() ? "" : " given a sample")
-                    + " = reference + log n! - (n-1) log 2: the product of the rates, with neither the 2 of each "
-                    + "branching nor the 1/n! of the labellings.");
-            DETAILS.put(fbd, "times the density of the sampling ages" + (cond.isEmpty() ? "" : " given a sample")
-                    + ", on trees with no sampled ancestor");
+            EXPECTED.put(fbd, DIFFERS);
+            NOTES.put(fbd, "EpisodicBirthDeathSamplingModel is the density of the tree and the sampling ages jointly"
+                    + (cond.isEmpty() ? "" : ", given a sample") + ", where the reference is the density of the tree "
+                    + "given the ages: another law, whose density differs from the reference by an amount that "
+                    + "depends on the rates and the ages. Compared on trees with no sampled ancestor, its trees "
+                    + "having none.");
         }
         EXPECTED.put("Coalescent(populationSize, taxa) vs ConstantPopulationModel", REFERENCE);
         EXPECTED.put("Coalescent(populationSize, dated taxa) vs ConstantPopulationModel", REFERENCE);
@@ -315,29 +311,20 @@ public final class BeastXCheck {
                 } else if (dist.equals("FossilizedBirthDeathGivenOrigin")
                         && !((String) c.get("newick")).matches(".*:0(\\.0*)?[,)].*")) {
                     // a tree with no sampled ancestor: EpisodicBirthDeathSamplingModel at treatment
-                    // probability 0 is a density of the tree and the sampling ages jointly; the density
-                    // of the ages is taken off, as in the BEAST 3 check
+                    // probability 0 is a density of the tree and the sampling ages jointly; its value
+                    // is compared as it is
                     double lam = num(a, "speciationRate"), mu = num(a, "extinctionRate");
                     double psi = num(a, "serialSamplingRate"), rho = num(a, "samplingProbability");
                     double t0 = num(a, "origin");
-                    double logFactN = 0;
-                    for (int k = 2; k <= n; k++) logFactN += Math.log(k);
-                    double c1 = Math.sqrt((lam - mu - psi) * (lam - mu - psi) + 4 * lam * psi);
-                    double c2 = -(lam - mu - 2 * lam * rho - psi) / c1;
-                    double e = Math.exp(-c1 * t0);
-                    double p0 = (lam + mu + psi - c1 * ((1 + c2) - e * (1 - c2)) / ((1 + c2) + e * (1 - c2)))
-                            / (2 * lam);
                     for (boolean condition : new boolean[]{false, true}) {
                         EpisodicBirthDeathSamplingModel m = new EpisodicBirthDeathSamplingModel(p(lam), p(mu),
                                 p(psi), p(0.0), p(rho), p(t0), condition, 1, Double.POSITIVE_INFINITY, U);
                         m.setupTimeline(null);
                         double v = new EfficientBirthDeathLikelihood(new DefaultTreeModel(tree), m, null, "fbd")
                                 .getLogLikelihood();
-                        double logAges = (n - 1) * Math.log(2) - logFactN + (Double) c.get("logNormaliser")
-                                - (condition ? Math.log(1 - p0) : 0);
                         rows.add(new Row("FossilizedBirthDeath given the taxa and ages, origin vs "
                                 + "EpisodicBirthDeathSamplingModel(r = 0" + (condition ? ", conditioned" : "")
-                                + "), trees with no sampled ancestor", name, n, un, or, v - logAges));
+                                + "), trees with no sampled ancestor", name, n, un, or, v));
                     }
                 } else if (dist.equals("FossilizedBirthDeath") || dist.equals("FossilizedBirthDeathGivenOrigin")) {
                     skipped.merge("the fossilized birth-death prior given the taxa and ages, on a tree with a sampled "
@@ -385,7 +372,7 @@ public final class BeastXCheck {
                             : state.equals(CONSTANT) ? "constant" : "differs")
                     + ", \"cases\": " + e.getValue().size()
                     + ", \"constant\": " + quote(state.equals(CONSTANT) && CONSTANTS.containsKey(e.getKey()) ? CONSTANTS.get(e.getKey()).formula : "")
-                    + ", \"detail\": " + quote(DETAILS.getOrDefault(e.getKey(), ""))
+                    + ", \"detail\": \"\""
                     + ", \"note\": " + quote(NOTES.getOrDefault(e.getKey(), "")) + "}");
             if (!state.equals(DIFFERS)) {
                 // the reference integrates to 1 over unoriented trees, so this is BEAST's total mass there

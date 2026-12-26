@@ -10,9 +10,8 @@ unoriented trees (`logDensity`), and with the log-densities of the same laws car
 oriented trees (`logDensityOriented`), the reference less (n-1) log 2.
 
 A family of cases is one of the two when every difference is below 1e-9. The cases are
-run in a few Rev scripts; an error ends a script, and the case it ended on has no value. For dnBDP with
-condition "time" or "survival" the reference, which is the density given the root age and the
-number of taxa, is multiplied by the probability of that number of taxa (see `log_prob_n`).
+run in a few Rev scripts; an error ends a script, and the case it ended on has no value. The value
+of RevBayes is compared as it is: nothing is taken off it or put on the reference.
 With --strict the exit code is 1 unless every family is in the state recorded in EXPECTED, a family
 of KNOWN differs by the amount recorded, and every
 family recorded there was compared.
@@ -85,20 +84,22 @@ expect(EXP_NEG, DIFFERS,
        "multiplied by Z on the negative side only. (dfExponential ends at its t1, here %g, where the size is "
        "N0 e^{-g t1}; Z is that of the size continued beyond.)" % T_END)
 expect(BD % "nTaxa", REFERENCE)
-expect(BD % "survival", REFERENCE + ", times the probability of n taxa given survival")
-expect(BD % "time", REFERENCE + ", times the probability of n taxa")
+expect(BD % "survival", DIFFERS,
+       "dnBDP with condition=\"survival\" is the density given the root age and sampled descendants on both "
+       "sides of the root, where the reference is given the number of taxa: another law, whose density "
+       "differs from the reference by an amount that depends on the rates.")
+expect(BD % "time", DIFFERS,
+       "dnBDP with condition=\"time\", the default, is the density given the root age alone, where the "
+       "reference is given the number of taxa: another law, whose density differs from the reference by an "
+       "amount that depends on the rates.")
 for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
     # dnFBDP is a density of the tree and the sampling ages jointly; the reference is the law of the
-    # tree given the ages, and is multiplied by the density of the ages before the comparison
-    expect(FBD % (form, age, "time"), REFERENCE + ", times the density of the sampling ages")
-    expect(FBD % (form, age, "sampling"), REFERENCE + ", times the density of the sampling ages given a sample")
-    expect(FBD % (form, age, "survival"), DIFFERS,
-           "Against the reference times the density of the sampling ages given a sample at the present: "
-           "RevBayes = that + log rho for each lineage at the start (one from the origin, two from the "
-           "root), and is equal to it at rho = 1. pSurvival(age, 0) is (1 - E(age)) / (1 - E(0)), and 1 - E(0) is "
-           "rho, so the density is divided by the probability of a sample at the present over rho: it "
-           "integrates to rho, or rho^2, not 1.")
-    KNOWN[FBD % (form, age, "survival")] = "log rho for each lineage at the start"
+    # tree given the ages
+    for cond, given in (("time", ""), ("sampling", ", given a sample"), ("survival", ", given a sample at the present")):
+        expect(FBD % (form, age, cond), DIFFERS,
+               "dnFBDP is the density of the tree and the sampling ages jointly%s, where the reference is the "
+               "density of the tree given the ages: another law, whose density differs from the reference by an "
+               "amount that depends on the rates and the ages." % given)
 for cond in ("nTaxa", "survival", "time"):
     expect(BD_EQ % cond, NO_VALUE,
            "`x ~ dnBDP(lambda, mu, …)` with mu = lambda stops with \"Unexpected number of taxa … in tree "
@@ -108,22 +109,6 @@ for cond in ("nTaxa", "survival", "time"):
 
 def named(call):
     return {k: float(v) for k, v in re.findall(r"(\w+)=([-+0-9.eE]+)", call)}
-
-
-def log_prob_n(b, d, rho, t, n, survival):
-    """log P(n sampled taxa at the present | two lineages at the root age t), and given that both
-    lineages have sampled descendants when `survival`."""
-    r = b - d
-    if abs(r) < 1e-12:
-        p0 = 1 - rho / (1 + rho * b * t)
-        u = rho * b * t / (1 + rho * b * t)
-    else:
-        e = math.exp(-r * t)
-        den = rho * b + (b * (1 - rho) - d) * e
-        p0 = 1 - rho * r / den
-        u = rho * b * (1 - e) / den
-    lp = math.log(n - 1) + 2 * math.log1p(-u) + (n - 2) * math.log(u)
-    return lp if survival else lp + 2 * math.log1p(-p0)
 
 
 def internal_ages(newick):
@@ -183,12 +168,12 @@ def main():
     def skip(what):
         skipped[what] = skipped.get(what, 0) + 1
 
-    def add(family, c, dist, shift=0.0, late=(), known=None):
+    def add(family, c, dist, late=(), known=None):
         # `late`: (variable, value for the draw of a tree, value for the density)
         # `known`: for a family of KNOWN, what RevBayes less the reference is on this case
         i = len(rows)
-        rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"] + shift, known=known,
-                         ori=c["logDensityOriented"] + shift, rb=None, error="",
+        rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"], known=known,
+                         ori=c["logDensityOriented"], rb=None, error="",
                          rev=[l for v, a, _ in late for l in ("%s ~ dnUniform(0.0, 1.0E9)" % v, "%s.setValue(%s)" % (v, a))]
                          + ["x ~ %s" % dist, "x.clamp(%s)" % trees[c["tree"]]]
                          + ["%s.setValue(%s)" % (v, b) for v, _, b in late] + [
@@ -257,33 +242,18 @@ def main():
                     % (vec(a["populationSizes"]), vec(a["changeTimes"]), taxa))
         elif dist == "BirthDeath" and "rootAge" in a:
             b, d, rho, t = a["birthRate"], a["deathRate"], a["samplingProbability"], a["rootAge"]
-            n = c["newick"].count(",") + 1
             for cond in ("nTaxa", "survival", "time"):
-                shift = 0.0 if cond == "nTaxa" else log_prob_n(b, d, rho, t, n, cond == "survival")
                 add((BD_EQ if b == d else BD) % cond, c, 'dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, condition="%s", %s)'
-                    % (rev(b), rev(d), rev(rho), rev(t), cond, taxa), shift)
+                    % (rev(b), rev(d), rev(rho), rev(t), cond, taxa))
         elif (dist == "FossilizedBirthDeathGivenOrigin" or dist == "FossilizedBirthDeath" and "rootAge" in a):
             lam, mu, psi, rho = (a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"],
                                  a["samplingProbability"])
             root = "rootAge" in a
             t = a["rootAge"] if root else a["origin"]
-            n = len(re.findall(r"[(,]\s*[A-Za-z]", c["newick"]))
-            c1 = math.sqrt((lam - mu - psi) ** 2 + 4 * lam * psi)
-            c2 = -(lam - mu - 2 * lam * rho - psi) / c1
-            e = math.exp(-c1 * t)
-            p0 = (lam + mu + psi - c1 * ((1 + c2) - e * (1 - c2)) / ((1 + c2) + e * (1 - c2))) / (2 * lam)
-            log_g = -2 * math.log(math.exp(-c1 * t / 2) * (1 - c2) + math.exp(c1 * t / 2) * (1 + c2))
-            # the probability of a sample at the present, without removal
-            extant = rho * (lam - mu) / (lam * rho + (lam * (1 - rho) - mu) * math.exp((mu - lam) * t))
-            lineages = 2 if root else 1
-            # the density of the ages under the labelled law: the normaliser times 2^(n-1)/n!, and
-            # g(R)^2 for the two lineages at the root
-            ages = (n - 1) * math.log(2) - math.lgamma(n + 1) + c["logNormaliser"] + (2 * log_g if root else 0.0)
-            for cond, given in (("time", 0.0), ("sampling", math.log(1 - p0)), ("survival", math.log(extant))):
+            for cond in ("time", "sampling", "survival"):
                 add(FBD % ("rootAge" if root else "origin", "rootAge" if root else "originAge", cond), c,
                     'dnFBDP(%s=%s, lambda=%s, mu=%s, psi=%s, rho=%s, condition="%s", %s)'
-                    % ("rootAge" if root else "originAge", rev(t), rev(lam), rev(mu), rev(psi), rev(rho), cond, taxa),
-                    ages - lineages * given, known=lineages * math.log(rho) if cond == "survival" else None)
+                    % ("rootAge" if root else "originAge", rev(t), rev(lam), rev(mu), rev(psi), rev(rho), cond, taxa))
         elif dist in ("BirthDeath", "Yule"):
             skip("%s(%s) without a root age (dnBDP is given a root age or an origin)" % (dist, ", ".join(a)))
         else:
@@ -365,7 +335,7 @@ def main():
         report.append({"family": family,
                        "state": {REFERENCE: "reference", ORIENTED: "oriented", DIFFERS: "differs",
                                  NO_VALUE: "novalue"}[state],
-                       "detail": expected[len(state) + 2:] if expected.startswith(state + ", ") else "",
+                       "detail": "",
                        "cases": len(rs), "note": NOTES.get(family, "")})
         if not expected.startswith(state):
             moved = True

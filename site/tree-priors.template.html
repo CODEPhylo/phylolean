@@ -36,13 +36,14 @@ distributions on labelled unoriented trees.</p>
 counted once, whichever way its nodes are drawn: the form in which the literature writes it (the
 <a href="tree-spaces.html">tree spaces</a> page). It integrates to one over those trees, and they are
 the trees a sampler's tree moves sample, <a href="sampled-trees.html">measured</a> for the three engines. Each
-engine's class is built directly and asked for the log-density of a fixed tree, and a cell gives the
+engine's class is built directly and asked for the log-density of a fixed tree; the number it returns
+is compared with the reference as it is, with nothing taken off either, and a cell gives the
 engine's density as a multiple of the reference, for every case of that row. The multiple is the total
 mass of the engine's density over labelled unoriented trees:</p>
 
 <ul class="legend">
   <li><span class="eng reference"><span class="state">= reference</span></span> the engine's value is the
-  reference log-density, to <code>1e-9</code>, with nothing taken off it.</li>
+  reference log-density, to <code>1e-9</code>.</li>
   <li><span class="eng oriented"><span class="state">oriented: reference / 2<sup><i>n</i>−1</sup></span></span> the engine
   differs by the orientation constant alone: it gives the density on labelled oriented trees, each node
   with a left and a right child, where each of the 2<sup><i>n</i>−1</sup> orientations of a tree has the
@@ -52,15 +53,8 @@ mass of the engine's density over labelled unoriented trees:</p>
   <li><span class="eng constant"><span class="state">(n−1)! / 2<sup>n−1</sup> × reference</span></span> and the like: another
   constant that depends only on the number of taxa <i>n</i>.</li>
   <li><span class="eng differs"><span class="state">differs</span></span> the difference depends on
-  the tree or the parameters.</li>
-  <li><span class="eng differs"><span class="state">differs: another law, the reference times …</span></span>
-  the engine computes the density of another law than the reference: one given that the lineages have
-  sampled descendants where the reference is given the number of taxa, or one of the tree and the
-  sampling ages jointly where the reference is given the ages. The two differ by the factor named,
-  which does not depend on the tree and does depend on the rates: with the rates fixed the trees
-  sampled are the same, and when a rate is sampled its posterior is not. The check computes the
-  factor and holds the engine to it, which says that the engine computes the law it documents, not
-  that it computes the reference.</li>
+  the tree or the parameters: the engine computes another density than the reference. The notes
+  below say which, where it is known.</li>
   <li><span class="eng novalue"><span class="state">no value</span></span> the engine stops with an
   error.</li>
 </ul>
@@ -82,9 +76,9 @@ the more negative the rate. Only with every parameter of the population size fix
 unaffected.</p>
 
 <p>The fossilized birth-death rows compare with the law of the tree given the taxa and their
-sampling ages, the law PhyloSpec's <code>FossilizedBirthDeath</code> is bound to with a root age, on trees with sampled ancestors (BEAST X on those without, its trees having none). The engines give the density of the tree and the
-ages jointly, another law: it is the reference times the density of the ages, which does not depend
-on the tree and does depend on the rates, and the cells say so. The reference is the density of that law on unoriented trees, given the origin and given the root
+sampling ages, the law PhyloSpec's <code>FossilizedBirthDeath</code> is bound to with a root age, on trees with sampled ancestors (BEAST X on those without, its trees having none). The released engines give the density of the tree and the
+ages jointly, which is another law and differs from the reference by an amount that depends on the
+rates and the ages. The reference is the density of that law on unoriented trees, given the origin and given the root
 age; the program that computes it is proved in Lean.</p>
 
 <p>Under each prior are its sources in the literature, from the <a href="references.html">references</a>.</p>
