@@ -67,8 +67,9 @@ an error is reported to the engine's developers.</p>
 trees of the taxa it is given, exactly or up to a constant in their number. None has a fossilized
 birth-death prior that is, in a released version. BEAST 3's <code>SABirthDeathModel</code> and
 RevBayes' <code>dnFBDP</code> each compute the
-density of the tree and its sampling ages jointly, given a sample; BEAST X has no density on trees
-with sampled ancestors. In an analysis the taxa and their
+density of the tree and its sampling ages jointly, given a sample. BEAST X's <code>EpisodicBirthDeathSamplingModel</code> does too on a tree with
+no sampled ancestor, and gives no density of a sampled ancestor, though the trees that have one
+have positive probability. In an analysis the taxa and their
 ages are given and only the tree is sampled, and over those trees that density has a mass below one
 that depends on the rates: it is defective as a prior on the tree. So the rates' posterior carries
 that mass as a factor, a sample of the prior alone is a sample of no law of the tree, and a marginal
