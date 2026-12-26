@@ -3,6 +3,7 @@ import PhyloLean.Exec.Density
 import PhyloLean.BirthDeath.YuleTaxa
 import PhyloLean.BirthDeath.RootAge
 import PhyloLean.Substitution.Models
+import PhyloLean.Substitution.TN93
 import PhyloLean.Spec.Bindings
 import PhyloLean.BirthDeath.Forward.Orient
 
@@ -25,6 +26,7 @@ tree (`rankTreeDens_toTime`).
 | `rootDens_bdDepth_eq` | the density of the heights below the root in `bdRootPrior b d ρ R`, `R` the root height, is `exp (logBDRoot b d ρ t)` (`BirthDeath(…, rootAge)`) |
 | `partialLik_eq`, `likelihood_eq` | pruning with `P = transition Q` is the library's pruning and likelihood |
 | `likelihood_f81_eq` | with the F81 rate matrix and `P = f81P`, the likelihood at a site |
+| `likelihood_hky_eq` | with the HKY rate matrix scaled to mean rate `1` and `P = hkyP`, the likelihood at a site |
 -/
 
 open Finset MeasureTheory
@@ -619,6 +621,21 @@ theorem likelihood_f81_eq [Fintype ι] (μ : ℝ) {π : Fin k → ℝ} (hπ : �
   funext u a b
   rw [transition_f81 μ hπ]
   rfl
+
+/-- **With PhyloSpec's `hky(kappa, baseFrequencies)`**, the HKY matrix scaled to mean rate `1`,
+frequencies `π` summing to `1` with purines and pyrimidines both present, the likelihood at a site
+is `lik (hkyP κ π) π y t`. With uniform frequencies this is `k80(kappa)`, and with `κ = 1` besides
+`jc69()`. -/
+theorem likelihood_hky_eq [Fintype ι] (κ : ℝ) {π : Fin 4 → ℝ} (hπ : ∑ a, π a = 1)
+    (hR : π 0 + π 2 ≠ 0) (hY : π 1 + π 3 ≠ 0) (y : ι → Fin 4 → ℝ) {t : HTree ℝ ι} (hw : WF t) :
+    TimeTree.likelihood (normalize π (hky κ π)) π y (toTime t hw) = lik (hkyP κ π) π y t := by
+  rw [likelihood_eq]
+  congr 1
+  funext u a b
+  rw [transition_normalize_hky κ hπ hR hY]
+  have hβ : hkyRate κ π = hkyBeta κ π := by
+    simp only [hkyRate, hkyBeta]; ring
+  simp only [hkyP, tn93P, tn93Prob, hβ, one_div, ExpLog.exp]
 
 end Lik
 

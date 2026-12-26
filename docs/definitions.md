@@ -76,6 +76,7 @@ another law of the library:
 | fossilized birth-death given the ages | [`fbdOriginAgesS_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean), [`fbdRootAgesS_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean), [`fbdGivenAgesTaxa_dens_eq`](../PhyloLean/Exec/FBDStableTreeCorrect.lean) |
 | fossilized birth-death given the numbers of extant and fossil taxa | [`fbdTaxaDens_eq`](../PhyloLean/Exec/FBDTaxaCountTreeCorrect.lean), the density being that of [`lintegral_fbdGivenTaxaLaw_dens`](../PhyloLean/Exec/FBDTaxaCountTreeCorrect.lean); its normaliser, [`logFossNorm_eq`](../PhyloLean/Exec/FBDTaxaCountCorrect.lean) |
 | likelihood, equal-input model | [`likelihood_f81_eq`](../PhyloLean/Exec/DensityCorrect.lean) |
+| likelihood, HKY85 scaled to one expected substitution per unit of time, with K80 and Jukes–Cantor as its cases | [`likelihood_hky_eq`](../PhyloLean/Exec/DensityCorrect.lean) |
 
 The guarantee for exponential growth at a negative rate is of another kind. The density is divided by
 the probability $Z$ that the coalescent completes, and the program,

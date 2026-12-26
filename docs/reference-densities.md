@@ -12,7 +12,7 @@ size as in GENIE and BEAST X), `logisticPopulationFunction`, `expansionPopulatio
 `SkylineCoalescent(populationSizes, changeTimes, taxa)`,
 `BirthDeath(…, taxa)` (a case with death rate above birth rate included), the heights
 below the root under `BirthDeath(…, rootAge)`, and `PhyloCTMC(tree, qMatrix)` with the equal-input
-rate matrix, each with the binding (`binding`) and the theorem of `Exec/DensityCorrect.lean` that
+rate matrix and with PhyloSpec's `jc69()`, `k80(kappa)` and `hky(kappa, baseFrequencies)`, each with the binding (`binding`) and the theorem of `Exec/DensityCorrect.lean` that
 makes it the log of the binding's density; the navigator shows them as worked examples. For the
 tree priors each case has two numbers. `logDensity` is the reference log-density: the log of the
 density on labelled unoriented trees, the space a tree prior is stated on, the space of the binding
@@ -157,6 +157,7 @@ repeated tips, a child not below its parent, two nodes at one height; `yule`, `b
     lake exe phylospec-ref skylineCoalescent 0.9,0.4,1.6 0.35,1.1 "((A:1.0,B:0.5):0.5,C:1.0);"   # sizes, change times
     lake exe phylospec-ref birthDeath 2 0.5 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"   # birth, death, sampling probability
     lake exe phylospec-ref f81 1.3333333333333333 0.25,0.25,0.25,0.25 "((A:1,B:1):0.5,C:1.5);" A=ACGT,B=ACGA,C=TCGA
+    lake exe phylospec-ref hky 2 0.1,0.2,0.3,0.4 "((A:1,B:1):0.5,C:1.5);" A=ACGT,B=ACGA,C=TCGA   # kappa, frequencies of A, C, G, T
     lake exe phylospec-ref fbdOriginAges 1.5 0.5 0.4 0.7 2.5 "((A:0.6,B:0.0):0.9,C:1.5);"   # speciation, extinction, sampling rate, sampling probability, origin; B a sampled ancestor of A
     lake exe phylospec-ref fbdRootAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"         # PhyloSpec's FossilizedBirthDeath with a root age: given the root age, the height of the root
     lake exe phylospec-ref fbdAges 1.5 0.5 0.4 0.7 "((A:0.6,B:0.0):0.9,C:1.5);"             # PhyloSpec's FossilizedBirthDeath without a root age: the origin integrated out
@@ -164,5 +165,8 @@ repeated tips, a child not below its parent, two nodes at one height; `yule`, `b
     lake exe phylospec-ref fbdTaxaNorm 1.5 0.5 0.4 0.7 0 1000 1000                         # log Z_{k,m}: the rates, the removal probability, k fossils, m extant samples
 
 The equal-input matrix is the library's `μ (Π - I)`, not normalised: Jukes-Cantor at one expected
-substitution per unit time is `μ = 4/3` with uniform `π`.
+substitution per unit time is `μ = 4/3` with uniform `π`. `hky` is PhyloSpec's
+`hky(kappa, baseFrequencies)`, scaled to one expected substitution per unit of time; with equal
+frequencies it is `k80(kappa)`, and with `κ = 1` besides `jc69()`, whose value is that of `f81` at
+`μ = 4/3`.
 

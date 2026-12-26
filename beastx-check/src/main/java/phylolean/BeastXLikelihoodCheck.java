@@ -40,26 +40,35 @@ import java.util.regex.Pattern;
  * the run fails when a family is not, when a case throws, and when a family named in
  * {@link #FAMILIES} has no case compared.
  *
- * <p>The rate matrix of the reference is {@code mu (Pi - I)}, the equal-input (F81) matrix, at any
- * {@code mu}. BEAST X scales a rate matrix to one expected substitution per unit of time, so the
- * matrix is given as HKY with kappa = 1 and the frequencies, under a strict clock of rate
- * {@code mu (1 - sum pi^2)}, the expected rate of {@code mu (Pi - I)}. The likelihood is
+ * <p>The rate matrices of the reference are PhyloSpec's {@code jc69()}, {@code k80(kappa)} and
+ * {@code hky(kappa, baseFrequencies)}, each scaled to one expected substitution per unit of time as
+ * BEAST X's are, and {@code mu (Pi - I)}, the equal-input (F81) matrix, at any {@code mu}. BEAST X
+ * is given HKY for each: with kappa = 1 and equal frequencies for the first, as its own JC model
+ * is, with equal frequencies for the second, and for the last with kappa = 1 and the frequencies
+ * under a strict clock of rate {@code mu (1 - sum pi^2)}, the expected rate of
+ * {@code mu (Pi - I)}. The likelihood is
  * TreeDataLikelihood with BeagleDataLikelihoodDelegate, the one of a BEAST X analysis, which
  * computes in the BEAGLE library: libhmsbeagle is to be on java.library.path.
  */
 public class BeastXLikelihoodCheck {
     /**
-     * 1e-8, where the tree priors are held to 1e-9: with equal frequencies the transition
-     * probabilities of BEAST X's HKY are within 4e-11 of the closed form, where with unequal
-     * frequencies they are within 1e-16, and the log-likelihood of an alignment of six sites is
-     * then within 1.3e-9 of the reference.
+     * 1e-8, where the tree priors are held to 1e-9: on some rate matrices the transition
+     * probabilities of BEAST X's HKY are within 4e-11 of the closed form, where on the others they
+     * are within 1e-16, and the log-likelihood of an alignment of six sites is then within 2.8e-9
+     * of the reference. They are those of equal frequencies, and of the cases here kappa = 8 with
+     * the frequencies 0.05, 0.6, 0.05, 0.3.
      */
     static final double TOL = 1e-8;
+    static final String JC69 = "PhyloCTMC(tree, jc69()) vs TreeDataLikelihood(HKY, kappa = 1, equal frequencies), BEAGLE";
+    static final String K80 = "PhyloCTMC(tree, k80(kappa)) vs TreeDataLikelihood(HKY, equal frequencies), BEAGLE";
     static final String F81 = "PhyloCTMC(tree, f81) vs TreeDataLikelihood(HKY, kappa = 1), BEAGLE";
+    static final String HKY_ = "PhyloCTMC(tree, hky(kappa, baseFrequencies)) vs TreeDataLikelihood(HKY), BEAGLE";
     static final String NOTE = "With equal frequencies the transition probabilities of BEAST X's HKY are within "
-            + "4e-11 of the closed form, and the log-likelihood of six sites within 1.3e-9 of the reference; with "
-            + "unequal frequencies both agree to 1e-14.";
-    static final List<String> FAMILIES = List.of(F81);
+            + "4e-11 of the closed form, and the log-likelihood of six sites within 1.5e-9 of the reference; with "
+            + "unequal frequencies and kappa = 1 both agree to 1e-14.";
+    static final String NOTE_HKY = "At kappa = 8 with the frequencies 0.05, 0.6, 0.05, 0.3 the log-likelihood of six "
+            + "sites is within 2.8e-9 of the reference; at the other two rate matrices it agrees to 1e-14.";
+    static final List<String> FAMILIES = List.of(JC69, K80, F81, HKY_);
 
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
@@ -78,22 +87,28 @@ public class BeastXLikelihoodCheck {
             if (!((String) c.get("distribution")).endsWith(".PhyloCTMC")) continue;
             @SuppressWarnings("unchecked") Map<String, Object> a = (Map<String, Object>) c.get("arguments");
             String q = (String) a.get("qMatrix");
-            if (!q.startsWith("f81(")) {
+            String family = q.startsWith("f81(") ? F81 : q.startsWith("jc69(") ? JC69 : q.startsWith("k80(") ? K80
+                    : q.startsWith("hky(") ? HKY_ : null;
+            if (family == null) {
                 skipped.merge("PhyloCTMC(tree, " + q.replaceAll("\\(.*", "") + ")", 1, Integer::sum);
                 continue;
             }
             try {
-                Matcher m = Pattern.compile("mu=([^,]+), pi=\\[([^\\]]*)\\]").matcher(q);
-                if (!m.find()) throw new IllegalArgumentException("not read: " + q);
-                double mu = Double.parseDouble(m.group(1));
-                double[] pi = java.util.Arrays.stream(m.group(2).split(",")).mapToDouble(s -> Double.parseDouble(s.trim())).toArray();
-                double v = f81(BeastXCheck.tree((String) c.get("newick")), sequences((String) a.get("alignment")), mu, pi);
+                double mu = number(q, "mu", 1.0), kappa = number(q, "kappa", 1.0);
+                Matcher m = Pattern.compile("pi=\\[([^\\]]*)\\]").matcher(q);
+                double[] pi = !m.find() ? new double[] {0.25, 0.25, 0.25, 0.25}
+                        : java.util.Arrays.stream(m.group(1).split(",")).mapToDouble(s -> Double.parseDouble(s.trim())).toArray();
+                double sumSq = 0;
+                for (double x : pi) sumSq += x * x;
+                double v = likelihood(BeastXCheck.tree((String) c.get("newick")), sequences((String) a.get("alignment")),
+                        family.equals(F81) ? 1.0 : kappa, pi, family.equals(F81) ? mu * (1 - sumSq) : 1.0);
                 double d = Math.abs(v - (Double) c.get("logDensity"));
-                double[] w = worst.computeIfAbsent(F81, k -> new double[2]);
+                double[] w = worst.computeIfAbsent(family, k -> new double[2]);
                 w[0]++;
                 w[1] = Math.max(w[1], d);
-                System.out.printf("%s  %-6s BEAST X %.12f  reference %.12f  difference %.1e%n",
-                        d < TOL ? "ok " : "BAD", c.get("tree"), v, (Double) c.get("logDensity"), d);
+                System.out.printf("%s  %-6s %-22s BEAST X %.12f  reference %.12f  difference %.1e%n",
+                        d < TOL ? "ok " : "BAD", c.get("tree"), q.replaceAll(", pi=.*", ", pi)").replaceAll("0+\\)", "0)"),
+                        v, (Double) c.get("logDensity"), d);
             } catch (Exception e) {
                 errors.add(c.get("tree") + ", " + q + ": " + e);
             }
@@ -114,7 +129,7 @@ public class BeastXLikelihoodCheck {
                     ok ? "the reference" : "differs", (int) w[0], w[1]);
             report.add("{\"family\": " + BeastXCheck.quote(family) + ", \"state\": " + BeastXCheck.quote(ok ? "reference" : "differs")
                     + ", \"cases\": " + (int) w[0] + ", \"worst\": " + w[1] + ", \"tolerance\": " + TOL
-                    + ", \"note\": " + BeastXCheck.quote(NOTE) + "}");
+                    + ", \"note\": " + BeastXCheck.quote(family.equals(HKY_) ? NOTE_HKY : NOTE) + "}");
         }
         skipped.forEach((k, n) -> System.out.println("not compared: " + k + ", " + n + " cases"));
         errors.forEach(x -> System.out.println("!! threw: " + x));
@@ -137,19 +152,23 @@ public class BeastXLikelihoodCheck {
         return out;
     }
 
-    static double f81(Tree tree, Map<String, String> seqs, double mu, double[] pi) {
+    /** A number written name=value in the rate matrix, or the default. */
+    static double number(String q, String name, double otherwise) {
+        Matcher m = Pattern.compile(name + "=([^,)]+)").matcher(q);
+        return m.find() ? Double.parseDouble(m.group(1)) : otherwise;
+    }
+
+    static double likelihood(Tree tree, Map<String, String> seqs, double kappa, double[] pi, double clockRate) {
         SimpleAlignment data = new SimpleAlignment();
         data.setDataType(Nucleotides.INSTANCE);
         seqs.forEach((taxon, value) -> data.addSequence(new Sequence(new Taxon(taxon), value)));
         SitePatterns patterns = new SitePatterns(data);
-        HKY hky = new HKY(1.0, new FrequencyModel(Nucleotides.INSTANCE, pi));
-        double sumSq = 0;
-        for (double p : pi) sumSq += p * p;
+        HKY hky = new HKY(kappa, new FrequencyModel(Nucleotides.INSTANCE, pi));
         DefaultTreeModel treeModel = new DefaultTreeModel(tree);
         BeagleDataLikelihoodDelegate delegate = new BeagleDataLikelihoodDelegate(treeModel, patterns,
                 new HomogeneousBranchModel(hky), new GammaSiteRateModel("siteModel"), false, false,
                 PartialsRescalingScheme.DEFAULT, false, PreOrderSettings.getDefault());
         return new TreeDataLikelihood(delegate, treeModel,
-                new StrictClockBranchRates(new Parameter.Default(mu * (1 - sumSq)))).getLogLikelihood();
+                new StrictClockBranchRates(new Parameter.Default(clockRate))).getLogLikelihood();
     }
 }

@@ -180,6 +180,7 @@ import PhyloLean.Substitution.Root
 import PhyloLean.Substitution.SiteRateLaw
 import PhyloLean.Substitution.SiteRates
 import PhyloLean.Substitution.Stationary
+import PhyloLean.Substitution.TN93
 import PhyloLean.Substitution.TreeChain
 import PhyloLean.TimeTree.Basic
 import PhyloLean.TimeTree.Oriented

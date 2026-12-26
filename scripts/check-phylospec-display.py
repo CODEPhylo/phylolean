@@ -210,18 +210,64 @@ def newick_heights(nw):
     return sorted(heights), tips[0], oriented(root)
 
 
-def ctmc_case(c, ds):
-    """`PhyloCTMC` with the equal-input matrix `Q = mu (Pi - I)`: the generated likelihood, with the
-    pruning recursion `L` evaluated from its own two generated lines."""
-    mu = float(re.search(r"mu=([0-9.eE+-]+)", c["arguments"]["qMatrix"]).group(1))
-    pi = [float(v) for v in re.search(r"pi=\[([^\]]*)\]", c["arguments"]["qMatrix"]).group(1).split(",")]
+def expm4(q, t):
+    """`exp(t q)` of a small matrix: the Taylor series of `t q / 2^k`, squared `k` times."""
+    n = len(q)
+    mul = lambda a, b: [[sum(a[i][k] * b[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
+    k = max(0, math.ceil(math.log2(max(1e-300, t * max(abs(v) for row in q for v in row)))) + 4)
+    a = [[t * v / 2 ** k for v in row] for row in q]
+    out = [[float(i == j) for j in range(n)] for i in range(n)]
+    term = out
+    for m in range(1, 30):
+        term = [[v / m for v in row] for row in mul(term, a)]
+        out = [[x + y for x, y in zip(r1, r2)] for r1, r2 in zip(out, term)]
+    for _ in range(k):
+        out = mul(out, out)
+    return out
+
+
+def ctmc_q_case(c, b, dq, ds):
+    """`PhyloCTMC` with `jc69()`, `k80(kappa)` or `hky(kappa, baseFrequencies)`: the generated
+    likelihood with the transition probabilities the exponential, by its series, of the generated
+    rate matrix of the function."""
+    q = c["arguments"]["qMatrix"]
+    kappa = re.search(r"kappa=([0-9.eE+-]+)", q)
+    V = {"κ": float(kappa.group(1))} if kappa else {}
+    pi = [0.25] * 4
+    if "pi=" in q:
+        pi = [float(v) for v in re.search(r"pi=\[([^\]]*)\]", q).group(1).split(",")]
+        V["π"] = lambda k: pi[k]
+    F = {}
+    if b + "_exch" in dq:
+        F["s"] = lambda i, j: ev(dq[b + "_exch"]["py"], dict(V, i=i, j=j), {})
+    if b + "_beta" in dq:
+        F["beta"] = lambda: ev(dq[b + "_beta"]["py"], V, F)
+    rate = [[ev(dq[b + "_q"]["py"], dict(V, i=i, j=j), F) for j in range(4)] for i in range(4)]
+    cache = {}
+
+    def P(t, a, z):
+        if t not in cache:
+            cache[t] = expm4(rate, t)
+        return cache[t][a][z]
+
+    return ctmc_case(c, ds, pi, P)
+
+
+def ctmc_case(c, ds, pi=None, P=None):
+    """`PhyloCTMC` with the equal-input matrix `Q = mu (Pi - I)`, or with the transition
+    probabilities `P`: the generated likelihood, with the pruning recursion `L` evaluated from its
+    own two generated lines."""
+    if P is None:
+        mu = float(re.search(r"mu=([0-9.eE+-]+)", c["arguments"]["qMatrix"]).group(1))
+        pi = [float(v) for v in re.search(r"pi=\[([^\]]*)\]", c["arguments"]["qMatrix"]).group(1).split(",")]
+        # P(t) = exp(tQ) = e^{-mu t} I + (1 - e^{-mu t}) Pi, by hand
+        P = lambda t, a, b: math.exp(-mu * t) * (a == b) + (1 - math.exp(-mu * t)) * pi[b]
     seqs = dict(re.findall(r"\((\w+), (\w+)\)", c["arguments"]["alignment"]))
     _, _, o = newick_heights(c["newick"])
     S = range(4)
     x = lambda k, i: "ACGT".index(seqs[i][k])
     F = {}
-    # P(t) = exp(tQ) = e^{-mu t} I + (1 - e^{-mu t}) Pi, by hand
-    F["P"] = lambda t, a, b: math.exp(-mu * t) * (a == b) + (1 - math.exp(-mu * t)) * pi[b]
+    F["P"] = P
     F["height"] = lambda o: o[2] if o[0] == "leaf" else o[1]
 
     def L(k, o, z):
@@ -583,6 +629,10 @@ def main(map_path, ref_path):
         if b == "phyloCTMC":
             compare(f"{b} {c['tree']} ({c['arguments']['qMatrix']})", ctmc_case(c, ds),
                     c["logDensity"])
+            continue
+        if b in ("phyloCTMCJC69", "phyloCTMCK80", "phyloCTMCHKY"):
+            compare(f"{b} {c['tree']} ({c['arguments']['qMatrix']})",
+                    ctmc_q_case(c, b, ds, displays(entries["phyloCTMC"])), c["logDensity"])
             continue
         x, n, _ = newick_heights(c["newick"])
         a = c["arguments"]

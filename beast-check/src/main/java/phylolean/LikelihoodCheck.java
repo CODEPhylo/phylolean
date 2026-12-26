@@ -9,6 +9,8 @@ import beast.base.spec.evolution.likelihood.TreeLikelihood;
 import beast.base.spec.evolution.sitemodel.SiteModel;
 import beast.base.spec.evolution.substitutionmodel.Frequencies;
 import beast.base.spec.evolution.substitutionmodel.HKY;
+import beast.base.spec.evolution.substitutionmodel.JukesCantor;
+import beast.base.evolution.substitutionmodel.SubstitutionModel;
 import beast.base.spec.inference.parameter.RealScalarParam;
 import beast.base.spec.inference.parameter.SimplexParam;
 
@@ -34,10 +36,13 @@ import java.util.regex.Pattern;
  * the run fails when a family is not, when a case throws, and when a family named in
  * {@link #FAMILIES} has no case compared.
  *
- * <p>The rate matrix of the reference is {@code mu (Pi - I)}, the equal-input (F81) matrix, at any
- * {@code mu}. BEAST scales a rate matrix to one expected substitution per unit of time, so the
- * matrix is given as HKY with kappa = 1 and the frequencies, and the site model is given the
- * mutation rate {@code mu (1 - sum pi^2)}, the expected rate of {@code mu (Pi - I)}.
+ * <p>The rate matrices of the reference are PhyloSpec's {@code jc69()}, {@code k80(kappa)} and
+ * {@code hky(kappa, baseFrequencies)}, each scaled to one expected substitution per unit of time as
+ * BEAST's are, and {@code mu (Pi - I)}, the equal-input (F81) matrix, at any {@code mu}. BEAST is
+ * given JukesCantor for the first, HKY with equal frequencies for the second and HKY for the third.
+ * It has no F81 model, so the last is given as HKY with kappa = 1 and the frequencies, and the site
+ * model is given the mutation rate {@code mu (1 - sum pi^2)}, the expected rate of
+ * {@code mu (Pi - I)}.
  *
  * <p>Each case is computed twice, as two families: with BEAST's likelihood core in Java
  * (the system property java.only) and in the BEAGLE library, which TreeLikelihood takes when
@@ -46,10 +51,14 @@ import java.util.regex.Pattern;
  */
 public class LikelihoodCheck {
     static final double TOL = 1e-9;
-    static final String F81 = "PhyloCTMC(tree, f81) vs TreeLikelihood(HKY, kappa = 1), Java core";
-    static final String F81_BEAGLE = "PhyloCTMC(tree, f81) vs TreeLikelihood(HKY, kappa = 1), BEAGLE";
+    static final String JC69 = "PhyloCTMC(tree, jc69()) vs TreeLikelihood(JukesCantor)";
+    static final String K80 = "PhyloCTMC(tree, k80(kappa)) vs TreeLikelihood(HKY, equal frequencies)";
+    static final String F81 = "PhyloCTMC(tree, f81) vs TreeLikelihood(HKY, kappa = 1)";
+    static final String HKY_ = "PhyloCTMC(tree, hky(kappa, baseFrequencies)) vs TreeLikelihood(HKY)";
+    static final String JAVA = ", Java core", BEAGLE = ", BEAGLE";
     static final String NOTE = "";
-    static final List<String> FAMILIES = List.of(F81, F81_BEAGLE);
+    static final List<String> FAMILIES = List.of(JC69 + JAVA, JC69 + BEAGLE, K80 + JAVA, K80 + BEAGLE,
+            F81 + JAVA, F81 + BEAGLE, HKY_ + JAVA, HKY_ + BEAGLE);
 
     public static void main(String[] args) throws Exception {
         if (args.length < 1) {
@@ -68,28 +77,32 @@ public class LikelihoodCheck {
             if (!((String) c.get("distribution")).endsWith(".PhyloCTMC")) continue;
             @SuppressWarnings("unchecked") Map<String, Object> a = (Map<String, Object>) c.get("arguments");
             String q = (String) a.get("qMatrix");
-            if (!q.startsWith("f81(")) {
+            String base = q.startsWith("f81(") ? F81 : q.startsWith("jc69(") ? JC69 : q.startsWith("k80(") ? K80
+                    : q.startsWith("hky(") ? HKY_ : null;
+            if (base == null) {
                 skipped.merge("PhyloCTMC(tree, " + q.replaceAll("\\(.*", "") + ")", 1, Integer::sum);
                 continue;
             }
             try {
-                Matcher m = Pattern.compile("mu=([^,]+), pi=\\[([^\\]]*)\\]").matcher(q);
-                if (!m.find()) throw new IllegalArgumentException("not read: " + q);
-                double mu = Double.parseDouble(m.group(1));
-                double[] pi = java.util.Arrays.stream(m.group(2).split(",")).mapToDouble(s -> Double.parseDouble(s.trim())).toArray();
+                double mu = number(q, "mu", 1.0), kappa = number(q, "kappa", 1.0);
+                Matcher m = Pattern.compile("pi=\\[([^\\]]*)\\]").matcher(q);
+                double[] pi = !m.find() ? new double[] {0.25, 0.25, 0.25, 0.25}
+                        : java.util.Arrays.stream(m.group(1).split(",")).mapToDouble(s -> Double.parseDouble(s.trim())).toArray();
                 // twice: with BEAST's own likelihood core in Java, and in the BEAGLE library, which
                 // TreeLikelihood takes when it is on java.library.path
                 for (boolean beagle : new boolean[] {false, true}) {
                     System.setProperty("java.only", beagle ? "false" : "true");
-                    Probe lik = f81(new TreeParser((String) c.get("newick"), false), sequences((String) a.get("alignment")), mu, pi);
+                    Probe lik = likelihood(new TreeParser((String) c.get("newick"), false), sequences((String) a.get("alignment")),
+                            base, mu, kappa, pi);
                     if (lik.usesBeagle() != beagle) continue;     // no BEAGLE library: the family has no case
                     double v = lik.calculateLogP();
                     double d = Math.abs(v - (Double) c.get("logDensity"));
-                    double[] w = worst.computeIfAbsent(beagle ? F81_BEAGLE : F81, k -> new double[2]);
+                    double[] w = worst.computeIfAbsent(base + (beagle ? BEAGLE : JAVA), k -> new double[2]);
                     w[0]++;
                     w[1] = Math.max(w[1], d);
-                    System.out.printf("%s  %-6s %-9s BEAST %.12f  reference %.12f  difference %.1e%n",
-                            d < TOL ? "ok " : "BAD", c.get("tree"), beagle ? "BEAGLE" : "Java core", v, (Double) c.get("logDensity"), d);
+                    System.out.printf("%s  %-6s %-22s %-9s BEAST %.12f  reference %.12f  difference %.1e%n",
+                            d < TOL ? "ok " : "BAD", c.get("tree"), q.replaceAll(", pi=.*", ", pi)").replaceAll("0+\\)", "0)"),
+                            beagle ? "BEAGLE" : "Java core", v, (Double) c.get("logDensity"), d);
                 }
             } catch (Exception e) {
                 errors.add(c.get("tree") + ", " + q + ": " + e);
@@ -141,18 +154,36 @@ public class LikelihoodCheck {
         }
     }
 
-    static Probe f81(Tree tree, Map<String, String> seqs, double mu, double[] pi) {
+    /** A number written name=value in the rate matrix, or the default. */
+    static double number(String q, String name, double otherwise) {
+        Matcher m = Pattern.compile(name + "=([^,)]+)").matcher(q);
+        return m.find() ? Double.parseDouble(m.group(1)) : otherwise;
+    }
+
+    static Probe likelihood(Tree tree, Map<String, String> seqs, String family, double mu, double kappa, double[] pi) {
         List<Sequence> list = new ArrayList<>();
         seqs.forEach((taxon, value) -> list.add(new Sequence(taxon, value)));
         Alignment data = new Alignment(list, "nucleotide");
-        Frequencies freqs = new Frequencies();
-        freqs.initByName("frequencies", new SimplexParam(pi));
-        HKY hky = new HKY();
-        hky.initByName("kappa", new RealScalarParam<>(1.0, PositiveReal.INSTANCE), "frequencies", freqs);
-        double sumSq = 0;
-        for (double p : pi) sumSq += p * p;
+        SubstitutionModel model;
+        double rate = 1.0;
+        if (family.equals(JC69)) {
+            JukesCantor jc = new JukesCantor();
+            jc.initAndValidate();
+            model = jc;
+        } else {
+            Frequencies freqs = new Frequencies();
+            freqs.initByName("frequencies", new SimplexParam(pi));
+            HKY hky = new HKY();
+            hky.initByName("kappa", new RealScalarParam<>(family.equals(F81) ? 1.0 : kappa, PositiveReal.INSTANCE), "frequencies", freqs);
+            model = hky;
+            if (family.equals(F81)) {
+                double sumSq = 0;
+                for (double p : pi) sumSq += p * p;
+                rate = mu * (1 - sumSq);
+            }
+        }
         SiteModel site = new SiteModel();
-        site.initByName("substModel", hky, "mutationRate", new RealScalarParam<>(mu * (1 - sumSq), PositiveReal.INSTANCE));
+        site.initByName("substModel", model, "mutationRate", new RealScalarParam<>(rate, PositiveReal.INSTANCE));
         Probe lik = new Probe();
         lik.initByName("data", data, "tree", tree, "siteModel", site);
         return lik;

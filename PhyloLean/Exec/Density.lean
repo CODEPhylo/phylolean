@@ -27,6 +27,7 @@ densities read the heights in order of rank.
 | `logBDRoot b d ρ t` | the density of the heights below the root in `bdRootPrior b d ρ R`, `R` the root height: PhyloSpec's `BirthDeath(…, rootAge = R)` |
 | `logLik P π y t` | Felsenstein's likelihood at one site with transition probabilities `P` |
 | `f81P μ π` | the transition probabilities of the equal-input (F81) rate matrix `μ (Π - I)` |
+| `tn93P c κR κY π`, `hkyP κ π` | the transition probabilities of the Tamura–Nei matrix on the clock `c u`, and of the HKY matrix scaled to mean rate `1` |
 -/
 
 namespace PhyloLean
@@ -301,6 +302,32 @@ def lik {k : Nat} (P : α → Fin k → Fin k → α) (π : Fin k → α) (y : �
 `e^{-μu} [a = b] + (1 - e^{-μu}) π b`. -/
 def f81P {k : Nat} (μ : α) (π : Fin k → α) (u : α) (a b : Fin k) : α :=
   exp (-(μ * u)) * (if a = b then 1 else 0) + (1 - exp (-(μ * u))) * π b
+
+/-- The transition probabilities of the Tamura–Nei rate matrix on the clock `c u`, the states
+`A, C, G, T`: within the purines `{A, G}` or the pyrimidines `{C, T}`, `g` the frequency of the
+group and `κ` its exchangeability,
+`π_b + π_b (1/g - 1) e^{-cu} + ([a = b] - π_b / g) e^{-cu (1 + (κ - 1) g)}`, and between the groups
+`π_b (1 - e^{-cu})`. -/
+def tn93P (c κR κY : α) (π : Fin 4 → α) (u : α) (a b : Fin 4) : α :=
+  if a.val % 2 = b.val % 2 then
+    (if b.val % 2 = 0 then
+      π b + π b * (1 / (π 0 + π 2) - 1) * exp (-(c * u))
+        + ((if a = b then 1 else 0) - π b / (π 0 + π 2))
+          * exp (-(c * u * (1 + (κR - 1) * (π 0 + π 2))))
+    else
+      π b + π b * (1 / (π 1 + π 3) - 1) * exp (-(c * u))
+        + ((if a = b then 1 else 0) - π b / (π 1 + π 3))
+          * exp (-(c * u * (1 + (κY - 1) * (π 1 + π 3)))))
+  else π b * (1 - exp (-(c * u)))
+
+/-- The mean rate of the HKY matrix: `2 κ (π_A π_G + π_C π_T) + 2 π_R π_Y`. -/
+def hkyRate (κ : α) (π : Fin 4 → α) : α :=
+  let s := κ * (π 0 * π 2 + π 1 * π 3) + (π 0 + π 2) * (π 1 + π 3)
+  s + s
+
+/-- The transition probabilities of PhyloSpec's `hky(kappa, baseFrequencies)`, the HKY matrix scaled
+to one expected substitution per unit of time. -/
+def hkyP (κ : α) (π : Fin 4 → α) : α → Fin 4 → Fin 4 → α := tn93P (1 / hkyRate κ π) κ κ π
 
 end HTree
 

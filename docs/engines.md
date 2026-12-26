@@ -390,25 +390,38 @@ its other 19 families have the states of the development build.
 The likelihood of an alignment given a tree, PhyloSpec's `PhyloCTMC`, is compared apart from the
 tree priors, on a page of its own under Engines,
 [likelihoods by engine](https://codephylo.github.io/phylolean/likelihoods.html) (`scripts/render-site.py --likelihood`). The
-reference is the log-likelihood of `lake exe phylospec-ref`, computed by `lik` with `f81P`, which is
-proved to be the likelihood of the library (`likelihood_f81_eq`). A likelihood is on no tree space
-and has no constant in the number of taxa: an engine is the reference or it is not.
+reference is the log-likelihood of `lake exe phylospec-ref`, computed by `lik` with `hkyP` or
+`f81P`, which is proved to be the likelihood of the library (`likelihood_hky_eq`,
+`likelihood_f81_eq`). A likelihood is on no tree space and has no constant in the number of taxa: an
+engine is the reference or it is not.
 
-The cases are of the equal-input (F81) rate matrix `mu (Pi - I)`, at equal frequencies and at
-`(0.1, 0.2, 0.3, 0.4)`, on trees of three, four and five taxa with an alignment of six sites: the
-one rate matrix whose program is proved. Each engine scales a rate matrix to one expected
-substitution per unit of time, so it is given the matrix and the rate `mu (1 - sum pi^2)`.
+The cases are on trees of three, four and five taxa with an alignment of six sites, 24 in all, of
+the rate matrices whose transition probabilities are proved in closed form:
 
-| Engine | Check | Likelihood | Result |
-|---|---|---|---|
-| BEAST 3 | `beast-check`, `phylolean.LikelihoodCheck` | `TreeLikelihood` with HKY at `kappa = 1`, its likelihood core in Java | the reference, to `4e-15` |
-| BEAST 3 | the same | the same in the BEAGLE library | the reference, to `4e-15` |
-| BEAST X | `beastx-check`, `phylolean.BeastXLikelihoodCheck` | `TreeDataLikelihood` with HKY at `kappa = 1`, in the BEAGLE library | the reference, to `1.3e-9` |
-| RevBayes | `revbayes-check/LikelihoodCheck.java` | `dnPhyloCTMC` with `fnF81` | the reference, to `7e-15` |
+| Rate matrix | Cases | Proved by |
+|---|---|---|
+| PhyloSpec's `jc69()` | one on each tree | `transition_normalize_hky` at `kappa = 1` and equal frequencies |
+| PhyloSpec's `k80(kappa)` | `kappa` 2 and 0.5 | `transition_normalize_hky` at equal frequencies |
+| PhyloSpec's `hky(kappa, baseFrequencies)` | `kappa` 2 at `(0.1, 0.2, 0.3, 0.4)`, 0.3 at `(0.4, 0.1, 0.2, 0.3)`, 8 at `(0.05, 0.6, 0.05, 0.3)` | `transition_normalize_hky`, from the Tamura-Nei transition probabilities `transition_tn93` |
+| the equal-input (F81) matrix `mu (Pi - I)` | equal frequencies and `(0.1, 0.2, 0.3, 0.4)` | `transition_f81` |
 
-BEAST 3, both ways, and RevBayes are held to `1e-9`. BEAST X is held to `1e-8`: with equal
-frequencies the transition probabilities of its HKY are within `4e-11` of the closed form
-`e^(-mu t) I + (1 - e^(-mu t)) Pi`, where with unequal frequencies they are within `1e-16`, and the
-log-likelihood of the six sites is then within `1.3e-9` of the reference. With `--strict` a check
-fails when a family is outside its tolerance, when a case throws or has no value, and, in BEAST 3,
-when the BEAGLE library is not found.
+The first three are scaled to one expected substitution per unit of time, as each engine scales a
+rate matrix, and an engine is given its own model of that name where it has one. The equal-input
+matrix is at any `mu`, so an engine is given the matrix and the rate `mu (1 - sum pi^2)`. The general
+time-reversible matrix and the amino acid matrices have no closed form for their transition
+probabilities, so they have no reference value and are not compared.
+
+| Engine | Check | Likelihood | `jc69()` | `k80(kappa)` | `hky(kappa, baseFrequencies)` | F81 | Result |
+|---|---|---|---|---|---|---|---|
+| BEAST 3 | `beast-check`, `phylolean.LikelihoodCheck` | `TreeLikelihood`, its likelihood core in Java | `JukesCantor` | `HKY` with equal frequencies | `HKY` | `HKY` at `kappa = 1` | the reference, to `7e-15` |
+| BEAST 3 | the same | the same in the BEAGLE library | the same | the same | the same | the same | the reference, to `1.1e-14` |
+| BEAST X | `beastx-check`, `phylolean.BeastXLikelihoodCheck` | `TreeDataLikelihood`, in the BEAGLE library | `HKY` at `kappa = 1` with equal frequencies | `HKY` with equal frequencies | `HKY` | `HKY` at `kappa = 1` | the reference, to `2.8e-9` |
+| RevBayes | `revbayes-check/LikelihoodCheck.java` | `dnPhyloCTMC` | `fnJC` | `fnK80` | `fnHKY` | `fnF81` | the reference, to `7e-15` |
+
+BEAST 3, both ways, and RevBayes are held to `1e-9`. BEAST X is held to `1e-8`: on some rate
+matrices the transition probabilities of its HKY are within `4e-11` of the closed form, where on the
+others they are within `1e-16`, and the log-likelihood of the six sites is then within `2.8e-9` of
+the reference. They are the matrices of equal frequencies, and of the cases here `kappa = 8` at
+`(0.05, 0.6, 0.05, 0.3)`; on the other cases BEAST X agrees to `1e-14`. With `--strict` a check
+fails when a family is outside its tolerance, when a case throws or has no value, when a family has
+no case, and, in BEAST 3, when the BEAGLE library is not found.

@@ -25,6 +25,7 @@ import PhyloLean.Exec.Newick
     lake exe phylospec-ref fbdTaxa <λ> <μ> <ψ> <ρ> <newick>            -- the numbers of extant and fossil taxa given, the fossil ages random; the origin integrated out
     lake exe phylospec-ref fbdTaxaNorm <λ> <μ> <ψ> <ρ> <r> <k> <m>     -- log Z_{k,m}, k fossils, m extant samples, removal probability r
     lake exe phylospec-ref f81 <μ> <π_A,π_C,π_G,π_T> <newick> <seqs>   -- seqs: A=ACGT,B=ACGA,...
+    lake exe phylospec-ref hky <κ> <π_A,π_C,π_G,π_T> <newick> <seqs>   -- PhyloSpec's hky(kappa, baseFrequencies); k80(kappa) at equal frequencies, jc69() at κ = 1 besides
 
 The programs of `PhyloLean/Exec/Density.lean` over `Float`. Over `ℝ` they are proved equal to the
 logarithms of the library's densities (`PhyloLean/Exec/DensityCorrect.lean`), or to enclose them (the
@@ -61,6 +62,7 @@ space.
 | `logBDTaxa` | `birthDeathTaxa_dens_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, conditioned on the number of taxa only, for every rate (`d ≥ b` included) |
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
+| `lik` with `hkyP` | `likelihood_hky_eq` | `PhyloCTMC(tree, hky(kappa, baseFrequencies))`, the HKY matrix scaled to one expected substitution per unit of time, for frequencies with purines and pyrimidines both present; `PhyloCTMC(tree, k80(kappa))` is the case of equal frequencies and `PhyloCTMC(tree, jc69())` that of `κ = 1` besides; one site |
 | `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` (`Exec/FBDStable.lean`) | `fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` (`Exec/FBDStableTreeCorrect.lean`) | PhyloSpec's `FossilizedBirthDeath(…, rootAge, taxa)` and `FossilizedBirthDeath(…, taxa)`: the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, the binding `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`, the binding `fbdGivenAgesTaxa`). Given the origin it is not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenOrigin`). **The value is proved** to be the density of the law against its reference measure on labelled unoriented sampled-ancestor trees (`saRef d`; given the root age `saRootRef d R`, the trees with the root at `R`), for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Trees of any size**: the normaliser is a value of a polynomial of the ages, computed from the logs of its coefficients about the point where it is wanted, all positive, so nothing cancels or overflows (`Exec/FBDStable.lean`; against 60-digit arithmetic it agrees to `1e-10` at 2000 taxa) |
 | `logFBDTaxaDens`, `logFossNorm` (`Exec/FBDTaxaCount.lean`) | `fbdTaxaDens_eq` (`Exec/FBDTaxaCountTreeCorrect.lean`), `logFossNorm_eq` (`Exec/FBDTaxaCountCorrect.lean`) | not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenTaxa`): the fossilized birth-death law given the extant and the fossil taxa, the fossil ages random and the origin integrated out (`fbdGivenTaxaLaw`), without removal, a density in the tree and the fossil ages jointly. **The value is proved** to be that density, for positive rates, `0 < ρ ≤ 1`, two or more taxa, distinct node heights and a sample at the present; its normaliser, for any removal probability, to be `Z_{k,m} = ∫₀^∞ P_T(k fossils, m extant samples) dT`. The normaliser is a coefficient of a power series, computed by recurrences on the logs of nonnegative numbers, at the cost `O(k²)` |
 
@@ -134,6 +136,11 @@ def logF81 (μ : Float) (π : Fin 4 → Float) (seqs : List (String × String))
     (· + ·) 0
 
 def piVec (p : List Float) : Fin 4 → Float := fun a => p.getD a.1 0
+
+def logHKY (κ : Float) (π : Fin 4 → Float) (seqs : List (String × String))
+    (t : HTree Float String) : Float :=
+  ((List.range (numSites seqs)).map fun k => Float.log (lik (hkyP κ π) π (tipVec seqs k) t)).foldr
+    (· + ·) 0
 
 /-- Why the tree does not meet the hypotheses of the theorems, if it does not: the tips are
 distinct, each child is strictly below its parent, and the node heights are distinct. -/
@@ -330,6 +337,17 @@ def phyloCTMC (seqs : List (String × String)) : Float × List Float → String 
       ("alignment", jstr (toString seqs))]
     s.name s.newick "PhyloLean.HTree.likelihood_f81_eq" (logF81 μ (piVec p) seqs s.t)
 
+/-- `PhyloCTMC` with PhyloSpec's `hky(kappa, baseFrequencies)`, written as `k80(kappa)` at equal
+frequencies and as `jc69()` at `κ = 1` besides. -/
+def phyloCTMCHKY (seqs : List (String × String)) : Float × List Float → String := fun (κ, p) =>
+  let (q, binding) := if p == [0.25, 0.25, 0.25, 0.25] then
+      (if κ == 1.0 then ("jc69()", "PhyloLean.Spec.phyloCTMCJC69")
+        else ("k80(kappa=" ++ num κ ++ ")", "PhyloLean.Spec.phyloCTMCK80"))
+    else ("hky(kappa=" ++ num κ ++ ", pi=" ++ toString p ++ ")", "PhyloLean.Spec.phyloCTMCHKY")
+  entry "phylospec.distributions.sequence.PhyloCTMC" binding
+    [("qMatrix", jstr q), ("alignment", jstr (toString seqs))]
+    s.name s.newick "PhyloLean.HTree.likelihood_hky_eq" (logHKY κ (piVec p) seqs s.t)
+
 /-- The coalescent with a population function: its name and arguments, the binding, the theorem. -/
 def pop (function : String) (args : List (String × Float)) (binding theorem_ : String)
     (v : Float) (norm : Option Float := none) : String :=
@@ -447,6 +465,9 @@ def smallSuite : List String := Id.run do
     if let some seqs := alignments.lookup s.name then
       out := out ++ [((4.0 / 3.0 : Float), [0.25, 0.25, 0.25, 0.25]),
         (1.0 / (1.0 - (0.01 + 0.04 + 0.09 + 0.16)), [0.1, 0.2, 0.3, 0.4])].map (s.phyloCTMC seqs)
+      out := out ++ [((1.0 : Float), [0.25, 0.25, 0.25, 0.25]), (2.0, [0.25, 0.25, 0.25, 0.25]),
+        (0.5, [0.25, 0.25, 0.25, 0.25]), (2.0, [0.1, 0.2, 0.3, 0.4]), (0.3, [0.4, 0.1, 0.2, 0.3]),
+        (8.0, [0.05, 0.6, 0.05, 0.3])].map (s.phyloCTMCHKY seqs)
   for s in present ++ dated do
     let n := leafCount s.t
     out := out ++ [(1.3, 0.4), (0.8, 0.0), (1.3, -0.5),
@@ -711,6 +732,15 @@ def main (args : List String) : IO UInt32 := do
       | [k, v] => some (k, v)
       | _ => none
     IO.println (num (logF81 (fl μ) (piVec ((p.splitOn ",").map fl)) seqs t)); return 0
+  | ["hky", κ, p, nw, s] =>
+    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    let seqs := (s.splitOn ",").filterMap fun kv => match kv.splitOn "=" with
+      | [k, v] => some (k, v)
+      | _ => none
+    let π := (p.splitOn ",").map fl
+    if !(fl κ > 0 && π.all (· ≥ 0) && π.getD 0 0 + π.getD 2 0 > 0 && π.getD 1 0 + π.getD 3 0 > 0) then
+      IO.eprintln "refused: κ > 0 and frequencies ≥ 0 with purines and pyrimidines both present"; return 1
+    IO.println (num (logHKY (fl κ) (piVec π) seqs t)); return 0
   | _ =>
-    IO.eprintln "usage: phylospec-ref [fbdOriginAges λ μ ψ ρ T newick | fbdRootAges λ μ ψ ρ newick | fbdAges λ μ ψ ρ newick | fbdTaxa λ μ ψ ρ newick | fbdTaxaNorm λ μ ψ ρ r k m | yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | expansionCoalescent N₀ g N_A newick | logisticCoalescent t₅₀ K g newick | exponentialPlateauCoalescent N_C g x [N_A] newick | classicSkylineCoalescent θ0,… g0,… newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=...]"
+    IO.eprintln "usage: phylospec-ref [fbdOriginAges λ μ ψ ρ T newick | fbdRootAges λ μ ψ ρ newick | fbdAges λ μ ψ ρ newick | fbdTaxa λ μ ψ ρ newick | fbdTaxaNorm λ μ ψ ρ r k m | yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | expansionCoalescent N₀ g N_A newick | logisticCoalescent t₅₀ K g newick | exponentialPlateauCoalescent N_C g x [N_A] newick | classicSkylineCoalescent θ0,… g0,… newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=... | hky κ πA,πC,πG,πT newick A=ACGT,B=...]"
     return 1

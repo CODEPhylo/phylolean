@@ -31,16 +31,18 @@
 same way and apart from the tree priors: the reference is the log-likelihood computed by a program
 proved in Lean to be the likelihood of the library, and each engine computes the same cases with
 the likelihood of its own analyses. A likelihood is on no tree space and has no constant in the
-number of taxa: an engine is the reference or it is not. The cases are of the equal-input (F81)
-rate matrix, at equal and at unequal frequencies, the one rate matrix whose program is proved so
-far.</p>
+number of taxa: an engine is the reference or it is not. The cases are of PhyloSpec's
+<code>jc69()</code>, <code>k80(kappa)</code> and <code>hky(kappa, baseFrequencies)</code> and of the
+equal-input (F81) rate matrix, the rate matrices whose transition probabilities are proved in closed
+form. Each engine is given its own model of that name where it has one.</p>
 
 <!--LIKELIHOOD-->
 
 <p>BEAST 3 computes with <code>TreeLikelihood</code>, once with its likelihood core in Java and once in the
 BEAGLE library, BEAST X with <code>TreeDataLikelihood</code> in the
 BEAGLE library, RevBayes with <code>dnPhyloCTMC</code>. The build fails when an engine is not within the
-tolerance of its cell.</p>
+tolerance of its cell. The general time-reversible matrix and the amino acid matrices have no closed
+form for their transition probabilities, so they have no reference value and are not compared.</p>
 
 <p>The checks are <a href="<!--SOURCE-->/beast-check"><code>beast-check/</code></a> (<code>LikelihoodCheck</code>),
 <a href="<!--SOURCE-->/beastx-check"><code>beastx-check/</code></a> (<code>BeastXLikelihoodCheck</code>) and
