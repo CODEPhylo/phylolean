@@ -132,7 +132,22 @@ the birth and death rates themselves. With `conditionOnFossilAges` and a samplin
 the birth-death prior, conditioned on the taxa or on the root age as well, and it is compared with
 `BirthDeath` on every case whose rates differ: the reference on 54 cases without a root age and 54
 with one, to `1e-9`, the 18 of each at a death rate above the birth rate to `3e-13`. At a death rate
-equal to the birth rate it gives an infinite value, and those 24 cases are compared with no engine.
+equal to the birth rate it gives an infinite value.
+
+**BirthDeath with a root age, by BDMM-Prime.** BDMM-Prime (`io.github.tgvaughan:bdmm-prime`, from
+Maven Central at the version in `beast-check/pom.xml`) takes the birth and death rates themselves
+too, with a root age or an origin. Its `BirthDeathMigrationDistribution` with `conditionOnRoot`, one
+type and every tip at the present is the density given the root age and sampled descendants on both
+sides of the root, not given the number of taxa: the probability of that number, a geometric number
+on each side, is taken off before the comparison. With its analytical solution it is then the
+reference on the 54 cases whose rates differ, to `6e-12`, a death rate above the birth rate
+included. At a death rate equal to the birth rate the analytical solution refuses, and the numerical
+one, an integration of the differential equations, is compared: the reference on those 12 cases
+to `4e-7`, held to `1e-5`. This is in every run of the check, with the released sampled-ancestors
+too.
+
+What is compared with no engine is `BirthDeath` on the number of taxa, without a root age, at a
+death rate equal to the birth rate: 12 cases.
 
 ## The trees the tree moves sample
 

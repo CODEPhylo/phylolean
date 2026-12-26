@@ -18,6 +18,8 @@
         <!-- not on Maven Central: installed by install-popfunc.sh, built from source at this commit
              of https://github.com/LinguaPhylo/PopFunc -->
         <popfunc.version>0.1.0-SNAPSHOT</popfunc.version>
+        <!-- BDMM-Prime (tgvaughan/BDMM-Prime), from Maven Central -->
+        <bdmm-prime.version>3.1.1</bdmm-prime.version>
         <sampled-ancestors.version>2.3.0-beta2</sampled-ancestors.version>
         <!-- the check that is run: BeastCheck, the tree priors against the reference densities, or
              with -Dexec.mainClass=phylolean.SamplingCheck the trees that the tree moves sample -->
@@ -38,6 +40,19 @@
             <groupId>io.github.linguaphylo</groupId>
             <artifactId>popfunc-beast</artifactId>
             <version>${popfunc.version}</version>
+        </dependency>
+        <!-- birth-death priors with the birth and death rates given as they are; BEAST and
+             sampled-ancestors are those of this file -->
+        <dependency>
+            <groupId>io.github.tgvaughan</groupId>
+            <artifactId>bdmm-prime</artifactId>
+            <version>${bdmm-prime.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>io.github.compevol</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <!-- the fossilized birth-death prior on sampled-ancestor trees; BEAST itself is the
              beast-base above -->
@@ -65,6 +80,7 @@
                     <systemProperties>
                         <systemProperty><key>beast.version</key><value>${beast.version}</value></systemProperty>
                         <systemProperty><key>popfunc.commit</key><value>${popfunc.commit}</value></systemProperty>
+                        <systemProperty><key>bdmm-prime.version</key><value>${bdmm-prime.version}</value></systemProperty>
                         <systemProperty><key>sampled-ancestors.version</key><value>${sampled-ancestors.version}</value></systemProperty>
                     </systemProperties>
                 </configuration>

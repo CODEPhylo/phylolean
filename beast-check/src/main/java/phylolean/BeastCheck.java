@@ -1,5 +1,9 @@
 package phylolean;
 
+import bdmmprime.distribution.BirthDeathMigrationDistribution;
+import bdmmprime.parameterization.CanonicalParameterization;
+import bdmmprime.parameterization.SkylineVectorParameter;
+import bdmmprime.parameterization.TimedParameter;
 import beast.base.evolution.tree.Tree;
 import beast.base.evolution.tree.TreeIntervals;
 import beast.base.evolution.tree.TreeParser;
@@ -76,6 +80,14 @@ public final class BeastCheck {
      * a death rate above the birth rate too. */
     static final String BD_RATES_TAXA = "BirthDeath(…, taxa)" + FOSSIL_AGES_VS + "), samplingRate = 0";
     static final String BD_RATES_ROOT = "BirthDeath(…, rootAge)" + FOSSIL_AGES_VS + ", conditionOnRoot), samplingRate = 0";
+    /** BirthDeath with a root age by BDMM-Prime, which takes the birth and death rates themselves
+     * and conditions on sampled descendants on both sides of the root, not on the number of taxa:
+     * the probability of that number is taken off its value before the comparison. With its
+     * analytical solution, and at deathRate = birthRate, where that solution refuses, with its
+     * numerical one, which is held to the tolerance of an integration. */
+    static final String BDMM = "BirthDeath(…, rootAge) vs BDMM-Prime BirthDeathMigrationDistribution(conditionOnRoot)";
+    static final String BDMM_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs BDMM-Prime "
+            + "BirthDeathMigrationDistribution(conditionOnRoot), numerical solution";
     static final Map<String, String> KNOWN = new LinkedHashMap<>();
 
     /** What each family is expected to do; the check fails under --strict when a family moves. */
@@ -170,6 +182,14 @@ public final class BeastCheck {
         EXPECTED.put(FOSSIL_COUNT, REFERENCE);
         // the same option at a sampling rate of zero is the birth-death prior, with the birth and
         // death rates given as they are: every rate but deathRate = birthRate
+        for (String family : List.of(BDMM, BDMM_EQ)) {
+            EXPECTED.put(family, REFERENCE);
+            DETAILS.put(family, "times the probability of the number of taxa given sampled descendants on "
+                    + "both sides of the root");
+        }
+        TOLERANCES.put(BDMM_EQ, 1e-5);
+        NOTES.put(BDMM_EQ, "At deathRate = birthRate BDMM-Prime's analytical solution refuses and its numerical "
+                + "solution, an integration of the differential equations, is compared: within 4e-7 of the reference.");
         EXPECTED.put(BD_RATES_TAXA, REFERENCE);
         EXPECTED.put(BD_RATES_ROOT, REFERENCE);
         // sampled-ancestors (CompEvol/sampled-ancestors)
@@ -362,14 +382,21 @@ public final class BeastCheck {
                         rows.add(new Row(root ? BD_RATES_ROOT : BD_RATES_TAXA, (String) c.get("tree"),
                                 tree.getLeafNodeCount(), (Double) c.get("logDensity"),
                                 (Double) c.get("logDensityOriented"), fossilAges(tree, b, d, 0.0, rho, root, null)));
+                    if (root)
+                        rows.add(new Row(b == d ? BDMM_EQ : BDMM, (String) c.get("tree"), tree.getLeafNodeCount(),
+                                (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"),
+                                bdmm(tree, b, d, rho, b != d) - logProbTaxa(b, d, rho, tree.getRoot().getHeight(),
+                                        tree.getLeafNodeCount())));
                     if (b == d) {
-                        skipped.merge("BirthDeath with deathRate = birthRate (BirthDeathGernhard08Model has "
-                                + "birthDiffRate > 0" + (HAS_FOSSIL_AGES ? ", and SABirthDeathModel with "
-                                + "conditionOnFossilAges gives an infinite value)" : ")"), 1, Integer::sum);
+                        if (!root)
+                            skipped.merge("BirthDeath(…, taxa) with deathRate = birthRate (BirthDeathGernhard08Model "
+                                    + "has birthDiffRate > 0" + (HAS_FOSSIL_AGES ? ", SABirthDeathModel with "
+                                    + "conditionOnFossilAges gives an infinite value" : "")
+                                    + ", and BDMM-Prime is given a root age or an origin)", 1, Integer::sum);
                     } else if (b < d) {
-                        if (!HAS_FOSSIL_AGES)
-                            skipped.merge("BirthDeath with deathRate > birthRate (BirthDeathGernhard08Model has "
-                                    + "birthDiffRate > 0)", 1, Integer::sum);
+                        if (!HAS_FOSSIL_AGES && !root)
+                            skipped.merge("BirthDeath(…, taxa) with deathRate > birthRate (BirthDeathGernhard08Model "
+                                    + "has birthDiffRate > 0, and BDMM-Prime is given a root age or an origin)", 1, Integer::sum);
                     } else {
                         family = (root ? "BirthDeath(…, rootAge)" : "BirthDeath(…, taxa)")
                                 + " vs BirthDeathGernhard08Model" + (root ? "(conditionalOnRoot)" : "");
@@ -544,7 +571,8 @@ public final class BeastCheck {
             skipped.forEach((k, n) -> skips.add("{\"what\": " + quote(k) + ", \"cases\": " + n + "}"));
             Files.writeString(Path.of(jsonPath), "{\"engine\": " + quote("BEAST 3")
                     + ", \"version\": " + quote(System.getProperty("beast.version", "") + ", PopFunc "
-                            + System.getProperty("popfunc.commit", "") + ", sampled-ancestors "
+                            + System.getProperty("popfunc.commit", "") + ", BDMM-Prime "
+                            + System.getProperty("bdmm-prime.version", "") + ", sampled-ancestors "
                             + System.getProperty("sampled-ancestors.version", ""))
                     + ", \"date\": " + quote(java.time.LocalDate.now().toString())
                     + ",\n \"families\": [\n  " + String.join(",\n  ", report)
@@ -570,6 +598,39 @@ public final class BeastCheck {
         }
         if (moved) System.out.println("\nA family is not in its recorded state.");
         if (strict && (moved || !lost.isEmpty() || !errors.isEmpty())) System.exit(1);
+    }
+
+    /** BDMM-Prime's density of a tree of one type with every tip at the present, given its root age
+     * and that both lineages at the root have sampled descendants. */
+    static double bdmm(Tree tree, double b, double d, double rho, boolean analytical) {
+        double age = tree.getRoot().getHeight();
+        CanonicalParameterization p = new CanonicalParameterization();
+        p.initByName("processLength", new RealScalarParam<>(age, NonNegativeReal.INSTANCE),
+                "birthRate", new SkylineVectorParameter(null, rates(b, NonNegativeReal.INSTANCE)),
+                "deathRate", new SkylineVectorParameter(null, rates(d, NonNegativeReal.INSTANCE)),
+                "samplingRate", new SkylineVectorParameter(null, rates(0.0, NonNegativeReal.INSTANCE)),
+                "removalProb", new SkylineVectorParameter(null, rates(1.0, UnitInterval.INSTANCE)),
+                "rhoSampling", new TimedParameter(rates(age, NonNegativeReal.INSTANCE), rates(rho, UnitInterval.INSTANCE)));
+        BirthDeathMigrationDistribution m = new BirthDeathMigrationDistribution();
+        m.initByName("parameterization", p, "conditionOnRoot", true, "tree", tree, "typeLabel", "type",
+                "useAnalyticalSingleTypeSolution", analytical);
+        return m.calculateLogP();
+    }
+
+    static <D extends Real> RealVectorParam<D> rates(double x, D domain) {
+        return new RealVectorParam<>(new double[] {x}, domain);
+    }
+
+    /** log P(n sampled taxa at the present | two lineages at the root age t, each with sampled
+     * descendants): the number on each side is geometric. */
+    static double logProbTaxa(double b, double d, double rho, double t, int n) {
+        double u;
+        if (b == d) u = rho * b * t / (1 + rho * b * t);
+        else {
+            double e = Math.exp(-(b - d) * t);
+            u = rho * b * (1 - e) / (rho * b + (b * (1 - rho) - d) * e);
+        }
+        return Math.log(n - 1) + 2 * Math.log1p(-u) + (n - 2) * Math.log(u);
     }
 
     static double coalescent(Tree tree, beast.base.evolution.tree.coalescent.PopulationFunction p) {
