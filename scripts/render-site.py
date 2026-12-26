@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble the PhyloLean site (https://codephylo.github.io/phylolean/).
 
-    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF] [--engines REPORT...] [--sampling REPORT...]
+    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF] [--engines REPORT...] [--sampling REPORT...] [--likelihood REPORT...]
 
 MAP is `phylolean-map.json` (`lake exe phylospec-map`), CHECK the JSON written by
 `scripts/check-phylospec-map.py MAP LIBRARY --json CHECK`, REF the reference log-densities of
@@ -218,7 +218,7 @@ def landing_page(site, report_paths, commit):
             .replace("<!--BUILT-->", built).replace("<!--AGREEMENT-->", agreement))
 
 
-def engines_page(report_paths, commit, m):
+def engines_page(report_paths, commit, m, likelihood_paths=()):
     """The page of tree priors by engine, from the reports of the engine checks."""
     refs = {r["key"]: r for r in m["references"]}
     sources = {e["lean"].split(".")[-1]: [s["key"] for s in e["sources"]] for e in m["entries"]}
@@ -288,7 +288,39 @@ def engines_page(report_paths, commit, m):
     with open(os.path.join(ROOT, "site", "engines.template.html"), encoding="utf-8") as h:
         page = h.read()
     return (page.replace("<!--HEAD-->", head).replace("<!--BODY-->", body).replace("<!--SECTIONS-->", sections)
+            .replace("<!--LIKELIHOOD-->", likelihood_section(likelihood_paths))
             .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
+
+
+def likelihood_section(paths):
+    """The table of likelihoods by engine, from the reports of the likelihood checks: a row for
+    each rate matrix of the reference cases, a column for each engine."""
+    reports = [json.load(open(p, encoding="utf-8")) for p in paths]
+    if not reports:
+        return "<p>No report of the likelihood checks was given to this build of the site.</p>"
+    rows = []       # the PhyloSpec side of each family, in the order met
+    for rep in reports:
+        for f in rep["families"]:
+            left = f["family"].partition(" vs ")[0]
+            if left not in rows:
+                rows.append(left)
+
+    def cell(row, rep):
+        fams = [f for f in rep["families"] if f["family"].partition(" vs ")[0] == row]
+        if not fams:
+            return '<td class="none">not compared</td>'
+        return "<td>" + "".join(
+            f'<div class="eng {f["state"]}"><span class="state">{ENGINE_STATES[f["state"]]}</span> '
+            f'<code>{esc(f["family"].partition(" vs ")[2])}</code><br>{f["cases"]} cases, the largest difference '
+            f'{f["worst"]:.0e}, held to {f["tolerance"]:.0e}</div>' for f in fams) + "</td>"
+
+    head = "".join(f'<th>{esc(r["engine"])}<span class="version">{esc(r["version"])}</span></th>' for r in reports)
+    body = "".join(f"<tr><td><code>{esc(row)}</code></td>" + "".join(cell(row, r) for r in reports) + "</tr>\n"
+                   for row in rows)
+    notes = "".join(f'<li>{esc(r["engine"])}, <code>{esc(f["family"].partition(" vs ")[2])}</code>: {esc(f["note"])}</li>\n'
+                    for r in reports for f in r["families"] if f.get("note"))
+    return (f'<table class="engines">\n  <tr><th>Likelihood</th>{head}</tr>\n{body}</table>\n'
+            + (f"<ul>\n{notes}</ul>\n" if notes else ""))
 
 
 def sampling_page(paths, commit):
@@ -485,7 +517,7 @@ class Definitions:
         return out
 
 
-def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sampling=None):
+def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sampling=None, likelihood=()):
     m = json.load(open(map_path, encoding="utf-8"))
     check = json.load(open(check_path, encoding="utf-8"))
     entries = {e["lean"]: e for e in m["entries"]}
@@ -594,7 +626,7 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sa
     os.remove(os.path.join(out, "definitions.template.html"))
     if engine_reports:
         with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
-            h.write(engines_page(engine_reports, commit, m))
+            h.write(engines_page(engine_reports, commit, m, likelihood))
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as h:
         h.write(landing_page(site, engine_reports, commit))
     with open(os.path.join(out, "sampled-trees.html"), "w", encoding="utf-8") as h:
@@ -653,4 +685,9 @@ if __name__ == "__main__":
         i = a.index("--sampling")
         while i + 1 < len(a) and not a[i + 1].startswith("--"):
             sampling.append(a.pop(i + 1))
-    main(a[0], a[1], a[2], commit, ref_path, engines, sampling)
+    likelihood = []
+    if "--likelihood" in a:
+        i = a.index("--likelihood")
+        while i + 1 < len(a) and not a[i + 1].startswith("--"):
+            likelihood.append(a.pop(i + 1))
+    main(a[0], a[1], a[2], commit, ref_path, engines, sampling, likelihood)

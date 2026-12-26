@@ -43,11 +43,14 @@ multiple of `1/1024`, so the branch lengths are exact decimals whose sums are ex
 point: no two nodes, and no two fossils, are closer than `1/1024`, and every sample at the present
 is at age `0`. `n10`, `n30`, `n100` have every tip at the present; `dated…` half of the tips sampled
 later (`n…b` and `dated…b` are second trees, from other seeds, the latter with two thirds sampled later); `fossil…` three in ten taxa fossil tips; `sa…` four in ten taxa fossils, tips and sampled
-ancestors; `saRoot…` the same with the root a sampled ancestor. `scripts/check-phylospec-ref.py`
-recomputes the cases in CI by another route, except the law given the numbers of extant and fossil
-taxa (which the build compares with sampled-ancestors built from its pull request: [engines.md](engines.md)) and, on 100 taxa, where its Runge-Kutta integration takes over a minute, exponential growth at
-a negative rate and the fossilized birth-death laws; with `--all` it recomputes these twelve too, and
-agrees to a relative `1e-11`. `scripts/check-phylospec-display.py` evaluates the formula
+ancestors; `saRoot…` the same with the root a sampled ancestor. The cases are computed by programs proved over the real
+numbers; what is not proved is their rounding in floating point and the reading of the trees, and
+for these the cross-check is the engines, which read the same trees and compute the same cases in
+their own arithmetic ([engines.md](engines.md)). No engine computes `BirthDeath` on the number of
+taxa at a death rate at or above the birth rate, or `BirthDeath` with a root age at a death rate
+equal to the birth rate; at a negative growth rate the engines compute the density without its
+normaliser `Z`; and the normalisers of the fossilized birth-death laws are computed by
+sampled-ancestors built from its pull request only. `scripts/check-phylospec-display.py` evaluates the formula
 displayed for each binding, as it is written, on the same cases; on 25 of them (a population size of
 `0.01` on eight taxa, growth rates of `-0.0001`, `6` and `8`) the formula has a term outside the range
 of floating point, and the script lists those as not evaluated.
@@ -110,9 +113,7 @@ density of the tree and the ages jointly is made.
   `Exec/FBD.lean`, which keep the coefficients about `0` and lose every digit beyond about twenty
   taxa (`Exec/FBDStableCorrect.lean`). Rounding is not verified: against the same recursion in
   60-digit arithmetic the programs agree to `1e-10` on trees of up to 2000 taxa, in two seconds.
-- **Checked numerically, all three**: `scripts/fbd_ages_check.py` recomputes every case, with the
-  normaliser from an equation over the number of lineages instead of the recursion, and agrees to
-  a relative `1e-12`; `scripts/check-phylospec-display.py` evaluates the density and the normaliser displayed
+- **Checked numerically, all three**: `scripts/check-phylospec-display.py` evaluates the density and the normaliser displayed
   for the bindings, the recursion of `Ψ` in exact arithmetic, and agrees to `1e-9`; BEAST 3 and
   RevBayes give the same product to a relative `1e-14`, given the origin or the root age (below).
 

@@ -71,8 +71,8 @@ jobs:
             phylolean-map.json
             check.json
 
-  # The reference densities against an independent recomputation, and the smaller numeric checks
-  recompute:
+  # The smaller numeric checks of single results
+  numeric:
     needs: lean
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -84,18 +84,12 @@ jobs:
       - uses: actions/cache@v4
         id: done
         with:
-          path: recompute.done
-          key: recompute-${{ hashFiles('ref.json', 'phylolean-map.json', 'scripts/*check*.py', '.github/workflows/build.yml') }}
+          path: numeric.done
+          key: numeric-${{ hashFiles('ref.json', 'phylolean-map.json', 'scripts/*check*.py', '.github/workflows/build.yml') }}
       - uses: actions/setup-python@v6
         if: steps.done.outputs.cache-hit != 'true'
         with:
           python-version: "3.12"
-
-      - name: Reference densities agree with an independent recomputation
-        if: steps.done.outputs.cache-hit != 'true'
-        run: |
-          pip install --quiet numpy scipy
-          python3 scripts/check-phylospec-ref.py ref.json
 
       # The generating function of the number of samples of the fossilized birth-death process: its
       # coefficients at the root, against the density of the trees integrated and simulation
@@ -115,7 +109,7 @@ jobs:
         if: steps.done.outputs.cache-hit != 'true'
         run: python3 scripts/check-death-formula.py
 
-      - run: date > recompute.done
+      - run: date > numeric.done
 
   # A smoke test of the printer: the theorems are the guarantee
   formulas:
@@ -138,9 +132,7 @@ jobs:
           python-version: "3.12"
       - name: Generated formulas agree with the reference densities and the per-coalescence form
         if: steps.done.outputs.cache-hit != 'true'
-        run: |
-          pip install --quiet numpy scipy
-          python3 scripts/check-phylospec-display.py phylolean-map.json ref.json
+        run: python3 scripts/check-phylospec-display.py phylolean-map.json ref.json
       - run: date > formulas.done
 
   # BEAST 3 (io.github.compevol:beast-base, from Maven Central) on the trees of the reference
@@ -162,6 +154,7 @@ jobs:
             beast3.json
             beast3-pr.json
             sampling.json
+            likelihood-beast3.json
           key: beast3-${{ hashFiles('ref.json', 'beast-check/**', '.github/workflows/build.yml') }}
       - uses: actions/setup-java@v5
         if: steps.report.outputs.cache-hit != 'true'
@@ -199,12 +192,27 @@ jobs:
         if: steps.report.outputs.cache-hit != 'true'
         run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.SamplingCheck -Dexec.args="--strict --json $PWD/sampling.json"
 
+      # The BEAGLE library, in which BEAST 3 can computes a likelihood
+      - name: BEAGLE
+        if: steps.report.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libhmsbeagle-java
+          echo "BEAGLE_LIB=$(dirname "$(dpkg -L libhmsbeagle-java | grep 'libhmsbeagle-jni.so$')")" >> "$GITHUB_ENV"
+
+      # The likelihood of an alignment given a tree against the reference, with BEAST's likelihood
+      # core in Java and in BEAGLE
+      - name: BEAST 3 likelihood against the reference
+        if: steps.report.outputs.cache-hit != 'true'
+        run: MAVEN_OPTS="-Djava.library.path=$BEAGLE_LIB" mvn -q -f beast-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.LikelihoodCheck -Dexec.args="$PWD/ref.json --strict --json $PWD/likelihood-beast3.json"
+
       - uses: actions/upload-artifact@v4
         with:
           name: beast3
           path: |
             beast3.json
             sampling.json
+            likelihood-beast3.json
 
   # BEAST X (beast-dev/beast-mcmc) on the same trees, its beast.jar taken from the release named
   # in beastx-check/pom.xml; kept with the Maven cache
@@ -223,6 +231,7 @@ jobs:
           path: |
             beastx.json
             sampling-beastx.json
+            likelihood-beastx.json
           key: beastx-${{ hashFiles('ref.json', 'beastx-check/**', '.github/workflows/build.yml') }}
       - uses: actions/setup-java@v5
         if: steps.report.outputs.cache-hit != 'true'
@@ -245,12 +254,25 @@ jobs:
         if: steps.report.outputs.cache-hit != 'true'
         run: mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.BeastXSamplingCheck -Dexec.args="--strict --json $PWD/sampling-beastx.json"
 
+      # The BEAGLE library, in which BEAST X computes a likelihood
+      - name: BEAGLE
+        if: steps.report.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libhmsbeagle-java
+          echo "BEAGLE_LIB=$(dirname "$(dpkg -L libhmsbeagle-java | grep 'libhmsbeagle-jni.so$')")" >> "$GITHUB_ENV"
+
+      - name: BEAST X likelihood against the reference
+        if: steps.report.outputs.cache-hit != 'true'
+        run: MAVEN_OPTS="-Djava.library.path=$BEAGLE_LIB" mvn -q -f beastx-check/pom.xml compile exec:java -Dexec.mainClass=phylolean.BeastXLikelihoodCheck -Dexec.args="$PWD/ref.json --strict --json $PWD/likelihood-beastx.json"
+
       - uses: actions/upload-artifact@v4
         with:
           name: beastx
           path: |
             beastx.json
             sampling-beastx.json
+            likelihood-beastx.json
 
   # RevBayes on the same trees, built from source at the commit pinned in the script: about
   # half an hour when the commit changes or the cache has lapsed, restored otherwise
@@ -269,6 +291,7 @@ jobs:
           path: |
             revbayes.json
             sampling-revbayes.json
+            likelihood-revbayes.json
           key: revbayes-report-${{ hashFiles('ref.json', 'revbayes-check/**', '.github/workflows/build.yml') }}
       - uses: actions/cache@v4
         if: steps.report.outputs.cache-hit != 'true'
@@ -306,18 +329,26 @@ jobs:
           java revbayes-check/SamplingCheck.java ~/revbayes/rb --strict \
             --build "development build, revbayes ${commit:0:9}" --json sampling-revbayes.json
 
+      - name: RevBayes likelihood against the reference
+        if: steps.report.outputs.cache-hit != 'true'
+        run: |
+          commit=$(sed -n 's/^REVBAYES_COMMIT=//p' revbayes-check/install-revbayes.sh)
+          java revbayes-check/LikelihoodCheck.java ref.json ~/revbayes/rb --strict \
+            --build "development build, revbayes ${commit:0:9}" --json likelihood-revbayes.json
+
       - uses: actions/upload-artifact@v4
         with:
           name: revbayes
           path: |
             revbayes.json
             sampling-revbayes.json
+            likelihood-revbayes.json
 
   # The site (https://codephylo.github.io/phylolean/): the landing page and the navigator,
   # from the map, the checker's report, the reference densities and the reports of the engines
   # of this build
   site:
-    needs: [lean, recompute, formulas, beast3, beastx, revbayes]
+    needs: [lean, numeric, formulas, beast3, beastx, revbayes]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -331,7 +362,8 @@ jobs:
           python3 scripts/render-site.py phylolean-map.json check.json _site \
             --commit ${{ github.sha }} --ref ref.json \
             --engines beast3.json beastx.json revbayes.json \
-            --sampling sampling.json sampling-beastx.json sampling-revbayes.json
+            --sampling sampling.json sampling-beastx.json sampling-revbayes.json \
+            --likelihood likelihood-beast3.json likelihood-beastx.json likelihood-revbayes.json
 
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'

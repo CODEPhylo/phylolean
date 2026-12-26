@@ -366,3 +366,30 @@ or an origin are off the reference by a constant in `n`, `3.0e-6` at three taxa,
 `2.5e-7` at five, `7.9e-9` at ten, `3.3e-11` at thirty and none at a hundred (about `1/(1260 n⁵)`);
 its other 19 families have the states of the development build.
 
+
+## Likelihoods against the reference
+
+The likelihood of an alignment given a tree, PhyloSpec's `PhyloCTMC`, is compared apart from the
+tree priors, in a table of its own on the Engines page (`scripts/render-site.py --likelihood`). The
+reference is the log-likelihood of `lake exe phylospec-ref`, computed by `lik` with `f81P`, which is
+proved to be the likelihood of the library (`likelihood_f81_eq`). A likelihood is on no tree space
+and has no constant in the number of taxa: an engine is the reference or it is not.
+
+The cases are of the equal-input (F81) rate matrix `mu (Pi - I)`, at equal frequencies and at
+`(0.1, 0.2, 0.3, 0.4)`, on trees of three, four and five taxa with an alignment of six sites: the
+one rate matrix whose program is proved. Each engine scales a rate matrix to one expected
+substitution per unit of time, so it is given the matrix and the rate `mu (1 - sum pi^2)`.
+
+| Engine | Check | Likelihood | Result |
+|---|---|---|---|
+| BEAST 3 | `beast-check`, `phylolean.LikelihoodCheck` | `TreeLikelihood` with HKY at `kappa = 1`, its likelihood core in Java | the reference, to `4e-15` |
+| BEAST 3 | the same | the same in the BEAGLE library | the reference, to `4e-15` |
+| BEAST X | `beastx-check`, `phylolean.BeastXLikelihoodCheck` | `TreeDataLikelihood` with HKY at `kappa = 1`, in the BEAGLE library | the reference, to `1.3e-9` |
+| RevBayes | `revbayes-check/LikelihoodCheck.java` | `dnPhyloCTMC` with `fnF81` | the reference, to `7e-15` |
+
+BEAST 3, both ways, and RevBayes are held to `1e-9`. BEAST X is held to `1e-8`: with equal
+frequencies the transition probabilities of its HKY are within `4e-11` of the closed form
+`e^(-mu t) I + (1 - e^(-mu t)) Pi`, where with unequal frequencies they are within `1e-16`, and the
+log-likelihood of the six sites is then within `1.3e-9` of the reference. With `--strict` a check
+fails when a family is outside its tolerance, when a case throws or has no value, and, in BEAST 3,
+when the BEAGLE library is not found.

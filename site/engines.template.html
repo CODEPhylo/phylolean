@@ -93,6 +93,23 @@ sampled-ancestors from Maven Central and PopFunc built from source
 pinned commit (<a href="<!--SOURCE-->/revbayes-check"><code>revbayes-check/</code></a>). The build fails
 when a family of cases leaves its recorded state.</p>
 
+<h2 id="likelihood">Likelihoods</h2>
+
+<p>The likelihood of an alignment given a tree, PhyloSpec's <code>PhyloCTMC</code>, is compared in the
+same way and apart from the tree priors: the reference is the log-likelihood computed by a program
+proved in Lean to be the likelihood of the library, and each engine computes the same cases with
+the likelihood of its own analyses. A likelihood is on no tree space and has no constant in the
+number of taxa: an engine is the reference or it is not. The cases are of the equal-input (F81)
+rate matrix, at equal and at unequal frequencies, the one rate matrix whose program is proved so
+far.</p>
+
+<!--LIKELIHOOD-->
+
+<p>BEAST 3 computes with <code>TreeLikelihood</code>, once with its likelihood core in Java and once in the
+BEAGLE library, BEAST X with <code>TreeDataLikelihood</code> in the
+BEAGLE library, RevBayes with <code>dnPhyloCTMC</code>. The build fails when an engine is not within the
+tolerance of its cell.</p>
+
 <h2>Notes, engine by engine</h2>
 <!--SECTIONS-->
 </main>
