@@ -197,8 +197,10 @@ jobs:
         if: steps.report.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libhmsbeagle-java
-          echo "BEAGLE_LIB=$(dirname "$(dpkg -L libhmsbeagle-java | grep 'libhmsbeagle-jni.so$')")" >> "$GITHUB_ENV"
+          sudo apt-get install -y -qq libhmsbeagle1v5 libhmsbeagle-java
+          jni=$(find /usr/lib -name 'libhmsbeagle-jni.so' | head -n 1)
+          [ -n "$jni" ] || { echo "no libhmsbeagle-jni.so under /usr/lib"; dpkg -L libhmsbeagle1v5 libhmsbeagle-java; exit 1; }
+          echo "BEAGLE_LIB=$(dirname "$jni")" >> "$GITHUB_ENV"
 
       # The likelihood of an alignment given a tree against the reference, with BEAST's likelihood
       # core in Java and in BEAGLE
@@ -259,8 +261,10 @@ jobs:
         if: steps.report.outputs.cache-hit != 'true'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq libhmsbeagle-java
-          echo "BEAGLE_LIB=$(dirname "$(dpkg -L libhmsbeagle-java | grep 'libhmsbeagle-jni.so$')")" >> "$GITHUB_ENV"
+          sudo apt-get install -y -qq libhmsbeagle1v5 libhmsbeagle-java
+          jni=$(find /usr/lib -name 'libhmsbeagle-jni.so' | head -n 1)
+          [ -n "$jni" ] || { echo "no libhmsbeagle-jni.so under /usr/lib"; dpkg -L libhmsbeagle1v5 libhmsbeagle-java; exit 1; }
+          echo "BEAGLE_LIB=$(dirname "$jni")" >> "$GITHUB_ENV"
 
       - name: BEAST X likelihood against the reference
         if: steps.report.outputs.cache-hit != 'true'
