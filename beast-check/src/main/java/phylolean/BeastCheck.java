@@ -70,6 +70,12 @@ public final class BeastCheck {
     /** The families that differ from the reference by a known amount, which is not a constant: the
      * {@code logNormaliser} of each case, here the log of the probability Z that the coalescent
      * completes. The check fails under --strict when the difference of a case is another. */
+    /** BirthDeath by SABirthDeathModel, which takes the birth and death rates themselves, where
+     * BirthDeathGernhard08Model takes their difference, positive, and their ratio: conditioned on
+     * the taxa (conditionOnFossilAges) with no sampling through time, it is the birth-death prior at
+     * a death rate above the birth rate too. */
+    static final String BD_RATES_TAXA = "BirthDeath(…, taxa)" + FOSSIL_AGES_VS + "), samplingRate = 0";
+    static final String BD_RATES_ROOT = "BirthDeath(…, rootAge)" + FOSSIL_AGES_VS + ", conditionOnRoot), samplingRate = 0";
     static final Map<String, String> KNOWN = new LinkedHashMap<>();
 
     /** What each family is expected to do; the check fails under --strict when a family moves. */
@@ -162,6 +168,10 @@ public final class BeastCheck {
                 "origin" + FOSSIL_AGES_VS + ", origin)"))
             EXPECTED.put(FOSSIL_AGES + f, REFERENCE);
         EXPECTED.put(FOSSIL_COUNT, REFERENCE);
+        // the same option at a sampling rate of zero is the birth-death prior, with the birth and
+        // death rates given as they are: every rate but deathRate = birthRate
+        EXPECTED.put(BD_RATES_TAXA, REFERENCE);
+        EXPECTED.put(BD_RATES_ROOT, REFERENCE);
         // sampled-ancestors (CompEvol/sampled-ancestors)
         for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
                 "origin vs SABirthDeathModel(conditionOnRhoSampling)",
@@ -196,7 +206,7 @@ public final class BeastCheck {
     static Map<String, String> absent() {
         Map<String, String> m = new LinkedHashMap<>();
         for (String family : EXPECTED.keySet()) {
-            if (!HAS_FOSSIL_AGES && family.startsWith(FOSSIL_AGES) && family.contains(FOSSIL_AGES_VS))
+            if (!HAS_FOSSIL_AGES && family.contains(FOSSIL_AGES_VS))
                 m.put(family, "this sampled-ancestors has no conditionOnFossilAges (CompEvol/sampled-ancestors#31)");
             if (!HAS_FOSSIL_COUNT && family.equals(FOSSIL_COUNT))
                 m.put(family, "this sampled-ancestors has no conditionOnExtantAndFossilCounts "
@@ -348,9 +358,18 @@ public final class BeastCheck {
                 } else if (dist.equals("BirthDeath")) {
                     double b = num(a, "birthRate"), d = num(a, "deathRate"), rho = num(a, "samplingProbability");
                     boolean root = a.containsKey("rootAge");
-                    if (b <= d) {
-                        skipped.merge("BirthDeath with deathRate ≥ birthRate (BirthDeathGernhard08Model has "
-                                + "birthDiffRate > 0)", 1, Integer::sum);
+                    if (HAS_FOSSIL_AGES && b != d)
+                        rows.add(new Row(root ? BD_RATES_ROOT : BD_RATES_TAXA, (String) c.get("tree"),
+                                tree.getLeafNodeCount(), (Double) c.get("logDensity"),
+                                (Double) c.get("logDensityOriented"), fossilAges(tree, b, d, 0.0, rho, root, null)));
+                    if (b == d) {
+                        skipped.merge("BirthDeath with deathRate = birthRate (BirthDeathGernhard08Model has "
+                                + "birthDiffRate > 0" + (HAS_FOSSIL_AGES ? ", and SABirthDeathModel with "
+                                + "conditionOnFossilAges gives an infinite value)" : ")"), 1, Integer::sum);
+                    } else if (b < d) {
+                        if (!HAS_FOSSIL_AGES)
+                            skipped.merge("BirthDeath with deathRate > birthRate (BirthDeathGernhard08Model has "
+                                    + "birthDiffRate > 0)", 1, Integer::sum);
                     } else {
                         family = (root ? "BirthDeath(…, rootAge)" : "BirthDeath(…, taxa)")
                                 + " vs BirthDeathGernhard08Model" + (root ? "(conditionalOnRoot)" : "");

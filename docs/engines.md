@@ -126,6 +126,14 @@ and five sets of rates. This is the one comparison of the law given the numbers 
 the library. The normalisers are implemented there again, in Java; the code is by the authors of
 this library, from the same derivation, so it checks the programs and not the derivation. `--fossil-laws` fails the run when the options are missing.
 
+**BirthDeath at a death rate above the birth rate, by the same run.** `BirthDeathGernhard08Model`
+takes the difference of the rates, which must be positive, and their ratio; `SABirthDeathModel` takes
+the birth and death rates themselves. With `conditionOnFossilAges` and a sampling rate of zero it is
+the birth-death prior, conditioned on the taxa or on the root age as well, and it is compared with
+`BirthDeath` on every case whose rates differ: the reference on 54 cases without a root age and 54
+with one, to `1e-9`, the 18 of each at a death rate above the birth rate to `3e-13`. At a death rate
+equal to the birth rate it gives an infinite value, and those 24 cases are compared with no engine.
+
 ## The trees the tree moves sample
 
 On the site this is a page under Engines,

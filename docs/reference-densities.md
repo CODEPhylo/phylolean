@@ -46,9 +46,10 @@ later (`n…b` and `dated…b` are second trees, from other seeds, the latter wi
 ancestors; `saRoot…` the same with the root a sampled ancestor. The cases are computed by programs proved over the real
 numbers; what is not proved is their rounding in floating point and the reading of the trees, and
 for these the cross-check is the engines, which read the same trees and compute the same cases in
-their own arithmetic ([engines.md](engines.md)). No engine computes `BirthDeath` on the number of
-taxa at a death rate at or above the birth rate, or `BirthDeath` with a root age at a death rate
-equal to the birth rate; at a negative growth rate the engines compute the density without its
+their own arithmetic ([engines.md](engines.md)). `BirthDeath` at a death rate above the birth rate is computed
+by RevBayes with a root age, and with and without one by sampled-ancestors built from its pull
+request, whose model takes the two rates as they are; at a death rate equal to the birth rate no
+engine gives a value; at a negative growth rate the engines compute the density without its
 normaliser `Z`; and the normalisers of the fossilized birth-death laws are computed by
 sampled-ancestors built from its pull request only. `scripts/check-phylospec-display.py` evaluates the formula
 displayed for each binding, as it is written, on the same cases; on 25 of them (a population size of
