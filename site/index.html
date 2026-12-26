@@ -52,9 +52,11 @@ engine.</p>
 from the posterior of an analysis with one tree prior and its taxa fixed, and it does not cancel when
 tree priors are averaged over or compared by their marginal likelihoods, unless all of them are at
 the same constant. Within BEAST 3 and within BEAST X they are at different constants, as the table
-shows, so such a comparison is off by their ratio. The density of the sampling ages, in the fossilized birth-death priors, is not
-a constant: there the engine gives the density of the tree and the ages, where the law is given the
-ages. An engine at the reference throughout is the
+shows, so such a comparison is off by their ratio. Where an engine computes another law, the table counts it as differing: a
+birth-death prior given that the lineages have sampled descendants, where the law is given the number
+of taxa, or a fossilized birth-death density of the tree and the sampling ages jointly, where the law
+is given the ages. Such a density is the reference times a factor that depends on the rates, so the
+posterior of a rate that is sampled is another one. An engine at the reference throughout is the
 result the project is after. Where an engine differs, the <a href="engines.html">engines</a> page
 says by what; where the amount is known the build holds the engine to it, and a difference that is
 an error is reported to the engine's developers.</p>

@@ -12,7 +12,15 @@ It is written by `scripts/render-site.py --engines` from the JSON reports of the
 fails when a family of cases leaves its recorded state in any of the three engines. A family that differs by a known amount that is not a constant is held to it, case by case and to
 the tolerance of the check: the reference plus `log Z` at a negative growth rate in all three engines,
 `Z` being the `logNormaliser` of the case, and `log rho` for each lineage at the start in RevBayes'
-`dnFBDP` given survival; the build fails when the difference is another. It fails too when a
+`dnFBDP` given survival; the build fails when the difference is another. A family whose engine computes **another law** than the reference is
+counted as differing, on the site and here, though its report has it as the reference with a
+`detail` that begins "times": the density given that the lineages have sampled descendants, where
+the reference is given the number of taxa (RevBayes' `dnBDP` with `condition="survival"` or
+`"time"`, BDMM-Prime), and the density of the tree and the sampling ages jointly, where the reference
+is given the ages (`SABirthDeathModel`, `EpisodicBirthDeathSamplingModel`, `dnFBDP`). Such a density
+is the reference times a factor that does not depend on the tree and does depend on the rates; the
+check computes the factor and holds the engine to it, which says that the engine computes the law it
+documents, not that it computes the reference. It fails too when a
 comparison is lost: when the engine throws an exception on a case, or when a family recorded in a
 check has no case compared. The exceptions are named in the check with their reason and listed in
 its report: in `BeastCheck`, the families of `conditionOnFossilAges` and

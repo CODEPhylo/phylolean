@@ -107,6 +107,13 @@ ENGINE_CONSTANTS = {"log (n-1)! - (n-1) log 2": "(n−1)! / 2<sup>n−1</sup>",
 CONVENTION = ", a coalescence at a change time"
 
 
+def another_law(f):
+    """Whether a family of a report is the reference only once a factor that depends on the
+    parameters is taken off the engine's value (its `detail` begins "times"): the engine then
+    computes another law than the reference, and the family differs from it."""
+    return f.get("detail", "").startswith("times")
+
+
 def esc(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -174,20 +181,20 @@ def agreement_table(report_paths):
             rep = json.load(open(path, encoding="utf-8"))
             # as on the engines page: a family on the convention at a change time is a note there
             fams = [f for f in rep["families"] if CONVENTION not in f["family"]]
-            n = {state: sum(1 for f in fams if f["state"] == state) for state in ENGINE_STATES}
+            n = {state: sum(1 for f in fams if f["state"] == state and not another_law(f)) for state in ENGINE_STATES}
+            n["differs"] += sum(1 for f in fams if another_law(f))
             # the constants of the engine, each with the number of families at it
             consts = {}
             for f in fams:
-                if f["state"] in ("constant", "oriented"):
+                if f["state"] in ("constant", "oriented") and not another_law(f):
                     c = (ENGINE_CONSTANTS.get(f.get("constant", ""), "another constant") if f["state"] == "constant"
                          else "1 / 2<sup>n−1</sup>")
-                    if "sampling ages" in f.get("detail", ""):
-                        c += ", times the density of the sampling ages"
                     consts[c] = consts.get(c, 0) + 1
             agreement += (f'<tr><td>{esc(rep["engine"])}</td><td>{len(fams)}</td><td>{n["reference"]}</td>'
                           f'<td>{"; ".join(f"{k} at {c}" for c, k in consts.items()) or "0"}</td>'
                           f'<td>{n["differs"]}</td><td>{n["novalue"]}</td></tr>\n')
-            off = sorted({f["family"].partition(" vs ")[0] for f in fams if f["state"] in ("differs", "novalue")})
+            off = sorted({f["family"].partition(" vs ")[0] for f in fams
+                          if f["state"] in ("differs", "novalue") or another_law(f)})
             if off:
                 differ += (f'<li>{esc(rep["engine"])}: '
                            + "; ".join(f"<code>{esc(x)}</code>" for x in off) + '</li>\n')
@@ -270,9 +277,12 @@ def tree_priors_page(report_paths, commit, m):
         if not entries:
             return '<td class="none">not compared</td>'
         return "<td>" + "".join(
-            f'<div class="eng {state}"><span class="state">'
-            f'{ENGINE_CONSTANTS[constant] + " × reference" if constant else ENGINE_STATES[state]}'
-            f'{", " + esc(detail) if detail else ""}</span> <code>{esc(label)}</code></div>'
+            (f'<div class="eng differs"><span class="state">differs: another law, '
+             f'{ENGINE_CONSTANTS[constant] + " × " if constant else ""}the reference {esc(detail)}</span> '
+             f'<code>{esc(label)}</code></div>' if detail.startswith("times") else
+             f'<div class="eng {state}"><span class="state">'
+             f'{ENGINE_CONSTANTS[constant] + " × reference" if constant else ENGINE_STATES[state]}'
+             f'{", " + esc(detail) if detail else ""}</span> <code>{esc(label)}</code></div>')
             for label, state, detail, constant in entries) + "</td>"
 
     def version(v):     # a commit hash, shortened
