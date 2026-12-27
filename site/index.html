@@ -61,7 +61,7 @@ result the project is after. Where an engine differs, the <a href="engines.html"
 says by what; where the amount is known the build holds the engine to it, and a difference that is
 an error is reported to the engine's developers.</p>
 
-<h2>The fossilized birth-death prior is not a law on the taxa given</h2>
+<h2>The fossilized birth-death density is a tree prior times a law of the taxa</h2>
 
 <p>Each engine has a Yule, a coalescent and a birth-death prior that is a probability law on the
 trees of the taxa it is given, exactly or up to a constant in their number. None has a fossilized
@@ -71,9 +71,16 @@ density of the tree and its sampling ages jointly, given a sample. BEAST X's <co
 no sampled ancestor, and gives no density of a sampled ancestor, though the trees that have one
 have positive probability. In an analysis the taxa and their
 ages are given and only the tree is sampled, and over those trees that density has a mass below one
-that depends on the rates: it is defective as a prior on the tree. So the rates' posterior carries
+that depends on the rates: it is not a prior on the tree. So the rates' posterior carries
 that mass as a factor, a sample of the prior alone is a sample of no law of the tree, and a marginal
 likelihood under it does not compare with one under a prior that is a law on the taxa.</p>
+
+<p>That mass is the density of the taxa. The law of the process given a sample, on the number of
+taxa, their ages and the tree, is proved to be a law of the taxa composed with the law of the tree
+given the taxa and their ages: a tree prior, on the footing of the others, times a likelihood of
+the taxa, which a model may have or leave out. <code>SABirthDeathModel</code> given a sample is
+that product times <code>n!</code>, the number of labellings of the taxa, on every case, given the
+origin and given the root age.</p>
 
 <p>The law of the tree given the taxa and their ages is the density divided by that mass. It is
 proved here with its normaliser, and it is what

@@ -69,6 +69,11 @@ public final class BeastCheck {
 
     static final String FOSSIL_AGES = "FossilizedBirthDeath given the taxa and ages, ";
     static final String FOSSIL_AGES_VS = " vs SABirthDeathModel(conditionOnFossilAges";
+    /** The density of the tree and the taxa jointly: the tree prior given the taxa and their ages
+     * times the law of the taxa, their number and ages, given a sample (on each side of the root,
+     * given the root age). Its reference is {@code logDensity + logTaxaDensity} of the case. */
+    static final String FOSSIL_JOINT = "FossilizedBirthDeath times the law of the taxa, ";
+    static final Constant FACTORIAL = new Constant("log n!", BeastCheck::logFactorial);
     static final String FOSSIL_COUNT = "FossilizedBirthDeath given the numbers of extant and fossil taxa, the ages "
             + "random vs SABirthDeathModel(conditionOnExtantAndFossilCounts)";
     /** The families that differ from the reference by a known amount, which is not a constant: the
@@ -188,6 +193,15 @@ public final class BeastCheck {
         EXPECTED.put(BD_RATES_TAXA, REFERENCE);
         EXPECTED.put(BD_RATES_ROOT, REFERENCE);
         // sampled-ancestors (CompEvol/sampled-ancestors)
+        for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
+                "rootAge vs SABirthDeathModel(conditionOnRoot, conditionOnSampling)")) {
+            EXPECTED.put(FOSSIL_JOINT + f, CONSTANT);
+            CONSTANTS.put(FOSSIL_JOINT + f, FACTORIAL);
+            NOTES.put(FOSSIL_JOINT + f, "BEAST = reference + log n!. The reference is the density of the tree and the "
+                    + "taxa jointly, the taxa labelled uniformly at random: the tree prior given the taxa and their ages "
+                    + "times the law of the number of taxa and their ages given a sample"
+                    + (f.contains("Root") ? " on each side of the root" : "") + ". n! is the number of labellings.");
+        }
         for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
                 "origin vs SABirthDeathModel(conditionOnRhoSampling)",
                 "rootAge vs SABirthDeathModel(conditionOnRoot, conditionOnSampling)",
@@ -427,12 +441,21 @@ public final class BeastCheck {
                                 "conditionOnRoot", root));
                         if (!root) in.addAll(List.of("origin", pos(t0)));
                         m.initByName(in.toArray());
-                        rows.add(new Row("FossilizedBirthDeath given the taxa and ages, "
-                                + (root ? "rootAge" : "origin") + " vs SABirthDeathModel("
+                        String vs = (root ? "rootAge" : "origin") + " vs SABirthDeathModel("
                                 + (root ? "conditionOnRoot, " : "")
-                                + (atPresent ? "conditionOnRhoSampling" : "conditionOnSampling") + ")",
+                                + (atPresent ? "conditionOnRhoSampling" : "conditionOnSampling") + ")";
+                        double value = m.calculateLogP();
+                        rows.add(new Row("FossilizedBirthDeath given the taxa and ages, " + vs,
                                 (String) c.get("tree"), n, (Double) c.get("logDensity"),
-                                (Double) c.get("logDensityOriented"), m.calculateLogP()));
+                                (Double) c.get("logDensityOriented"), value));
+                        // the same value against the density of the tree and the taxa jointly, given a
+                        // sample: the event SABirthDeathModel conditions on with conditionOnSampling
+                        if (!atPresent) {
+                            double taxa = (Double) c.get("logTaxaDensity");
+                            rows.add(new Row(FOSSIL_JOINT + vs, (String) c.get("tree"), n,
+                                    (Double) c.get("logDensity") + taxa,
+                                    (Double) c.get("logDensityOriented") + taxa, value));
+                        }
                     }
                     if (HAS_FOSSIL_AGES)
                         rows.add(new Row(FOSSIL_AGES + (root ? "rootAge" : "origin") + FOSSIL_AGES_VS

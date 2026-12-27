@@ -92,6 +92,11 @@ public final class BeastXCheck {
 
     static final Units.Type U = Units.Type.YEARS;
 
+    /** The density of the tree and the taxa jointly: the tree prior given the taxa and their ages
+     * times the law of the taxa given a sample. Its reference is {@code logDensity + logTaxaDensity}. */
+    static final String FOSSIL_JOINT = "FossilizedBirthDeath times the law of the taxa, origin vs "
+            + "EpisodicBirthDeathSamplingModel(r = 0, conditioned)";
+
     static {
         String yule = "Yule(birthRate, taxa) vs Gernhard08BirthDeathModel as Yule, type ";
         String bd = "BirthDeath(…, taxa) vs Gernhard08BirthDeathModel, type ";
@@ -121,6 +126,12 @@ public final class BeastXCheck {
                     + "branch there. On the trees with none it is the density of the tree and the sampling ages "
                     + "jointly" + (cond.isEmpty() ? "" : ", given a sample") + ".");
         }
+        EXPECTED.put(FOSSIL_JOINT, DIFFERS);
+        NOTES.put(FOSSIL_JOINT, "The reference is the density of the tree and the taxa jointly, the taxa labelled "
+                + "uniformly at random: the tree prior given the taxa and their ages times the law of the number of "
+                + "taxa and their ages given a sample. EpisodicBirthDeathSamplingModel has every sample a tip and gives "
+                + "no density of a sampled ancestor, so it differs on the trees with one. On the trees with none it is "
+                + "the reference plus log n! - (n-1) log 2.");
         EXPECTED.put("Coalescent(populationSize, taxa) vs ConstantPopulationModel", REFERENCE);
         EXPECTED.put("Coalescent(populationSize, dated taxa) vs ConstantPopulationModel", REFERENCE);
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs ExponentialGrowthModel", REFERENCE);
@@ -325,6 +336,12 @@ public final class BeastXCheck {
                         double v = new EfficientBirthDeathLikelihood(new DefaultTreeModel(tree), m, null, "fbd")
                                 .getLogLikelihood();
                         rows.add(new Row(family, name, n, un, or, v));
+                        // the conditioned value against the density of the tree and the taxa jointly,
+                        // given a sample
+                        if (condition) {
+                            double taxa = (Double) c.get("logTaxaDensity");
+                            rows.add(new Row(FOSSIL_JOINT, name, n, un + taxa, or + taxa, v));
+                        }
                     }
                 } else if (dist.equals("FossilizedBirthDeath")) {
                     skipped.merge("the fossilized birth-death prior given the root age or with the origin integrated out "

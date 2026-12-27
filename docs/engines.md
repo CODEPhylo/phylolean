@@ -71,6 +71,8 @@ With BEAST 2.8.0-rc5:
 | `BirthDeath(…, taxa)` and `BirthDeath(…, rootAge)` | `BirthDeathGernhard08Model` with `type="labeled"` | the reference |
 | fossilized birth-death given the taxa and their ages, given the origin | `SABirthDeathModel` with `origin`, and `conditionOnSampling` or `conditionOnRhoSampling` | **differs**: BEAST's is the density of the tree and the sampling ages jointly, given a sample (a sample at the present with `conditionOnRhoSampling`) |
 | the same, given the root age | `SABirthDeathModel` with `conditionOnRoot` | the same, the ages given a sample on each side of the root |
+| the tree and the taxa jointly, given the origin and a sample: the fossilized birth-death prior times the law of the taxa | `SABirthDeathModel` with `origin` and `conditionOnSampling` | differs by a constant: BEAST is the reference plus `log n!`, the number of labellings of the taxa |
+| the same, given the root age and a sample on each side of the root | `SABirthDeathModel` with `conditionOnRoot` and `conditionOnSampling` | the same constant |
 
 **The total masses differ, which matters for averaging over tree priors.** The reference
 integrates to 1 over labelled unoriented trees, so `exp(BEAST - reference)` is the total mass of
@@ -98,6 +100,18 @@ where the reference is the law of the tree given the ages: another law, and the 
 and the ages. With the
 taxa and their ages fixed, the density is not normalised over the trees the sampler visits: its
 mass depends on the rates, as it must when the ages are treated as data.
+
+**It is the tree prior times a law of the taxa.** The law of the process given a sample, on the
+number of taxa, their ages and the tree, is the law of the taxa composed with the law of the tree
+given the taxa and their ages, proved given the origin and given the root age
+(`BirthDeath/Forward/FBDTaxaOrigin`, `FBDTaxaRoot`). Each reference case given the origin or the
+root age has the log-density of its taxa under that law, `logTaxaDensity`, and
+`SABirthDeathModel` with `conditionOnSampling` is compared with `logDensity + logTaxaDensity`: it is
+that plus `log n!` on every case, 44 given the origin and 36 given the root age. The reference has
+the taxa labelled uniformly at random and `n!` is the number of labellings, so BEAST's value is the
+density of the tree and the ages with the labels given. With `conditionOnRhoSampling` the event is
+a sample at the present, whose law of the taxa is not proved here, and it is not compared with the
+product.
 
 **`LogisticGrowth` integrates numerically.** PopFunc's logistic function computes the integral of `1/N`
 by Gauss-Legendre quadrature, to the absolute accuracy `1e-8`, where its other functions compared
@@ -283,6 +297,7 @@ The classes are constructed directly, without XML. With BEAST X 10.6.0:
 | `BirthDeath(…, rootAge)`, complete sampling | `Gernhard08BirthDeathModel`, `conditionalOnRoot`, `UNSCALED` | differs by a constant: the reference plus `log (n! (n-1)) - (n-1) log 2` |
 | `Yule` and `BirthDeath`, with `taxa` or `rootAge` | `Gernhard08BirthDeathModel`, `LABELED` | the reference |
 | fossilized birth-death given the taxa and their ages, given the origin | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, with and without conditioning on a sample | **differs**: BEAST X's gives no density of a sampled ancestor; on the trees with none it is the density of the tree and the sampling ages jointly |
+| the tree and the taxa jointly, given the origin and a sample: the fossilized birth-death prior times the law of the taxa | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, conditioned on a sample | **differs**: on the 18 trees with no sampled ancestor it is the reference plus `log n! - (n-1) log 2`, and on the 26 with one it gives no density of the ancestor |
 
 So BEAST X and BEAST 3 have the same constants: total mass `1` over labelled unoriented trees
 for the coalescent priors and for `LABELED`, `(n-1)! / 2^(n-1)` for Yule and birth-death at their defaults.
@@ -353,6 +368,7 @@ output precision set to 17 digits. With a development build of RevBayes (it repo
 | fossilized birth-death given the taxa and their ages, given the origin or the root age | `dnFBDP(originAge)` or `dnFBDP(rootAge)`, `condition="time"` | **differs**: the density of the tree and the sampling ages jointly |
 | the same | `dnFBDP`, `condition="sampling"` | **differs**: the same, given a sample (on each side of the root, with `rootAge`) |
 | the same | `dnFBDP`, `condition="survival"` | **differs**: the same, given a sample at the present; it divides by the probability of one over `rho` (revbayes/revbayes#1190) |
+| the tree and the taxa jointly, given the origin and a sample, or the root age and a sample on each side of the root: the fossilized birth-death prior times the law of the taxa | `dnFBDP(originAge)` or `dnFBDP(rootAge)`, `condition="sampling"` | the reference |
 
 RevBayes is the reference in every family in which it computes the law: its densities are on
 labelled unoriented trees, `dnBDP` with `condition="nTaxa"` included. With `condition="time"`, the
@@ -361,7 +377,11 @@ than the one given the number of taxa, and differs by an amount that depends on 
 root age.
 
 `dnFBDP` is a density of the tree and the sampling ages jointly, where the reference is the law of
-the tree given the ages, and differs under each of its conditions. With `condition="survival"` it
+the tree given the ages, and differs under each of its conditions. Against the density of the tree and
+the taxa jointly, the tree prior times the law of the taxa given a sample (`logDensity +
+logTaxaDensity` of the case), `dnFBDP` with `condition="sampling"` is the reference on every case,
+44 given the origin and 36 given the root age: it has the taxa labelled, where BEAST 3's
+`SABirthDeathModel` is `n!` times that. With `condition="survival"` it
 divides by `pSurvival(age, 0) = (1 - E(age)) / (1 - E(0))`, and `1 - E(0)` is `rho`: the probability
 of a sample at the present, divided by `rho`, so that density integrates to `rho` with `originAge`
 and `rho^2` with `rootAge`, and a sampler that moves `rho` is affected.
@@ -386,7 +406,7 @@ size of the suite, 3 to 100 taxa.
 
 The build makes the binary by `revbayes-check/install-revbayes.sh path/to/rb`, from source at the
 commit pinned in the script, and keeps it between builds. The release 1.4.2 is not used: it gives
-`log n!` by a truncated series, so that the seven families of `dnBDP` and `dnFBDP` with a root age
+`log n!` by a truncated series, so that the nine families of `dnBDP` and `dnFBDP` with a root age
 or an origin are off the reference by a constant in `n`, `3.0e-6` at three taxa, `7.4e-7` at four,
 `2.5e-7` at five, `7.9e-9` at ten, `3.3e-11` at thirty and none at a hundred (about `1/(1260 n⁵)`);
 its other 19 families have the states of the development build.

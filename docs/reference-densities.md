@@ -90,7 +90,17 @@ PhyloSpec's `FossilizedBirthDeath`, with and without `rootAge`; PhyloSpec has no
 origin, and the first has the `distribution` `phylolean.FossilizedBirthDeathGivenOrigin`. Each case also has
 `logNormaliser`, the log of the mass of the labelled unoriented trees with those ages, so that
 `logDensity + logNormaliser` is the log of the product of the tree's factors, of which an engine's
-density of the tree and the ages jointly is made.
+density of the tree and the ages jointly is made. A case given the origin or the root age has
+`logTaxaDensity` too: the log-density of the taxa of the tree, their number and their ages, under
+the law of the taxa given a sample, or given the root age and a sample on each side of the root
+(`fbdTaxaOriginLaw`, `fbdTaxaRootLaw`; `taxaBinding` and `taxaTheorem` name the law and the theorem
+for the value). The taxa are labelled uniformly at random, and the value is
+`log (2^(n-1)/n!) + logNormaliser - log (1 - p₀(T))`, or with `2 log g(R) - 2 log (1 - p₀(R))`
+given the root age. `logDensity + logTaxaDensity` is the log-density of the tree and the taxa
+jointly, the law of the process given a sample, which is the law of the taxa composed with the law
+of the tree given the taxa and their ages (`lintegral_fbdSampleOriginLaw`,
+`lintegral_fbdSampleRootLaw`): the reference for an engine's density of the tree and the ages
+jointly.
 
 - **Proved, all three**: over the real numbers the program's value is the density of the law with
   respect to its reference measure on labelled unoriented sampled-ancestor trees, at the tree the

@@ -2,6 +2,7 @@ import PhyloLean.Exec.Density
 import PhyloLean.Exec.CompletionStable
 import PhyloLean.Exec.FBD
 import PhyloLean.Exec.FBDStable
+import PhyloLean.Exec.FBDTaxaLaw
 import PhyloLean.Exec.FBDTaxaCount
 import PhyloLean.Exec.Newick
 
@@ -64,6 +65,7 @@ space.
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
 | `lik` with `hkyP` | `likelihood_hky_eq` | `PhyloCTMC(tree, hky(kappa, baseFrequencies))`, the HKY matrix scaled to one expected substitution per unit of time, for frequencies with purines and pyrimidines both present; `PhyloCTMC(tree, k80(kappa))` is the case of equal frequencies and `PhyloCTMC(tree, jc69())` that of `κ = 1` besides; one site |
 | `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` (`Exec/FBDStable.lean`) | `fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` (`Exec/FBDStableTreeCorrect.lean`) | PhyloSpec's `FossilizedBirthDeath(…, rootAge, taxa)` and `FossilizedBirthDeath(…, taxa)`: the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, the binding `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`, the binding `fbdGivenAgesTaxa`). Given the origin it is not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenOrigin`). **The value is proved** to be the density of the law against its reference measure on labelled unoriented sampled-ancestor trees (`saRef d`; given the root age `saRootRef d R`, the trees with the root at `R`), for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Trees of any size**: the normaliser is a value of a polynomial of the ages, computed from the logs of its coefficients about the point where it is wanted, all positive, so nothing cancels or overflows (`Exec/FBDStable.lean`; against 60-digit arithmetic it agrees to `1e-10` at 2000 taxa) |
+| `logFBDTaxaOrigin`, `logFBDTaxaRoot` (`Exec/FBDTaxaLaw.lean`) | `fbdTaxaOrigin_eq`, `fbdTaxaRoot_eq` (`Exec/FBDTaxaLawCorrect.lean`) | not a PhyloSpec distribution (CODEPhylo/phylospec#207 proposes it as `FossilizedBirthDeathTaxa`): the density of the taxa, their number and ages, given the origin and a sample, or given the root age and a sample on each side of the root (`fbdTaxaOriginLaw`, `fbdTaxaRootLaw`); the field `logTaxaDensity` of a fossilized birth-death case given the origin or the root age |
 | `logFBDTaxaDens`, `logFossNorm` (`Exec/FBDTaxaCount.lean`) | `fbdTaxaDens_eq` (`Exec/FBDTaxaCountTreeCorrect.lean`), `logFossNorm_eq` (`Exec/FBDTaxaCountCorrect.lean`) | not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenTaxa`): the fossilized birth-death law given the extant and the fossil taxa, the fossil ages random and the origin integrated out (`fbdGivenTaxaLaw`), without removal, a density in the tree and the fossil ages jointly. **The value is proved** to be that density, for positive rates, `0 < ρ ≤ 1`, two or more taxa, distinct node heights and a sample at the present; its normaliser, for any removal probability, to be `Z_{k,m} = ∫₀^∞ P_T(k fossils, m extant samples) dT`. The normaliser is a coefficient of a power series, computed by recurrences on the logs of nonnegative numbers, at the cost `O(k²)` |
 
 Not verified: this file (the Newick reader, the parsing of numbers and sequences, the sum of the
@@ -268,10 +270,14 @@ tree prior with an oriented form: the log-density of the law carried to oriented
 definition whose density it is. `norm`, for a fossilized birth-death law:
 the log of its normaliser, the mass of the labelled unoriented trees with the given ages, or with the
 fossil ages integrated out; for the coalescent with exponential growth at a negative rate, the log of
-the probability `Z` that the coalescent completes, by which the density is divided. -/
+the probability `Z` that the coalescent completes, by which the density is divided. `taxaLaw`, for a
+fossilized birth-death law given the origin or the root age: the log-density of the taxa of the tree,
+their number and ages, under the law of the taxa given a sample (on each side of the root, given the
+root age), the Lean definition of that law and the theorem for the value; `logDensity` plus it is
+the log-density of the tree and the taxa jointly. -/
 def entry (dist binding : String) (args : List (String × String)) (treeName newick : String)
     (theorem_ : String) (v : Float) (oriented : Option (Float × String) := none)
-    (norm : Option Float := none) : String :=
+    (norm : Option Float := none) (taxaLaw : Option (Float × String × String) := none) : String :=
   "  {\"distribution\": " ++ jstr dist ++ ", \"binding\": " ++ jstr binding ++
     ", \"arguments\": {" ++
     ", ".intercalate (args.map fun (k, x) => jstr k ++ ": " ++ x) ++ "}, \"tree\": " ++
@@ -282,6 +288,10 @@ def entry (dist binding : String) (args : List (String × String)) (treeName new
       | none => "") ++
     (match norm with
       | some z => ", \"logNormaliser\": " ++ num z
+      | none => "") ++
+    (match taxaLaw with
+      | some (z, b, th) => ", \"logTaxaDensity\": " ++ num z ++ ", \"taxaBinding\": " ++ jstr b ++
+          ", \"taxaTheorem\": " ++ jstr th
       | none => "") ++ "}"
 
 /-- A tree of the suite. `dated`: its sampling ages are an argument (`taxa`) of the coalescent cases. -/
@@ -419,7 +429,9 @@ def fbdAges (origin : Float) : Float × Float × Float × Float → List String 
       (rates ++ [("origin", num origin)] ++ s.taxa) s.name s.newick
       "PhyloLean.HTree.fbdOriginAgesS_eq" v
       (some (orientedLog t v, "PhyloLean.OrientedSATree.orientLaw_saPrior"))
-      (some (logFBDOriginNormS l m p ρ origin t))]
+      (some (logFBDOriginNormS l m p ρ origin t))
+      (some (logFBDTaxaOrigin l m p ρ origin t, "PhyloLean.fbdTaxaOriginLaw",
+        "PhyloLean.HTree.fbdTaxaOrigin_eq"))]
     let v := logFBDAgesS l m p ρ t
     out := out ++ [entry spec "PhyloLean.Spec.fbdGivenAgesTaxa" (rates ++ s.taxa) s.name s.newick
       "PhyloLean.HTree.fbdGivenAgesTaxa_dens_eq" v
@@ -431,7 +443,9 @@ def fbdAges (origin : Float) : Float × Float × Float × Float → List String 
       (rates ++ [("rootAge", num t.height)] ++ s.taxa) s.name s.newick
       "PhyloLean.HTree.fbdRootAgesS_eq" v
       (some (orientedLog t v, "PhyloLean.OrientedSATree.map_forget_orientLaw_saRootPrior"))
-      (some (logFBDRootNormS l m p ρ t))]
+      (some (logFBDRootNormS l m p ρ t))
+      (some (logFBDTaxaRoot l m p ρ t, "PhyloLean.fbdTaxaRootLaw",
+        "PhyloLean.HTree.fbdTaxaRoot_eq"))]
   return out
 
 /-- The fossilized birth-death law given the numbers of extant and fossil taxa, the fossil ages random. -/

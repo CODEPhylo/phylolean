@@ -59,6 +59,11 @@ BD_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs dnBDP(rootAge, condi
 
 FBD = "FossilizedBirthDeath given the taxa and ages, %s vs dnFBDP(%s, condition=%s)"
 
+# The density of the tree and the taxa jointly: the tree prior given the taxa and their ages times
+# the law of the taxa, their number and ages, given a sample (on each side of the root, given the
+# root age). Its reference is logDensity + logTaxaDensity of the case.
+FBD_JOINT = 'FossilizedBirthDeath times the law of the taxa, %s vs dnFBDP(%s, condition=sampling)'
+
 AT_CHANGE = ", a coalescence at a change time"
 DATED_ONE = ", dated taxa, one function"
 DATED_TWO = ", dated taxa, as two pieces"
@@ -100,6 +105,9 @@ for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
                "dnFBDP is the density of the tree and the sampling ages jointly%s, where the reference is the "
                "density of the tree given the ages: another law, whose density differs from the reference by an "
                "amount that depends on the rates and the ages." % given)
+for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
+    # dnFBDP given a sample is the density of the tree and the taxa jointly, the taxa labelled
+    expect(FBD_JOINT % (form, age), REFERENCE)
 for cond in ("nTaxa", "survival", "time"):
     expect(BD_EQ % cond, NO_VALUE,
            "`x ~ dnBDP(lambda, mu, …)` with mu = lambda stops with \"Unexpected number of taxa … in tree "
@@ -168,12 +176,13 @@ def main():
     def skip(what):
         skipped[what] = skipped.get(what, 0) + 1
 
-    def add(family, c, dist, late=(), known=None):
+    def add(family, c, dist, late=(), known=None, shift=0.0):
         # `late`: (variable, value for the draw of a tree, value for the density)
         # `known`: for a family of KNOWN, what RevBayes less the reference is on this case
+        # `shift`: added to the reference of the case, for a family whose reference is a sum of fields
         i = len(rows)
-        rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"], known=known,
-                         ori=c["logDensityOriented"], rb=None, error="",
+        rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"] + shift, known=known,
+                         ori=c["logDensityOriented"] + shift, rb=None, error="",
                          rev=[l for v, a, _ in late for l in ("%s ~ dnUniform(0.0, 1.0E9)" % v, "%s.setValue(%s)" % (v, a))]
                          + ["x ~ %s" % dist, "x.clamp(%s)" % trees[c["tree"]]]
                          + ["%s.setValue(%s)" % (v, b) for v, _, b in late] + [
@@ -251,9 +260,13 @@ def main():
             root = "rootAge" in a
             t = a["rootAge"] if root else a["origin"]
             for cond in ("time", "sampling", "survival"):
-                add(FBD % ("rootAge" if root else "origin", "rootAge" if root else "originAge", cond), c,
-                    'dnFBDP(%s=%s, lambda=%s, mu=%s, psi=%s, rho=%s, condition="%s", %s)'
-                    % ("rootAge" if root else "originAge", rev(t), rev(lam), rev(mu), rev(psi), rev(rho), cond, taxa))
+                call = ('dnFBDP(%s=%s, lambda=%s, mu=%s, psi=%s, rho=%s, condition="%s", %s)'
+                        % ("rootAge" if root else "originAge", rev(t), rev(lam), rev(mu), rev(psi), rev(rho), cond, taxa))
+                add(FBD % ("rootAge" if root else "origin", "rootAge" if root else "originAge", cond), c, call)
+                # the same value against the density of the tree and the taxa jointly, given a sample
+                if cond == "sampling":
+                    add(FBD_JOINT % ("rootAge" if root else "origin", "rootAge" if root else "originAge"), c, call,
+                        shift=c["logTaxaDensity"])
         elif dist in ("BirthDeath", "Yule"):
             skip("%s(%s) without a root age (dnBDP is given a root age or an origin)" % (dist, ", ".join(a)))
         else:
