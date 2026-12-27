@@ -14,6 +14,7 @@ import PhyloLean.BirthDeath.Forward.FossilCountNorm
 import PhyloLean.BirthDeath.Forward.FBDGivenTaxaRoot
 import PhyloLean.BirthDeath.Forward.FossilCountFixed
 import PhyloLean.BirthDeath.Forward.FBDGivenAges
+import PhyloLean.BirthDeath.Forward.FBDTaxaAges
 import PhyloLean.BirthDeath.Forward.FBDAgesWritten
 import PhyloLean.BirthDeath.Forward.FBDAgesCorner
 import PhyloLean.BirthDeath.Forward.OrientedSALaws
