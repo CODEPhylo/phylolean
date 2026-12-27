@@ -17,6 +17,7 @@ import PhyloLean.BirthDeath.Forward.FBDGivenAges
 import PhyloLean.BirthDeath.Forward.FBDTaxaAges
 import PhyloLean.BirthDeath.Forward.FBDTaxaOrigin
 import PhyloLean.BirthDeath.Forward.FBDTaxaRoot
+import PhyloLean.BirthDeath.Forward.BDTaxaLaw
 import PhyloLean.BirthDeath.Forward.FBDAgesWritten
 import PhyloLean.BirthDeath.Forward.FBDAgesCorner
 import PhyloLean.BirthDeath.Forward.OrientedSALaws
