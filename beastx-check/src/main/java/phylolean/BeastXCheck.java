@@ -153,11 +153,12 @@ public final class BeastXCheck {
         EXPECTED.put(POISSON, CONSTANT);
         CONSTANTS.put(POISSON, new Constant("log n!", n -> logFactorial(n)));
         NOTES.put(POISSON, "BNPRSamplingLikelihood is the sum of the log of the intensity e^{beta0} N^{beta1} over "
-                + "the tips less its integral from the youngest tip to the oldest: the density of the Poisson taxa "
-                + "law on that window, without the 1/n! of the labellings of the taxa. It takes no window: the "
-                + "window is set by the taxa, and the cases on a window that ends after the oldest taxon are not "
-                + "compared. With one size and no change time the demographic model is a ConstantPopulationModel "
-                + "and the epoch widths are {1}.");
+                + "the tips less its integral from the youngest tip to the oldest: the formula of the density of the "
+                + "Poisson taxa law with the window set to the span of the taxa, without the 1/n! of the labellings. "
+                + "The window of the reference is read off the taxa after they are sampled, which no generative law can do: the value is the density of neither generative law of the taxa. Against the Poisson taxa law on a window [0, T] given beforehand it lacks exp of minus the integral of the intensity from the oldest taxon to T, and against the arrivals taxa law, given the number of taxa, it has the intensity at the youngest taxon as an extra factor; each depends on the parameters sampled. "
+                + "It takes no window, and the cases on a window that ends after the oldest taxon are not compared. "
+                + "With one size and no change time the demographic model is a ConstantPopulationModel and the "
+                + "epoch widths are {1}.");
         EXPECTED.put(POISSON + POISSON_AT_CHANGE, DIFFERS);
         KNOWN.put(POISSON + POISSON_AT_CHANGE, "log n! + beta1 log (N younger / N older) for each tip at a change time");
         NOTES.put(POISSON + POISSON_AT_CHANGE, "The trees with a tip exactly at a change time: BEAST X takes the "

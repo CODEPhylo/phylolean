@@ -76,7 +76,7 @@ With BEAST 2.8.0-rc5:
 | the tree and its number of tips jointly, given the origin and a sampled tip: the birth-death prior given the origin and the number of taxa times the law of that number | BDMM-Prime `BirthDeathMigrationDistribution` with the origin as `processLength` | the reference: on the 54 cases whose rates differ with its analytical solution, and on the 12 at `deathRate = birthRate` with its numerical one, to `1e-6` (the largest difference is `4.3e-7`) |
 | the tree and its number of tips jointly, given the root age and a sampled tip on each side of the root: the birth-death prior given the root age and the number of taxa times the law of that number | BDMM-Prime `BirthDeathMigrationDistribution` with `conditionOnRoot` | the reference: on the 54 cases whose rates differ with its analytical solution, and on the 12 at `deathRate = birthRate` with its numerical one, to `1e-6` (the largest difference is `3.6e-7`) |
 | the same | `SABirthDeathModel` with `conditionOnRoot`, `conditionOnSampling`, at `samplingRate = 0` | the reference times `n!` on the 54 cases whose rates differ; `NaN` on the 12 at `deathRate = birthRate` |
-| the tree, the number of taxa and their ages jointly: the coalescent prior at a constant size times the Poisson taxa law with the intensity `β N`, on the window from the youngest taxon to the oldest | BESP `bsp.distributions.BESP` (walterxie/besp at `c4553f8`, built from source), one size and one sampling intensity | the reference times `n!`, on 10 cases. It takes no window: not compared on a window that ends after the oldest taxon |
+| the tree, the number of taxa and their ages jointly: the coalescent prior at a constant size times the Poisson taxa law with the intensity `β N`, at the window set to the span of the taxa | BESP `bsp.distributions.BESP` (walterxie/besp at `c4553f8`, built from source), one size and one sampling intensity | the reference times `n!`, on 10 cases. The window is read off the taxa, so the value is the density of no generative law of the taxa (below); it takes no window, and is not compared on a window that ends after the oldest taxon |
 | the same | `SABirthDeathModel` with `origin` and `conditionOnSampling`, `samplingRate = 0` | differs by a constant on the 54 cases whose rates differ: BEAST is the reference plus `log n!`, as at a positive sampling rate; **differs** on the 12 at `deathRate = birthRate`, where it gives `NaN` |
 
 **The total masses differ, which matters for averaging over tree priors.** The reference
@@ -130,28 +130,33 @@ and the number of taxa (`lintegral_bdSampleRootAgeLaw`), for every rate. The 66 
 `EpisodicBirthDeathSamplingModel` is given an origin, and its `Gernhard08BirthDeathModel` with
 `conditionalOnRoot` is given the number of taxa.
 
-**The likelihoods of the sampling times are the Poisson taxa law on a window set by the taxa.**
+**The likelihoods of the sampling times are the density of no generative law of the taxa.**
 BEAST X's `BNPRSamplingLikelihood` (preferential sampling, Karcher et al. 2016, 2020) and BEAST 2's
 BESP (the epoch sampling skyline, Parag et al. 2020) give, for the ages of the taxa, the sum of the
 log of the sampling intensity `s` over the tips less its integral from the youngest tip to the
-oldest. That is the density of the Poisson taxa law (`poissonTaxaLaw`) on the window from the
-youngest taxon to the oldest, `e^{-L}/n! · ∏ s(tᵢ)`, without the `1/n!` of the labellings of the
-taxa: each engine is the reference times `n!` on every case with that window, 27 and four with a
-tip at a change time for `BNPRSamplingLikelihood`, 10 for BESP with the coalescent prior of the
-tree. Neither takes a window. The law is of a number of taxa and their ages on a window fixed
-whatever the taxa, as Karcher et al. (2016) state the model, and on any other window, here one
-half longer, the reference is another number and no engine value is compared with it: the
-engines' value is the likelihood of a design that sampled from the youngest taxon to the oldest
-and no further. BESP is compared at one size and one intensity; its sizes and intensities change
-at events of the tree, and the cases with a skyline are not compared with it.
-`BNPRSamplingLikelihood` integrates by the midpoint rule on the epochs it is given, here those of
-the skyline, where the rule is exact.
+oldest. That is the formula of the density of the Poisson taxa law (`poissonTaxaLaw`),
+`e^{-L}/n! · ∏ s(tᵢ)`, with the window set to the span of the taxa and without the `1/n!` of the
+labellings: each engine is that reference times `n!` on every case, 27 and four with a tip at a
+change time for `BNPRSamplingLikelihood`, 10 for BESP with the coalescent prior of the tree.
 
-The arrivals taxa law (`arrivalsTaxaLaw`) is the law of the ages given their number, with no
-window: the youngest taxon at its age and the others the first arrivals after it of a Poisson
-process running back in time. On the window set by the taxa the density of the Poisson taxa law
-is its density times the intensity at the youngest taxon (`logPoissonTaxa_eq_logArrivalsTaxa`).
-No engine claims it, and none is compared with it.
+A window that ends at the oldest taxon is read off the taxa after they are sampled, and no
+generative law can have it: the oldest sampling time is not known before the taxa are drawn. The
+same holds at the young end, where the engines put the youngest tip at age `0` and start the
+integral there. There are two generative laws of the taxa, and the engines' value is the density
+of neither:
+
+| Generative law | Given | The engines' value over its density, beyond `n!` |
+|---|---|---|
+| the Poisson taxa law on a window `[0, T]` (`poissonTaxaLaw`) | the window | `exp (∫ s from the oldest taxon to T)`: the engines lack the factor for no sampling after the oldest taxon |
+| the arrivals taxa law (`arrivalsTaxaLaw`): the taxa after the youngest the first arrivals of a Poisson process running back in time | the number of taxa | `s` at the youngest taxon (`logPoissonTaxa_eq_logArrivalsTaxa`) |
+
+Each factor depends on the parameters that are sampled. Neither engine takes a window, and the 31
+cases of the Poisson taxa law on a window one half longer than the span of the taxa are not
+compared with either; no engine claims the arrivals taxa law, and none is compared with it. BESP
+is compared at one size and one intensity; its sizes and intensities change at events of the
+tree, and the cases with a skyline are not compared with it. `BNPRSamplingLikelihood` integrates
+by the midpoint rule on the epochs it is given, here those of the skyline, where the rule is
+exact.
 
 **It is the tree prior times a law of the taxa.** The law of the process given a sample, on the
 number of taxa, their ages and the tree, is the law of the taxa composed with the law of the tree
@@ -351,7 +356,7 @@ The classes are constructed directly, without XML. With BEAST X 10.6.0:
 | fossilized birth-death given the taxa and their ages, given the origin | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, with and without conditioning on a sample | **differs**: BEAST X's gives no density of a sampled ancestor; on the trees with none it is the density of the tree and the sampling ages jointly |
 | the tree and the taxa jointly, given the origin and a sample: the fossilized birth-death prior times the law of the taxa | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, conditioned on a sample | **differs**: on the 18 trees with no sampled ancestor it is the reference plus `log n! - (n-1) log 2`, and on the 26 with one it gives no density of the ancestor |
 | the tree and its number of tips jointly, given the origin and a sampled tip: the birth-death prior given the origin and the number of taxa times the law of that number | `EpisodicBirthDeathSamplingModel` with no sampling through time, conditioned on a sample | differs by a constant on the 54 cases whose rates differ: the reference plus `log n! - (n-1) log 2`, the density of the oriented tree without the `1/n!` of the labellings, as on the fossilized trees with no sampled ancestor; **differs** on the 12 at `deathRate = birthRate`, where it gives `NaN` |
-| the number of taxa and their ages: the Poisson taxa law with the preferential-sampling intensity `e^{β₀} N(t)^{β₁}` on a skyline, on the window from the youngest taxon to the oldest | `BNPRSamplingLikelihood` | the reference times `n!`, on 27 cases; on the four with a tip at a change time it takes the size on the younger side, the reference the older. It takes no window: not compared on a window that ends after the oldest taxon |
+| the number of taxa and their ages: the Poisson taxa law with the preferential-sampling intensity `e^{β₀} N(t)^{β₁}` on a skyline, at the window set to the span of the taxa | `BNPRSamplingLikelihood` | the reference times `n!`, on 27 cases; on the four with a tip at a change time it takes the size on the younger side, the reference the older. The window is read off the taxa, so the value is the density of no generative law of the taxa (above); it takes no window, and is not compared on a window that ends after the oldest taxon |
 
 So BEAST X and BEAST 3 have the same constants: total mass `1` over labelled unoriented trees
 for the coalescent priors and for `LABELED`, `(n-1)! / 2^(n-1)` for Yule and birth-death at their defaults.

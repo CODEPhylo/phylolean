@@ -238,10 +238,11 @@ public final class BeastCheck {
         NOTES.put(POISSON, "BESP with one population size and one sampling intensity beta is the coalescent "
                 + "density times, for the ages of the tips, the product of the intensity beta N over the tips "
                 + "times exp of minus its integral from the youngest tip to the oldest: the coalescent prior "
-                + "times the density of the Poisson taxa law on that window, without the 1/n! of the labellings "
-                + "of the taxa. It takes no window: the window is set by the taxa, and the cases on a window that "
-                + "ends after the oldest taxon are not compared. Its sizes and intensities change at events of "
-                + "the tree and not at fixed times, so the cases with a skyline are not compared.");
+                + "times the formula of the density of the Poisson taxa law with the window set to the span of "
+                + "the taxa, without the 1/n! of the labellings. The window of the reference is read off the taxa after they are sampled, which no generative law can do: the value is the density of neither generative law of the taxa. Against the Poisson taxa law on a window [0, T] given beforehand it lacks exp of minus the integral of the intensity from the oldest taxon to T, and against the arrivals taxa law, given the number of taxa, it has the intensity at the youngest taxon as an extra factor; each depends on the parameters sampled. "
+                + "It takes no window, and the cases on a window that ends after the oldest taxon are not "
+                + "compared. Its sizes and intensities change at events of the tree and not at fixed times, so "
+                + "the cases with a skyline are not compared.");
         // given the root age, the same: the prior given the root age and the number of taxa times
         // the law of that number (bdTaxaRootAgeLaw, lintegral_bdSampleRootAgeLaw)
         EXPECTED.put(BD_ROOT_JOINT_BDMM, REFERENCE);

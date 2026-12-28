@@ -138,8 +138,9 @@ with the same intensity and arguments and a `window`: the age of the oldest taxo
 longer. `logDensity` is `-∫ s over the window - log n! + ∑ log s(tᵢ)` over all the taxa, from
 `logPreferentialPoisson`, proved to be the density of the law (`preferentialPoisson_eq`,
 `sampMass_rate`, `lintegral_poissonTaxaPart`). It is the reference for an engine's likelihood of
-the sampling times under a coalescent; the engines take no window and are compared on the cases
-whose window ends at the oldest taxon.
+the sampling times under a coalescent. The engines take no window: they are compared on the cases
+whose window ends at the oldest taxon, where the reference is the formula at a window read off the
+taxa and not the density of a generative law, and on the longer window they are not compared.
 
 - **Proved, all three**: over the real numbers the program's value is the density of the law with
   respect to its reference measure on labelled unoriented sampled-ancestor trees, at the tree the
