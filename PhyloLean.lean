@@ -141,6 +141,7 @@ import PhyloLean.PointProcess.Basic
 import PhyloLean.PointProcess.Density
 import PhyloLean.PointProcess.Ranked
 import PhyloLean.PointProcess.Relabel
+import PhyloLean.PointProcess.PoissonTaxa
 import PhyloLean.Probability.Clock
 import PhyloLean.Probability.ClockSurvival
 import PhyloLean.Probability.Clocks
