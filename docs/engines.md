@@ -74,6 +74,8 @@ With BEAST 2.8.0-rc5:
 | the tree and the taxa jointly, given the origin and a sample: the fossilized birth-death prior times the law of the taxa | `SABirthDeathModel` with `origin` and `conditionOnSampling` | differs by a constant: BEAST is the reference plus `log n!`, the number of labellings of the taxa |
 | the same, given the root age and a sample on each side of the root | `SABirthDeathModel` with `conditionOnRoot` and `conditionOnSampling` | the same constant |
 | the tree and its number of tips jointly, given the origin and a sampled tip: the birth-death prior given the origin and the number of taxa times the law of that number | BDMM-Prime `BirthDeathMigrationDistribution` with the origin as `processLength` | the reference: on the 54 cases whose rates differ with its analytical solution, and on the 12 at `deathRate = birthRate` with its numerical one, to `1e-6` (the largest difference is `4.3e-7`) |
+| the tree and its number of tips jointly, given the root age and a sampled tip on each side of the root: the birth-death prior given the root age and the number of taxa times the law of that number | BDMM-Prime `BirthDeathMigrationDistribution` with `conditionOnRoot` | the reference: on the 54 cases whose rates differ with its analytical solution, and on the 12 at `deathRate = birthRate` with its numerical one, to `1e-6` (the largest difference is `3.6e-7`) |
+| the same | `SABirthDeathModel` with `conditionOnRoot`, `conditionOnSampling`, at `samplingRate = 0` | the reference times `n!` on the 54 cases whose rates differ; `NaN` on the 12 at `deathRate = birthRate` |
 | the same | `SABirthDeathModel` with `origin` and `conditionOnSampling`, `samplingRate = 0` | differs by a constant on the 54 cases whose rates differ: BEAST is the reference plus `log n!`, as at a positive sampling rate; **differs** on the 12 at `deathRate = birthRate`, where it gives `NaN` |
 
 **The total masses differ, which matters for averaging over tree priors.** The reference
@@ -111,9 +113,21 @@ sampled tip is it composed with the birth-death prior given the origin and the n
 `phylolean.BirthDeathGivenOrigin` have the log-density of that prior as `logDensity` and the log of
 the probability of the number of taxa as `logTaxaDensity`, and an engine's density given the origin
 and survival is compared with their sum. BDMM-Prime is that sum; `SABirthDeathModel` at
-`samplingRate = 0` is it plus `log n!` and gives `NaN` at `deathRate = birthRate`. The form given
-the root age is not proved, and the engines' densities given the root age and survival are still
-compared with the prior given the number of taxa alone, from which they differ.
+`samplingRate = 0` is it plus `log n!` and gives `NaN` at `deathRate = birthRate`.
+
+**Given the root age it is the same.** Two lineages at the root age, a sampled tip on each side:
+the law of the number of taxa, at least two, given that event (`bdTaxaRootAgeLaw`) has the mass
+`(n - 1) (W'(R)/λ)² W(R)^(n-2) / (1 - p₀(R))²` at `n` taxa (`bdTaxaRootAgeLaw_singleton`), and the
+law of the process given the event is it composed with the birth-death prior given the root age
+and the number of taxa (`lintegral_bdSampleRootAgeLaw`), for every rate. The 66 cases of
+`BirthDeath` with a root age have the log of that mass as `logTaxaDensity`. BDMM-Prime with
+`conditionOnRoot`, which differs from the prior alone, is the sum; `SABirthDeathModel` with
+`conditionOnRoot` and `conditionOnSampling` at `samplingRate = 0` is it plus `log n!` and gives
+`NaN` at `deathRate = birthRate`; RevBayes' `dnBDP` with `condition="survival"` and `dnFBDP` with
+`psi = 0` and `condition="sampling"` are the sum where the rates differ and give no value at
+`mu = lambda`. BEAST X has no density given the root age and survival: its
+`EpisodicBirthDeathSamplingModel` is given an origin, and its `Gernhard08BirthDeathModel` with
+`conditionalOnRoot` is given the number of taxa.
 
 **It is the tree prior times a law of the taxa.** The law of the process given a sample, on the
 number of taxa, their ages and the tree, is the law of the taxa composed with the law of the tree
@@ -385,6 +399,8 @@ output precision set to 17 digits. With a development build of RevBayes (it repo
 | the same | `dnFBDP`, `condition="survival"` | **differs**: the same, given a sample at the present; it divides by the probability of one over `rho` (revbayes/revbayes#1190) |
 | the tree and the taxa jointly, given the origin and a sample, or the root age and a sample on each side of the root: the fossilized birth-death prior times the law of the taxa | `dnFBDP(originAge)` or `dnFBDP(rootAge)`, `condition="sampling"` | the reference |
 | the tree and its number of tips jointly, given the origin and a sampled tip: the birth-death prior given the origin and the number of taxa times the law of that number | `dnFBDP(originAge)` with `psi = 0`, `condition="sampling"` (`dnBDP` takes a root age and no origin) | the reference on the 54 cases whose rates differ; no value on the 12 at `mu = lambda`, where it prints `nan` |
+| the tree and its number of tips jointly, given the root age and a sampled tip on each side of the root: the birth-death prior given the root age and the number of taxa times the law of that number | `dnBDP(rootAge)`, `condition="survival"` | the reference on the 54 cases whose rates differ; no value on the 12 at `mu = lambda`, where it refuses the tree |
+| the same | `dnFBDP(rootAge)` with `psi = 0`, `condition="sampling"` | the reference on the 54 cases whose rates differ; no value on the 12 at `mu = lambda`, where it prints `nan` |
 
 RevBayes is the reference in every family in which it computes the law: its densities are on
 labelled unoriented trees, `dnBDP` with `condition="nTaxa"` included. With `condition="time"`, the
@@ -422,10 +438,10 @@ size of the suite, 3 to 100 taxa.
 
 The build makes the binary by `revbayes-check/install-revbayes.sh path/to/rb`, from source at the
 commit pinned in the script, and keeps it between builds. The release 1.4.2 is not used: it gives
-`log n!` by a truncated series, so that the nine families of `dnBDP` and `dnFBDP` with a root age
-or an origin are off the reference by a constant in `n`, `3.0e-6` at three taxa, `7.4e-7` at four,
-`2.5e-7` at five, `7.9e-9` at ten, `3.3e-11` at thirty and none at a hundred (about `1/(1260 n⁵)`);
-its other 19 families have the states of the development build.
+`log n!` by a truncated series, so that the six families of `dnBDP` and `dnFBDP` that are the
+reference with the development build are off it by a constant in `n`, `3.0e-6` at three taxa,
+`7.4e-7` at four, `2.5e-7` at five, `7.9e-9` at ten, `3.3e-11` at thirty and none at a hundred
+(about `1/(1260 n⁵)`); its other 28 families have the states of the development build.
 
 
 ## BEAST 3 through PhyloSpec against the reference densities

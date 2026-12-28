@@ -1,6 +1,6 @@
 import PhyloLean.Exec.DensityCorrect
 import PhyloLean.Exec.BDTaxaLaw
-import PhyloLean.BirthDeath.Forward.BDTaxaLaw
+import PhyloLean.BirthDeath.Forward.BDTaxaRoot
 
 /-!
 # The programs for the birth-death prior given the origin and for its taxa are correct
@@ -13,6 +13,7 @@ Over `ℝ`:
 | `bdOriginDens_eq`, `birthDeathOrigin_dens_eq` | `exp (logBDOrigin b d ρ T t)` is the density of `bdPrior b d ρ T`, of the binding `Spec.birthDeathOrigin`, at a tree with node heights in `(0, T)` |
 | `bdTaxaOrigin_eq` | `exp (logBDTaxaOrigin b d ρ T t) = W'(T) W(T)^{n-1} / b / (1 - p₀(T))` |
 | `bdTaxaOriginLaw_singleton` | **which is the mass of `bdTaxaOriginLaw` at the number of taxa of the tree** |
+| `bdTaxaRoot_eq` | `exp (logBDTaxaRoot b d ρ R t) = (n - 1) (W'(R)/b)² W(R)^{n-2} / (1 - p₀(R))²`, which is the mass of `bdTaxaRootAgeLaw` at the number of taxa of the tree (`bdTaxaRootAgeLaw_singleton`) |
 
 Rounding is not covered.
 -/
@@ -123,6 +124,41 @@ theorem bdTaxaOrigin_eq {b d ρ T : ℝ} (hb : 0 < b) (hρ : 0 < ρ) (hT : 0 < T
     Real.exp_log (by positivity), Real.exp_log hF, Real.exp_log hb, Real.exp_log (by positivity),
     ← Real.log_pow, Real.exp_log (by positivity), bdCountW, bdF', bdW, bdP0]
   have he := (Real.exp_pos ((b - d) * T)).ne'
+  field_simp
+  ring
+
+/-- **The program for the number of taxa given the root age**:
+`exp (logBDTaxaRoot b d ρ R t) = (n - 1) (W'(R)/b)² W(R)^{n-2} / (1 - p₀(R))²`, the mass of
+`bdTaxaRootAgeLaw` at `n - 2` (`bdTaxaRootAgeLaw_singleton`). -/
+theorem bdTaxaRoot_eq {b d ρ R : ℝ} (hb : 0 < b) (hρ : 0 < ρ) (hR : 0 < R) (t : HTree ℝ ι)
+    (hn : 2 ≤ leafCount t) :
+    Real.exp (logBDTaxaRoot b d ρ R t)
+      = ((leafCount t - 2 : ℕ) + 1) * bdCountW b d ρ R 0 ^ 2 * bdW b d ρ R ^ (leafCount t - 2) /
+          (1 - bdP0 b d ρ R) ^ 2 := by
+  have hρb : 0 < ρ * b := mul_pos hρ hb
+  have hF : 0 < bdF b d ρ R := bdF_pos hρb hR.le
+  have hW : 0 < 1 - 1 / bdF b d ρ R := bdW_pos (d := d) hρb hR
+  have hn1 : (0 : ℝ) < ((leafCount t - 1 : ℕ) : ℝ) := by
+    have : 0 < leafCount t - 1 := by omega
+    exact_mod_cast this
+  have hcast : (((leafCount t - 2 : ℕ) : ℝ) + 1) = ((leafCount t - 1 : ℕ) : ℝ) := by
+    have : leafCount t - 2 + 1 = leafCount t - 1 := by omega
+    exact_mod_cast this
+  unfold logBDTaxaRoot
+  simp only [bdFx_eq]
+  show Real.exp (Real.log ((leafCount t - 1 : ℕ) : ℝ)
+      + ((Real.log (ρ * b * Real.exp ((b - d) * R))
+          - (Real.log (bdF b d ρ R) + Real.log (bdF b d ρ R)) - Real.log b)
+        + (Real.log (ρ * b * Real.exp ((b - d) * R))
+          - (Real.log (bdF b d ρ R) + Real.log (bdF b d ρ R)) - Real.log b))
+      + ((leafCount t - 2 : ℕ) : ℝ) * Real.log (1 - 1 / bdF b d ρ R)
+      - (Real.log (ρ * Real.exp ((b - d) * R) / bdF b d ρ R)
+        + Real.log (ρ * Real.exp ((b - d) * R) / bdF b d ρ R))) = _
+  rw [Real.exp_sub, Real.exp_add, Real.exp_add, Real.exp_add, Real.exp_add, Real.exp_sub,
+    Real.exp_sub, Real.exp_add, Real.exp_log hn1, Real.exp_log (by positivity), Real.exp_log hF,
+    Real.exp_log hb, Real.exp_log (by positivity), ← Real.log_pow, Real.exp_log (by positivity),
+    hcast, bdCountW, bdF', bdW, bdP0]
+  have he := (Real.exp_pos ((b - d) * R)).ne'
   field_simp
   ring
 

@@ -114,6 +114,14 @@ of the tree and its number of tips jointly, given the origin and a sampled tip
 (`lintegral_bdSampleOriginLaw`): the reference for an engine's birth-death density given the origin
 and survival.
 
+The 66 cases of `BirthDeath` with a root age have `logTaxaDensity` too: the log of the probability
+of the number of taxa of the tree given the root age and a sampled tip on each side of the root,
+`log ((n - 1) (W'(R)/b)² W(R)^(n-2) / (1 - p₀(R))²)`, from `logBDTaxaRoot`, proved to be the mass
+of `bdTaxaRootAgeLaw` there (`bdTaxaRoot_eq`, `bdTaxaRootAgeLaw_singleton`). `logDensity +
+logTaxaDensity` is the log-density of the tree and its number of tips jointly given that event
+(`lintegral_bdSampleRootAgeLaw`): the reference for an engine's birth-death density given the root
+age and survival.
+
 - **Proved, all three**: over the real numbers the program's value is the density of the law with
   respect to its reference measure on labelled unoriented sampled-ancestor trees, at the tree the
   Newick string stands for (`fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` in

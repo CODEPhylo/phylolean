@@ -98,6 +98,16 @@ public final class BeastCheck {
     static final String BD_JOINT_SA = BD_JOINT + " vs SABirthDeathModel(origin, conditionOnSampling), samplingRate = 0";
     static final String BD_JOINT_SA_EQ = BD_JOINT + ", deathRate = birthRate vs SABirthDeathModel(origin, "
             + "conditionOnSampling), samplingRate = 0";
+    /** The same given the root age and a sampled tip on each side of the root: the prior given the
+     * root age and the number of taxa times the law of that number (bdTaxaRootAgeLaw). */
+    static final String BD_ROOT_JOINT = "BirthDeath(…, rootAge) times the law of the number of taxa";
+    static final String BD_ROOT_JOINT_BDMM = BD_ROOT_JOINT + " vs BDMM-Prime BirthDeathMigrationDistribution(conditionOnRoot)";
+    static final String BD_ROOT_JOINT_BDMM_EQ = BD_ROOT_JOINT + ", deathRate = birthRate vs BDMM-Prime "
+            + "BirthDeathMigrationDistribution(conditionOnRoot), numerical solution";
+    static final String BD_ROOT_JOINT_SA = BD_ROOT_JOINT
+            + " vs SABirthDeathModel(conditionOnRoot, conditionOnSampling), samplingRate = 0";
+    static final String BD_ROOT_JOINT_SA_EQ = BD_ROOT_JOINT + ", deathRate = birthRate"
+            + " vs SABirthDeathModel(conditionOnRoot, conditionOnSampling), samplingRate = 0";
     static final String BDMM = "BirthDeath(…, rootAge) vs BDMM-Prime BirthDeathMigrationDistribution(conditionOnRoot)";
     static final String BDMM_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs BDMM-Prime "
             + "BirthDeathMigrationDistribution(conditionOnRoot), numerical solution";
@@ -219,6 +229,25 @@ public final class BeastCheck {
                 + "without the 1/n! of the labellings of the taxa.");
         EXPECTED.put(BD_JOINT_SA_EQ, DIFFERS);
         NOTES.put(BD_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
+                + "on each of the 12 cases.");
+        // given the root age, the same: the prior given the root age and the number of taxa times
+        // the law of that number (bdTaxaRootAgeLaw, lintegral_bdSampleRootAgeLaw)
+        EXPECTED.put(BD_ROOT_JOINT_BDMM, REFERENCE);
+        NOTES.put(BD_ROOT_JOINT_BDMM, "BDMM-Prime with conditionOnRoot conditions on a sampled descendant on each "
+                + "side of the root. Its density is the birth-death prior given the root age and the number of taxa "
+                + "times the probability of that number given the root age and that event: the reference here is "
+                + "logDensity + logTaxaDensity.");
+        EXPECTED.put(BD_ROOT_JOINT_BDMM_EQ, REFERENCE);
+        TOLERANCES.put(BD_ROOT_JOINT_BDMM_EQ, 1e-6);
+        NOTES.put(BD_ROOT_JOINT_BDMM_EQ, "At deathRate = birthRate BDMM-Prime's analytical solution refuses, and "
+                + "this is its numerical one, compared to 1e-6.");
+        EXPECTED.put(BD_ROOT_JOINT_SA, CONSTANT);
+        CONSTANTS.put(BD_ROOT_JOINT_SA, FACTORIAL);
+        NOTES.put(BD_ROOT_JOINT_SA, "BEAST = reference + log n!, as given the origin and as at a positive sampling "
+                + "rate (CompEvol/sampled-ancestors#34): the density of the tree and its number of tips jointly, "
+                + "without the 1/n! of the labellings of the taxa.");
+        EXPECTED.put(BD_ROOT_JOINT_SA_EQ, DIFFERS);
+        NOTES.put(BD_ROOT_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
                 + "on each of the 12 cases.");
         // sampled-ancestors (CompEvol/sampled-ancestors)
         for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
@@ -415,10 +444,27 @@ public final class BeastCheck {
                         rows.add(new Row(root ? BD_RATES_ROOT : BD_RATES_TAXA, (String) c.get("tree"),
                                 tree.getLeafNodeCount(), (Double) c.get("logDensity"),
                                 (Double) c.get("logDensityOriented"), fossilAges(tree, b, d, 0.0, rho, root, null)));
-                    if (root)
+                    if (root) {
+                        double bdmmValue = bdmm(tree, b, d, rho, b != d);
                         rows.add(new Row(b == d ? BDMM_EQ : BDMM, (String) c.get("tree"), tree.getLeafNodeCount(),
-                                (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"),
-                                bdmm(tree, b, d, rho, b != d)));
+                                (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"), bdmmValue));
+                        // the same value, and SABirthDeathModel's, against the density of the tree and
+                        // its number of tips jointly, given the root age and a sampled tip on each side
+                        double taxa = (Double) c.get("logTaxaDensity");
+                        double un = (Double) c.get("logDensity") + taxa, or = (Double) c.get("logDensityOriented") + taxa;
+                        rows.add(new Row(b == d ? BD_ROOT_JOINT_BDMM_EQ : BD_ROOT_JOINT_BDMM, (String) c.get("tree"),
+                                tree.getLeafNodeCount(), un, or, bdmmValue));
+                        SABirthDeathModel sa = new SABirthDeathModel();
+                        sa.initByName("tree", tree, "birthRate", pos(b),
+                                "deathRate", new RealScalarParam<>(d, NonNegativeReal.INSTANCE),
+                                "samplingRate", new RealScalarParam<>(0.0, NonNegativeReal.INSTANCE),
+                                "removalProbability", new RealScalarParam<>(0.0, UnitInterval.INSTANCE),
+                                "rho", new RealScalarParam<>(rho, UnitInterval.INSTANCE),
+                                "conditionOnSampling", true, "conditionOnRhoSampling", false,
+                                "conditionOnRoot", true);
+                        rows.add(new Row(b == d ? BD_ROOT_JOINT_SA_EQ : BD_ROOT_JOINT_SA, (String) c.get("tree"),
+                                tree.getLeafNodeCount(), un, or, sa.calculateLogP()));
+                    }
                     if (b == d) {
                         if (!root)
                             skipped.merge("BirthDeath(…, taxa) with deathRate = birthRate (BirthDeathGernhard08Model "

@@ -21,7 +21,8 @@ solution (`edgeSolution_bd`) covers every rate, the death rate equal to the birt
 sampled tips in all, at least one each; its mass is `(1 - p₀(R))²`, with Kendall's `p₀`
 (`bdTaxaRootAgeMeasure_univ_eq`); divided by it, it is the taxa law (`bdTaxaRootAgeLaw`), a
 probability measure for `λ, ρ, R > 0` (`isProbabilityMeasure_bdTaxaRootAgeLaw`). The mass at
-`k + 2` taxa is not given here in closed form.
+`k + 2` taxa is `(k + 1) (W'(R)/λ)² W(R)^k`, the `k + 1` ways of dividing the taxa between the
+two sides of the root (`bdTaxaRootAgeMeasure_singleton_eq`, `bdTaxaRootAgeLaw_singleton`).
 
 **The composition.** The law of the process given the event, on the number of taxa and the
 labelled tree, is the taxa law composed with `bdRootPrior` (`lintegral_bdSampleRootAgeLaw`).
@@ -316,6 +317,56 @@ theorem bdTaxaRootAgeMeasure_univ_eq (hl : 0 < lam) (hr : 0 < rho) {R : ℝ} (hR
     ENNReal.ofReal_toReal (ne_top_of_le_ne_top ENNReal.one_ne_top (bdsExtE_le_one hp R)), sq]
   rfl
 
+/-- The two lineages leave `k + 2` sampled tips, at least one each: `j + 1` on one side and
+`k - j + 1` on the other. -/
+theorem bothCount_eq_biUnion (k : ℕ) :
+    Planar.bothCount (k + 2) = ⋃ j ∈ Finset.range (k + 1),
+      {a : Planar | a.count = j + 1} ×ˢ {a : Planar | a.count = k - j + 1} := by
+  ext z
+  simp only [Planar.bothCount, Planar.both, mem_inter_iff, mem_ofPred_eq, mem_iUnion,
+    Finset.mem_range, mem_prod, exists_prop]
+  constructor
+  · rintro ⟨h, h1, h2⟩
+    exact ⟨z.1.count - 1, by omega, by omega, by omega⟩
+  · rintro ⟨j, hj, h1, h2⟩
+    exact ⟨by omega, by omega, by omega⟩
+
+/-- **The mass at `k + 2` taxa, in closed form**: `(k + 1) (W'(R)/λ)² W(R)^k`, the `k + 1` ways
+of dividing the taxa between the two sides of the root, each with the probability
+`W'(R) W(R)^j / λ · W'(R) W(R)^{k-j} / λ`. -/
+theorem bdTaxaRootAgeMeasure_singleton_eq (hl : 0 < lam) (hr : 0 < rho) {R : ℝ} (hR : 0 ≤ R)
+    (k : ℕ) :
+    bdTaxaRootAgeMeasure hp R {k}
+      = ENNReal.ofReal ((k + 1) * bdCountW lam mu rho R 0 ^ 2 * bdW lam mu rho R ^ k) := by
+  have hW := bdW_nonneg (d := mu) (mul_pos hr hl) hR
+  have hc : ∀ j, 0 ≤ bdCountW lam mu rho R j := fun j =>
+    div_nonneg (mul_nonneg (div_nonneg (by unfold bdF'; positivity) (sq_nonneg _))
+      (pow_nonneg hW _)) hl.le
+  rw [bdTaxaRootAgeMeasure_apply_singleton, bothCount_eq_biUnion, measure_biUnion_finset]
+  · have hterm : ∀ j ∈ Finset.range (k + 1), ((bdsLaw hp R).prod (bdsLaw hp R))
+        ({a : Planar | a.count = j + 1} ×ˢ {a : Planar | a.count = k - j + 1})
+        = ENNReal.ofReal (bdCountW lam mu rho R 0 ^ 2 * bdW lam mu rho R ^ k) := by
+      intro j hj
+      have hj' := Finset.mem_range.1 hj
+      have hpow : bdW lam mu rho R ^ k = bdW lam mu rho R ^ j * bdW lam mu rho R ^ (k - j) := by
+        rw [← pow_add]; congr 1; omega
+      rw [Measure.prod_prod, bdsLaw_count_psi_zero hp hl hR, bdsLaw_count_psi_zero hp hl hR,
+        ← ENNReal.ofReal_mul (hc j), hpow]
+      congr 1
+      unfold bdCountW
+      ring
+    rw [Finset.sum_congr rfl hterm, Finset.sum_const, Finset.card_range, nsmul_eq_mul,
+      ← ENNReal.ofReal_natCast, ← ENNReal.ofReal_mul (by positivity)]
+    congr 1
+    push_cast
+    ring
+  · intro i _ j _ hij
+    refine Set.disjoint_left.2 fun z h1 h2 => hij ?_
+    have e1 : z.1.count = i + 1 := h1.1
+    have e2 : z.1.count = j + 1 := h2.1
+    omega
+  · exact fun j _ => (measurableSet_count _).prod (measurableSet_count _)
+
 /-- **The law of the number of taxa given the root age `R` and a sampled tip on each side of the
 root**: the measure of the number of taxa divided by the probability of the event. -/
 noncomputable def bdTaxaRootAgeLaw (R : ℝ) : Measure ℕ :=
@@ -377,6 +428,24 @@ theorem lintegral_bdSampleRootAgeLaw (hl : 0 < lam) (hr : 0 < rho) {R : ℝ} (hR
           ∂bdTaxaRootAgeLaw hp R := by
   rw [bdSampleRootAgeLaw, bdTaxaRootAgeLaw, lintegral_smul_measure, lintegral_smul_measure,
     lintegral_bdSampleRootAgeMeasure hp hl hr hR hG]
+
+/-- **The mass of the taxa law at `k + 2` taxa** is
+`(k + 1) (W'(R)/λ)² W(R)^k / (1 - p₀(R))²`. -/
+theorem bdTaxaRootAgeLaw_singleton (hl : 0 < lam) (hr : 0 < rho) {R : ℝ} (hR : 0 < R) (k : ℕ) :
+    bdTaxaRootAgeLaw hp R {k}
+      = ENNReal.ofReal ((k + 1) * bdCountW lam mu rho R 0 ^ 2 * bdW lam mu rho R ^ k /
+          (1 - bdP0 lam mu rho R) ^ 2) := by
+  have h1 : 0 < 1 - bdP0 lam mu rho R := by
+    have hF := bdF_pos (d := mu) (mul_pos hr hl) hR.le
+    rw [bdP0]; simp only [sub_sub_cancel]; positivity
+  have h0 : 0 ≤ bdP0 lam mu rho R := by
+    rw [← bdsExt_psi_zero hp hl hr hR.le]; exact bdsExt_nonneg hp R
+  rw [bdTaxaRootAgeLaw, smul_apply, smul_eq_mul, bdTaxaRootAgeMeasure_singleton_eq hp hl hr hR.le,
+    bdTaxaRootAgeMeasure_univ_eq hp hl hr hR.le, ← ENNReal.ofReal_one, ← ENNReal.ofReal_sub _ h0,
+    ← ENNReal.ofReal_pow h1.le, ← ENNReal.ofReal_inv_of_pos (by positivity),
+    ← ENNReal.ofReal_mul (by positivity)]
+  congr 1
+  rw [div_eq_mul_inv, mul_comm]
 
 end TaxaLaw
 

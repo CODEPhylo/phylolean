@@ -64,6 +64,11 @@ FBD = "FossilizedBirthDeath given the taxa and ages, %s vs dnFBDP(%s, condition=
 # root age). Its reference is logDensity + logTaxaDensity of the case.
 BD_JOINT = 'BirthDeath given the origin times the law of the number of taxa vs dnFBDP(originAge, psi=0, condition=sampling)'
 BD_JOINT_EQ = BD_JOINT.replace(' vs ', ', deathRate = birthRate vs ')
+BD_ROOT_JOINT = 'BirthDeath(…, rootAge) times the law of the number of taxa vs dnBDP(rootAge, condition=survival)'
+BD_ROOT_JOINT_EQ = BD_ROOT_JOINT.replace(' vs ', ', deathRate = birthRate vs ')
+BD_ROOT_JOINT_FBDP = ('BirthDeath(…, rootAge) times the law of the number of taxa vs '
+                      'dnFBDP(rootAge, psi=0, condition=sampling)')
+BD_ROOT_JOINT_FBDP_EQ = BD_ROOT_JOINT_FBDP.replace(' vs ', ', deathRate = birthRate vs ')
 FBD_JOINT = 'FossilizedBirthDeath times the law of the taxa, %s vs dnFBDP(%s, condition=sampling)'
 
 AT_CHANGE = ", a coalescence at a change time"
@@ -114,6 +119,15 @@ for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
 # jointly: the prior given the origin and the number of taxa times the law of that number
 expect(BD_JOINT, REFERENCE)
 expect(BD_JOINT_EQ, NO_VALUE, "dnFBDP with psi = 0 and mu = lambda prints nan.")
+expect(BD_ROOT_JOINT, REFERENCE,
+       "dnBDP with condition=\"survival\" is the density of the tree and its number of tips jointly, given "
+       "the root age and a sampled descendant on each side of the root: the birth-death prior given the root "
+       "age and the number of taxa times the probability of that number. The reference here is "
+       "logDensity + logTaxaDensity.")
+expect(BD_ROOT_JOINT_EQ, NO_VALUE,
+       "dnBDP with mu = lambda refuses the tree (\"Unexpected number of taxa\"), on each of the 12 cases.")
+expect(BD_ROOT_JOINT_FBDP, REFERENCE)
+expect(BD_ROOT_JOINT_FBDP_EQ, NO_VALUE, "dnFBDP with psi = 0 and mu = lambda prints nan.")
 for cond in ("nTaxa", "survival", "time"):
     expect(BD_EQ % cond, NO_VALUE,
            "`x ~ dnBDP(lambda, mu, …)` with mu = lambda stops with \"Unexpected number of taxa … in tree "
@@ -260,6 +274,14 @@ def main():
             for cond in ("nTaxa", "survival", "time"):
                 add((BD_EQ if b == d else BD) % cond, c, 'dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, condition="%s", %s)'
                     % (rev(b), rev(d), rev(rho), rev(t), cond, taxa))
+            # the density of the tree and its number of tips jointly, given the root age and a sampled
+            # tip on each side of the root: the prior times the law of the number of taxa
+            add(BD_ROOT_JOINT_EQ if b == d else BD_ROOT_JOINT, c,
+                'dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, condition="survival", %s)'
+                % (rev(b), rev(d), rev(rho), rev(t), taxa), shift=c["logTaxaDensity"])
+            add(BD_ROOT_JOINT_FBDP_EQ if b == d else BD_ROOT_JOINT_FBDP, c,
+                'dnFBDP(rootAge=%s, lambda=%s, mu=%s, psi=0.0, rho=%s, condition="sampling", %s)'
+                % (rev(t), rev(b), rev(d), rev(rho), taxa), shift=c["logTaxaDensity"])
         elif (dist == "FossilizedBirthDeathGivenOrigin" or dist == "FossilizedBirthDeath" and "rootAge" in a):
             lam, mu, psi, rho = (a["speciationRate"], a["extinctionRate"], a["serialSamplingRate"],
                                  a["samplingProbability"])
