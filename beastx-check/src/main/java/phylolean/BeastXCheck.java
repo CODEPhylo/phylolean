@@ -99,8 +99,9 @@ public final class BeastXCheck {
             + "EpisodicBirthDeathSamplingModel(psi = 0, conditioned)";
     static final String BD_JOINT_EQ = "BirthDeath given the origin times the law of the number of taxa, "
             + "deathRate = birthRate vs EpisodicBirthDeathSamplingModel(psi = 0, conditioned)";
-    static final String ARRIVALS = "the arrivals taxa law, preferential sampling vs BNPRSamplingLikelihood";
-    static final String ARRIVALS_AT_CHANGE = ", a tip at a change time";
+    static final String POISSON = "the Poisson taxa law on the window from the youngest to the oldest taxon, "
+            + "preferential sampling vs BNPRSamplingLikelihood";
+    static final String POISSON_AT_CHANGE = ", a tip at a change time";
     static final String FOSSIL_JOINT = "FossilizedBirthDeath times the law of the taxa, origin vs "
             + "EpisodicBirthDeathSamplingModel(r = 0, conditioned)";
 
@@ -149,21 +150,19 @@ public final class BeastXCheck {
                 + "taxa and their ages given a sample. EpisodicBirthDeathSamplingModel has every sample a tip and gives "
                 + "no density of a sampled ancestor, so it differs on the trees with one. On the trees with none it is "
                 + "the reference plus log n! - (n-1) log 2.");
-        EXPECTED.put(ARRIVALS, DIFFERS);
-        KNOWN.put(ARRIVALS, "log n! + log s(0), s(0) = e^{beta0} N(0)^{beta1} the intensity at the youngest taxon");
-        NOTES.put(ARRIVALS, "BNPRSamplingLikelihood is the sum of the log of the intensity e^{beta0} N^{beta1} over "
-                + "all the tips less its integral from the youngest tip to the oldest. The reference is the "
-                + "density of the ages given their number, the youngest at its age and the others the first "
-                + "arrivals after it, labelled: the same without the intensity at the youngest and with 1/n!. "
-                + "BEAST X = reference + log n! + log s(0), and s(0) depends on beta0, beta1 and N(0): the value is "
-                + "not a density of the ages that integrates to 1. With one size and no change time the "
-                + "demographic model is a ConstantPopulationModel and the epoch widths are {1}.");
-        EXPECTED.put(ARRIVALS + ARRIVALS_AT_CHANGE, DIFFERS);
-        KNOWN.put(ARRIVALS + ARRIVALS_AT_CHANGE, "log n! + log s(0) + beta1 log (N younger / N older) for each tip "
-                + "at a change time");
-        NOTES.put(ARRIVALS + ARRIVALS_AT_CHANGE, "Three trees with a tip exactly at a change time: BEAST X takes the "
+        EXPECTED.put(POISSON, CONSTANT);
+        CONSTANTS.put(POISSON, new Constant("log n!", n -> logFactorial(n)));
+        NOTES.put(POISSON, "BNPRSamplingLikelihood is the sum of the log of the intensity e^{beta0} N^{beta1} over "
+                + "the tips less its integral from the youngest tip to the oldest: the density of the Poisson taxa "
+                + "law on that window, without the 1/n! of the labellings of the taxa. It takes no window: the "
+                + "window is set by the taxa, and the cases on a window that ends after the oldest taxon are not "
+                + "compared. With one size and no change time the demographic model is a ConstantPopulationModel "
+                + "and the epoch widths are {1}.");
+        EXPECTED.put(POISSON + POISSON_AT_CHANGE, DIFFERS);
+        KNOWN.put(POISSON + POISSON_AT_CHANGE, "log n! + beta1 log (N younger / N older) for each tip at a change time");
+        NOTES.put(POISSON + POISSON_AT_CHANGE, "The trees with a tip exactly at a change time: BEAST X takes the "
                 + "size on the younger side there and the reference the size on the older side. Such ages have "
-                + "probability 0; this is a convention, on top of the difference of the other cases.");
+                + "probability 0; this is a convention, not a difference between the densities.");
         EXPECTED.put("Coalescent(populationSize, taxa) vs ConstantPopulationModel", REFERENCE);
         EXPECTED.put("Coalescent(populationSize, dated taxa) vs ConstantPopulationModel", REFERENCE);
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs ExponentialGrowthModel", REFERENCE);
@@ -241,13 +240,21 @@ public final class BeastXCheck {
         for (Object o : (List<?>) json) {
             @SuppressWarnings("unchecked") Map<String, Object> c = (Map<String, Object>) o;
             current[0] = c;
-            if (((String) c.get("distribution")).endsWith(".PreferentialArrivalsTaxa")) {
-                // a law of the ages of the taxa: BNPRSamplingLikelihood as it returns it
+            if (((String) c.get("distribution")).endsWith(".PreferentialPoissonTaxa")) {
+                // a law of the number of taxa and their ages: BNPRSamplingLikelihood as it returns it,
+                // on the cases whose window ends at the oldest taxon
                 @SuppressWarnings("unchecked") Map<String, Object> q = (Map<String, Object>) c.get("arguments");
                 String name = (String) c.get("tree");
                 try {
                     Tree tree = tree((String) c.get("newick"));
                     int n = tree.getExternalNodeCount();
+                    double oldest = 0;
+                    for (int i = 0; i < n; i++) oldest = Math.max(oldest, tree.getNodeHeight(tree.getExternalNode(i)));
+                    if (Math.abs(num(q, "window") - oldest) > 1e-12) {
+                        skipped.merge("the Poisson taxa law on a window that ends after the oldest taxon "
+                                + "(BNPRSamplingLikelihood takes no window)", 1, Integer::sum);
+                        continue;
+                    }
                     double b0 = num(q, "beta0"), b1 = num(q, "beta1"), ref = (Double) c.get("logDensity");
                     double[] theta = doubles(q.get("populationSizes")), times = doubles(q.get("changeTimes"));
                     double[] epochs = new double[Math.max(times.length, 1)];
@@ -269,12 +276,12 @@ public final class BeastXCheck {
                             }
                         }
                     }
-                    Row r = new Row(ARRIVALS + (any ? ARRIVALS_AT_CHANGE : ""), name, n, ref, ref, v);
+                    Row r = new Row(POISSON + (any ? POISSON_AT_CHANGE : ""), name, n, ref, ref, v);
                     rows.add(r);
-                    known.put(r, logFactorial(n) + b0 + b1 * Math.log(theta[0]) + atChange);
+                    known.put(r, logFactorial(n) + atChange);
                 } catch (Throwable e) {
-                    System.out.printf("ERROR %s on %s: %s%n", ARRIVALS, name, e);
-                    errors.add(ARRIVALS + " on " + name + ": " + e);
+                    System.out.printf("ERROR %s on %s: %s%n", POISSON, name, e);
+                    errors.add(POISSON + " on " + name + ": " + e);
                 }
                 continue;
             }

@@ -129,8 +129,17 @@ back in time, the taxa labelled uniformly at random. Its 67 cases have the `dist
 of `populationSizes` and `changeTimes`, and the ages of the tips of the tree as `taxa`. `logDensity`
 is `-log n! + ∑ log s(tᵢ) over the taxa but the youngest - ∫ s from the youngest age to the oldest`,
 from `logPreferentialArrivals`, proved to be the density of the law (`preferentialArrivals_eq`,
-`lintegral_arrivalsLaw`). It is the reference for an engine's likelihood of the sampling times
-under a coalescent.
+`lintegral_arrivalsLaw`). No engine claims this law, and none is compared with it.
+
+The Poisson taxa law on a window (`poissonTaxaLaw`) is a law of the number of taxa and their ages:
+a Poisson process of sampling ages on `[0, window]`, the taxa labelled uniformly at random. Its 62
+cases have the `distribution` `phylolean.PreferentialPoissonTaxa`, on the trees with dated taxa,
+with the same intensity and arguments and a `window`: the age of the oldest taxon, and one half
+longer. `logDensity` is `-∫ s over the window - log n! + ∑ log s(tᵢ)` over all the taxa, from
+`logPreferentialPoisson`, proved to be the density of the law (`preferentialPoisson_eq`,
+`sampMass_rate`, `lintegral_poissonTaxaPart`). It is the reference for an engine's likelihood of
+the sampling times under a coalescent; the engines take no window and are compared on the cases
+whose window ends at the oldest taxon.
 
 - **Proved, all three**: over the real numbers the program's value is the density of the law with
   respect to its reference measure on labelled unoriented sampled-ancestor trees, at the tree the

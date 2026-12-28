@@ -128,6 +128,8 @@ import PhyloLean.Exec.BDTaxaLaw
 import PhyloLean.Exec.BDTaxaLawCorrect
 import PhyloLean.Exec.ArrivalsTaxa
 import PhyloLean.Exec.ArrivalsTaxaCorrect
+import PhyloLean.Exec.PoissonTaxa
+import PhyloLean.Exec.PoissonTaxaCorrect
 import PhyloLean.Exec.FBDTaxaCount
 import PhyloLean.Exec.FBDTaxaCountCorrect
 import PhyloLean.Exec.FBDTaxaCountTreeCorrect

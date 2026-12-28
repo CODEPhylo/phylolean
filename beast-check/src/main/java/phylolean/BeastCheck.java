@@ -111,7 +111,8 @@ public final class BeastCheck {
     static final String BDMM = "BirthDeath(…, rootAge) vs BDMM-Prime BirthDeathMigrationDistribution(conditionOnRoot)";
     static final String BDMM_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs BDMM-Prime "
             + "BirthDeathMigrationDistribution(conditionOnRoot), numerical solution";
-    static final String ARRIVALS = "Coalescent(populationSize) times the arrivals taxa law, intensity beta N vs BESP";
+    static final String POISSON = "Coalescent(populationSize) times the Poisson taxa law on the window from the "
+            + "youngest to the oldest taxon, intensity beta N vs BESP";
     static final Map<String, String> KNOWN = new LinkedHashMap<>();
 
     /** What each family is expected to do; the check fails under --strict when a family moves. */
@@ -232,17 +233,15 @@ public final class BeastCheck {
         NOTES.put(BD_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
                 + "on each of the 12 cases.");
         // BESP (laduplessis/besp), the coalescent and the sampling of the taxa in one density
-        EXPECTED.put(ARRIVALS, DIFFERS);
-        KNOWN.put(ARRIVALS, "log n! + log s(0), s(0) = beta N the intensity at the youngest taxon");
-        NOTES.put(ARRIVALS, "BESP with one population size and one sampling intensity beta is the coalescent "
-                + "density times, for the ages of the tips, the product of the intensity beta N over all the tips "
-                + "times exp of minus its integral from the youngest tip to the oldest. The reference is the "
-                + "coalescent prior given the taxa plus the density of their ages given their number, the "
-                + "youngest at its age and the others the first arrivals after it, labelled: the same without the "
-                + "intensity at the youngest and with 1/n!. BEAST = reference + log n! + log (beta N), which "
-                + "depends on beta and N: the value is not a density of the tree and the ages that integrates to "
-                + "1. BESP's sizes and intensities change at events of the tree and not at fixed times, so the "
-                + "cases with a skyline are not compared.");
+        EXPECTED.put(POISSON, CONSTANT);
+        CONSTANTS.put(POISSON, FACTORIAL);
+        NOTES.put(POISSON, "BESP with one population size and one sampling intensity beta is the coalescent "
+                + "density times, for the ages of the tips, the product of the intensity beta N over the tips "
+                + "times exp of minus its integral from the youngest tip to the oldest: the coalescent prior "
+                + "times the density of the Poisson taxa law on that window, without the 1/n! of the labellings "
+                + "of the taxa. It takes no window: the window is set by the taxa, and the cases on a window that "
+                + "ends after the oldest taxon are not compared. Its sizes and intensities change at events of "
+                + "the tree and not at fixed times, so the cases with a skyline are not compared.");
         // given the root age, the same: the prior given the root age and the number of taxa times
         // the law of that number (bdTaxaRootAgeLaw, lintegral_bdSampleRootAgeLaw)
         EXPECTED.put(BD_ROOT_JOINT_BDMM, REFERENCE);
@@ -373,15 +372,24 @@ public final class BeastCheck {
         for (Object o : (List<?>) json) {
             @SuppressWarnings("unchecked") Map<String, Object> c = (Map<String, Object>) o;
             current[0] = c;
-            if (((String) c.get("distribution")).endsWith(".PreferentialArrivalsTaxa")) {
-                // a law of the ages of the taxa: BESP's density of the tree and the ages, as it returns
-                // it, against the coalescent prior plus the law of the ages
+            if (((String) c.get("distribution")).endsWith(".PreferentialPoissonTaxa")) {
+                // a law of the number of taxa and their ages: BESP's density of the tree and the ages, as
+                // it returns it, against the coalescent prior plus the law of the taxa, on the cases whose
+                // window ends at the oldest taxon
                 @SuppressWarnings("unchecked") Map<String, Object> q = (Map<String, Object>) c.get("arguments");
                 String name = (String) c.get("tree");
                 double[] theta = doubles(q.get("populationSizes"));
                 Double coal = coalescentOf.get(name + " " + theta[0]);
+                Tree dated = new TreeParser((String) c.get("newick"), false);
+                double oldest = 0;
+                for (int i = 0; i < dated.getLeafNodeCount(); i++) oldest = Math.max(oldest, dated.getNode(i).getHeight());
+                if (Math.abs(num(q, "window") - oldest) > 1e-12) {
+                    skipped.merge("the Poisson taxa law on a window that ends after the oldest taxon (BESP takes no "
+                            + "window)", 1, Integer::sum);
+                    continue;
+                }
                 if (theta.length > 1 || num(q, "beta1") != 1 || coal == null) {
-                    skipped.merge("the arrivals taxa law on a skyline, with beta1 other than 1, or on a tree with no "
+                    skipped.merge("the Poisson taxa law on a skyline, with beta1 other than 1, or on a tree with no "
                             + "Coalescent case of that size (BESP's intensity is beta N, and its sizes change at "
                             + "events of the tree)", 1, Integer::sum);
                     continue;
@@ -395,12 +403,10 @@ public final class BeastCheck {
                             Integer.toString(2 * n - 1), "samplingIntensity", Double.toString(beta),
                             "samplingIntensityGroupSizes", Integer.toString(n),
                             "treeIntervals", new beast.base.evolution.tree.TreeIntervals(tree));
-                    Row r = new Row(ARRIVALS, name, n, ref, ref, besp.calculateLogP());
-                    rows.add(r);
-                    known.put(r, logFactorial(n) + Math.log(beta * theta[0]));
+                    rows.add(new Row(POISSON, name, n, ref, ref, besp.calculateLogP()));
                 } catch (Throwable e) {
-                    System.out.printf("ERROR %s on %s: %s%n", ARRIVALS, name, e);
-                    errors.add(ARRIVALS + " on " + name + ": " + e);
+                    System.out.printf("ERROR %s on %s: %s%n", POISSON, name, e);
+                    errors.add(POISSON + " on " + name + ": " + e);
                 }
                 continue;
             }
