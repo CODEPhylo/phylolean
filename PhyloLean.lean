@@ -151,6 +151,7 @@ import PhyloLean.PointProcess.Relabel
 import PhyloLean.PointProcess.PoissonTaxa
 import PhyloLean.PointProcess.PoissonCoalescent
 import PhyloLean.PointProcess.ArrivalsTaxa
+import PhyloLean.PointProcess.PoissonOrigin
 import PhyloLean.Probability.Clock
 import PhyloLean.Probability.ClockSurvival
 import PhyloLean.Probability.Clocks

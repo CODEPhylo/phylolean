@@ -142,6 +142,18 @@ the sampling times under a coalescent. The engines take no window: they are comp
 whose window ends at the oldest taxon, where the reference is the formula at a window read off the
 taxa and not the density of a generative law, and on the longer window they are not compared.
 
+The Poisson taxa law given a taxon at the origin (`poissonOriginLaw`) has the youngest taxon at the
+age `0` and the others a Poisson process on `[0, window]`: a generative law with the youngest
+taxon at `0` and the population size needed on the window only. Its cases have the `distribution`
+`phylolean.PreferentialPoissonOriginTaxa` and the same arguments: on the trees with dated taxa at
+the window that ends at the oldest taxon and at one half longer, and on the trees with every taxon
+at the present at the window `1`. `logDensity` is that of the Poisson taxa law without the
+intensity at the youngest taxon, from `logPreferentialPoissonOrigin`, proved to be the density of
+the law (`preferentialPoissonOrigin_eq`, `lintegral_poissonOriginPart`). At the window that ends at
+the oldest taxon it is the density of the arrivals taxa law
+(`logPoissonOriginTaxa_eq_logArrivalsTaxa`). No engine claims this law, and none is compared with
+it.
+
 - **Proved, all three**: over the real numbers the program's value is the density of the law with
   respect to its reference measure on labelled unoriented sampled-ancestor trees, at the tree the
   Newick string stands for (`fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` in

@@ -72,6 +72,7 @@ space.
 | `logBDOrigin`, `logBDTaxaOrigin`, `logBDTaxaRoot` (`Exec/BDTaxaLaw.lean`) | `birthDeathOrigin_dens_eq`, `bdTaxaOrigin_eq`, `bdTaxaOriginLaw_singleton`, `bdTaxaRoot_eq`, `bdTaxaRootAgeLaw_singleton` (`Exec/BDTaxaLawCorrect.lean`) | not a PhyloSpec distribution (`phylolean.BirthDeathGivenOrigin`): the birth-death prior given the origin and the number of taxa, and as `logTaxaDensity` the probability of that number given the origin and a sampled tip |
 | `logArrivalsTaxa`, `logPreferentialArrivals` (`Exec/ArrivalsTaxa.lean`) | `arrivalsTaxa_eq`, `preferentialArrivals_eq` (`Exec/ArrivalsTaxaCorrect.lean`) | not a PhyloSpec distribution (`phylolean.PreferentialArrivalsTaxa`): the arrivals taxa law (`arrivalsTaxaLaw`), a law of the ages of the taxa and not of the tree, with the preferential-sampling intensity `e^{β₀} N(t)^{β₁}` on a skyline; `logDensity` is the log-density of the ages of the tips |
 | `logPoissonTaxa`, `logPreferentialPoisson` (`Exec/PoissonTaxa.lean`) | `poissonTaxa_eq`, `preferentialPoisson_eq`, `sampMass_rate` (`Exec/PoissonTaxaCorrect.lean`) | not a PhyloSpec distribution (`phylolean.PreferentialPoissonTaxa`): the Poisson taxa law (`poissonTaxaLaw`) on the window `[0, window]`, a law of the number of taxa and their ages and not of the tree, with the preferential-sampling intensity on a skyline; on the trees with dated taxa, at the window that ends at the oldest taxon and at one half longer |
+| `logPoissonOriginTaxa`, `logPreferentialPoissonOrigin` (`Exec/PoissonTaxa.lean`) | `poissonOriginTaxa_eq`, `preferentialPoissonOrigin_eq` (`Exec/PoissonTaxaCorrect.lean`) | not a PhyloSpec distribution (`phylolean.PreferentialPoissonOriginTaxa`): the Poisson taxa law given a taxon at the origin (`poissonOriginLaw`) on the window `[0, window]`, the youngest taxon at the age 0 and the others a Poisson process; at the window that ends at the oldest taxon its density is that of the arrivals taxa law |
 | `logFBDTaxaDens`, `logFossNorm` (`Exec/FBDTaxaCount.lean`) | `fbdTaxaDens_eq` (`Exec/FBDTaxaCountTreeCorrect.lean`), `logFossNorm_eq` (`Exec/FBDTaxaCountCorrect.lean`) | not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenTaxa`): the fossilized birth-death law given the extant and the fossil taxa, the fossil ages random and the origin integrated out (`fbdGivenTaxaLaw`), without removal, a density in the tree and the fossil ages jointly. **The value is proved** to be that density, for positive rates, `0 < ρ ≤ 1`, two or more taxa, distinct node heights and a sample at the present; its normaliser, for any removal probability, to be `Z_{k,m} = ∫₀^∞ P_T(k fossils, m extant samples) dT`. The normaliser is a coefficient of a power series, computed by recurrences on the logs of nonnegative numbers, at the cost `O(k²)` |
 
 Not verified: this file (the Newick reader, the parsing of numbers and sequences, the sum of the
@@ -461,6 +462,16 @@ def preferentialPoisson (w : Float) : Float × Float × List Float × List Float
       ("changeTimes", numList cs), ("window", num T), ("taxa", jstr (agesString s.t))] s.name s.newick
     "PhyloLean.HTree.preferentialPoisson_eq" (logPreferentialPoisson β₀ β₁ θs cs T s.t)
 
+/-- The Poisson taxa law given a taxon at the origin, with preferential sampling on a skyline, on
+the window `[0, T]`: the density of the number of taxa of the tree and their ages, the youngest
+given. Not a PhyloSpec distribution. -/
+def preferentialPoissonOrigin (T : Float) : Float × Float × List Float × List Float → String :=
+  fun (β₀, β₁, θs, cs) =>
+  entry "phylolean.PreferentialPoissonOriginTaxa" "PhyloLean.poissonOriginLaw"
+    [("beta0", num β₀), ("beta1", num β₁), ("populationSizes", numList θs),
+      ("changeTimes", numList cs), ("window", num T), ("taxa", jstr (agesString s.t))] s.name s.newick
+    "PhyloLean.HTree.preferentialPoissonOrigin_eq" (logPreferentialPoissonOrigin β₀ β₁ θs cs T s.t)
+
 /-- The fossilized birth-death laws given the taxa and their ages: given the origin, with it
 integrated out, and, when the root is a branching, given the root age. -/
 def fbdAges (origin : Float) : Float × Float × Float × Float → List String := fun (l, m, p, ρ) => Id.run do
@@ -552,6 +563,12 @@ def smallSuite : List String := Id.run do
       out := out ++ [(0.3, 0.7, [2.0, 5.0], [0.5]), (-1.0, 1.0, [1.5], []),
         (0.0, 0.0, [0.9, 0.4, 1.6], [0.35, 1.1]), (-0.5, 2.0, [0.9, 0.4], [5.0]),
         (0.5, 1.0, [0.7], [])].map (s.preferentialPoisson w)
+      out := out ++ [(0.3, 0.7, [2.0, 5.0], [0.5]), (-1.0, 1.0, [1.5], []),
+        (-0.5, 2.0, [0.9, 0.4], [5.0])].map
+        (s.preferentialPoissonOrigin (w * oldestL (leafHeights s.t)))
+  for s in present do
+    out := out ++ [(0.3, 0.7, [2.0, 5.0], [0.5]), (-1.0, 1.0, [1.5], [])].map
+      (s.preferentialPoissonOrigin 1.0)
   let rates := [(1.5, 0.5, 0.4, 0.7), (0.8, 1.1, 0.6, 1.0),
     (1.0, 0.7, 0.3, 0.5), (2.0, 0.1, 0.05, 1.0), (0.5, 1.5, 0.8, 0.2)]
   let sa := saTrees.filterMap SuiteTree.readSA
@@ -637,7 +654,9 @@ def largeSuite : List String := Id.run do
         s.preferentialArrivals (-2.0, 0.7, [25.0, 15.0, 8.0], [0.35, 1.1])]
   for s in dated do
     out := out ++ [20.0, 8.0].map s.coalescent
-      ++ [1.0, 1.5].map fun w => s.preferentialPoisson w (-2.0, 0.7, [25.0, 15.0, 8.0], [0.35, 1.1])
+      ++ [1.0, 1.5].map (fun w => s.preferentialPoisson w (-2.0, 0.7, [25.0, 15.0, 8.0], [0.35, 1.1]))
+      ++ [1.0, 1.5].map fun w => s.preferentialPoissonOrigin (w * oldestL (leafHeights s.t))
+        (-2.0, 0.7, [25.0, 15.0, 8.0], [0.35, 1.1])
   let sa := sizes.flatMap fun n => [
     (s!"fossil{n}", grownTree (n + 2) (n - 3 * (n / 10)) (3 * (n / 10))),
     (s!"sa{n}", grownTree (n + 3) (n - 4 * (n / 10)) (4 * (n / 10)) true),

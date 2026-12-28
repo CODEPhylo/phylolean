@@ -1,6 +1,6 @@
 import PhyloLean.Exec.PoissonTaxa
 import PhyloLean.Exec.ArrivalsTaxaCorrect
-import PhyloLean.PointProcess.PoissonTaxa
+import PhyloLean.PointProcess.PoissonOrigin
 
 /-!
 # The program for the Poisson taxa law is its density
@@ -16,6 +16,8 @@ intensity on the window: the density of `poissonTaxaLaw` on `[0, T]` at `n` taxa
 | the program is the density | `poissonTaxa_eq` |
 | the program for preferential sampling on a skyline is the density | `preferentialPoisson_eq` |
 | on the window from `0` to the oldest taxon, the youngest at `0`, the density is that of the arrivals taxa law times the intensity at the youngest | `logPoissonTaxa_eq_logArrivalsTaxa` |
+| the program for the law given a taxon at the origin is its density | `poissonOriginTaxa_eq`, `preferentialPoissonOrigin_eq` |
+| at the window that ends at the oldest taxon, the law given a taxon at the origin and the arrivals taxa law have one density | `logPoissonOriginTaxa_eq_logArrivalsTaxa` |
 -/
 
 open MeasureTheory Set
@@ -91,6 +93,50 @@ theorem logPoissonTaxa_eq_logArrivalsTaxa (N I : ℝ → ℝ) (t : HTree ℝ ι)
   unfold logPoissonTaxa logArrivalsTaxa
   simp only [ha]
   show -_ - _ - _ = Real.log _ - _ - _ - (_ - 0) - Real.log _
+  ring
+
+/-- **The program for the Poisson taxa law given a taxon at the origin is its density**:
+`exp (logPoissonOriginTaxa f.N I T t) = e^{-L} / n! · ∏ᵢ (1/N(tᵢ)) · N(a)`, the product over all the
+`n` taxa and `N(a)` removing the factor of the youngest (`lintegral_poissonOriginPart`). -/
+theorem poissonOriginTaxa_eq (f : PopFun) {I : ℝ → ℝ} (hI : ∀ u, 0 ≤ u → I u = f.intensity u)
+    (t : HTree ℝ ι) {T : ℝ} (hT : 0 ≤ T) (h0 : ∀ u ∈ leafHeights t, 0 ≤ u) :
+    Real.exp (logPoissonOriginTaxa f.N I T t)
+      = Real.exp (-(f.timeChange T)) * (((leafHeights t).length ! : ℕ) : ℝ)⁻¹ *
+          ((leafHeights t).map fun u => (f.N u)⁻¹).prod * f.N (youngestL (leafHeights t)) := by
+  unfold logPoissonOriginTaxa
+  show Real.exp (_ + Real.log _) = _
+  rw [Real.exp_add, poissonTaxa_eq f hI t hT h0, Real.exp_log (f.N_pos (youngestL_nonneg h0))]
+
+/-- The program for preferential sampling on a skyline is the density of the Poisson taxa law
+given a taxon at the origin. -/
+theorem preferentialPoissonOrigin_eq {k : ℕ} (β₀ β₁ : ℝ) (θ : Fin (k + 1) → ℝ) (c : Fin k → ℝ)
+    (hc : StrictMono c) (hc0 : ∀ i, 0 ≤ c i) (t : HTree ℝ ι) {T : ℝ} (hT : 0 ≤ T)
+    (h0 : ∀ u ∈ leafHeights t, 0 ≤ u) :
+    let f := PopFun.skyline (fun i => prefSize β₀ β₁ (θ i)) (fun i => prefSize_pos β₀ β₁ (θ i)) c
+    Real.exp (logPreferentialPoissonOrigin β₀ β₁ (List.ofFn θ) (List.ofFn c) T t)
+      = Real.exp (-(f.timeChange T)) * (((leafHeights t).length ! : ℕ) : ℝ)⁻¹ *
+          ((leafHeights t).map fun u => (f.N u)⁻¹).prod * f.N (youngestL (leafHeights t)) := by
+  intro f
+  have hN : skySizeAt (List.map (prefSize β₀ β₁) (List.ofFn θ)) (List.ofFn c) = f.N := by
+    funext u
+    rw [List.map_ofFn, skySizeAt_ofFn]
+    rfl
+  unfold logPreferentialPoissonOrigin
+  rw [hN]
+  refine poissonOriginTaxa_eq f (fun u hu => ?_) t hT h0
+  rw [List.map_ofFn]
+  exact skyIntensity_eq _ (fun i => prefSize_pos β₀ β₁ (θ i)) c hc hc0 hu
+
+/-- **At the window that ends at the oldest taxon the two laws back from the youngest taxon have
+one density**: when the integral `I` is `0` at the youngest age, the log-density of the Poisson
+taxa law given a taxon at the origin, on the window up to the oldest age, is that of the arrivals
+taxa law. -/
+theorem logPoissonOriginTaxa_eq_logArrivalsTaxa (N I : ℝ → ℝ) (t : HTree ℝ ι)
+    (ha : I (youngestL (leafHeights t)) = 0) :
+    logPoissonOriginTaxa N I (oldestL (leafHeights t)) t = logArrivalsTaxa N I t := by
+  unfold logPoissonOriginTaxa
+  rw [logPoissonTaxa_eq_logArrivalsTaxa N I t ha]
+  show _ - Real.log _ + Real.log _ = _
   ring
 
 end HTree
