@@ -62,6 +62,8 @@ FBD = "FossilizedBirthDeath given the taxa and ages, %s vs dnFBDP(%s, condition=
 # The density of the tree and the taxa jointly: the tree prior given the taxa and their ages times
 # the law of the taxa, their number and ages, given a sample (on each side of the root, given the
 # root age). Its reference is logDensity + logTaxaDensity of the case.
+BD_JOINT = 'BirthDeath given the origin times the law of the number of taxa vs dnFBDP(originAge, psi=0, condition=sampling)'
+BD_JOINT_EQ = BD_JOINT.replace(' vs ', ', deathRate = birthRate vs ')
 FBD_JOINT = 'FossilizedBirthDeath times the law of the taxa, %s vs dnFBDP(%s, condition=sampling)'
 
 AT_CHANGE = ", a coalescence at a change time"
@@ -108,6 +110,10 @@ for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
 for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
     # dnFBDP given a sample is the density of the tree and the taxa jointly, the taxa labelled
     expect(FBD_JOINT % (form, age), REFERENCE)
+# dnFBDP with psi = 0, given a sample, is the birth-death density of the tree and its number of tips
+# jointly: the prior given the origin and the number of taxa times the law of that number
+expect(BD_JOINT, REFERENCE)
+expect(BD_JOINT_EQ, NO_VALUE, "dnFBDP with psi = 0 and mu = lambda prints nan.")
 for cond in ("nTaxa", "survival", "time"):
     expect(BD_EQ % cond, NO_VALUE,
            "`x ~ dnBDP(lambda, mu, …)` with mu = lambda stops with \"Unexpected number of taxa … in tree "
@@ -267,6 +273,12 @@ def main():
                 if cond == "sampling":
                     add(FBD_JOINT % ("rootAge" if root else "origin", "rootAge" if root else "originAge"), c, call,
                         shift=c["logTaxaDensity"])
+        elif dist == "BirthDeathGivenOrigin":
+            # the birth-death density of the tree and its number of tips jointly, given the origin and
+            # a sample: dnBDP takes no origin, and dnFBDP does, here at psi = 0
+            b, d, rho, t = a["birthRate"], a["deathRate"], a["samplingProbability"], a["origin"]
+            add(BD_JOINT_EQ if b == d else BD_JOINT, c, 'dnFBDP(originAge=%s, lambda=%s, mu=%s, psi=0.0, rho=%s, condition="sampling", %s)'
+                % (rev(t), rev(b), rev(d), rev(rho), taxa), shift=c["logTaxaDensity"])
         elif dist in ("BirthDeath", "Yule"):
             skip("%s(%s) without a root age (dnBDP is given a root age or an origin)" % (dist, ", ".join(a)))
         else:

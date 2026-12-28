@@ -3,6 +3,7 @@ import PhyloLean.Exec.CompletionStable
 import PhyloLean.Exec.FBD
 import PhyloLean.Exec.FBDStable
 import PhyloLean.Exec.FBDTaxaLaw
+import PhyloLean.Exec.BDTaxaLaw
 import PhyloLean.Exec.FBDTaxaCount
 import PhyloLean.Exec.Newick
 
@@ -66,6 +67,7 @@ space.
 | `lik` with `hkyP` | `likelihood_hky_eq` | `PhyloCTMC(tree, hky(kappa, baseFrequencies))`, the HKY matrix scaled to one expected substitution per unit of time, for frequencies with purines and pyrimidines both present; `PhyloCTMC(tree, k80(kappa))` is the case of equal frequencies and `PhyloCTMC(tree, jc69())` that of `κ = 1` besides; one site |
 | `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` (`Exec/FBDStable.lean`) | `fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` (`Exec/FBDStableTreeCorrect.lean`) | PhyloSpec's `FossilizedBirthDeath(…, rootAge, taxa)` and `FossilizedBirthDeath(…, taxa)`: the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, the binding `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`, the binding `fbdGivenAgesTaxa`). Given the origin it is not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenOrigin`). **The value is proved** to be the density of the law against its reference measure on labelled unoriented sampled-ancestor trees (`saRef d`; given the root age `saRootRef d R`, the trees with the root at `R`), for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Trees of any size**: the normaliser is a value of a polynomial of the ages, computed from the logs of its coefficients about the point where it is wanted, all positive, so nothing cancels or overflows (`Exec/FBDStable.lean`; against 60-digit arithmetic it agrees to `1e-10` at 2000 taxa) |
 | `logFBDTaxaOrigin`, `logFBDTaxaRoot` (`Exec/FBDTaxaLaw.lean`) | `fbdTaxaOrigin_eq`, `fbdTaxaRoot_eq` (`Exec/FBDTaxaLawCorrect.lean`) | not a PhyloSpec distribution (CODEPhylo/phylospec#207 proposes it as `FossilizedBirthDeathTaxa`): the density of the taxa, their number and ages, given the origin and a sample, or given the root age and a sample on each side of the root (`fbdTaxaOriginLaw`, `fbdTaxaRootLaw`); the field `logTaxaDensity` of a fossilized birth-death case given the origin or the root age |
+| `logBDOrigin`, `logBDTaxaOrigin` (`Exec/BDTaxaLaw.lean`) | `birthDeathOrigin_dens_eq`, `bdTaxaOrigin_eq`, `bdTaxaOriginLaw_singleton` (`Exec/BDTaxaLawCorrect.lean`) | not a PhyloSpec distribution (`phylolean.BirthDeathGivenOrigin`): the birth-death prior given the origin and the number of taxa, and as `logTaxaDensity` the probability of that number given the origin and a sampled tip |
 | `logFBDTaxaDens`, `logFossNorm` (`Exec/FBDTaxaCount.lean`) | `fbdTaxaDens_eq` (`Exec/FBDTaxaCountTreeCorrect.lean`), `logFossNorm_eq` (`Exec/FBDTaxaCountCorrect.lean`) | not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenTaxa`): the fossilized birth-death law given the extant and the fossil taxa, the fossil ages random and the origin integrated out (`fbdGivenTaxaLaw`), without removal, a density in the tree and the fossil ages jointly. **The value is proved** to be that density, for positive rates, `0 < ρ ≤ 1`, two or more taxa, distinct node heights and a sample at the present; its normaliser, for any removal probability, to be `Z_{k,m} = ∫₀^∞ P_T(k fossils, m extant samples) dT`. The normaliser is a coefficient of a power series, computed by recurrences on the logs of nonnegative numbers, at the cost `O(k²)` |
 
 Not verified: this file (the Newick reader, the parsing of numbers and sequences, the sum of the
@@ -341,6 +343,22 @@ def birthDeathRootAge : Float × Float × Float → String := fun (b, d, ρ) =>
     "PhyloLean.HTree.rootDens_bdDepth_eq" v
     (some (orientedLog s.t v, "PhyloLean.Spec.orientLaw_birthDeathRootAge"))
 
+/-- The birth-death prior given the origin and the number of taxa, the origin `1.5` times the
+height of the tree, with the probability of that number of taxa given the origin and a sampled
+tip. Not a PhyloSpec distribution: PhyloSpec's `BirthDeath` is given the taxa alone or the root
+age. -/
+def birthDeathOrigin : Float × Float × Float → String := fun (b, d, ρ) =>
+  let T := 1.5 * height s.t
+  let v := logBDOrigin b d ρ T s.t
+  entry "phylolean.BirthDeathGivenOrigin" "PhyloLean.Spec.birthDeathOrigin"
+    [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ),
+      ("origin", num T)] s.name s.newick
+    "PhyloLean.HTree.birthDeathOrigin_dens_eq" v
+    (some (orientedLog s.t v, "PhyloLean.Spec.birthDeathOriginOriented"))
+    none
+    (some (logBDTaxaOrigin b d ρ T s.t, "PhyloLean.bdTaxaOriginLaw",
+      "PhyloLean.HTree.bdTaxaOrigin_eq"))
+
 def phyloCTMC (seqs : List (String × String)) : Float × List Float → String := fun (μ, p) =>
   entry "phylospec.distributions.sequence.PhyloCTMC" "PhyloLean.Spec.phyloCTMC"
     [("qMatrix", jstr ("f81(mu=" ++ num μ ++ ", pi=" ++ toString p ++ ")")),
@@ -475,7 +493,7 @@ def smallSuite : List String := Id.run do
     out := out ++ [0.5, 2.0, 0.01, 50.0].map s.yule ++ [0.7, 1.5, 0.01, 100.0].map s.coalescent
     for r in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0), (0.5, 2.0, 0.5),
         (1.0, 0.999, 1.0), (3.0, 0.1, 0.01), (0.2, 3.0, 0.3), (1.0, 0.0, 0.2), (1.0, 1.0, 0.5)] do
-      out := out ++ [s.birthDeathTaxa r, s.birthDeathRootAge r]
+      out := out ++ [s.birthDeathTaxa r, s.birthDeathRootAge r, s.birthDeathOrigin r]
     if let some seqs := alignments.lookup s.name then
       out := out ++ [((4.0 / 3.0 : Float), [0.25, 0.25, 0.25, 0.25]),
         (1.0 / (1.0 - (0.01 + 0.04 + 0.09 + 0.16)), [0.1, 0.2, 0.3, 0.4])].map (s.phyloCTMC seqs)
@@ -571,6 +589,7 @@ def largeSuite : List String := Id.run do
     out := out ++ [0.8, 1.5].map s.yule ++ [20.0, 8.0].map s.coalescent
       ++ [(1.5, 0.5, 0.7), (0.8, 1.2, 0.5)].map s.birthDeathTaxa
       ++ [(1.5, 0.5, 1.0), (0.8, 1.2, 0.5)].map s.birthDeathRootAge
+      ++ [(1.5, 0.5, 0.7), (0.8, 1.2, 0.5)].map s.birthDeathOrigin
   for s in present ++ dated do
     let g := leafCount s.t / 3
     out := out ++ [(20.0, 0.3), (20.0, -0.1)].map s.exponential

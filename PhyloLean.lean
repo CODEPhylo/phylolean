@@ -121,6 +121,8 @@ import PhyloLean.Exec.FBDStableCorrect
 import PhyloLean.Exec.FBDStableTreeCorrect
 import PhyloLean.Exec.FBDTaxaLaw
 import PhyloLean.Exec.FBDTaxaLawCorrect
+import PhyloLean.Exec.BDTaxaLaw
+import PhyloLean.Exec.BDTaxaLawCorrect
 import PhyloLean.Exec.FBDTaxaCount
 import PhyloLean.Exec.FBDTaxaCountCorrect
 import PhyloLean.Exec.FBDTaxaCountTreeCorrect

@@ -89,6 +89,15 @@ public final class BeastCheck {
      * and conditions on sampled descendants on both sides of the root, not on the number of taxa.
      * With its analytical solution, and at deathRate = birthRate, where that solution refuses, with
      * its numerical one. */
+    /** The birth-death density of the tree and its number of tips jointly, given the origin and a
+     * sampled tip: the prior given the origin and the number of taxa times the law of that number. */
+    static final String BD_JOINT = "BirthDeath given the origin times the law of the number of taxa";
+    static final String BD_JOINT_BDMM = BD_JOINT + " vs BDMM-Prime BirthDeathMigrationDistribution(origin)";
+    static final String BD_JOINT_BDMM_EQ = BD_JOINT + ", deathRate = birthRate vs BDMM-Prime "
+            + "BirthDeathMigrationDistribution(origin)";
+    static final String BD_JOINT_SA = BD_JOINT + " vs SABirthDeathModel(origin, conditionOnSampling), samplingRate = 0";
+    static final String BD_JOINT_SA_EQ = BD_JOINT + ", deathRate = birthRate vs SABirthDeathModel(origin, "
+            + "conditionOnSampling), samplingRate = 0";
     static final String BDMM = "BirthDeath(…, rootAge) vs BDMM-Prime BirthDeathMigrationDistribution(conditionOnRoot)";
     static final String BDMM_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs BDMM-Prime "
             + "BirthDeathMigrationDistribution(conditionOnRoot), numerical solution";
@@ -192,6 +201,25 @@ public final class BeastCheck {
         }
         EXPECTED.put(BD_RATES_TAXA, REFERENCE);
         EXPECTED.put(BD_RATES_ROOT, REFERENCE);
+        // given the origin, the engines' density ranges over the number of taxa: it is compared with
+        // the prior given the origin and the number of taxa times the law of that number
+        // (bdTaxaOriginLaw, lintegral_bdSampleOriginLaw)
+        EXPECTED.put(BD_JOINT_BDMM, REFERENCE);
+        NOTES.put(BD_JOINT_BDMM, "BDMM-Prime given the origin conditions on a sampled descendant. Its density is the "
+                + "birth-death prior given the origin and the number of taxa times the probability of that number "
+                + "given the origin and a sampled tip: the reference here is logDensity + logTaxaDensity.");
+        EXPECTED.put(BD_JOINT_BDMM_EQ, REFERENCE);
+        TOLERANCES.put(BD_JOINT_BDMM_EQ, 1e-6);
+        NOTES.put(BD_JOINT_BDMM_EQ, "At deathRate = birthRate BDMM-Prime's analytical solution refuses, and this is "
+                + "its numerical one, compared to 1e-6: the largest difference is 4.3e-7.");
+        EXPECTED.put(BD_JOINT_SA, CONSTANT);
+        CONSTANTS.put(BD_JOINT_SA, FACTORIAL);
+        NOTES.put(BD_JOINT_SA, "BEAST = reference + log n!, as at a positive sampling rate "
+                + "(CompEvol/sampled-ancestors#34): the density of the tree and its number of tips jointly, "
+                + "without the 1/n! of the labellings of the taxa.");
+        EXPECTED.put(BD_JOINT_SA_EQ, DIFFERS);
+        NOTES.put(BD_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
+                + "on each of the 12 cases.");
         // sampled-ancestors (CompEvol/sampled-ancestors)
         for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
                 "rootAge vs SABirthDeathModel(conditionOnRoot, conditionOnSampling)")) {
@@ -420,6 +448,26 @@ public final class BeastCheck {
                                 tree.getLeafNodeCount(), (Double) c.get("logDensity"),
                                 (Double) c.get("logDensityOriented"), l.calculateLogP()));
                     }
+                } else if (dist.equals("BirthDeathGivenOrigin")) {
+                    // the birth-death density of the tree and its number of tips jointly, given the
+                    // origin and survival: the reference is the prior given the origin and the
+                    // number of taxa plus the law of that number
+                    double b = num(a, "birthRate"), d = num(a, "deathRate");
+                    double rho = num(a, "samplingProbability"), t0 = num(a, "origin");
+                    int n = tree.getLeafNodeCount();
+                    double taxa = (Double) c.get("logTaxaDensity");
+                    double un = (Double) c.get("logDensity") + taxa, or = (Double) c.get("logDensityOriented") + taxa;
+                    rows.add(new Row(b == d ? BD_JOINT_BDMM_EQ : BD_JOINT_BDMM, (String) c.get("tree"), n, un, or,
+                            bdmm(tree, b, d, rho, b != d, t0)));
+                    SABirthDeathModel m = new SABirthDeathModel();
+                    m.initByName("tree", tree, "birthRate", pos(b),
+                            "deathRate", new RealScalarParam<>(d, NonNegativeReal.INSTANCE),
+                            "samplingRate", new RealScalarParam<>(0.0, NonNegativeReal.INSTANCE),
+                            "removalProbability", new RealScalarParam<>(0.0, UnitInterval.INSTANCE),
+                            "rho", new RealScalarParam<>(rho, UnitInterval.INSTANCE),
+                            "conditionOnSampling", true, "conditionOnRhoSampling", false,
+                            "conditionOnRoot", false, "origin", pos(t0));
+                    rows.add(new Row(b == d ? BD_JOINT_SA_EQ : BD_JOINT_SA, (String) c.get("tree"), n, un, or, m.calculateLogP()));
                 } else if ((dist.equals("FossilizedBirthDeath") || dist.equals("FossilizedBirthDeathGivenOrigin"))
                         && (a.containsKey("origin") || a.containsKey("rootAge"))) {
                     // SABirthDeathModel is a density of the tree and the sampling ages jointly, given
@@ -599,7 +647,13 @@ public final class BeastCheck {
     /** BDMM-Prime's density of a tree of one type with every tip at the present, given its root age
      * and that both lineages at the root have sampled descendants. */
     static double bdmm(Tree tree, double b, double d, double rho, boolean analytical) {
-        double age = tree.getRoot().getHeight();
+        return bdmm(tree, b, d, rho, analytical, null);
+    }
+
+    /** The same given the origin, when one is given: BDMM-Prime then conditions on survival, its
+     * default. */
+    static double bdmm(Tree tree, double b, double d, double rho, boolean analytical, Double origin) {
+        double age = origin != null ? origin : tree.getRoot().getHeight();
         CanonicalParameterization p = new CanonicalParameterization();
         p.initByName("processLength", new RealScalarParam<>(age, NonNegativeReal.INSTANCE),
                 "birthRate", new SkylineVectorParameter(null, rates(b, NonNegativeReal.INSTANCE)),
@@ -608,7 +662,7 @@ public final class BeastCheck {
                 "removalProb", new SkylineVectorParameter(null, rates(1.0, UnitInterval.INSTANCE)),
                 "rhoSampling", new TimedParameter(rates(age, NonNegativeReal.INSTANCE), rates(rho, UnitInterval.INSTANCE)));
         BirthDeathMigrationDistribution m = new BirthDeathMigrationDistribution();
-        m.initByName("parameterization", p, "conditionOnRoot", true, "tree", tree, "typeLabel", "type",
+        m.initByName("parameterization", p, "conditionOnRoot", origin == null, "tree", tree, "typeLabel", "type",
                 "useAnalyticalSingleTypeSolution", analytical);
         return m.calculateLogP();
     }

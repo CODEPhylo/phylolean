@@ -73,6 +73,8 @@ With BEAST 2.8.0-rc5:
 | the same, given the root age | `SABirthDeathModel` with `conditionOnRoot` | the same, the ages given a sample on each side of the root |
 | the tree and the taxa jointly, given the origin and a sample: the fossilized birth-death prior times the law of the taxa | `SABirthDeathModel` with `origin` and `conditionOnSampling` | differs by a constant: BEAST is the reference plus `log n!`, the number of labellings of the taxa |
 | the same, given the root age and a sample on each side of the root | `SABirthDeathModel` with `conditionOnRoot` and `conditionOnSampling` | the same constant |
+| the tree and its number of tips jointly, given the origin and a sampled tip: the birth-death prior given the origin and the number of taxa times the law of that number | BDMM-Prime `BirthDeathMigrationDistribution` with the origin as `processLength` | the reference: on the 54 cases whose rates differ with its analytical solution, and on the 12 at `deathRate = birthRate` with its numerical one, to `1e-6` (the largest difference is `4.3e-7`) |
+| the same | `SABirthDeathModel` with `origin` and `conditionOnSampling`, `samplingRate = 0` | differs by a constant on the 54 cases whose rates differ: BEAST is the reference plus `log n!`, as at a positive sampling rate; **differs** on the 12 at `deathRate = birthRate`, where it gives `NaN` |
 
 **The total masses differ, which matters for averaging over tree priors.** The reference
 integrates to 1 over labelled unoriented trees, so `exp(BEAST - reference)` is the total mass of
@@ -100,6 +102,18 @@ where the reference is the law of the tree given the ages: another law, and the 
 and the ages. With the
 taxa and their ages fixed, the density is not normalised over the trees the sampler visits: its
 mass depends on the rates, as it must when the ages are treated as data.
+
+**The birth-death density given the origin is a prior times a law of the number of taxa.** With no
+sampling through time every taxon is at the present, and the law of the taxa is the law of their
+number given the origin and a sampled tip (`bdTaxaOriginLaw`): the law of the process given a
+sampled tip is it composed with the birth-death prior given the origin and the number of taxa
+(`lintegral_bdSampleOriginLaw`), for every rate, `deathRate ≥ birthRate` included. The 66 cases
+`phylolean.BirthDeathGivenOrigin` have the log-density of that prior as `logDensity` and the log of
+the probability of the number of taxa as `logTaxaDensity`, and an engine's density given the origin
+and survival is compared with their sum. BDMM-Prime is that sum; `SABirthDeathModel` at
+`samplingRate = 0` is it plus `log n!` and gives `NaN` at `deathRate = birthRate`. The form given
+the root age is not proved, and the engines' densities given the root age and survival are still
+compared with the prior given the number of taxa alone, from which they differ.
 
 **It is the tree prior times a law of the taxa.** The law of the process given a sample, on the
 number of taxa, their ages and the tree, is the law of the taxa composed with the law of the tree
@@ -298,6 +312,7 @@ The classes are constructed directly, without XML. With BEAST X 10.6.0:
 | `Yule` and `BirthDeath`, with `taxa` or `rootAge` | `Gernhard08BirthDeathModel`, `LABELED` | the reference |
 | fossilized birth-death given the taxa and their ages, given the origin | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, with and without conditioning on a sample | **differs**: BEAST X's gives no density of a sampled ancestor; on the trees with none it is the density of the tree and the sampling ages jointly |
 | the tree and the taxa jointly, given the origin and a sample: the fossilized birth-death prior times the law of the taxa | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, conditioned on a sample | **differs**: on the 18 trees with no sampled ancestor it is the reference plus `log n! - (n-1) log 2`, and on the 26 with one it gives no density of the ancestor |
+| the tree and its number of tips jointly, given the origin and a sampled tip: the birth-death prior given the origin and the number of taxa times the law of that number | `EpisodicBirthDeathSamplingModel` with no sampling through time, conditioned on a sample | differs by a constant on the 54 cases whose rates differ: the reference plus `log n! - (n-1) log 2`, the density of the oriented tree without the `1/n!` of the labellings, as on the fossilized trees with no sampled ancestor; **differs** on the 12 at `deathRate = birthRate`, where it gives `NaN` |
 
 So BEAST X and BEAST 3 have the same constants: total mass `1` over labelled unoriented trees
 for the coalescent priors and for `LABELED`, `(n-1)! / 2^(n-1)` for Yule and birth-death at their defaults.
@@ -369,6 +384,7 @@ output precision set to 17 digits. With a development build of RevBayes (it repo
 | the same | `dnFBDP`, `condition="sampling"` | **differs**: the same, given a sample (on each side of the root, with `rootAge`) |
 | the same | `dnFBDP`, `condition="survival"` | **differs**: the same, given a sample at the present; it divides by the probability of one over `rho` (revbayes/revbayes#1190) |
 | the tree and the taxa jointly, given the origin and a sample, or the root age and a sample on each side of the root: the fossilized birth-death prior times the law of the taxa | `dnFBDP(originAge)` or `dnFBDP(rootAge)`, `condition="sampling"` | the reference |
+| the tree and its number of tips jointly, given the origin and a sampled tip: the birth-death prior given the origin and the number of taxa times the law of that number | `dnFBDP(originAge)` with `psi = 0`, `condition="sampling"` (`dnBDP` takes a root age and no origin) | the reference on the 54 cases whose rates differ; no value on the 12 at `mu = lambda`, where it prints `nan` |
 
 RevBayes is the reference in every family in which it computes the law: its densities are on
 labelled unoriented trees, `dnBDP` with `condition="nTaxa"` included. With `condition="time"`, the

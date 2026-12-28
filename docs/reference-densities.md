@@ -102,6 +102,18 @@ of the tree given the taxa and their ages (`lintegral_fbdSampleOriginLaw`,
 `lintegral_fbdSampleRootLaw`): the reference for an engine's density of the tree and the ages
 jointly.
 
+The birth-death prior given the origin and the number of taxa (`bdPrior`, the binding
+`birthDeathOrigin`) is not a PhyloSpec distribution, whose `BirthDeath` is given the taxa alone or
+the root age: its 66 cases have the `distribution` `phylolean.BirthDeathGivenOrigin`, the origin
+`1.5` times the height of the tree, and `logBDOrigin` is proved to be its log-density
+(`birthDeathOrigin_dens_eq`). Each has `logTaxaDensity`, the log of the probability of the number
+of taxa of the tree given the origin and a sampled tip, `log (W'(T) W(T)^(n-1) / b / (1 - p₀(T)))`
+with Kendall's `p₀`, from `logBDTaxaOrigin`, proved to be the mass of `bdTaxaOriginLaw` there
+(`bdTaxaOrigin_eq`, `bdTaxaOriginLaw_singleton`). `logDensity + logTaxaDensity` is the log-density
+of the tree and its number of tips jointly, given the origin and a sampled tip
+(`lintegral_bdSampleOriginLaw`): the reference for an engine's birth-death density given the origin
+and survival.
+
 - **Proved, all three**: over the real numbers the program's value is the density of the law with
   respect to its reference measure on labelled unoriented sampled-ancestor trees, at the tree the
   Newick string stands for (`fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` in

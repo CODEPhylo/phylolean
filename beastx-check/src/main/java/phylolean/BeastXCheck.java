@@ -94,6 +94,10 @@ public final class BeastXCheck {
 
     /** The density of the tree and the taxa jointly: the tree prior given the taxa and their ages
      * times the law of the taxa given a sample. Its reference is {@code logDensity + logTaxaDensity}. */
+    static final String BD_JOINT = "BirthDeath given the origin times the law of the number of taxa vs "
+            + "EpisodicBirthDeathSamplingModel(psi = 0, conditioned)";
+    static final String BD_JOINT_EQ = "BirthDeath given the origin times the law of the number of taxa, "
+            + "deathRate = birthRate vs EpisodicBirthDeathSamplingModel(psi = 0, conditioned)";
     static final String FOSSIL_JOINT = "FossilizedBirthDeath times the law of the taxa, origin vs "
             + "EpisodicBirthDeathSamplingModel(r = 0, conditioned)";
 
@@ -126,6 +130,16 @@ public final class BeastXCheck {
                     + "branch there. On the trees with none it is the density of the tree and the sampling ages "
                     + "jointly" + (cond.isEmpty() ? "" : ", given a sample") + ".");
         }
+        EXPECTED.put(BD_JOINT, CONSTANT);
+        CONSTANTS.put(BD_JOINT, new Constant("log n! - (n-1) log 2", n -> logFactorial(n) - (n - 1) * Math.log(2)));
+        NOTES.put(BD_JOINT, "BEAST = reference + log (n!/2^(n-1)). The reference is the birth-death prior given the "
+                + "origin and the number of taxa times the probability of that number given the origin and a "
+                + "sampled tip, logDensity + logTaxaDensity: the model's density is that of the oriented tree "
+                + "without the 1/n! of the labellings of the taxa, as on the fossilized trees with no sampled "
+                + "ancestor.");
+        EXPECTED.put(BD_JOINT_EQ, DIFFERS);
+        NOTES.put(BD_JOINT_EQ, "At deathRate = birthRate with no sampling through time the model gives NaN, on each "
+                + "of the 12 cases.");
         EXPECTED.put(FOSSIL_JOINT, DIFFERS);
         NOTES.put(FOSSIL_JOINT, "The reference is the density of the tree and the taxa jointly, the taxa labelled "
                 + "uniformly at random: the tree prior given the taxa and their ages times the law of the number of "
@@ -343,6 +357,18 @@ public final class BeastXCheck {
                             rows.add(new Row(FOSSIL_JOINT, name, n, un + taxa, or + taxa, v));
                         }
                     }
+                } else if (dist.equals("BirthDeathGivenOrigin")) {
+                    // the same model with no sampling through time, conditioned: against the prior
+                    // given the origin and the number of taxa plus the law of that number
+                    double b = num(a, "birthRate"), d = num(a, "deathRate");
+                    double rho = num(a, "samplingProbability"), t0 = num(a, "origin");
+                    double taxa = (Double) c.get("logTaxaDensity");
+                    EpisodicBirthDeathSamplingModel m = new EpisodicBirthDeathSamplingModel(p(b), p(d),
+                            p(0.0), p(0.0), p(rho), p(t0), true, 1, Double.POSITIVE_INFINITY, U);
+                    m.setupTimeline(null);
+                    double v = new EfficientBirthDeathLikelihood(new DefaultTreeModel(tree), m, null, "bd")
+                            .getLogLikelihood();
+                    rows.add(new Row(b == d ? BD_JOINT_EQ : BD_JOINT, name, n, un + taxa, or + taxa, v));
                 } else if (dist.equals("FossilizedBirthDeath")) {
                     skipped.merge("the fossilized birth-death prior given the root age or with the origin integrated out "
                             + "(EpisodicBirthDeathSamplingModel is given an origin)", 1, Integer::sum);
