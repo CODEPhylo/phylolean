@@ -122,6 +122,16 @@ logTaxaDensity` is the log-density of the tree and its number of tips jointly gi
 (`lintegral_bdSampleRootAgeLaw`): the reference for an engine's birth-death density given the root
 age and survival.
 
+The arrivals taxa law (`arrivalsTaxaLaw`) is a law of the ages of the taxa and not of the tree: the
+youngest taxon at its age, the others the first arrivals after it of a Poisson process running
+back in time, the taxa labelled uniformly at random. Its 56 cases have the `distribution`
+`phylolean.PreferentialArrivalsTaxa`, with the intensity `e^{beta0} N(t)^{beta1}`, `N` the skyline
+of `populationSizes` and `changeTimes`, and the ages of the tips of the tree as `taxa`. `logDensity`
+is `-log n! + ∑ log s(tᵢ) over the taxa but the youngest - ∫ s from the youngest age to the oldest`,
+from `logPreferentialArrivals`, proved to be the density of the law (`preferentialArrivals_eq`,
+`lintegral_arrivalsLaw`). It is the reference for an engine's likelihood of the sampling times
+under a coalescent.
+
 - **Proved, all three**: over the real numbers the program's value is the density of the law with
   respect to its reference measure on labelled unoriented sampled-ancestor trees, at the tree the
   Newick string stands for (`fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` in

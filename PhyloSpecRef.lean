@@ -4,6 +4,7 @@ import PhyloLean.Exec.FBD
 import PhyloLean.Exec.FBDStable
 import PhyloLean.Exec.FBDTaxaLaw
 import PhyloLean.Exec.BDTaxaLaw
+import PhyloLean.Exec.ArrivalsTaxa
 import PhyloLean.Exec.FBDTaxaCount
 import PhyloLean.Exec.Newick
 
@@ -68,6 +69,7 @@ space.
 | `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` (`Exec/FBDStable.lean`) | `fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` (`Exec/FBDStableTreeCorrect.lean`) | PhyloSpec's `FossilizedBirthDeath(…, rootAge, taxa)` and `FossilizedBirthDeath(…, taxa)`: the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, the binding `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`, the binding `fbdGivenAgesTaxa`). Given the origin it is not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenOrigin`). **The value is proved** to be the density of the law against its reference measure on labelled unoriented sampled-ancestor trees (`saRef d`; given the root age `saRootRef d R`, the trees with the root at `R`), for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Trees of any size**: the normaliser is a value of a polynomial of the ages, computed from the logs of its coefficients about the point where it is wanted, all positive, so nothing cancels or overflows (`Exec/FBDStable.lean`; against 60-digit arithmetic it agrees to `1e-10` at 2000 taxa) |
 | `logFBDTaxaOrigin`, `logFBDTaxaRoot` (`Exec/FBDTaxaLaw.lean`) | `fbdTaxaOrigin_eq`, `fbdTaxaRoot_eq` (`Exec/FBDTaxaLawCorrect.lean`) | not a PhyloSpec distribution (CODEPhylo/phylospec#207 proposes it as `FossilizedBirthDeathTaxa`): the density of the taxa, their number and ages, given the origin and a sample, or given the root age and a sample on each side of the root (`fbdTaxaOriginLaw`, `fbdTaxaRootLaw`); the field `logTaxaDensity` of a fossilized birth-death case given the origin or the root age |
 | `logBDOrigin`, `logBDTaxaOrigin`, `logBDTaxaRoot` (`Exec/BDTaxaLaw.lean`) | `birthDeathOrigin_dens_eq`, `bdTaxaOrigin_eq`, `bdTaxaOriginLaw_singleton`, `bdTaxaRoot_eq`, `bdTaxaRootAgeLaw_singleton` (`Exec/BDTaxaLawCorrect.lean`) | not a PhyloSpec distribution (`phylolean.BirthDeathGivenOrigin`): the birth-death prior given the origin and the number of taxa, and as `logTaxaDensity` the probability of that number given the origin and a sampled tip |
+| `logArrivalsTaxa`, `logPreferentialArrivals` (`Exec/ArrivalsTaxa.lean`) | `arrivalsTaxa_eq`, `preferentialArrivals_eq` (`Exec/ArrivalsTaxaCorrect.lean`) | not a PhyloSpec distribution (`phylolean.PreferentialArrivalsTaxa`): the arrivals taxa law (`arrivalsTaxaLaw`), a law of the ages of the taxa and not of the tree, with the preferential-sampling intensity `e^{β₀} N(t)^{β₁}` on a skyline; `logDensity` is the log-density of the ages of the tips |
 | `logFBDTaxaDens`, `logFossNorm` (`Exec/FBDTaxaCount.lean`) | `fbdTaxaDens_eq` (`Exec/FBDTaxaCountTreeCorrect.lean`), `logFossNorm_eq` (`Exec/FBDTaxaCountCorrect.lean`) | not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenTaxa`): the fossilized birth-death law given the extant and the fossil taxa, the fossil ages random and the origin integrated out (`fbdGivenTaxaLaw`), without removal, a density in the tree and the fossil ages jointly. **The value is proved** to be that density, for positive rates, `0 < ρ ≤ 1`, two or more taxa, distinct node heights and a sample at the present; its normaliser, for any removal probability, to be `Z_{k,m} = ∫₀^∞ P_T(k fossils, m extant samples) dT`. The normaliser is a coefficient of a power series, computed by recurrences on the logs of nonnegative numbers, at the cost `O(k²)` |
 
 Not verified: this file (the Newick reader, the parsing of numbers and sequences, the sum of the
@@ -436,6 +438,16 @@ def skyline : List Float × List Float → String := fun (θs, cs) =>
     "PhyloLean.HTree.skylineCoalescent_dens_eq" v
     (some (orientedLog s.t v, "PhyloLean.Spec.popCoalescentOriented"))
 
+/-- The arrivals taxa law with preferential sampling on a skyline: the density of the ages of the
+taxa of the tree, a law of the taxa and not of the tree, the intensity `e^{β₀} N(t)^{β₁}`. Not a
+PhyloSpec distribution. -/
+def preferentialArrivals : Float × Float × List Float × List Float → String :=
+  fun (β₀, β₁, θs, cs) =>
+  entry "phylolean.PreferentialArrivalsTaxa" "PhyloLean.arrivalsTaxaLaw"
+    [("beta0", num β₀), ("beta1", num β₁), ("populationSizes", numList θs),
+      ("changeTimes", numList cs), ("taxa", jstr (agesString s.t))] s.name s.newick
+    "PhyloLean.HTree.preferentialArrivals_eq" (logPreferentialArrivals β₀ β₁ θs cs s.t)
+
 /-- The fossilized birth-death laws given the taxa and their ages: given the origin, with it
 integrated out, and, when the root is a branching, given the root age. -/
 def fbdAges (origin : Float) : Float × Float × Float × Float → List String := fun (l, m, p, ρ) => Id.run do
@@ -517,6 +529,9 @@ def smallSuite : List String := Id.run do
         s.classicSkyline
       ++ [([0.9, 0.4, 1.6], [0.35, 1.1]), ([1.5], []), ([0.01, 50.0, 1.0], [0.15, 0.95]),
         ([0.9, 0.4], [5.0])].map s.skyline
+      ++ [(0.3, 0.7, [2.0, 5.0], [0.5]), (-1.0, 1.0, [1.5], []),
+        (0.0, 0.0, [0.9, 0.4, 1.6], [0.35, 1.1]), (-0.5, 2.0, [0.9, 0.4], [5.0])].map
+        s.preferentialArrivals
   for s in dated do
     out := out ++ [0.7, 1.5, 0.01, 100.0].map s.coalescent
   let rates := [(1.5, 0.5, 0.4, 0.7), (0.8, 1.1, 0.6, 1.0),
@@ -600,7 +615,8 @@ def largeSuite : List String := Id.run do
       ++ [(1.5, 25.0, 0.9), (0.6, 20.0, -0.5)].map s.logistic
       ++ [s.plateau (20.0, 0.4, 0.8), s.plateauAsym (20.0, 0.4, 0.8, 6.0)]
       ++ [s.classicSkyline ([25.0, 15.0, 8.0], [g, g, leafCount s.t - 1 - 2 * g]),
-        s.skyline ([25.0, 15.0, 8.0], [0.35, 1.1])]
+        s.skyline ([25.0, 15.0, 8.0], [0.35, 1.1]),
+        s.preferentialArrivals (-2.0, 0.7, [25.0, 15.0, 8.0], [0.35, 1.1])]
   for s in dated do
     out := out ++ [20.0, 8.0].map s.coalescent
   let sa := sizes.flatMap fun n => [
