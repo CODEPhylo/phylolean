@@ -6,6 +6,7 @@ import dr.evolution.io.NewickImporter;
 import dr.evolution.tree.FlexibleTree;
 import dr.evolution.tree.Tree;
 import dr.evolution.util.Units;
+import dr.evomodel.coalescent.BNPRSamplingLikelihood;
 import dr.evomodel.coalescent.BayesianSkylineLikelihood;
 import dr.evomodel.coalescent.CoalescentLikelihood;
 import dr.evomodel.coalescent.TreeIntervals;
@@ -98,6 +99,8 @@ public final class BeastXCheck {
             + "EpisodicBirthDeathSamplingModel(psi = 0, conditioned)";
     static final String BD_JOINT_EQ = "BirthDeath given the origin times the law of the number of taxa, "
             + "deathRate = birthRate vs EpisodicBirthDeathSamplingModel(psi = 0, conditioned)";
+    static final String ARRIVALS = "the arrivals taxa law, preferential sampling vs BNPRSamplingLikelihood";
+    static final String ARRIVALS_AT_CHANGE = ", a tip at a change time";
     static final String FOSSIL_JOINT = "FossilizedBirthDeath times the law of the taxa, origin vs "
             + "EpisodicBirthDeathSamplingModel(r = 0, conditioned)";
 
@@ -146,6 +149,21 @@ public final class BeastXCheck {
                 + "taxa and their ages given a sample. EpisodicBirthDeathSamplingModel has every sample a tip and gives "
                 + "no density of a sampled ancestor, so it differs on the trees with one. On the trees with none it is "
                 + "the reference plus log n! - (n-1) log 2.");
+        EXPECTED.put(ARRIVALS, DIFFERS);
+        KNOWN.put(ARRIVALS, "log n! + log s(0), s(0) = e^{beta0} N(0)^{beta1} the intensity at the youngest taxon");
+        NOTES.put(ARRIVALS, "BNPRSamplingLikelihood is the sum of the log of the intensity e^{beta0} N^{beta1} over "
+                + "all the tips less its integral from the youngest tip to the oldest. The reference is the "
+                + "density of the ages given their number, the youngest at its age and the others the first "
+                + "arrivals after it, labelled: the same without the intensity at the youngest and with 1/n!. "
+                + "BEAST X = reference + log n! + log s(0), and s(0) depends on beta0, beta1 and N(0): the value is "
+                + "not a density of the ages that integrates to 1. With one size and no change time the "
+                + "demographic model is a ConstantPopulationModel and the epoch widths are {1}.");
+        EXPECTED.put(ARRIVALS + ARRIVALS_AT_CHANGE, DIFFERS);
+        KNOWN.put(ARRIVALS + ARRIVALS_AT_CHANGE, "log n! + log s(0) + beta1 log (N younger / N older) for each tip "
+                + "at a change time");
+        NOTES.put(ARRIVALS + ARRIVALS_AT_CHANGE, "Three trees with a tip exactly at a change time: BEAST X takes the "
+                + "size on the younger side there and the reference the size on the older side. Such ages have "
+                + "probability 0; this is a convention, on top of the difference of the other cases.");
         EXPECTED.put("Coalescent(populationSize, taxa) vs ConstantPopulationModel", REFERENCE);
         EXPECTED.put("Coalescent(populationSize, dated taxa) vs ConstantPopulationModel", REFERENCE);
         EXPECTED.put("Coalescent(exponentialPopulationFunction, growthRate ≥ 0) vs ExponentialGrowthModel", REFERENCE);
@@ -223,6 +241,43 @@ public final class BeastXCheck {
         for (Object o : (List<?>) json) {
             @SuppressWarnings("unchecked") Map<String, Object> c = (Map<String, Object>) o;
             current[0] = c;
+            if (((String) c.get("distribution")).endsWith(".PreferentialArrivalsTaxa")) {
+                // a law of the ages of the taxa: BNPRSamplingLikelihood as it returns it
+                @SuppressWarnings("unchecked") Map<String, Object> q = (Map<String, Object>) c.get("arguments");
+                String name = (String) c.get("tree");
+                try {
+                    Tree tree = tree((String) c.get("newick"));
+                    int n = tree.getExternalNodeCount();
+                    double b0 = num(q, "beta0"), b1 = num(q, "beta1"), ref = (Double) c.get("logDensity");
+                    double[] theta = doubles(q.get("populationSizes")), times = doubles(q.get("changeTimes"));
+                    double[] epochs = new double[Math.max(times.length, 1)];
+                    epochs[0] = 1;
+                    for (int i = 0; i < times.length; i++) epochs[i] = times[i] - (i == 0 ? 0 : times[i - 1]);
+                    DemographicModel model = times.length == 0 ? new ConstantPopulationModel(p(theta[0]), U)
+                            : new PiecewisePopulationModel("piecewise", new Parameter.Default(theta), epochs, false, U);
+                    double v = new BNPRSamplingLikelihood(tree, new Parameter.Default(new double[]{b0, b1}), model,
+                            epochs, null, null, null).getLogLikelihood();
+                    // a tip exactly at a change time: BEAST X takes the size on the younger side there
+                    // and the reference the size on the older side
+                    double atChange = 0;
+                    boolean any = false;
+                    for (int i = 0; i < n; i++) {
+                        for (int j = 0; j < times.length; j++) {
+                            if (Math.abs(tree.getNodeHeight(tree.getExternalNode(i)) - times[j]) < 1e-9) {
+                                atChange += b1 * (Math.log(theta[j]) - Math.log(theta[j + 1]));
+                                any = true;
+                            }
+                        }
+                    }
+                    Row r = new Row(ARRIVALS + (any ? ARRIVALS_AT_CHANGE : ""), name, n, ref, ref, v);
+                    rows.add(r);
+                    known.put(r, logFactorial(n) + b0 + b1 * Math.log(theta[0]) + atChange);
+                } catch (Throwable e) {
+                    System.out.printf("ERROR %s on %s: %s%n", ARRIVALS, name, e);
+                    errors.add(ARRIVALS + " on " + name + ": " + e);
+                }
+                continue;
+            }
             if (!c.containsKey("logDensityOriented")) continue;   // not a tree prior
             @SuppressWarnings("unchecked") Map<String, Object> a = (Map<String, Object>) c.get("arguments");
             String dist = ((String) c.get("distribution")).replaceAll(".*\\.", "");

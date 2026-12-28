@@ -25,6 +25,10 @@
              with -Dexec.mainClass=phylolean.SamplingCheck the trees that the tree moves sample -->
         <exec.mainClass>phylolean.BeastCheck</exec.mainClass>
         <popfunc.commit>cb755fce768e1c32aed8df965ef8950afcf57165</popfunc.commit>
+        <!-- BESP, the epoch sampling skyline: not on Maven Central, installed by install-besp.sh, built
+             from source at this commit of https://github.com/walterxie/besp, the port to BEAST 2.7 -->
+        <besp.commit>c4553f842049c78b13641fd97b1cc92f88a9675c</besp.commit>
+        <besp.version>1.0.0-c4553f8</besp.version>
         <!-- the commit of CompEvol/sampled-ancestors#31 that install-sampled-ancestors-pr.sh builds, for the
              second run of the check, with the laws given the taxa -->
         <sampled-ancestors.pr.commit>402ffb11f2a64241bcb44ef31e48b5e5395b81a5</sampled-ancestors.pr.commit>
@@ -40,6 +44,11 @@
             <groupId>io.github.linguaphylo</groupId>
             <artifactId>popfunc-beast</artifactId>
             <version>${popfunc.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>phylolean.local</groupId>
+            <artifactId>besp</artifactId>
+            <version>${besp.version}</version>
         </dependency>
         <!-- birth-death priors with the birth and death rates given as they are; BEAST and
              sampled-ancestors are those of this file -->
@@ -80,6 +89,7 @@
                     <systemProperties>
                         <systemProperty><key>beast.version</key><value>${beast.version}</value></systemProperty>
                         <systemProperty><key>popfunc.commit</key><value>${popfunc.commit}</value></systemProperty>
+                        <systemProperty><key>besp.commit</key><value>${besp.commit}</value></systemProperty>
                         <systemProperty><key>bdmm-prime.version</key><value>${bdmm-prime.version}</value></systemProperty>
                         <systemProperty><key>sampled-ancestors.version</key><value>${sampled-ancestors.version}</value></systemProperty>
                     </systemProperties>

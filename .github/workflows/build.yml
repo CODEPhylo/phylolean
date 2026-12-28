@@ -176,6 +176,12 @@ jobs:
         if: steps.report.outputs.cache-hit != 'true'
         run: beast-check/install-popfunc.sh
 
+      # BESP, the epoch sampling skyline, is a BEAST 2 package on no Maven repository: built from
+      # source at the commit pinned in beast-check/pom.xml
+      - name: BESP from source
+        if: steps.report.outputs.cache-hit != 'true'
+        run: beast-check/install-besp.sh
+
       - name: BEAST 3 tree priors against the reference densities
         if: steps.report.outputs.cache-hit != 'true'
         run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beast3.json"

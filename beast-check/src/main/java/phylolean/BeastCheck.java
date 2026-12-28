@@ -111,6 +111,7 @@ public final class BeastCheck {
     static final String BDMM = "BirthDeath(…, rootAge) vs BDMM-Prime BirthDeathMigrationDistribution(conditionOnRoot)";
     static final String BDMM_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs BDMM-Prime "
             + "BirthDeathMigrationDistribution(conditionOnRoot), numerical solution";
+    static final String ARRIVALS = "Coalescent(populationSize) times the arrivals taxa law, intensity beta N vs BESP";
     static final Map<String, String> KNOWN = new LinkedHashMap<>();
 
     /** What each family is expected to do; the check fails under --strict when a family moves. */
@@ -230,6 +231,18 @@ public final class BeastCheck {
         EXPECTED.put(BD_JOINT_SA_EQ, DIFFERS);
         NOTES.put(BD_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
                 + "on each of the 12 cases.");
+        // BESP (laduplessis/besp), the coalescent and the sampling of the taxa in one density
+        EXPECTED.put(ARRIVALS, DIFFERS);
+        KNOWN.put(ARRIVALS, "log n! + log s(0), s(0) = beta N the intensity at the youngest taxon");
+        NOTES.put(ARRIVALS, "BESP with one population size and one sampling intensity beta is the coalescent "
+                + "density times, for the ages of the tips, the product of the intensity beta N over all the tips "
+                + "times exp of minus its integral from the youngest tip to the oldest. The reference is the "
+                + "coalescent prior given the taxa plus the density of their ages given their number, the "
+                + "youngest at its age and the others the first arrivals after it, labelled: the same without the "
+                + "intensity at the youngest and with 1/n!. BEAST = reference + log n! + log (beta N), which "
+                + "depends on beta and N: the value is not a density of the tree and the ages that integrates to "
+                + "1. BESP's sizes and intensities change at events of the tree and not at fixed times, so the "
+                + "cases with a skyline are not compared.");
         // given the root age, the same: the prior given the root age and the number of taxa times
         // the law of that number (bdTaxaRootAgeLaw, lintegral_bdSampleRootAgeLaw)
         EXPECTED.put(BD_ROOT_JOINT_BDMM, REFERENCE);
@@ -349,9 +362,48 @@ public final class BeastCheck {
         };
         Map<String, Integer> skipped = new LinkedHashMap<>();
         List<String> errors = new ArrayList<>();
+        // the coalescent prior at a constant size, by tree and size: the tree part of BESP's density
+        Map<String, Double> coalescentOf = new java.util.HashMap<>();
+        for (Object o : (List<?>) json) {
+            @SuppressWarnings("unchecked") Map<String, Object> c = (Map<String, Object>) o;
+            @SuppressWarnings("unchecked") Map<String, Object> q = (Map<String, Object>) c.get("arguments");
+            if (((String) c.get("distribution")).endsWith(".Coalescent") && q.get("populationSize") instanceof Double th)
+                coalescentOf.put(c.get("tree") + " " + th, (Double) c.get("logDensity"));
+        }
         for (Object o : (List<?>) json) {
             @SuppressWarnings("unchecked") Map<String, Object> c = (Map<String, Object>) o;
             current[0] = c;
+            if (((String) c.get("distribution")).endsWith(".PreferentialArrivalsTaxa")) {
+                // a law of the ages of the taxa: BESP's density of the tree and the ages, as it returns
+                // it, against the coalescent prior plus the law of the ages
+                @SuppressWarnings("unchecked") Map<String, Object> q = (Map<String, Object>) c.get("arguments");
+                String name = (String) c.get("tree");
+                double[] theta = doubles(q.get("populationSizes"));
+                Double coal = coalescentOf.get(name + " " + theta[0]);
+                if (theta.length > 1 || num(q, "beta1") != 1 || coal == null) {
+                    skipped.merge("the arrivals taxa law on a skyline, with beta1 other than 1, or on a tree with no "
+                            + "Coalescent case of that size (BESP's intensity is beta N, and its sizes change at "
+                            + "events of the tree)", 1, Integer::sum);
+                    continue;
+                }
+                try {
+                    Tree tree = new TreeParser((String) c.get("newick"), false);
+                    int n = tree.getLeafNodeCount();
+                    double beta = Math.exp(num(q, "beta0")), ref = coal + (Double) c.get("logDensity");
+                    bsp.distributions.BESP besp = new bsp.distributions.BESP();
+                    besp.initByName("popSizes", Double.toString(theta[0]), "popSizeGroupSizes",
+                            Integer.toString(2 * n - 1), "samplingIntensity", Double.toString(beta),
+                            "samplingIntensityGroupSizes", Integer.toString(n),
+                            "treeIntervals", new beast.base.evolution.tree.TreeIntervals(tree));
+                    Row r = new Row(ARRIVALS, name, n, ref, ref, besp.calculateLogP());
+                    rows.add(r);
+                    known.put(r, logFactorial(n) + Math.log(beta * theta[0]));
+                } catch (Throwable e) {
+                    System.out.printf("ERROR %s on %s: %s%n", ARRIVALS, name, e);
+                    errors.add(ARRIVALS + " on " + name + ": " + e);
+                }
+                continue;
+            }
             if (!c.containsKey("logDensityOriented")) continue;   // not a tree prior
             @SuppressWarnings("unchecked") Map<String, Object> a = (Map<String, Object>) c.get("arguments");
             String dist = ((String) c.get("distribution")).replaceAll(".*\\.", "");
@@ -661,7 +713,8 @@ public final class BeastCheck {
             skipped.forEach((k, n) -> skips.add("{\"what\": " + quote(k) + ", \"cases\": " + n + "}"));
             Files.writeString(Path.of(jsonPath), "{\"engine\": " + quote("BEAST 3")
                     + ", \"version\": " + quote(System.getProperty("beast.version", "") + ", PopFunc "
-                            + System.getProperty("popfunc.commit", "") + ", BDMM-Prime "
+                            + System.getProperty("popfunc.commit", "") + ", BESP "
+                            + System.getProperty("besp.commit", "") + ", BDMM-Prime "
                             + System.getProperty("bdmm-prime.version", "") + ", sampled-ancestors "
                             + System.getProperty("sampled-ancestors.version", ""))
                     + ", \"date\": " + quote(java.time.LocalDate.now().toString())

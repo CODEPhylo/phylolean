@@ -76,6 +76,7 @@ With BEAST 2.8.0-rc5:
 | the tree and its number of tips jointly, given the origin and a sampled tip: the birth-death prior given the origin and the number of taxa times the law of that number | BDMM-Prime `BirthDeathMigrationDistribution` with the origin as `processLength` | the reference: on the 54 cases whose rates differ with its analytical solution, and on the 12 at `deathRate = birthRate` with its numerical one, to `1e-6` (the largest difference is `4.3e-7`) |
 | the tree and its number of tips jointly, given the root age and a sampled tip on each side of the root: the birth-death prior given the root age and the number of taxa times the law of that number | BDMM-Prime `BirthDeathMigrationDistribution` with `conditionOnRoot` | the reference: on the 54 cases whose rates differ with its analytical solution, and on the 12 at `deathRate = birthRate` with its numerical one, to `1e-6` (the largest difference is `3.6e-7`) |
 | the same | `SABirthDeathModel` with `conditionOnRoot`, `conditionOnSampling`, at `samplingRate = 0` | the reference times `n!` on the 54 cases whose rates differ; `NaN` on the 12 at `deathRate = birthRate` |
+| the tree and the ages of its taxa jointly: the coalescent prior at a constant size times the arrivals taxa law with the intensity `β N` | BESP `bsp.distributions.BESP` (walterxie/besp at `c4553f8`, built from source), one size and one sampling intensity | **differs**: the reference times `n! · β N`, to `1e-14` on 22 cases; `β N` is the intensity at the youngest taxon, which the law does not have |
 | the same | `SABirthDeathModel` with `origin` and `conditionOnSampling`, `samplingRate = 0` | differs by a constant on the 54 cases whose rates differ: BEAST is the reference plus `log n!`, as at a positive sampling rate; **differs** on the 12 at `deathRate = birthRate`, where it gives `NaN` |
 
 **The total masses differ, which matters for averaging over tree priors.** The reference
@@ -128,6 +129,23 @@ and the number of taxa (`lintegral_bdSampleRootAgeLaw`), for every rate. The 66 
 `mu = lambda`. BEAST X has no density given the root age and survival: its
 `EpisodicBirthDeathSamplingModel` is given an origin, and its `Gernhard08BirthDeathModel` with
 `conditionalOnRoot` is given the number of taxa.
+
+**The likelihoods of the sampling times have one intensity too many.** BEAST X's
+`BNPRSamplingLikelihood` (preferential sampling, Karcher et al. 2016, 2020) and BEAST 2's BESP (the
+epoch sampling skyline, Parag et al. 2020) give, for the ages of the taxa, the sum of the log of the
+sampling intensity `s` over all the tips less its integral from the youngest tip to the oldest.
+That is not the Poisson law on a fixed window (`poissonTaxaLaw`), whose integral runs over the
+window whatever the taxa, and neither takes a window. The law it is nearest is the arrivals taxa
+law (`arrivalsTaxaLaw`): the ages given their number, the youngest at its age and the others the
+first arrivals after it of a Poisson process running back in time, with the density
+`1/n! · ∏ s(tᵢ) over the taxa but the youngest · exp (-∫ s from the youngest to the oldest)`, a
+probability law when the integral of `s` diverges. Each engine is that times `n!`, the labellings,
+and times `s` at the youngest taxon, `e^{β₀} N(0)^{β₁}` or `β N(0)`, which depends on the
+parameters sampled: on every case, 67 for `BNPRSamplingLikelihood` and 22 for BESP, the difference
+is `log n! + log s(0)` to `1e-12`. BESP is compared at one size and one intensity, with the
+coalescent prior of the tree; its sizes and intensities change at events of the tree, and the
+cases with a skyline are not compared with it. `BNPRSamplingLikelihood` integrates by the midpoint
+rule on the epochs it is given, here those of the skyline, where the rule is exact.
 
 **It is the tree prior times a law of the taxa.** The law of the process given a sample, on the
 number of taxa, their ages and the tree, is the law of the taxa composed with the law of the tree
@@ -327,6 +345,7 @@ The classes are constructed directly, without XML. With BEAST X 10.6.0:
 | fossilized birth-death given the taxa and their ages, given the origin | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, with and without conditioning on a sample | **differs**: BEAST X's gives no density of a sampled ancestor; on the trees with none it is the density of the tree and the sampling ages jointly |
 | the tree and the taxa jointly, given the origin and a sample: the fossilized birth-death prior times the law of the taxa | `EpisodicBirthDeathSamplingModel` at treatment probability `0`, conditioned on a sample | **differs**: on the 18 trees with no sampled ancestor it is the reference plus `log n! - (n-1) log 2`, and on the 26 with one it gives no density of the ancestor |
 | the tree and its number of tips jointly, given the origin and a sampled tip: the birth-death prior given the origin and the number of taxa times the law of that number | `EpisodicBirthDeathSamplingModel` with no sampling through time, conditioned on a sample | differs by a constant on the 54 cases whose rates differ: the reference plus `log n! - (n-1) log 2`, the density of the oriented tree without the `1/n!` of the labellings, as on the fossilized trees with no sampled ancestor; **differs** on the 12 at `deathRate = birthRate`, where it gives `NaN` |
+| the ages of the taxa, given their number: the arrivals taxa law with the preferential-sampling intensity `e^{β₀} N(t)^{β₁}` on a skyline | `BNPRSamplingLikelihood` | **differs**: the reference times `n! · e^{β₀} N(0)^{β₁}`, to `1e-12` on 67 cases; the second factor is the intensity at the youngest taxon, which the law does not have. On the four cases with a tip at a change time it takes the size on the younger side, the reference the older |
 
 So BEAST X and BEAST 3 have the same constants: total mass `1` over labelled unoriented trees
 for the coalescent priors and for `LABELED`, `(n-1)! / 2^(n-1)` for Yule and birth-death at their defaults.

@@ -124,7 +124,7 @@ age and survival.
 
 The arrivals taxa law (`arrivalsTaxaLaw`) is a law of the ages of the taxa and not of the tree: the
 youngest taxon at its age, the others the first arrivals after it of a Poisson process running
-back in time, the taxa labelled uniformly at random. Its 56 cases have the `distribution`
+back in time, the taxa labelled uniformly at random. Its 67 cases have the `distribution`
 `phylolean.PreferentialArrivalsTaxa`, with the intensity `e^{beta0} N(t)^{beta1}`, `N` the skyline
 of `populationSizes` and `changeTimes`, and the ages of the tips of the tree as `taxa`. `logDensity`
 is `-log n! + ∑ log s(tᵢ) over the taxa but the youngest - ∫ s from the youngest age to the oldest`,
