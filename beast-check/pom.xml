@@ -31,7 +31,7 @@
         <besp.version>1.0.0-c4553f8</besp.version>
         <!-- the commit of CompEvol/sampled-ancestors#31 that install-sampled-ancestors-pr.sh builds, for the
              second run of the check, with the laws given the taxa -->
-        <sampled-ancestors.pr.commit>d23ab765c153b8ce3b0a27ea4e7fb8f237af9ee8</sampled-ancestors.pr.commit>
+        <sampled-ancestors.pr.commit>b5548ec34454d61671f76c1509ffa04a2dcd3a93</sampled-ancestors.pr.commit>
     </properties>
 
     <dependencies>

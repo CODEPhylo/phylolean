@@ -196,7 +196,7 @@ jobs:
 
       - name: BEAST 3 with it, the fossilized birth-death laws given the taxa
         if: steps.report.outputs.cache-hit != 'true'
-        run: mvn -q -f beast-check/pom.xml -Dsampled-ancestors.version=2.3.0-SNAPSHOT compile exec:java -Dexec.args="$PWD/ref.json --strict --fossil-laws --json $PWD/beast3-pr.json"
+        run: mvn -q -f beast-check/pom.xml -Dsampled-ancestors.version=3.0.0-SNAPSHOT compile exec:java -Dexec.args="$PWD/ref.json --strict --fossil-laws --json $PWD/beast3-pr.json"
 
       # Which trees BEAST 3's tree moves sample, the prior alone: the topologies at their exact
       # frequencies, the stored orientations of a topology unequally. Fixed seeds
