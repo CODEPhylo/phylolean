@@ -20,8 +20,8 @@ are the reference plus `log Z`, `Z` being the `logNormaliser` of the case, the b
 difference is another. It fails too when a
 comparison is lost: when the engine throws an exception on a case, or when a family recorded in a
 check has no case compared. The exceptions are named in the check with their reason and listed in
-its report: in `BeastCheck`, the families of `conditionOnFossilAges` and
-`conditionOnExtantAndFossilCounts` while the released sampled-ancestors does not have the options.
+its report: in `BeastCheck`, the families of `conditionOnFossilAges` and of
+`SABirthDeathTaxaModel` while the released sampled-ancestors does not have them.
 
 ## BEAST 3 against the reference densities
 
@@ -184,9 +184,12 @@ birth-death prior with the origin integrated out, PhyloSpec's `FossilizedBirthDe
 age, or given the numbers of extant and fossil taxa (the released `SABirthDeathModel` is given an
 origin or conditions on the root).
 
-**The laws given the taxa, from the pull request.** `SABirthDeathModel` has these as options
-(`conditionOnFossilAges`, with the origin integrated out, an origin or the root age, and
-`conditionOnExtantAndFossilCounts`) in CompEvol/sampled-ancestors#31, which no release has.
+**The tree prior and the law of the taxa, from the pull request.** CompEvol/sampled-ancestors#31,
+which no release has, gives the model as two densities: the tree prior given the taxa and their
+ages, `SABirthDeathModel` with `conditionOnFossilAges`, and the law of the taxa,
+`SABirthDeathTaxaModel`, each with the origin integrated out, an origin or the root age. It contains
+the fixes of CompEvol/sampled-ancestors#35, #36 and #37: the density of the tree on named taxa,
+over `n!`, and a value at `deathRate = birthRate` with no sampling through time.
 Every build installs sampled-ancestors from that pull request, at the commit pinned in
 `beast-check/pom.xml` (`beast-check/install-sampled-ancestors-pr.sh`), and runs the check again
 with it:
@@ -194,11 +197,24 @@ with it:
     beast-check/install-sampled-ancestors-pr.sh
     mvn -q -f beast-check/pom.xml -Dsampled-ancestors.version=2.3.0-SNAPSHOT compile exec:java -Dexec.args="ref.json --strict --fossil-laws"
 
-At `402ffb11f` the four families are the reference, to `1e-9`, on every case of the suite: 44, 44
-and 36 cases given the ages, and 44 given the numbers of extant and fossil taxa, on 3 to 100 taxa
-and five sets of rates. This is the one comparison of the law given the numbers of taxa outside
-the library. The normalisers are implemented there again, in Java; the code is by the authors of
-this library, from the same derivation, so it checks the programs and not the derivation. `--fossil-laws` fails the run when the options are missing.
+At `d23ab765c` every family of `SABirthDeathModel` and `SABirthDeathTaxaModel` but those of another
+law is the reference, to `1e-9`, on every case of the suite, on 3 to 100 taxa and five sets of
+rates:
+
+- the tree prior, `conditionOnFossilAges`, on 44, 44 and 36 cases, and on 66 and 66 with no sampling
+  through time, where it is `BirthDeath` given the taxa or the root age, at `deathRate = birthRate`
+  too;
+- the law of the taxa, `SABirthDeathTaxaModel`, against the `logTaxaDensity` of the case, on 44 cases
+  given the origin and 36 given the root age, and on 66 and 66 with no sampling through time;
+- the two added, with the origin integrated out, against the law given the numbers of extant and
+  fossil taxa, on 44 cases: the one comparison of that law outside the library;
+- the tree and the taxa jointly, `conditionOnSampling`, on 44 and 36 cases, and on 66 and 66 with no
+  sampling through time, where the released version is the reference plus `log n!` and gives `NaN`
+  on the 12 and 12 cases at `deathRate = birthRate`.
+
+The check reads from the classes which of these the sampled-ancestors it runs has, and expects the
+states of that version. The normalisers are implemented there again, in Java; the code is by the authors of
+this library, from the same derivation, so it checks the programs and not the derivation. `--fossil-laws` fails the run when `conditionOnFossilAges` or `SABirthDeathTaxaModel` is missing.
 
 **BirthDeath at a death rate above the birth rate, by the same run.** `BirthDeathGernhard08Model`
 takes the difference of the rates, which must be positive, and their ratio; `SABirthDeathModel` takes

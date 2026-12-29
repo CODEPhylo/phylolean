@@ -201,9 +201,10 @@ ages of the masses above; `Z_{k,m} = ∫₀^∞ P_T(k fossils, m extant samples)
   verified: against the power series in decimal arithmetic of more than `3k` digits, at ten sets of
   rates, the program agrees to `1e-11` in `log Z_{k,m}` for `k, m` up to `1000`, in a tenth of a
   second.
-- **Checked numerically**: `SABirthDeathModel(conditionOnExtantAndFossilCounts)` of
-  CompEvol/sampled-ancestors, built from its branch, gives the reference on every case
-  to a relative `1e-14`, up to 100 taxa; the released version that CI compares does not have that option.
+- **Checked numerically**: `SABirthDeathModel(conditionOnFossilAges)` plus `SABirthDeathTaxaModel` of
+  CompEvol/sampled-ancestors#31, the tree prior and the law of the fossil ages, built from the pull
+  request, gives the reference on every case, up to 100 taxa; the released version that CI compares
+  has neither.
 
 Single cases (refused, with the reason, when the tree does not meet the theorem's hypotheses:
 repeated tips, a child not below its parent, two nodes at one height; `yule`, `birthDeath` and

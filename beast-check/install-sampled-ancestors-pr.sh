@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# The options of SABirthDeathModel for the laws given the taxa (conditionOnFossilAges,
-# conditionOnExtantAndFossilCounts) are in CompEvol/sampled-ancestors#31 and in no release: build
+# The tree prior given the taxa and their ages (conditionOnFossilAges of SABirthDeathModel) and the
+# law of the taxa (SABirthDeathTaxaModel) are in CompEvol/sampled-ancestors#31 and in no release: build
 # sampled-ancestors from that pull request, at the commit pinned in pom.xml, and install it in the
 # local Maven repository as io.github.compevol:sampled-ancestors:2.3.0-SNAPSHOT, which the check
 # takes with -Dsampled-ancestors.version=2.3.0-SNAPSHOT.

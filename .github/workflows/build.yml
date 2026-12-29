@@ -186,8 +186,8 @@ jobs:
         if: steps.report.outputs.cache-hit != 'true'
         run: mvn -q -f beast-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/beast3.json"
 
-      # The laws given the taxa (the fossil ages fixed, or the numbers of extant and fossil taxa) are
-      # options of SABirthDeathModel in CompEvol/sampled-ancestors#31 and in no release: the check is
+      # The tree prior given the taxa and their ages (conditionOnFossilAges) and the law of the taxa
+      # (SABirthDeathTaxaModel) are in CompEvol/sampled-ancestors#31 and in no release: the check is
       # run again with sampled-ancestors built from that pull request, at the commit pinned in
       # beast-check/pom.xml, and fails when a family of theirs is not the reference
       - name: sampled-ancestors from its pull request

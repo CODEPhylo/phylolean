@@ -74,8 +74,50 @@ public final class BeastCheck {
      * given the root age). Its reference is {@code logDensity + logTaxaDensity} of the case. */
     static final String FOSSIL_JOINT = "FossilizedBirthDeath times the law of the taxa, ";
     static final Constant FACTORIAL = new Constant("log n!", BeastCheck::logFactorial);
+    /** The density of the tree and the fossil ages given the numbers of extant and fossil taxa: the
+     * tree prior with the origin integrated out times the law of the fossil ages. */
     static final String FOSSIL_COUNT = "FossilizedBirthDeath given the numbers of extant and fossil taxa, the ages "
-            + "random vs SABirthDeathModel(conditionOnExtantAndFossilCounts)";
+            + "random vs SABirthDeathModel(conditionOnFossilAges) times SABirthDeathTaxaModel";
+    /** The law of the taxa alone, their number and ages, against the logTaxaDensity of the case. */
+    static final String TAXA_VS = " vs SABirthDeathTaxaModel(";
+    static final String FOSSIL_TAXA = "The law of the taxa of the fossilized birth-death process, ";
+    static final String BD_TAXA = "The law of the number of taxa of the birth-death process, ";
+    static final List<String> TAXA_FAMILIES = List.of(FOSSIL_TAXA + "origin" + TAXA_VS + "origin)",
+            FOSSIL_TAXA + "rootAge" + TAXA_VS + "conditionOnRoot)",
+            BD_TAXA + "origin" + TAXA_VS + "origin), samplingRate = 0",
+            BD_TAXA + "rootAge" + TAXA_VS + "conditionOnRoot), samplingRate = 0");
+
+    /** Whether the sampled-ancestors on the class path has conditionOnFossilAges
+     * (CompEvol/sampled-ancestors#31); without it those families are not compared. */
+    static final boolean HAS_FOSSIL_AGES = new SABirthDeathModel().getInputs().containsKey("conditionOnFossilAges");
+
+    /** Whether it has SABirthDeathTaxaModel, the law of the taxa (CompEvol/sampled-ancestors#31);
+     * without it those families are not compared. */
+    static final boolean HAS_TAXA_MODEL = taxaModel() != null;
+
+    /** Whether its SABirthDeathModel is the density of the tree on named taxa, over n!
+     * (CompEvol/sampled-ancestors#36); without it the value is the reference plus log n!. */
+    static final boolean LABELLED = hasMethod("logLabellings");
+
+    /** Whether it has a value at the death rate equal to the birth rate with no sampling through
+     * time (CompEvol/sampled-ancestors#37); without it the value is NaN. */
+    static final boolean CRITICAL = hasMethod("c1c2");
+
+    static boolean hasMethod(String name) {
+        for (java.lang.reflect.Method m : SABirthDeathModel.class.getDeclaredMethods())
+            if (m.getName().equals(name)) return true;
+        return false;
+    }
+
+    /** A new SABirthDeathTaxaModel, or null where the sampled-ancestors on the class path has none. */
+    static SABirthDeathModel taxaModel() {
+        try {
+            return (SABirthDeathModel) Class.forName("sa.evolution.speciation.SABirthDeathTaxaModel")
+                    .getDeclaredConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
     /** The families that differ from the reference by a known amount, which is not a constant: the
      * {@code logNormaliser} of each case, here the log of the probability Z that the coalescent
      * completes. The check fails under --strict when the difference of a case is another. */
@@ -201,6 +243,7 @@ public final class BeastCheck {
                 "origin" + FOSSIL_AGES_VS + ", origin)"))
             EXPECTED.put(FOSSIL_AGES + f, REFERENCE);
         EXPECTED.put(FOSSIL_COUNT, REFERENCE);
+        for (String family : TAXA_FAMILIES) EXPECTED.put(family, REFERENCE);
         // the same option at a sampling rate of zero is the birth-death prior, with the birth and
         // death rates given as they are: every rate but deathRate = birthRate
         for (String family : List.of(BDMM, BDMM_EQ)) {
@@ -224,14 +267,23 @@ public final class BeastCheck {
         TOLERANCES.put(BD_JOINT_BDMM_EQ, 1e-6);
         NOTES.put(BD_JOINT_BDMM_EQ, "At deathRate = birthRate BDMM-Prime's analytical solution refuses, and this is "
                 + "its numerical one, compared to 1e-6: the largest difference is 4.3e-7.");
-        EXPECTED.put(BD_JOINT_SA, CONSTANT);
-        CONSTANTS.put(BD_JOINT_SA, FACTORIAL);
-        NOTES.put(BD_JOINT_SA, "BEAST = reference + log n!, as at a positive sampling rate "
-                + "(CompEvol/sampled-ancestors#34): the density of the tree and its number of tips jointly, "
-                + "without the 1/n! of the labellings of the taxa.");
-        EXPECTED.put(BD_JOINT_SA_EQ, DIFFERS);
-        NOTES.put(BD_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
-                + "on each of the 12 cases.");
+        if (LABELLED) {
+            EXPECTED.put(BD_JOINT_SA, REFERENCE);
+        } else {
+            EXPECTED.put(BD_JOINT_SA, CONSTANT);
+            CONSTANTS.put(BD_JOINT_SA, FACTORIAL);
+            NOTES.put(BD_JOINT_SA, "BEAST = reference + log n!, as at a positive sampling rate "
+                    + "(CompEvol/sampled-ancestors#34): the density of the tree and its number of tips jointly, "
+                    + "without the 1/n! of the labellings of the taxa.");
+        }
+        if (CRITICAL) {
+            EXPECTED.put(BD_JOINT_SA_EQ, LABELLED ? REFERENCE : CONSTANT);
+            if (!LABELLED) CONSTANTS.put(BD_JOINT_SA_EQ, FACTORIAL);
+        } else {
+            EXPECTED.put(BD_JOINT_SA_EQ, DIFFERS);
+            NOTES.put(BD_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
+                    + "on each of the 12 cases.");
+        }
         // BESP (laduplessis/besp), the coalescent and the sampling of the taxa in one density
         EXPECTED.put(POISSON, CONSTANT);
         CONSTANTS.put(POISSON, FACTORIAL);
@@ -254,17 +306,30 @@ public final class BeastCheck {
         TOLERANCES.put(BD_ROOT_JOINT_BDMM_EQ, 1e-6);
         NOTES.put(BD_ROOT_JOINT_BDMM_EQ, "At deathRate = birthRate BDMM-Prime's analytical solution refuses, and "
                 + "this is its numerical one, compared to 1e-6.");
-        EXPECTED.put(BD_ROOT_JOINT_SA, CONSTANT);
-        CONSTANTS.put(BD_ROOT_JOINT_SA, FACTORIAL);
-        NOTES.put(BD_ROOT_JOINT_SA, "BEAST = reference + log n!, as given the origin and as at a positive sampling "
-                + "rate (CompEvol/sampled-ancestors#34): the density of the tree and its number of tips jointly, "
-                + "without the 1/n! of the labellings of the taxa.");
-        EXPECTED.put(BD_ROOT_JOINT_SA_EQ, DIFFERS);
-        NOTES.put(BD_ROOT_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
-                + "on each of the 12 cases.");
+        if (LABELLED) {
+            EXPECTED.put(BD_ROOT_JOINT_SA, REFERENCE);
+        } else {
+            EXPECTED.put(BD_ROOT_JOINT_SA, CONSTANT);
+            CONSTANTS.put(BD_ROOT_JOINT_SA, FACTORIAL);
+            NOTES.put(BD_ROOT_JOINT_SA, "BEAST = reference + log n!, as given the origin and as at a positive sampling "
+                    + "rate (CompEvol/sampled-ancestors#34): the density of the tree and its number of tips jointly, "
+                    + "without the 1/n! of the labellings of the taxa.");
+        }
+        if (CRITICAL) {
+            EXPECTED.put(BD_ROOT_JOINT_SA_EQ, LABELLED ? REFERENCE : CONSTANT);
+            if (!LABELLED) CONSTANTS.put(BD_ROOT_JOINT_SA_EQ, FACTORIAL);
+        } else {
+            EXPECTED.put(BD_ROOT_JOINT_SA_EQ, DIFFERS);
+            NOTES.put(BD_ROOT_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
+                    + "on each of the 12 cases.");
+        }
         // sampled-ancestors (CompEvol/sampled-ancestors)
         for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
                 "rootAge vs SABirthDeathModel(conditionOnRoot, conditionOnSampling)")) {
+            if (LABELLED) {
+                EXPECTED.put(FOSSIL_JOINT + f, REFERENCE);
+                continue;
+            }
             EXPECTED.put(FOSSIL_JOINT + f, CONSTANT);
             CONSTANTS.put(FOSSIL_JOINT + f, FACTORIAL);
             NOTES.put(FOSSIL_JOINT + f, "BEAST = reference + log n!. The reference is the density of the tree and the "
@@ -287,14 +352,6 @@ public final class BeastCheck {
     }
 
 
-    /** Whether the sampled-ancestors on the class path has conditionOnFossilAges
-     * (CompEvol/sampled-ancestors#31); without it those families are not compared. */
-    static final boolean HAS_FOSSIL_AGES = new SABirthDeathModel().getInputs().containsKey("conditionOnFossilAges");
-
-    /** Whether it has conditionOnExtantAndFossilCounts; without it that family is not compared. */
-    static final boolean HAS_FOSSIL_COUNT =
-            new SABirthDeathModel().getInputs().containsKey("conditionOnExtantAndFossilCounts");
-
     /** The families of {@link #EXPECTED} that may have no case compared, each with the reason: those
      * of an option that the sampled-ancestors on the class path does not have. Any other family with
      * no case compared fails the check under --strict. */
@@ -303,9 +360,8 @@ public final class BeastCheck {
         for (String family : EXPECTED.keySet()) {
             if (!HAS_FOSSIL_AGES && family.contains(FOSSIL_AGES_VS))
                 m.put(family, "this sampled-ancestors has no conditionOnFossilAges (CompEvol/sampled-ancestors#31)");
-            if (!HAS_FOSSIL_COUNT && family.equals(FOSSIL_COUNT))
-                m.put(family, "this sampled-ancestors has no conditionOnExtantAndFossilCounts "
-                        + "(CompEvol/sampled-ancestors#31)");
+            if (!HAS_TAXA_MODEL && (family.equals(FOSSIL_COUNT) || TAXA_FAMILIES.contains(family)))
+                m.put(family, "this sampled-ancestors has no SABirthDeathTaxaModel (CompEvol/sampled-ancestors#31)");
         }
         return m;
     }
@@ -313,20 +369,25 @@ public final class BeastCheck {
     /** SABirthDeathModel conditioned on the taxa and their ages: given the root age, given the
      * origin, or with the origin integrated out. */
     static double fossilAges(Tree tree, double lam, double mu, double psi, double rho, boolean root, Double origin) {
-        return conditioned("conditionOnFossilAges", tree, lam, mu, psi, rho, root, origin);
+        return conditioned(new SABirthDeathModel(), tree, lam, mu, psi, rho, root, origin);
     }
 
-    /** SABirthDeathModel with the input {@code condition} set, without removal. */
-    static double conditioned(String condition, Tree tree, double lam, double mu, double psi, double rho,
+    /** SABirthDeathTaxaModel, the law of the taxa: given the root age, given the origin, or the
+     * fossil ages given the numbers of taxa, the origin integrated out. */
+    static double taxaLaw(Tree tree, double lam, double mu, double psi, double rho, boolean root, Double origin) {
+        return conditioned(taxaModel(), tree, lam, mu, psi, rho, root, origin);
+    }
+
+    /** The model with conditionOnFossilAges set, without removal. */
+    static double conditioned(SABirthDeathModel m, Tree tree, double lam, double mu, double psi, double rho,
                               boolean root, Double origin) {
-        SABirthDeathModel m = new SABirthDeathModel();
         List<Object> in = new ArrayList<>(List.of("tree", tree, "birthRate", pos(lam),
                 "deathRate", new RealScalarParam<>(mu, NonNegativeReal.INSTANCE),
                 "samplingRate", new RealScalarParam<>(psi, NonNegativeReal.INSTANCE),
                 "removalProbability", new RealScalarParam<>(0.0, UnitInterval.INSTANCE),
                 "rho", new RealScalarParam<>(rho, UnitInterval.INSTANCE),
                 "conditionOnSampling", false, "conditionOnRhoSampling", false,
-                condition, true, "conditionOnRoot", root));
+                "conditionOnFossilAges", true, "conditionOnRoot", root));
         if (origin != null) in.addAll(List.of("origin", pos(origin)));
         m.initByName(in.toArray());
         return m.calculateLogP();
@@ -343,9 +404,9 @@ public final class BeastCheck {
         boolean strict = options.contains("--strict");
         // --fossil-laws: the run is of a sampled-ancestors that has the laws given the taxa, and
         // fails when it has not, where without the option their families may be absent
-        if (options.contains("--fossil-laws") && !(HAS_FOSSIL_AGES && HAS_FOSSIL_COUNT)) {
+        if (options.contains("--fossil-laws") && !(HAS_FOSSIL_AGES && HAS_TAXA_MODEL)) {
             System.err.println("--fossil-laws: this sampled-ancestors has no conditionOnFossilAges or no "
-                    + "conditionOnExtantAndFossilCounts");
+                    + "SABirthDeathTaxaModel");
             System.exit(1);
         }
         String jsonPath = options.contains("--json") ? options.get(options.indexOf("--json") + 1) : null;
@@ -499,7 +560,7 @@ public final class BeastCheck {
                 } else if (dist.equals("BirthDeath")) {
                     double b = num(a, "birthRate"), d = num(a, "deathRate"), rho = num(a, "samplingProbability");
                     boolean root = a.containsKey("rootAge");
-                    if (HAS_FOSSIL_AGES && b != d)
+                    if (HAS_FOSSIL_AGES && (b != d || CRITICAL))
                         rows.add(new Row(root ? BD_RATES_ROOT : BD_RATES_TAXA, (String) c.get("tree"),
                                 tree.getLeafNodeCount(), (Double) c.get("logDensity"),
                                 (Double) c.get("logDensityOriented"), fossilAges(tree, b, d, 0.0, rho, root, null)));
@@ -523,9 +584,13 @@ public final class BeastCheck {
                                 "conditionOnRoot", true);
                         rows.add(new Row(b == d ? BD_ROOT_JOINT_SA_EQ : BD_ROOT_JOINT_SA, (String) c.get("tree"),
                                 tree.getLeafNodeCount(), un, or, sa.calculateLogP()));
+                        if (HAS_TAXA_MODEL)
+                            rows.add(new Row(BD_TAXA + "rootAge" + TAXA_VS + "conditionOnRoot), samplingRate = 0",
+                                    (String) c.get("tree"), tree.getLeafNodeCount(), taxa, taxa,
+                                    taxaLaw(tree, b, d, 0.0, rho, true, null)));
                     }
                     if (b == d) {
-                        if (!root)
+                        if (!root && !(HAS_FOSSIL_AGES && CRITICAL))
                             skipped.merge("BirthDeath(…, taxa) with deathRate = birthRate (BirthDeathGernhard08Model "
                                     + "has birthDiffRate > 0" + (HAS_FOSSIL_AGES ? ", SABirthDeathModel with "
                                     + "conditionOnFossilAges gives an infinite value" : "")
@@ -573,6 +638,9 @@ public final class BeastCheck {
                             "conditionOnSampling", true, "conditionOnRhoSampling", false,
                             "conditionOnRoot", false, "origin", pos(t0));
                     rows.add(new Row(b == d ? BD_JOINT_SA_EQ : BD_JOINT_SA, (String) c.get("tree"), n, un, or, m.calculateLogP()));
+                    if (HAS_TAXA_MODEL)
+                        rows.add(new Row(BD_TAXA + "origin" + TAXA_VS + "origin), samplingRate = 0",
+                                (String) c.get("tree"), n, taxa, taxa, taxaLaw(tree, b, d, 0.0, rho, false, t0)));
                 } else if ((dist.equals("FossilizedBirthDeath") || dist.equals("FossilizedBirthDeathGivenOrigin"))
                         && (a.containsKey("origin") || a.containsKey("rootAge"))) {
                     // SABirthDeathModel is a density of the tree and the sampling ages jointly, given
@@ -615,6 +683,12 @@ public final class BeastCheck {
                                 + (root ? ", conditionOnRoot)" : ", origin)"), (String) c.get("tree"), n,
                                 (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"),
                                 fossilAges(tree, lam, mu, psi, rho, root, root ? null : t0)));
+                    if (HAS_TAXA_MODEL) {
+                        double taxa = (Double) c.get("logTaxaDensity");
+                        rows.add(new Row(FOSSIL_TAXA + (root ? "rootAge" : "origin") + TAXA_VS
+                                + (root ? "conditionOnRoot)" : "origin)"), (String) c.get("tree"), n, taxa, taxa,
+                                taxaLaw(tree, lam, mu, psi, rho, root, root ? null : t0)));
+                    }
                 } else if (HAS_FOSSIL_AGES && dist.equals("FossilizedBirthDeath")
                         && a.containsKey("speciationRate")) {
                     // the origin integrated out
@@ -623,12 +697,13 @@ public final class BeastCheck {
                             (Double) c.get("logDensityOriented"),
                             fossilAges(tree, num(a, "speciationRate"), num(a, "extinctionRate"),
                                     num(a, "serialSamplingRate"), num(a, "samplingProbability"), false, null)));
-                } else if (HAS_FOSSIL_COUNT && dist.equals("FossilizedBirthDeathGivenTaxa")) {
+                } else if (HAS_TAXA_MODEL && dist.equals("FossilizedBirthDeathGivenTaxa")) {
+                    double lam = num(a, "speciationRate"), mu = num(a, "extinctionRate");
+                    double psi = num(a, "serialSamplingRate"), rho = num(a, "samplingProbability");
                     rows.add(new Row(FOSSIL_COUNT, (String) c.get("tree"), tree.getLeafNodeCount(),
                             (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"),
-                            conditioned("conditionOnExtantAndFossilCounts", tree, num(a, "speciationRate"),
-                                    num(a, "extinctionRate"), num(a, "serialSamplingRate"),
-                                    num(a, "samplingProbability"), false, null)));
+                            fossilAges(tree, lam, mu, psi, rho, false, null)
+                                    + taxaLaw(tree, lam, mu, psi, rho, false, null)));
                 } else {
                     skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
                 }

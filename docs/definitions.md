@@ -140,8 +140,8 @@ What a reviewer should press on. No definition is known to be wrong.
    birth-death prior with the origin integrated out has been compared with no released engine:
    every build compares it with `SABirthDeathModel(conditionOnFossilAges)` of
    CompEvol/sampled-ancestors#31, built from the pull request at a pinned commit, and it is the
-   reference. The same holds of the law given the numbers of extant and fossil taxa and
-   `SABirthDeathModel(conditionOnExtantAndFossilCounts)`. That code is by the authors of this library,
+   reference. The same holds of the law given the numbers of extant and fossil taxa, which
+   is that option plus `SABirthDeathTaxaModel`, the law of the fossil ages. That code is by the authors of this library,
    from the same derivation, with the normalisers implemented again in Java: it checks the
    programs and not the derivation.
 6. *HKY and K80 are defined twice.* [`hky`](../PhyloLean/Substitution/GTR.lean) and [`k80`](../PhyloLean/Substitution/GTR.lean) carry the theorems about nested
