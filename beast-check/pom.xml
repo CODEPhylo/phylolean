@@ -29,7 +29,7 @@
              from source at this commit of https://github.com/walterxie/besp, the port to BEAST 2.7 -->
         <besp.commit>c4553f842049c78b13641fd97b1cc92f88a9675c</besp.commit>
         <besp.version>1.0.0-c4553f8</besp.version>
-        <!-- the commit of CompEvol/sampled-ancestors#31 that install-sampled-ancestors-pr.sh builds, for the
+        <!-- the commit of CompEvol/sampled-ancestors#38 that install-sampled-ancestors-pr.sh builds, for the
              second run of the check, with the laws given the taxa -->
         <sampled-ancestors.pr.commit>b5548ec34454d61671f76c1509ffa04a2dcd3a93</sampled-ancestors.pr.commit>
     </properties>

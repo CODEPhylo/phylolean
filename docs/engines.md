@@ -184,12 +184,13 @@ birth-death prior with the origin integrated out, PhyloSpec's `FossilizedBirthDe
 age, or given the numbers of extant and fossil taxa (the released `SABirthDeathModel` is given an
 origin or conditions on the root).
 
-**The tree prior and the law of the taxa, from the pull request.** CompEvol/sampled-ancestors#31,
+**The tree prior and the law of the taxa, from the pull request.** CompEvol/sampled-ancestors#38,
 which no release has, gives the model as two densities: the tree prior given the taxa and their
 ages, `SABirthDeathModel` with `conditionOnFossilAges`, and the law of the taxa,
-`SABirthDeathTaxaModel`, each with the origin integrated out, an origin or the root age. It contains
-the fixes of CompEvol/sampled-ancestors#35, #36 and #37: the density of the tree on named taxa,
-over `n!`, and a value at `deathRate = birthRate` with no sampling through time.
+`SABirthDeathTaxaModel`, each with the origin integrated out, an origin or the root age. It is
+version 3.0.0 of the package, and has the fixes of CompEvol/sampled-ancestors#32 and #34 too: the
+density of the tree on named taxa, over `n!`, the extant-sample conditioning with removal, and a
+value at `deathRate = birthRate` with no sampling through time.
 Every build installs sampled-ancestors from that pull request, at the commit pinned in
 `beast-check/pom.xml` (`beast-check/install-sampled-ancestors-pr.sh`), and runs the check again
 with it:

@@ -139,7 +139,7 @@ What a reviewer should press on. No definition is known to be wrong.
    rates, clocks and traits are checked by theorems and by this project's own scripts. The fossilized
    birth-death prior with the origin integrated out has been compared with no released engine:
    every build compares it with `SABirthDeathModel(conditionOnFossilAges)` of
-   CompEvol/sampled-ancestors#31, built from the pull request at a pinned commit, and it is the
+   CompEvol/sampled-ancestors#38, built from the pull request at a pinned commit, and it is the
    reference. The same holds of the law given the numbers of extant and fossil taxa, which
    is that option plus `SABirthDeathTaxaModel`, the law of the fossil ages. That code is by the authors of this library,
    from the same derivation, with the normalisers implemented again in Java: it checks the

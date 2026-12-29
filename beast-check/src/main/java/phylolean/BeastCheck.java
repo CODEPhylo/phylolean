@@ -88,19 +88,19 @@ public final class BeastCheck {
             BD_TAXA + "rootAge" + TAXA_VS + "conditionOnRoot), samplingRate = 0");
 
     /** Whether the sampled-ancestors on the class path has conditionOnFossilAges
-     * (CompEvol/sampled-ancestors#31); without it those families are not compared. */
+     * (CompEvol/sampled-ancestors#38); without it those families are not compared. */
     static final boolean HAS_FOSSIL_AGES = new SABirthDeathModel().getInputs().containsKey("conditionOnFossilAges");
 
-    /** Whether it has SABirthDeathTaxaModel, the law of the taxa (CompEvol/sampled-ancestors#31);
+    /** Whether it has SABirthDeathTaxaModel, the law of the taxa (CompEvol/sampled-ancestors#38);
      * without it those families are not compared. */
     static final boolean HAS_TAXA_MODEL = taxaModel() != null;
 
     /** Whether its SABirthDeathModel is the density of the tree on named taxa, over n!
-     * (CompEvol/sampled-ancestors#36); without it the value is the reference plus log n!. */
+     * (CompEvol/sampled-ancestors#34); without it the value is the reference plus log n!. */
     static final boolean LABELLED = hasMethod("logLabellings");
 
     /** Whether it has a value at the death rate equal to the birth rate with no sampling through
-     * time (CompEvol/sampled-ancestors#37); without it the value is NaN. */
+     * time (CompEvol/sampled-ancestors#38); without it the value is NaN. */
     static final boolean CRITICAL = hasMethod("c1c2");
 
     static boolean hasMethod(String name) {
@@ -237,7 +237,7 @@ public final class BeastCheck {
                 + "vs Coalescent(PopFunc ExpansionGrowth)", REFERENCE);
         EXPECTED.put("exponential plateau: Coalescent(expansionPopulationFunction, ancestralPopulationSize) "
                 + "vs Coalescent(PopFunc ExpansionGrowth)", REFERENCE);
-        // sampled-ancestors with conditionOnFossilAges (CompEvol/sampled-ancestors#31): the law itself,
+        // sampled-ancestors with conditionOnFossilAges (CompEvol/sampled-ancestors#38): the law itself,
         // normalised over labelled unoriented trees
         for (String f : List.of("taxa" + FOSSIL_AGES_VS + ")", "rootAge" + FOSSIL_AGES_VS + ", conditionOnRoot)",
                 "origin" + FOSSIL_AGES_VS + ", origin)"))
@@ -359,9 +359,9 @@ public final class BeastCheck {
         Map<String, String> m = new LinkedHashMap<>();
         for (String family : EXPECTED.keySet()) {
             if (!HAS_FOSSIL_AGES && family.contains(FOSSIL_AGES_VS))
-                m.put(family, "this sampled-ancestors has no conditionOnFossilAges (CompEvol/sampled-ancestors#31)");
+                m.put(family, "this sampled-ancestors has no conditionOnFossilAges (CompEvol/sampled-ancestors#38)");
             if (!HAS_TAXA_MODEL && (family.equals(FOSSIL_COUNT) || TAXA_FAMILIES.contains(family)))
-                m.put(family, "this sampled-ancestors has no SABirthDeathTaxaModel (CompEvol/sampled-ancestors#31)");
+                m.put(family, "this sampled-ancestors has no SABirthDeathTaxaModel (CompEvol/sampled-ancestors#38)");
         }
         return m;
     }

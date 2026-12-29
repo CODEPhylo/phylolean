@@ -55,7 +55,7 @@ to compose to the law of the process (`BirthDeath/Forward/FBDTaxaOrigin`, `FBDTa
 the released `SABirthDeathModel` is the product times `n!`, the number of labellings, on every case. BEAST 3
 computes the prior with `conditionOnFossilAges`, the law of the taxa with `SABirthDeathTaxaModel` and
 the product itself in
-[sampled-ancestors#31](https://github.com/CompEvol/sampled-ancestors/pull/31), each at the reference in
+[sampled-ancestors#38](https://github.com/CompEvol/sampled-ancestors/pull/38), each at the reference in
 the build that runs the pull request ([docs/engines.md](docs/engines.md)).
 
 ## The library
