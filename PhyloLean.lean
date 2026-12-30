@@ -27,6 +27,7 @@ import PhyloLean.BirthDeath.Forward.OrientedSALaws
 import PhyloLean.BirthDeath.Forward.FossilAgesRec
 import PhyloLean.BirthDeath.Forward.FossilAgesCount
 import PhyloLean.BirthDeath.Forward.FossilAgesCPP
+import PhyloLean.BirthDeath.Forward.FossilAgesChain
 import PhyloLean.BirthDeath.Forward.OriginIntegral
 import PhyloLean.BirthDeath.Forward.FBDTaxaMass
 import PhyloLean.BirthDeath.Forward.FBDTaxaDensity
