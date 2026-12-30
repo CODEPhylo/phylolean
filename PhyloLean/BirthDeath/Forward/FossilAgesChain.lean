@@ -41,6 +41,14 @@ given the origin is `Z_T(d) = g(T) (4 ρ)^m G(0, m) / 2^{n-1}` (`fbdOriginAgesNo
 | `agesBack_eq` | **`G_L(x, j) = (Ψ_L[E_j^x])'(uT)`** |
 | `derivative_agesPoly_eval_eq_agesBack` | **`Ψ'(u(T)) = (4 ρ)^m G(0, m)`** |
 | `fbdOriginAgesNorm_eq_agesBack` | **`Z_T(d) = g(T) (4 ρ)^m G(0, m) / 2^{n-1}`** |
+| `agesBack_nonneg` | **the weights are nonnegative**, the fossil ages left in increasing order below the origin |
+| `sum_agesBack_count_div` | **the probabilities of the number of lineages just younger than the next fossil sum to one** |
+| `agesBack_present_pos` | **the weight at the present is positive**, for `ρ < 1` or `μ + r ψ > 0` |
+
+**The choices are probabilities.** The weights are nonnegative, the weight at the present is
+positive, and each choice is drawn in proportion to its weight times the `G` of the state it leads
+to, which sum to the `G` of the current state by the definition of `G`. That the tree drawn has
+the law `fbdOriginAgesLaw` is not proved here.
 -/
 
 open MeasureTheory Polynomial
@@ -204,6 +212,85 @@ theorem fbdOriginAgesNorm_eq_agesBack (hp : BdsrParams lam mu psi rho r) (hl : 0
           / 2 ^ (Fintype.card ι - 1)) := by
   rw [fbdOriginAgesNorm_eq_rec hp hl hpsi hd0 hdT hinj hm, fbdOriginAgesRec,
     derivative_agesPoly_eval_eq_agesBack _ _ hm]
+
+end Labelled
+
+/-! ### The choices of the simulator are probabilities -/
+
+theorem agesW_nonneg (j l : ℕ) {δ : ℝ} (hδ : 0 ≤ δ) : 0 ≤ agesW j l δ := by
+  unfold agesW; positivity
+
+/-- The fossil ages `L` left are in increasing order from the age `a`, and at most `T`. -/
+def AgesOrdered (T : ℝ) : List ℝ → ℝ → Prop
+  | [], a => a ≤ T
+  | s :: L, a => a ≤ s ∧ AgesOrdered T L s
+
+theorem agesBack_cons (uT s : ℝ) (L : List ℝ) (x : ℝ) (j : ℕ) :
+    agesBack lam mu psi rho r uT (s :: L) x j
+      = ∑ i ∈ Finset.range j, agesW j (i + 1) (agesU lam mu psi rho s - x) *
+          (saTip lam mu psi rho r s * agesBack lam mu psi rho r uT L (agesU lam mu psi rho s) (i + 2)
+            + psi * (1 - r) * (i + 1 : ℕ)
+              * agesBack lam mu psi rho r uT L (agesU lam mu psi rho s) (i + 1)) := rfl
+
+/-- **The weights are nonnegative**: from an age `a ≥ 0`, with the fossil ages left in increasing
+order below the origin. -/
+theorem agesBack_nonneg (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (hpsi : 0 < psi)
+    {T : ℝ} (L : List ℝ) {a : ℝ} (ha : 0 ≤ a) (h : AgesOrdered T L a) (j : ℕ) :
+    0 ≤ agesBack lam mu psi rho r (agesU lam mu psi rho T) L (agesU lam mu psi rho a) j := by
+  have hc1 := bdsC1_pos (mu := mu) hl hpsi
+  have hc2 := bdsC2_gt (mu := mu) hl hpsi hp.rho_nonneg
+  induction L generalizing a j with
+  | nil =>
+    exact agesW_nonneg _ _ (sub_nonneg.2 (agesU_mono hl hc1 hc2 ha h))
+  | cons s L ih =>
+    obtain ⟨has, hL⟩ := h
+    have hs : 0 ≤ s := ha.trans has
+    rw [agesBack_cons]
+    refine Finset.sum_nonneg fun i _ => mul_nonneg
+      (agesW_nonneg _ _ (sub_nonneg.2 (agesU_mono hl hc1 hc2 ha has))) (add_nonneg ?_ ?_)
+    · exact mul_nonneg (saTip_nonneg hp hl hpsi hs) (ih hs hL _)
+    · exact mul_nonneg (mul_nonneg (mul_nonneg hpsi.le (sub_nonneg.2 hp.r_le_one))
+        (Nat.cast_nonneg _)) (ih hs hL _)
+
+/-- **The numbers of lineages just younger than the next fossil have probabilities that sum to
+one**: each `l = i + 1` in proportion to `W(j, l, δ)` times the weight of what follows. -/
+theorem sum_agesBack_count_div (uT s : ℝ) (L : List ℝ) (x : ℝ) (j : ℕ)
+    (h : agesBack lam mu psi rho r uT (s :: L) x j ≠ 0) :
+    ∑ i ∈ Finset.range j, agesW j (i + 1) (agesU lam mu psi rho s - x) *
+        (saTip lam mu psi rho r s * agesBack lam mu psi rho r uT L (agesU lam mu psi rho s) (i + 2)
+          + psi * (1 - r) * (i + 1 : ℕ)
+            * agesBack lam mu psi rho r uT L (agesU lam mu psi rho s) (i + 1))
+        / agesBack lam mu psi rho r uT (s :: L) x j = 1 := by
+  rw [← Finset.sum_div, ← agesBack_cons, div_self h]
+
+section Labelled
+
+variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
+
+/-- **The weight at the present is positive**, for `λ, ψ, ρ > 0` with `ρ < 1` or `μ + r ψ > 0`,
+ages in `[0, T)` with the nonzero (fossil) ages distinct, and at least one sample at the present:
+the simulator has a tree to draw. -/
+theorem agesBack_present_pos (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (hpsi : 0 < psi)
+    (hrho : 0 < rho) (hc : rho < 1 ∨ 0 < mu + r * psi) {T : ℝ} {d : ι → ℝ}
+    (hd0 : ∀ i, 0 ≤ d i) (hdT : ∀ i, d i < T)
+    (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d) :
+    0 < agesBack lam mu psi rho r (agesU lam mu psi rho T) (fossilAges d) 0 (extantNum d) := by
+  have hpos := fbdOriginAgesNorm_pos hp hl hpsi hrho hc hd0 hdT
+  rw [fbdOriginAgesNorm_eq_agesBack hp hl hpsi hd0 hdT hinj hm, ENNReal.ofReal_pos] at hpos
+  by_contra hneg
+  rw [not_lt] at hneg
+  have hT : 0 ≤ T := by
+    obtain ⟨i⟩ := ‹Nonempty ι›
+    exact (hd0 i).trans (hdT i).le
+  have hg : 0 ≤ bdsG lam mu psi rho T :=
+    (bdsG_pos (bdsC1_pos (mu := mu) hl hpsi) (bdsC2_gt (mu := mu) hl hpsi hrho.le) hT).le
+  have h4 : 0 ≤ (4 * rho) ^ extantNum d := by positivity
+  have : bdsG lam mu psi rho T * ((4 * rho) ^ extantNum d *
+      agesBack lam mu psi rho r (agesU lam mu psi rho T) (fossilAges d) 0 (extantNum d))
+      / 2 ^ (Fintype.card ι - 1) ≤ 0 :=
+    div_nonpos_of_nonpos_of_nonneg
+      (mul_nonpos_of_nonneg_of_nonpos hg (mul_nonpos_of_nonneg_of_nonpos h4 hneg)) (by positivity)
+  linarith
 
 end Labelled
 
