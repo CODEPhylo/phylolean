@@ -198,7 +198,7 @@ with it:
     beast-check/install-sampled-ancestors-pr.sh
     mvn -q -f beast-check/pom.xml -Dsampled-ancestors.version=3.0.0-SNAPSHOT compile exec:java -Dexec.args="ref.json --strict --fossil-laws"
 
-At `b5548ec34`, version 3.0.0, every family of `SABirthDeathModel` and `SABirthDeathTaxaModel` but those of another
+At `da2b1a886`, version 3.0.0, every family of `SABirthDeathModel` and `SABirthDeathTaxaModel` but those of another
 law is the reference, to `1e-9`, on every case of the suite, on 3 to 100 taxa and five sets of
 rates:
 
