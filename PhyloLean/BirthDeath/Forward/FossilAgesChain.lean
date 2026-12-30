@@ -1,4 +1,5 @@
 import PhyloLean.BirthDeath.Forward.FossilAgesCPP
+import PhyloLean.BirthDeath.Forward.FBDAgesCorner
 
 /-!
 # The tree given the taxa and their ages: the chain of the number of lineages
@@ -44,11 +45,28 @@ given the origin is `Z_T(d) = g(T) (4 ρ)^m G(0, m) / 2^{n-1}` (`fbdOriginAgesNo
 | `agesBack_nonneg` | **the weights are nonnegative**, the fossil ages left in increasing order below the origin |
 | `sum_agesBack_count_div` | **the probabilities of the number of lineages just younger than the next fossil sum to one** |
 | `agesBack_present_pos` | **the weight at the present is positive**, for `ρ < 1` or `μ + r ψ > 0` |
+| `agesW_mul_factorial` | `W(j, l, δ) (j - l)! = δ^{j-l} 2^{j-l} ∏ C(c, 2)`: the times in increasing order and the sequences of pairs |
+| `agesBack_pos` | the weights are positive from at least one lineage, the fossil ages in strictly increasing order |
+| `agesPathProb_eq_weight` | **the probability density of a path of the simulator is the weight of the tree it builds over `G`** |
+| `agesPathWeight_eq` | the weight of a path is `2^b (ψ (1 - r))^{|A|} ∏ w(s)`, `b` bifurcations, sampled ancestors `A`, the product over the fossil tips |
+| `fbdOriginAgesLaw_ancestors_apply` | **the law, ancestor set by ancestor set and ranked tree by ranked tree, has the density `W_A / (g(T) G(0, m))` times `g(T) ∏ λ g(x)`** over the bifurcations |
 
 **The choices are probabilities.** The weights are nonnegative, the weight at the present is
 positive, and each choice is drawn in proportion to its weight times the `G` of the state it leads
-to, which sum to the `G` of the current state by the definition of `G`. That the tree drawn has
-the law `fbdOriginAgesLaw` is not proved here.
+to, which sum to the `G` of the current state by the definition of `G`.
+
+**The density of a path is the density of its tree.** A path of the simulator (`agesPathProb`)
+lists for each fossil the number of lineages just younger than it and whether it is a sampled
+ancestor, with the bifurcations at given times in increasing order and of given pairs, and the
+lineage of each sampled ancestor. The probabilities of its choices telescope to `2^b (ψ (1 -
+r))^{|A|} ∏ w(s) / G(0, m)` in the time `u` (`agesPathProb_eq_weight`, `agesPathWeight_eq`). The
+law has, on the ranked trees that carry the sampled ancestors `A`, the density `W_A / (g(T) G(0,
+m)) · g(T) ∏ λ g(x)` in the heights `x` of the bifurcations (`fbdOriginAgesLaw_ancestors_apply`),
+with `W_A = 2^{n-1-|A|} (ψ (1 - r))^{|A|} ∏ w(s)` and `du = λ g(x) dx`: the same.
+
+Not proved here: that the paths of the simulator and the trees correspond one to one, a path being
+the ranked tree with its heights of the tree it builds, so that the two densities are densities
+of the same measure. With it the tree drawn has the law `fbdOriginAgesLaw`.
 -/
 
 open MeasureTheory Polynomial
@@ -293,5 +311,426 @@ theorem agesBack_present_pos (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (
   linarith
 
 end Labelled
+
+/-! ### The probability of a path of the simulator -/
+
+/-- The number of sequences of pairs that take `j` lineages to `l`: `∏ C(c, 2)` over the numbers
+`c` of lineages from `l + 1` to `j`. -/
+noncomputable def agesPairs (j l : ℕ) : ℝ := ∏ c ∈ Finset.Ioc l j, ((c : ℝ) * (c - 1) / 2)
+
+theorem agesPairs_pos {j l : ℕ} (hl : 1 ≤ l) : 0 < agesPairs j l := by
+  refine Finset.prod_pos fun c hc => ?_
+  have hc2 : (2 : ℝ) ≤ c := by
+    have : 2 ≤ c := by have := (Finset.mem_Ioc.1 hc).1; omega
+    exact_mod_cast this
+  have : (0 : ℝ) < c - 1 := by linarith
+  positivity
+
+theorem agesW_self (l : ℕ) (δ : ℝ) : agesW (l + 1) (l + 1) δ = 1 := by
+  unfold agesW
+  have : ((l + 1).factorial : ℝ) ≠ 0 := by positivity
+  simp [this]
+
+theorem agesW_succ (i k : ℕ) (δ : ℝ) :
+    agesW (i + 1 + (k + 1)) (i + 1) δ * (k + 1 : ℕ)
+      = agesW (i + 1 + k) (i + 1) δ * δ * (((i + k + 2 : ℕ) : ℝ) * ((i + k + 2 : ℕ) - 1)) := by
+  unfold agesW
+  have e1 : i + 1 + (k + 1) - 1 = i + k + 1 := by omega
+  have e2 : i + 1 + k - 1 = i + k := by omega
+  have e3 : i + 1 + (k + 1) - (i + 1) = k + 1 := by omega
+  have e4 : i + 1 + k - (i + 1) = k := by omega
+  have e5 : i + 1 + (k + 1) = (i + k + 1) + 1 := by omega
+  have e6 : i + 1 + k = i + k + 1 := by omega
+  have hch : (((i + k + 1).choose i : ℕ) : ℝ) * (k + 1 : ℕ) = ((i + k).choose i : ℕ) * (i + k + 1 : ℕ) := by
+    have h := Nat.choose_mul_succ_eq (i + k) i
+    have e : i + k + 1 - i = k + 1 := by omega
+    rw [e] at h
+    exact_mod_cast h.symm
+  have hfac : (((i + k + 1 + 1).factorial : ℕ) : ℝ) = ((i : ℝ) + k + 2) * (i + k + 1).factorial := by
+    rw [Nat.factorial_succ]; push_cast; ring
+  rw [e1, e2, e3, e4, e5, e6, hfac, pow_succ]
+  push_cast at hch ⊢
+  linear_combination
+    (((i : ℝ) + k + 2) * ((i + k + 1).factorial : ℝ) / ((i + 1).factorial : ℝ) * δ ^ k * δ) * hch
+
+/-- **`W` is the sorted times and the sequences of pairs**: `W(j, l, δ) (j - l)! = δ^{j-l} ∏
+c (c - 1)` over the numbers of lineages `c` from `l + 1` to `j`: the volume `δ^{j-l} / (j - l)!` of
+the times in increasing order, and the weight `2` of each of the `C(c, 2)` pairs. -/
+theorem agesW_mul_factorial (i : ℕ) (δ : ℝ) : ∀ k : ℕ,
+    agesW (i + 1 + k) (i + 1) δ * k.factorial = δ ^ k * 2 ^ k * agesPairs (i + 1 + k) (i + 1)
+  | 0 => by simp [agesW_self, agesPairs]
+  | k + 1 => by
+    have ih := agesW_mul_factorial i δ k
+    have hp : agesPairs (i + 1 + (k + 1)) (i + 1)
+        = agesPairs (i + 1 + k) (i + 1) * (((i + k + 2 : ℕ) : ℝ) * ((i + k + 2 : ℕ) - 1) / 2) := by
+      unfold agesPairs
+      rw [← add_assoc, Finset.prod_Ioc_succ_top (by omega)]
+      have e : i + 1 + k + 1 = i + k + 2 := by omega
+      rw [e]
+    rw [Nat.factorial_succ, hp]
+    have h := agesW_succ i k δ
+    push_cast at h ih ⊢
+    linear_combination (k.factorial : ℝ) * h + δ * (((i : ℝ) + k + 2) * (i + k + 2 - 1)) * ih
+
+variable (lam mu psi rho r) in
+/-- The weight of what follows the fossil at the age `s` reached with `i + 1` lineages: a tip, to
+`i + 2` lineages, or a sampled ancestor on one of the `i + 1`. -/
+noncomputable def agesNext (uT s : ℝ) (L : List ℝ) (i : ℕ) : ℝ :=
+  saTip lam mu psi rho r s * agesBack lam mu psi rho r uT L (agesU lam mu psi rho s) (i + 2)
+    + psi * (1 - r) * (i + 1 : ℕ)
+      * agesBack lam mu psi rho r uT L (agesU lam mu psi rho s) (i + 1)
+
+variable (lam mu psi rho r) in
+/-- **The probability density of a path of the simulator**, from `j` lineages at the time `x`. A
+path lists, for each fossil in order of age, its age `s`, the number `i + 1` of lineages just
+younger than it, and whether it is a sampled ancestor. Its density, in the time `u` of the
+bifurcations, is the product of the probabilities of the choices:
+
+* `i + 1` lineages, with probability `W(j, i + 1, δ) next / G`;
+* the `j - i - 1` bifurcations at given times in increasing order, uniform on the interval, with
+  density `(j - i - 1)! / δ^{j-i-1}`, each of a given pair, uniform, with probability `1 / C(c, 2)`;
+* the fossil a tip, with probability `w(s) G(i + 2) / next`, or a sampled ancestor, with
+  probability `ψ (1 - r) (i + 1) G(i + 1) / next`, on a given lineage, uniform;
+
+and after the last fossil the `j - 1` bifurcations to the origin. -/
+noncomputable def agesPathProb (uT : ℝ) : List (ℝ × ℕ × Bool) → ℝ → ℕ → ℝ
+  | [], x, j => (j - 1).factorial / (uT - x) ^ (j - 1) / agesPairs j 1
+  | (s, i, b) :: P, x, j =>
+      agesW j (i + 1) (agesU lam mu psi rho s - x)
+          * agesNext lam mu psi rho r uT s (P.map Prod.fst) i
+          / agesBack lam mu psi rho r uT (s :: P.map Prod.fst) x j
+        * ((j - (i + 1)).factorial / (agesU lam mu psi rho s - x) ^ (j - (i + 1))
+            / agesPairs j (i + 1))
+        * (if b then
+            psi * (1 - r) * (i + 1 : ℕ)
+                * agesBack lam mu psi rho r uT (P.map Prod.fst) (agesU lam mu psi rho s) (i + 1)
+                / agesNext lam mu psi rho r uT s (P.map Prod.fst) i * (1 / (i + 1 : ℕ))
+          else
+            saTip lam mu psi rho r s
+                * agesBack lam mu psi rho r uT (P.map Prod.fst) (agesU lam mu psi rho s) (i + 2)
+                / agesNext lam mu psi rho r uT s (P.map Prod.fst) i)
+        * agesPathProb uT P (agesU lam mu psi rho s) (if b then i + 1 else i + 2)
+
+variable (lam mu psi rho r) in
+/-- **The weight of the tree a path builds**: `2` for each bifurcation, `ψ (1 - r)` for each
+sampled ancestor and `w(s)` for each fossil tip. -/
+noncomputable def agesPathWeight : List (ℝ × ℕ × Bool) → ℕ → ℝ
+  | [], j => 2 ^ (j - 1)
+  | (s, i, b) :: P, j =>
+      2 ^ (j - (i + 1)) * (if b then psi * (1 - r) else saTip lam mu psi rho r s)
+        * agesPathWeight P (if b then i + 1 else i + 2)
+
+variable (lam mu psi rho r) in
+/-- A path the simulator can take from `j` lineages at the time `x`: no more lineages after the
+bifurcations than before, the times of the fossils apart, and the weights it divides by not zero. -/
+def AgesPathOK (uT : ℝ) : List (ℝ × ℕ × Bool) → ℝ → ℕ → Prop
+  | [], x, j => 1 ≤ j ∧ uT - x ≠ 0
+  | (s, i, b) :: P, x, j =>
+      i < j ∧ agesU lam mu psi rho s - x ≠ 0
+        ∧ agesNext lam mu psi rho r uT s (P.map Prod.fst) i ≠ 0
+        ∧ agesBack lam mu psi rho r uT (P.map Prod.fst) (agesU lam mu psi rho s)
+            (if b then i + 1 else i + 2) ≠ 0
+        ∧ AgesPathOK uT P (agesU lam mu psi rho s) (if b then i + 1 else i + 2)
+
+/-- **The probability density of a path is the weight of its tree over `G`**: the probabilities
+of the choices telescope. -/
+theorem agesPathProb_eq (uT : ℝ) : ∀ (P : List (ℝ × ℕ × Bool)) (x : ℝ) (j : ℕ),
+    AgesPathOK lam mu psi rho r uT P x j →
+    agesPathProb lam mu psi rho r uT P x j
+      = agesPathWeight lam mu psi rho r P j
+        / agesBack lam mu psi rho r uT (P.map Prod.fst) x j
+  | [], x, j, h => by
+    obtain ⟨hj, hδ⟩ := h
+    obtain ⟨k, rfl⟩ : ∃ k, j = 0 + 1 + k := ⟨j - 1, by omega⟩
+    have hW := agesW_mul_factorial 0 (uT - x) k
+    have hpp := agesPairs_pos (j := 0 + 1 + k) (l := 0 + 1) le_rfl
+    have hk : ((k.factorial : ℕ) : ℝ) ≠ 0 := by positivity
+    have e : 0 + 1 + k - 1 = k := by omega
+    simp only [agesPathProb, agesPathWeight, List.map_nil, agesBack, e]
+    have hWv : agesW (0 + 1 + k) (0 + 1) (uT - x)
+        = (uT - x) ^ k * 2 ^ k * agesPairs (0 + 1 + k) (0 + 1) / k.factorial := by
+      rw [eq_div_iff hk]; exact hW
+    rw [show agesW (0 + 1 + k) 1 (uT - x) = agesW (0 + 1 + k) (0 + 1) (uT - x) from rfl, hWv]
+    have hδk : (uT - x) ^ k ≠ 0 := pow_ne_zero _ hδ
+    rw [show agesPairs (0 + 1 + k) 1 = agesPairs (0 + 1 + k) (0 + 1) from rfl]
+    field_simp
+  | (s, i, b) :: P, x, j, h => by
+    obtain ⟨hij, hδ, hN, hG', hP⟩ := h
+    obtain ⟨k, rfl⟩ : ∃ k, j = i + 1 + k := ⟨j - (i + 1), by omega⟩
+    have ih := agesPathProb_eq uT P (agesU lam mu psi rho s) (if b then i + 1 else i + 2) hP
+    have hW := agesW_mul_factorial i (agesU lam mu psi rho s - x) k
+    have hpp := agesPairs_pos (j := i + 1 + k) (l := i + 1) (by omega)
+    have e : i + 1 + k - (i + 1) = k := by omega
+    have hδk : (agesU lam mu psi rho s - x) ^ k ≠ 0 := pow_ne_zero _ hδ
+    have hi1 : ((i + 1 : ℕ) : ℝ) ≠ 0 := by positivity
+    simp only [agesPathProb, agesPathWeight, List.map_cons, e]
+    rw [ih]
+    set W := agesW (i + 1 + k) (i + 1) (agesU lam mu psi rho s - x)
+    set N := agesNext lam mu psi rho r uT s (P.map Prod.fst) i
+    set Gc := agesBack lam mu psi rho r uT (s :: P.map Prod.fst) x (i + 1 + k)
+    set wt := agesPathWeight lam mu psi rho r P (if b then i + 1 else i + 2)
+    set pr := agesPairs (i + 1 + k) (i + 1)
+    set δ := agesU lam mu psi rho s - x
+    have hW2 : W * ((k.factorial : ℝ) / δ ^ k / pr) = 2 ^ k := by
+      have : W * (k.factorial : ℝ) = δ ^ k * 2 ^ k * pr := hW
+      field_simp
+      linarith
+    by_cases hGc : Gc = 0
+    · simp [hGc]
+    · cases b with
+      | true =>
+        simp only [ite_true] at hG' ⊢
+        set G1 := agesBack lam mu psi rho r uT (P.map Prod.fst) (agesU lam mu psi rho s) (i + 1)
+        have : W * N / Gc * ((k.factorial : ℝ) / δ ^ k / pr)
+              * (psi * (1 - r) * ((i + 1 : ℕ) : ℝ) * G1 / N * (1 / ((i + 1 : ℕ) : ℝ))) * (wt / G1)
+            = W * ((k.factorial : ℝ) / δ ^ k / pr) * (psi * (1 - r)) * wt / Gc := by
+          field_simp
+        rw [this, hW2]
+      | false =>
+        simp only [Bool.false_eq_true, ite_false] at hG' ⊢
+        set G2 := agesBack lam mu psi rho r uT (P.map Prod.fst) (agesU lam mu psi rho s) (i + 2)
+        have : W * N / Gc * ((k.factorial : ℝ) / δ ^ k / pr)
+              * (saTip lam mu psi rho r s * G2 / N) * (wt / G2)
+            = W * ((k.factorial : ℝ) / δ ^ k / pr) * saTip lam mu psi rho r s * wt / Gc := by
+          field_simp
+        rw [this, hW2]
+
+/-- The fossil ages `L` left are in strictly increasing order from the age `a`, and below `T`. -/
+def AgesStrict (T : ℝ) : List ℝ → ℝ → Prop
+  | [], a => a < T
+  | s :: L, a => a < s ∧ AgesStrict T L s
+
+/-- **The weights are positive** from at least one lineage, for `λ, ψ, ρ > 0` with `ρ < 1` or
+`μ + r ψ > 0`, the fossil ages left in strictly increasing order below the origin. -/
+theorem agesBack_pos (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (hpsi : 0 < psi)
+    (hrho : 0 < rho) (hc : rho < 1 ∨ 0 < mu + r * psi) {T : ℝ} (L : List ℝ) {a : ℝ}
+    (ha : 0 ≤ a) (h : AgesStrict T L a) {j : ℕ} (hj : 1 ≤ j) :
+    0 < agesBack lam mu psi rho r (agesU lam mu psi rho T) L (agesU lam mu psi rho a) j := by
+  have hc1 := bdsC1_pos (mu := mu) hl hpsi
+  have hc2 := bdsC2_gt (mu := mu) hl hpsi hp.rho_nonneg
+  induction L generalizing a j with
+  | nil =>
+    have hδ : 0 < agesU lam mu psi rho T - agesU lam mu psi rho a :=
+      sub_pos.2 (agesU_lt hl hc1 hc2 ha h)
+    have hch : (0 : ℝ) < ((j - 1).choose (1 - 1) : ℕ) := by simp
+    show 0 < agesW j 1 _
+    unfold agesW
+    exact mul_pos (div_pos (mul_pos (by positivity) hch) (by positivity)) (pow_pos hδ _)
+  | cons s L ih =>
+    obtain ⟨has, hL⟩ := h
+    have hs : 0 ≤ s := ha.trans has.le
+    have hδ : 0 ≤ agesU lam mu psi rho s - agesU lam mu psi rho a :=
+      sub_nonneg.2 (agesU_lt hl hc1 hc2 ha has).le
+    have hw : 0 < saTip lam mu psi rho r s := saTip_pos_of_corner hp hl hpsi hrho hc hs
+    have ha' : 0 ≤ psi * (1 - r) := mul_nonneg hpsi.le (sub_nonneg.2 hp.r_le_one)
+    have hterm : ∀ i : ℕ, 0 < saTip lam mu psi rho r s
+          * agesBack lam mu psi rho r (agesU lam mu psi rho T) L (agesU lam mu psi rho s) (i + 2)
+        + psi * (1 - r) * (i + 1 : ℕ)
+          * agesBack lam mu psi rho r (agesU lam mu psi rho T) L (agesU lam mu psi rho s) (i + 1) :=
+      fun i => add_pos_of_pos_of_nonneg (mul_pos hw (ih hs hL (by omega)))
+        (mul_nonneg (mul_nonneg ha' (Nat.cast_nonneg _)) (ih hs hL (by omega)).le)
+    obtain ⟨n, rfl⟩ : ∃ n, j = n + 1 := ⟨j - 1, by omega⟩
+    rw [agesBack_cons]
+    refine Finset.sum_pos' (fun i _ => mul_nonneg (agesW_nonneg _ _ hδ) (hterm i).le)
+      ⟨n, Finset.mem_range.2 (Nat.lt_succ_self n), ?_⟩
+    rw [agesW_self, one_mul]
+    exact hterm n
+
+/-- The numbers of lineages of a path fit: after the bifurcations there are no more lineages than
+before, and at least one. -/
+def AgesPathFits : List (ℝ × ℕ × Bool) → ℕ → Prop
+  | [], j => 1 ≤ j
+  | (_, i, b) :: P, j => i < j ∧ AgesPathFits P (if b then i + 1 else i + 2)
+
+theorem agesPathOK_of (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (hpsi : 0 < psi)
+    (hrho : 0 < rho) (hc : rho < 1 ∨ 0 < mu + r * psi) {T : ℝ} :
+    ∀ (P : List (ℝ × ℕ × Bool)) {a : ℝ} {j : ℕ}, 0 ≤ a → AgesStrict T (P.map Prod.fst) a →
+      AgesPathFits P j →
+      AgesPathOK lam mu psi rho r (agesU lam mu psi rho T) P (agesU lam mu psi rho a) j
+  | [], a, j, ha, h, hf =>
+    ⟨hf, (sub_pos.2 (agesU_lt hl (bdsC1_pos (mu := mu) hl hpsi)
+      (bdsC2_gt (mu := mu) hl hpsi hp.rho_nonneg) ha h)).ne'⟩
+  | (s, i, b) :: P, a, j, ha, h, hf => by
+    obtain ⟨has, hL⟩ := h
+    obtain ⟨hij, hfP⟩ := hf
+    have hs : 0 ≤ s := ha.trans has.le
+    have hw : 0 < saTip lam mu psi rho r s := saTip_pos_of_corner hp hl hpsi hrho hc hs
+    have ha' : 0 ≤ psi * (1 - r) := mul_nonneg hpsi.le (sub_nonneg.2 hp.r_le_one)
+    have hG : ∀ n : ℕ, 1 ≤ n → 0 < agesBack lam mu psi rho r (agesU lam mu psi rho T)
+        (P.map Prod.fst) (agesU lam mu psi rho s) n :=
+      fun n hn => agesBack_pos hp hl hpsi hrho hc _ hs hL hn
+    refine ⟨hij, (sub_pos.2 (agesU_lt hl (bdsC1_pos (mu := mu) hl hpsi)
+      (bdsC2_gt (mu := mu) hl hpsi hp.rho_nonneg) ha has)).ne', ?_, ?_,
+      agesPathOK_of hp hl hpsi hrho hc P hs hL hfP⟩
+    · exact (add_pos_of_pos_of_nonneg (mul_pos hw (hG _ (by omega)))
+        (mul_nonneg (mul_nonneg ha' (Nat.cast_nonneg _)) (hG _ (by omega)).le)).ne'
+    · exact (hG _ (by split_ifs <;> omega)).ne'
+
+/-- **The probability density of a path of the simulator is the weight of the tree it builds over
+`G`**, for `λ, ψ, ρ > 0` with `ρ < 1` or `μ + r ψ > 0`, from the age `a ≥ 0`, the fossil ages in
+strictly increasing order below the origin: from the present, `2^b (ψ (1 - r))^{|A|} ∏ w(s) /
+G(0, m)` with `b` bifurcations, the sampled ancestors `A` and the product over the fossil tips. -/
+theorem agesPathProb_eq_weight (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam) (hpsi : 0 < psi)
+    (hrho : 0 < rho) (hc : rho < 1 ∨ 0 < mu + r * psi) {T : ℝ} (P : List (ℝ × ℕ × Bool))
+    {a : ℝ} {j : ℕ} (ha : 0 ≤ a) (h : AgesStrict T (P.map Prod.fst) a) (hf : AgesPathFits P j) :
+    agesPathProb lam mu psi rho r (agesU lam mu psi rho T) P (agesU lam mu psi rho a) j
+      = agesPathWeight lam mu psi rho r P j
+        / agesBack lam mu psi rho r (agesU lam mu psi rho T) (P.map Prod.fst)
+            (agesU lam mu psi rho a) j :=
+  agesPathProb_eq _ P _ j (agesPathOK_of hp hl hpsi hrho hc P ha h hf)
+
+/-- **The weight of a path in its numbers of bifurcations, sampled ancestors and fossil tips**:
+`2^{j + t - 1} (ψ (1 - r))^{|A|} ∏ w(s)`, from `j` lineages with `t` fossil tips: the tree has
+`j + t` tips and `|A|` sampled ancestors, so `j + t - 1` bifurcations. -/
+theorem agesPathWeight_eq : ∀ (P : List (ℝ × ℕ × Bool)) (j : ℕ), AgesPathFits P j →
+    agesPathWeight lam mu psi rho r P j
+      = 2 ^ (j + P.countP (fun e => !e.2.2) - 1) * (psi * (1 - r)) ^ P.countP (fun e => e.2.2)
+        * ((P.filter fun e => !e.2.2).map fun e => saTip lam mu psi rho r e.1).prod
+  | [], j, _ => by simp [agesPathWeight]
+  | (s, i, b) :: P, j, hf => by
+    obtain ⟨hij, hfP⟩ := hf
+    have ih := agesPathWeight_eq P _ hfP
+    cases b with
+    | true =>
+      simp only [ite_true] at ih hfP
+      simp only [agesPathWeight, ite_true, ih, List.countP_cons, Bool.not_true,
+        Bool.false_eq_true, ite_false, add_zero, List.filter_cons]
+      rw [show j + P.countP (fun e => !e.2.2) - 1
+          = (j - (i + 1)) + (i + 1 + P.countP (fun e => !e.2.2) - 1) by omega, pow_add, pow_succ]
+      ring
+    | false =>
+      simp only [Bool.false_eq_true, ite_false] at ih hfP
+      simp only [agesPathWeight, Bool.false_eq_true, ite_false, ih, List.countP_cons,
+        Bool.not_false, ite_true, add_zero, List.filter_cons, List.map_cons, List.prod_cons]
+      rw [show j + (P.countP (fun e => !e.2.2) + 1) - 1
+          = (j - (i + 1)) + (i + 2 + P.countP (fun e => !e.2.2) - 1) by omega, pow_add]
+      ring
+
+/-! ### The law in the weights of the simulator -/
+
+section Law
+
+variable {ι : Type*} [Fintype ι] [DecidableEq ι] [Nonempty ι]
+
+variable (lam mu psi rho r) in
+/-- The weight of the taxa of a tree with the sampled ancestors `A`, as the simulator counts it:
+`2^{n-1-|A|} (ψ (1 - r))^{|A|} ∏ w(d i)` over the fossil tips, a bifurcation counted `2`; written
+as `2^{n-1}` times `ψ (1 - r) / 2` for each sampled ancestor and `saTip (d i)` for each fossil
+tip. -/
+noncomputable def agesTaxaWeight (d : ι → ℝ) (A : Finset ι) : ℝ :=
+  2 ^ (Fintype.card ι - 1) * ∏ i, if i ∈ A then psi * (1 - r) / 2
+    else if d i = 0 then 1 else saTip lam mu psi rho r (d i)
+
+/-- The factor of the taxa of `saDens`, with the sampled ancestors among the fossils: the extant
+taxa give `(4 ρ)^m`, and the rest is the weight of the simulator over `2^{n-1}`. -/
+theorem saTaxa_eq_agesTaxaWeight (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam)
+    (hpsi : 0 < psi) {d : ι → ℝ} (hd0 : ∀ i, 0 ≤ d i) {A : Finset ι} (hA : ∀ a ∈ A, d a ≠ 0) :
+    saTaxa lam mu psi rho r d A
+      = ENNReal.ofReal ((4 * rho) ^ extantNum d / 2 ^ (Fintype.card ι - 1)
+          * agesTaxaWeight lam mu psi rho r d A) := by
+  have ha : 0 ≤ psi * (1 - r) / 2 :=
+    div_nonneg (mul_nonneg hpsi.le (sub_nonneg.2 hp.r_le_one)) (by norm_num)
+  have hf : ∀ i, (if i ∈ A then ENNReal.ofReal (psi * (1 - r) / 2)
+        else ENNReal.ofReal (saTip lam mu psi rho r (d i)))
+      = ENNReal.ofReal (if i ∈ A then psi * (1 - r) / 2 else saTip lam mu psi rho r (d i)) := by
+    intro i; split_ifs <;> rfl
+  have hprod : (∏ i, if i ∈ A then psi * (1 - r) / 2 else saTip lam mu psi rho r (d i))
+      = (4 * rho) ^ extantNum d * ∏ i, if i ∈ A then psi * (1 - r) / 2
+          else if d i = 0 then 1 else saTip lam mu psi rho r (d i) := by
+    have hc : (4 * rho) ^ extantNum d = ∏ i, if d i = 0 then 4 * rho else 1 := by
+      rw [Finset.prod_ite, Finset.prod_const_one, mul_one, Finset.prod_const, extantNum]
+    rw [hc, ← Finset.prod_mul_distrib]
+    refine Finset.prod_congr rfl fun i _ => ?_
+    by_cases hi : i ∈ A
+    · simp [hi, hA i hi]
+    · by_cases h0 : d i = 0
+      · simp [hi, h0, saTip_zero]
+      · simp [hi, h0]
+  unfold saTaxa
+  simp only [hf]
+  rw [← ENNReal.ofReal_prod_of_nonneg, hprod, agesTaxaWeight]
+  · congr 1
+    field_simp
+  · intro i _
+    split_ifs
+    · exact ha
+    · exact saTip_nonneg hp hl hpsi (hd0 i)
+
+open Classical in
+/-- **The law, ancestor set by ancestor set and ranked tree by ranked tree, in the weights of the
+simulator.** The trees with the sampled ancestors `A`, among the fossils, and their time-tree in
+`S` have the probability
+
+  `Σ_τ ∫ (W_A / (g(T) G(0, m))) · saHeights`
+
+over the ranked trees `τ` that carry `A` and their valid heights: `saHeights` is `g(T)` times
+`λ g(x)` for each bifurcation at the height `x`, so in the time `u` the density of a tree is
+`2 du` for each bifurcation, `ψ (1 - r)` for each sampled ancestor and `w(s)` for each fossil tip,
+over `G(0, m)`: the product of the weights of the choices of the simulator that build it. -/
+theorem fbdOriginAgesLaw_ancestors_apply (hp : BdsrParams lam mu psi rho r) (hl : 0 < lam)
+    (hpsi : 0 < psi) (hrho : 0 < rho) (hc : rho < 1 ∨ 0 < mu + r * psi) {T : ℝ} {d : ι → ℝ}
+    (hd0 : ∀ i, 0 ≤ d i) (hdT : ∀ i, d i < T)
+    (hinj : ∀ i j, d i = d j → d i ≠ 0 → i = j) (hm : 1 ≤ extantNum d)
+    {A : Finset ι} (hA : ∀ a ∈ A, d a ≠ 0) {S : Set (TimeTree ι)} (hS : MeasurableSet S) :
+    fbdOriginAgesLaw lam mu psi rho r T d (Prod.mk A '' S)
+      = ∑ τ : RankedTrees ι, if FitsAncestors τ.1 A then
+          ∫⁻ x in validHeights (saTimes d A) τ.1 ∩ treeOfHeights (saTimes d A) τ.1 ⁻¹' S,
+            ENNReal.ofReal (agesTaxaWeight lam mu psi rho r d A
+                / (bdsG lam mu psi rho T
+                  * agesBack lam mu psi rho r (agesU lam mu psi rho T) (fossilAges d) 0
+                      (extantNum d)))
+              * saHeights lam mu psi rho T A τ.1 x
+            ∂saHeightMeasure d A τ.1
+        else 0 := by
+  have hT : 0 ≤ T := by
+    obtain ⟨i⟩ := ‹Nonempty ι›
+    exact (hd0 i).trans (hdT i).le
+  have hg : 0 < bdsG lam mu psi rho T :=
+    bdsG_pos (bdsC1_pos (mu := mu) hl hpsi) (bdsC2_gt (mu := mu) hl hpsi hrho.le) hT
+  have hG := agesBack_present_pos hp hl hpsi hrho hc hd0 hdT hinj hm
+  set G := agesBack lam mu psi rho r (agesU lam mu psi rho T) (fossilAges d) 0 (extantNum d)
+  have hset : MeasurableSet (Prod.mk A '' S : Set (SATree ι)) := by
+    have e : (Prod.mk A '' S : Set (SATree ι)) = Prod.fst ⁻¹' {A} ∩ Prod.snd ⁻¹' S := by
+      ext ⟨B, t⟩
+      simp only [Set.mem_image, Prod.mk.injEq, Set.mem_inter_iff, Set.mem_preimage,
+        Set.mem_singleton_iff]
+      constructor
+      · rintro ⟨t', ht', rfl, rfl⟩; exact ⟨rfl, ht'⟩
+      · rintro ⟨rfl, ht⟩; exact ⟨t, ht, rfl, rfl⟩
+    rw [e]
+    exact (measurable_fst (MeasurableSet.of_discrete)).inter (measurable_snd hS)
+  have hpreA : (Prod.mk A ⁻¹' (Prod.mk A '' S) : Set (TimeTree ι)) = S := by
+    ext t; simp
+  have hpreB : ∀ B : Finset ι, B ≠ A →
+      (Prod.mk B ⁻¹' (Prod.mk A '' S) : Set (TimeTree ι)) = ∅ := by
+    intro B hB
+    ext t
+    simp only [Set.mem_empty_iff_false, iff_false, Set.mem_preimage, Set.mem_image,
+      Prod.mk.injEq, not_exists, not_and]
+    intro t' _ h; exact fun _ => hB h.symm
+  have hZ : saMeasure lam mu psi rho r T d Set.univ
+      = ENNReal.ofReal (bdsG lam mu psi rho T * ((4 * rho) ^ extantNum d * G)
+          / 2 ^ (Fintype.card ι - 1)) :=
+    fbdOriginAgesNorm_eq_agesBack hp hl hpsi hd0 hdT hinj hm
+  rw [fbdOriginAgesLaw, saPrior, smul_apply, smul_eq_mul, hZ, saMeasure_eq_sum,
+    Measure.sum_apply _ hset, tsum_eq_single A]
+  · rw [Measure.map_apply measurable_prodMk_left hset, hpreA, saFiber_apply d A hS,
+      Finset.mul_sum]
+    refine Finset.sum_congr rfl fun τ _ => ?_
+    split_ifs with hτ
+    · have hZpos : 0 < bdsG lam mu psi rho T * ((4 * rho) ^ extantNum d * G)
+          / 2 ^ (Fintype.card ι - 1) := by positivity
+      rw [← lintegral_const_mul _ (measurable_saHeights A τ.1 |>.const_mul _)]
+      refine lintegral_congr fun x => ?_
+      rw [← mul_assoc, saTaxa_eq_agesTaxaWeight hp hl hpsi hd0 hA,
+        ← ENNReal.ofReal_inv_of_pos hZpos, ← ENNReal.ofReal_mul (inv_nonneg.2 hZpos.le)]
+      congr 2
+      have h4 : (4 * rho) ^ extantNum d ≠ 0 := by positivity
+      field_simp
+    · rw [mul_zero]
+  · intro B hB
+    rw [Measure.map_apply measurable_prodMk_left hset, hpreB B hB, measure_empty]
+
+end Law
 
 end PhyloLean

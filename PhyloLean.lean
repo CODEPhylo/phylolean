@@ -99,6 +99,7 @@ import PhyloLean.Coalescent.Kingman
 import PhyloLean.Coalescent.PopulationTimeChange
 import PhyloLean.Coalescent.Prior
 import PhyloLean.Coalescent.RankHeights
+import PhyloLean.Coalescent.RankedHistory
 import PhyloLean.Coalescent.RankedLaw
 import PhyloLean.Coalescent.RankedLawPrior
 import PhyloLean.Coalescent.Restart
