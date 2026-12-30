@@ -64,9 +64,7 @@ law has, on the ranked trees that carry the sampled ancestors `A`, the density `
 m)) · g(T) ∏ λ g(x)` in the heights `x` of the bifurcations (`fbdOriginAgesLaw_ancestors_apply`),
 with `W_A = 2^{n-1-|A|} (ψ (1 - r))^{|A|} ∏ w(s)` and `du = λ g(x) dx`: the same.
 
-Not proved here: that the paths of the simulator and the trees correspond one to one, a path being
-the ranked tree with its heights of the tree it builds, so that the two densities are densities
-of the same measure. With it the tree drawn has the law `fbdOriginAgesLaw`.
+That the tree drawn has the law `fbdOriginAgesLaw` is `fbdSimLaw_eq`, in `FossilAgesSim`.
 -/
 
 open MeasureTheory Polynomial
