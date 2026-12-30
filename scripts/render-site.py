@@ -63,7 +63,7 @@ def theorem_lines():
 
 # The rows of the engines table: a label, and the pattern of the PhyloSpec side of a family of cases
 ENGINE_ROWS = [
-    ("Coalescent, constant size", r"^Coalescent\(populationSize", "coalescent"),
+    ("Coalescent, constant size", r"^Coalescent\(populationSize(?!\) times)", "coalescent"),
     ("Coalescent, exponential growth, rate ≥ 0", r"exponentialPopulationFunction, growthRate ≥ 0",
      "exponentialCoalescent"),
     ("Coalescent, exponential growth, rate < 0", r"exponentialPopulationFunction, growthRate < 0",
@@ -79,11 +79,23 @@ ENGINE_ROWS = [
     ("Skyline coalescent, change times", r"changeTimes", "skylineCoalescent"),
     ("Yule", r"^Yule", "yule"),
     ("Birth-death", r"^BirthDeath\(…, taxa\)", "birthDeathTaxa"),
-    ("Birth-death given the root age", r"^BirthDeath\(…, rootAge\)", "birthDeathRootAge"),
+    ("Birth-death given the root age", r"^BirthDeath\(…, rootAge\)(?! times)", "birthDeathRootAge"),
     ("Fossilized birth-death given the taxa and their ages, origin given",
      r"^FossilizedBirthDeath given the taxa and ages, origin", "fbdGivenAgesTaxa"),
     ("the same, root age given", r"^FossilizedBirthDeath given the taxa and ages, rootAge",
      "fbdGivenAges"),
+    # a tree prior times a law of the taxa: the density of the tree and the taxa jointly
+    ("Coalescent, constant size, times the Poisson taxa law", r"^Coalescent\(populationSize\) times", None),
+    ("Birth-death given the origin, times the law of the number of taxa",
+     r"^BirthDeath given the origin times", None),
+    ("Birth-death given the root age, times the law of the number of taxa",
+     r"^BirthDeath\(…, rootAge\) times", None),
+    ("Fossilized birth-death times the law of the taxa, origin given",
+     r"^FossilizedBirthDeath times the law of the taxa, origin", None),
+    ("Fossilized birth-death times the law of the taxa, root age given",
+     r"^FossilizedBirthDeath times the law of the taxa, rootAge", None),
+    # a law of the taxa alone
+    ("The Poisson taxa law, the intensity a power of the population size", r"^the Poisson taxa law", None),
 ]
 # the areas of the references page, by the module of the declaration that carries the attribute
 AREAS = [
@@ -278,7 +290,7 @@ def tree_priors_page(report_paths, commit, m):
 
     head = "".join(f'<th>{esc(r["engine"])}<span class="version">{esc(version(r["version"]))}<br>checked {esc(r["date"])}</span></th>'
                    for r in reports)
-    body = "".join(f'<tr><td>{esc(name)}<span class="lit">{cite_links(sources[binding], refs)}</span></td>'
+    body = "".join(f'<tr><td>{esc(name)}<span class="lit">{cite_links(sources.get(binding, []), refs)}</span></td>'
                    + "".join(cell(name, r["engine"]) for r in reports) + "</tr>\n"
                    for name, _, binding in ENGINE_ROWS)
     sections = ""
