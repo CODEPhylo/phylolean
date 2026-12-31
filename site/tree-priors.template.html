@@ -43,18 +43,19 @@ mass of the engine's density over labelled unoriented trees:</p>
 
 <ul class="legend">
   <li><span class="eng reference"><span class="state">= reference</span></span> the engine's value is the
-  reference log-density, to <code>1e-9</code>.</li>
+  reference log-density, to <code><!--TOLERANCE--></code>, or to the tolerance the cell gives ("held to")
+  where the engine integrates numerically.</li>
   <li><span class="eng oriented"><span class="state">oriented: reference / 2<sup><i>n</i>−1</sup></span></span> the engine
   differs by the orientation constant alone: it gives the density on labelled oriented trees, each node
   with a left and a right child, where each of the 2<sup><i>n</i>−1</sup> orientations of a tree has the
-  same share. Its log-density is the reference less (<i>n</i> − 1) log 2, to <code>1e-9</code>. That is
+  same share. Its log-density is the reference less (<i>n</i> − 1) log 2, to <code><!--TOLERANCE--></code>. That is
   the density to compare with a model that tells the two children of a node apart; beside a prior at the
   reference it is biased by 2<sup><i>n</i>−1</sup>.</li>
   <li><span class="eng constant"><span class="state">(n−1)! / 2<sup>n−1</sup> × reference</span></span> and the like: another
   constant that depends only on the number of taxa <i>n</i>.</li>
   <li><span class="eng differs"><span class="state">differs</span></span> the difference depends on
-  the tree or the parameters: the engine computes another density than the reference. The notes
-  below say which, where it is known.</li>
+  the tree or the parameters: the engine computes another density than the reference. The page of
+  the engine says which, where it is known.</li>
   <li><span class="eng novalue"><span class="state">no value</span></span> the engine stops with an
   error.</li>
 </ul>
@@ -76,9 +77,11 @@ the more negative the rate. Only with every parameter of the population size fix
 unaffected.</p>
 
 <p>The fossilized birth-death rows compare with the law of the tree given the taxa and their
-sampling ages, the law PhyloSpec's <code>FossilizedBirthDeath</code> is bound to with a root age, on trees with sampled ancestors (BEAST X on those without, its trees having none). The released engines give the density of the tree and the
-ages jointly, which is another law and differs from the reference by an amount that depends on the
-rates and the ages. The reference is the density of that law on unoriented trees, given the origin and given the root
+sampling ages, the law PhyloSpec's <code>FossilizedBirthDeath</code> is bound to with a root age, on
+trees with sampled ancestors and without. BEAST X is compared on the same trees: its model has every
+sample a tip and gives a tree with a sampled ancestor the value of the tree with a branch of length
+zero there. The released engines give the density of the tree and the ages jointly, which is another
+law and differs from the reference by an amount that depends on the rates and the ages. The reference is the density of that law on unoriented trees, given the origin and given the root
 age; the program that computes it is proved in Lean.</p>
 
 <p>Under each prior are its sources in the literature, from the <a href="references.html">references</a>.</p>
@@ -87,15 +90,27 @@ age; the program that computes it is proved in Lean.</p>
   <tr><th>Tree prior</th><!--HEAD--></tr>
 <!--BODY--></table>
 
-<p>The three columns are computed by every build of this site: BEAST 3 from Maven Central, with
-sampled-ancestors from Maven Central and PopFunc built from source
+<p>A column is one configuration of an engine: its version and the versions or commits of its
+packages, as under its name. Where another configuration of the engine has another verdict, or
+compares a prior this one does not, the cell says so after the engine's class, and the page of the
+engine has the two side by side. The laws with no class in a released package, the last rows among
+them, are compared in such a configuration only.</p>
+
+<p>The columns are computed by every build of this site: BEAST 3 from Maven Central, with
+sampled-ancestors from Maven Central and PopFunc built from source, and a second time with
+sampled-ancestors built from
+<a href="https://github.com/CompEvol/sampled-ancestors/pull/38">its pull request 38</a> at a pinned commit
 (<a href="<!--SOURCE-->/beast-check"><code>beast-check/</code></a>); BEAST X from its release
 (<a href="<!--SOURCE-->/beastx-check"><code>beastx-check/</code></a>); RevBayes built from source at a
 pinned commit (<a href="<!--SOURCE-->/revbayes-check"><code>revbayes-check/</code></a>). The build fails
 when a family of cases leaves its recorded state.</p>
 
-<h2>Notes, engine by engine</h2>
-<!--SECTIONS-->
+<h2>Engine by engine</h2>
+
+<p>The page of an engine has every family of cases of its check, with the number of cases, the note
+of the check on what the engine computes, and what is not compared and why:</p>
+<ul>
+<!--PAGES--></ul>
 </main>
 
 <footer class="site">PhyloLean is part of the <a href="https://github.com/CODEPhylo">CODEPhylo</a> project, alongside PhyloSpec.</footer>

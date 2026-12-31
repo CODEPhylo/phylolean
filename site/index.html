@@ -42,9 +42,12 @@ likelihoods, with no constant left out by a short cut.</p>
 
 <p>For each tree prior that has one, a program proved equal to the log of the law's density gives
 the <b>reference log-density</b> of a tree. Every build runs the three engines on the same trees
-and arguments and compares what each computes with the reference, to 10<sup>−8</sup> or better
-in the log-density. A family of cases is one prior of PhyloSpec against one class or distribution of an
-engine.</p>
+and arguments and compares what each computes with the reference, to <!--TOLERANCE-->
+in the log-density, or to the tolerance the <a href="tree-priors.html">table by engine</a> gives where
+an engine integrates numerically. A family of cases is one prior of PhyloSpec against one class or
+distribution of an engine. An engine is compared at the versions of the table; another configuration
+of it, such as a package built from a pull request, has a row of its own here and a column on the
+page of the engine.</p>
 
 <!--AGREEMENT-->
 
@@ -87,7 +90,8 @@ proved here with its normaliser, and it is what
 PhyloSpec's <code>FossilizedBirthDeath</code> means. BEAST 3 computes it with
 <code>conditionOnFossilAges</code> of
 <a href="https://github.com/CompEvol/sampled-ancestors/pull/38">sampled-ancestors#38</a>, and the
-build that runs the pull request has it at the reference. That the engines' density is of the tree
+build that runs the pull request has it at the reference: the <a href="beast3.html">page of BEAST 3</a>
+has that run beside the released package. That the engines' density is of the tree
 and the ages jointly is in the papers that introduced it; set beside tree priors that are laws on
 their taxa, it is the one that is not.</p>
 
@@ -183,6 +187,7 @@ lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"</code></pre>
   <tr><td>Trees</td><td>Time-trees, ranked trees and rooted topologies, with their counts and the measures densities are taken against</td></tr>
   <tr><td>Coalescent</td><td>The coalescent with dated tips as a probability measure on time-trees, and its density. Population functions as time changes, with the law given that the lineages coalesce where that has probability below one</td></tr>
   <tr><td>Birth–death</td><td>Yule and birth–death priors given the root age, the origin or the taxa. The birth–death–sampling forward process with any removal probability, and the sampled-ancestor density derived from it</td></tr>
+  <tr><td>Fossilized birth–death</td><td>The law of the tree given the taxa and their ages, given the origin, given the root age and with the origin integrated out, each with its normaliser; the law of the taxa it is multiplied by in the engines' density; and a simulator of the tree given the taxa and their ages, proved to draw from the law</td></tr>
   <tr><td>Substitution</td><td>Rate matrices, the likelihood of an alignment on a tree, and site-rate models</td></tr>
   <tr><td>Executable code</td><td>The programs of the reference log-densities, each proved correct over the reals</td></tr>
 </table>

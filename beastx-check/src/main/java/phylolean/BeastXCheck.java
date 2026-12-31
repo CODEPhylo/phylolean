@@ -54,6 +54,25 @@ public final class BeastXCheck {
 
     static final double TOL = 1e-9;
 
+    /** The qualifiers of the families of this check: a restriction of the cases of a family, after
+     * the name of its prior, which the report gives as a field of its own so that two families of
+     * one prior and one class of the engine are told apart. */
+    static final List<String> QUALIFIERS = List.of("deathRate = birthRate");
+
+    static String qualifier(String family) {
+        String prior = family.contains(" vs ") ? family.substring(0, family.indexOf(" vs ")) : family;
+        for (String q : QUALIFIERS) if (prior.endsWith(", " + q)) return q;
+        return "";
+    }
+
+    /** A reference case of a law of the library that has no name in PhyloSpec, in words. */
+    static String unnamed(String dist, java.util.Collection<String> arguments) {
+        if (dist.equals("FossilizedBirthDeathGivenTaxa"))
+            return "the fossilized birth-death prior given the numbers of extant and fossil taxa, the ages random "
+                    + "(a law of the library with no name in PhyloSpec)";
+        return dist + "(" + String.join(", ", arguments) + ")";
+    }
+
     /** The families that differ from the reference by a known amount, which is not a constant: the
      * {@code logNormaliser} of each case, here the log of the probability Z that the coalescent
      * completes. The check fails under --strict when the difference of a case is another. */
@@ -436,7 +455,7 @@ public final class BeastXCheck {
                     skipped.merge("the fossilized birth-death prior given the root age or with the origin integrated out "
                             + "(EpisodicBirthDeathSamplingModel is given an origin)", 1, Integer::sum);
                 } else {
-                    skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
+                    skipped.merge(unnamed(dist, a.keySet()), 1, Integer::sum);
                 }
             } catch (Throwable e) {
                 String thrown = THROWS.get(family + " on " + name);
@@ -472,7 +491,8 @@ public final class BeastXCheck {
             boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOL);
             String state = worstU < TOL ? REFERENCE : worstO < TOL ? ORIENTED : constant ? CONSTANT : DIFFERS;
             System.out.println("  => " + state);
-            report.add("{\"family\": " + quote(e.getKey()) + ", \"state\": "
+            report.add("{\"family\": " + quote(e.getKey()) + ", \"qualifier\": " + quote(qualifier(e.getKey()))
+                    + ", \"tolerance\": " + TOL + ", \"state\": "
                     + quote(state.equals(REFERENCE) ? "reference" : state.equals(ORIENTED) ? "oriented"
                             : state.equals(CONSTANT) ? "constant" : "differs")
                     + ", \"cases\": " + e.getValue().size()
@@ -526,6 +546,7 @@ public final class BeastXCheck {
             List<String> skips = new ArrayList<>();
             skipped.forEach((k, n) -> skips.add("{\"what\": " + quote(k) + ", \"cases\": " + n + "}"));
             Files.writeString(Path.of(jsonPath), "{\"engine\": " + quote("BEAST X")
+                    + ", \"configuration\": \"\", \"released\": true, \"link\": \"\", \"tolerance\": " + TOL
                     + ", \"version\": " + quote(System.getProperty("beastx.version", ""))
                     + ", \"date\": " + quote(java.time.LocalDate.now().toString())
                     + ",\n \"families\": [\n  " + String.join(",\n  ", report)

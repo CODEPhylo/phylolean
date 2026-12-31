@@ -225,6 +225,7 @@ jobs:
           name: beast3
           path: |
             beast3.json
+            beast3-pr.json
             sampling.json
             likelihood-beast3.json
 
@@ -363,7 +364,8 @@ jobs:
 
   # The site (https://codephylo.github.io/phylolean/): the landing page and the navigator,
   # from the map, the checker's report, the reference densities and the reports of the engines
-  # of this build
+  # of this build. The reports of one engine are its configurations, the first the one of the table
+  # by engine: beast3-pr.json is BEAST 3 with sampled-ancestors built from its pull request
   site:
     needs: [lean, numeric, formulas, beast3, beastx, revbayes]
     runs-on: ubuntu-latest
@@ -378,7 +380,7 @@ jobs:
         run: |
           python3 scripts/render-site.py phylolean-map.json check.json _site \
             --commit ${{ github.sha }} --ref ref.json \
-            --engines beast3.json beastx.json revbayes.json \
+            --engines beast3.json beast3-pr.json beastx.json revbayes.json \
             --sampling sampling.json sampling-beastx.json sampling-revbayes.json \
             --likelihood likelihood-beast3.json likelihood-beastx.json likelihood-revbayes.json
 

@@ -64,6 +64,25 @@ public final class BeastCheck {
 
     static final double TOL = 1e-9;
 
+    /** The qualifiers of the families of this check: a restriction of the cases of a family, after
+     * the name of its prior, which the report gives as a field of its own so that two families of
+     * one prior and one class of the engine are told apart. */
+    static final List<String> QUALIFIERS = List.of("deathRate = birthRate");
+
+    static String qualifier(String family) {
+        String prior = family.contains(" vs ") ? family.substring(0, family.indexOf(" vs ")) : family;
+        for (String q : QUALIFIERS) if (prior.endsWith(", " + q)) return q;
+        return "";
+    }
+
+    /** A reference case of a law of the library that has no name in PhyloSpec, in words. */
+    static String unnamed(String dist, java.util.Collection<String> arguments) {
+        if (dist.equals("FossilizedBirthDeathGivenTaxa"))
+            return "the fossilized birth-death prior given the numbers of extant and fossil taxa, the ages random "
+                    + "(a law of the library with no name in PhyloSpec)";
+        return dist + "(" + String.join(", ", arguments) + ")";
+    }
+
     /** The tolerance of a family whose engine integrates numerically, where it is not {@link #TOL}. */
     static final Map<String, Double> TOLERANCES = new LinkedHashMap<>();
 
@@ -705,7 +724,7 @@ public final class BeastCheck {
                             fossilAges(tree, lam, mu, psi, rho, false, null)
                                     + taxaLaw(tree, lam, mu, psi, rho, false, null)));
                 } else {
-                    skipped.merge(dist + "(" + String.join(", ", a.keySet()) + ")", 1, Integer::sum);
+                    skipped.merge(unnamed(dist, a.keySet()), 1, Integer::sum);
                 }
             } catch (Throwable e) {
                 System.out.printf("ERROR %s on %s: %s%n", family, c.get("tree"), e);
@@ -741,7 +760,8 @@ public final class BeastCheck {
             boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < tol);
             String state = worstU < tol ? REFERENCE : worstO < tol ? ORIENTED : constant ? CONSTANT : DIFFERS;
             System.out.println("  => " + state);
-            report.add("{\"family\": " + quote(e.getKey()) + ", \"state\": "
+            report.add("{\"family\": " + quote(e.getKey()) + ", \"qualifier\": " + quote(qualifier(e.getKey()))
+                    + ", \"tolerance\": " + tol + ", \"state\": "
                     + quote(state.equals(REFERENCE) ? "reference" : state.equals(ORIENTED) ? "oriented"
                             : state.equals(CONSTANT) ? "constant" : "differs")
                     + ", \"constant\": " + quote(state.equals(CONSTANT) && CONSTANTS.containsKey(e.getKey()) ? CONSTANTS.get(e.getKey()).formula : "")
@@ -793,12 +813,21 @@ public final class BeastCheck {
         if (jsonPath != null) {
             List<String> skips = new ArrayList<>();
             skipped.forEach((k, n) -> skips.add("{\"what\": " + quote(k) + ", \"cases\": " + n + "}"));
+            // --fossil-laws: the configuration with sampled-ancestors built from its pull request, at
+            // the commit pinned in pom.xml; without it, the configuration of the released packages
+            boolean pr = options.contains("--fossil-laws");
             Files.writeString(Path.of(jsonPath), "{\"engine\": " + quote("BEAST 3")
+                    + ", \"configuration\": " + quote(pr ? "sampled-ancestors#38" : "")
+                    + ", \"released\": " + !pr
+                    + ", \"link\": " + quote(pr ? "https://github.com/CompEvol/sampled-ancestors/pull/38" : "")
+                    + ", \"tolerance\": " + TOL
                     + ", \"version\": " + quote(System.getProperty("beast.version", "") + ", PopFunc "
                             + System.getProperty("popfunc.commit", "") + ", BESP "
                             + System.getProperty("besp.commit", "") + ", BDMM-Prime "
                             + System.getProperty("bdmm-prime.version", "") + ", sampled-ancestors "
-                            + System.getProperty("sampled-ancestors.version", ""))
+                            + (pr ? System.getProperty("sampled-ancestors.pr.commit", "")
+                                    + " (CompEvol/sampled-ancestors#38)"
+                                  : System.getProperty("sampled-ancestors.version", "")))
                     + ", \"date\": " + quote(java.time.LocalDate.now().toString())
                     + ",\n \"families\": [\n  " + String.join(",\n  ", report)
                     + "],\n \"skipped\": [\n  " + String.join(",\n  ", skips) + "]}\n");

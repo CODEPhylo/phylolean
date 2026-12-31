@@ -26,6 +26,23 @@ import sys
 import tempfile
 
 TOL = 1e-9
+# The qualifiers of the families of this check: a restriction of the cases of a family, after the
+# name of its prior, which the report gives as a field of its own so that two families of one prior
+# and one distribution of the engine are told apart
+QUALIFIERS = ["deathRate = birthRate"]
+
+
+def qualifier(family):
+    prior = family.partition(" vs ")[0]
+    return next((q for q in QUALIFIERS if prior.endswith(", " + q)), "")
+
+
+def unnamed(dist, arguments):
+    """A reference case of a law of the library that has no name in PhyloSpec, in words."""
+    if dist == "FossilizedBirthDeathGivenTaxa":
+        return ("the fossilized birth-death prior given the numbers of extant and fossil taxa, the ages random "
+                "(a law of the library with no name in PhyloSpec)")
+    return "%s(%s)" % (dist, ", ".join(arguments))
 REFERENCE = "is the reference"
 ORIENTED = "is the reference over 2^(n-1): the density on oriented trees"
 DIFFERS = "DIFFERS"
@@ -304,7 +321,7 @@ def main():
         elif dist in ("BirthDeath", "Yule"):
             skip("%s(%s) without a root age (dnBDP is given a root age or an origin)" % (dist, ", ".join(a)))
         else:
-            skip("%s(%s)" % (dist, ", ".join(a)))
+            skip(unnamed(dist, a))
     # The cases are run in a few scripts, one for each processor, each case under seed 1. An error
     # in Rev ends a script: the case it ended on has no value, and the script is run again from the
     # case after it, so that rb is started once for each batch and for each error
@@ -379,7 +396,7 @@ def main():
             state = DIFFERS
         expected = EXPECTED.get(family, "nothing recorded for this family")
         print("  => " + state)
-        report.append({"family": family,
+        report.append({"family": family, "qualifier": qualifier(family), "tolerance": TOL,
                        "state": {REFERENCE: "reference", ORIENTED: "oriented", DIFFERS: "differs",
                                  NO_VALUE: "novalue"}[state],
                        "detail": "",
@@ -411,7 +428,8 @@ def main():
     if json_path:
         import datetime
         with open(json_path, "w", encoding="utf-8") as h:
-            json.dump({"engine": "RevBayes", "version": version, "date": datetime.date.today().isoformat(),
+            json.dump({"engine": "RevBayes", "configuration": "", "released": True, "link": "", "tolerance": TOL,
+                       "version": version, "date": datetime.date.today().isoformat(),
                        "families": report,
                        "skipped": [{"what": what, "cases": k} for what, k in skipped.items()]},
                       h, ensure_ascii=False, indent=1)

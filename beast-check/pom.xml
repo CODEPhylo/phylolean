@@ -92,6 +92,7 @@
                         <systemProperty><key>besp.commit</key><value>${besp.commit}</value></systemProperty>
                         <systemProperty><key>bdmm-prime.version</key><value>${bdmm-prime.version}</value></systemProperty>
                         <systemProperty><key>sampled-ancestors.version</key><value>${sampled-ancestors.version}</value></systemProperty>
+                        <systemProperty><key>sampled-ancestors.pr.commit</key><value>${sampled-ancestors.pr.commit}</value></systemProperty>
                     </systemProperties>
                 </configuration>
             </plugin>

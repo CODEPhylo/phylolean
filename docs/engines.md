@@ -8,7 +8,29 @@ constant in the number of taxa), or that it differs, or gives no value. The refe
 on labelled unoriented trees, the trees a sampler's tree moves sample (see
 [below](#the-trees-the-tree-moves-sample)), and integrates to one over them.
 It is written by `scripts/render-site.py --engines` from the JSON reports of the three checks below
-(`--json`). The three reports are made by every build, each check run with `--strict`: the build
+(`--json`).
+
+A report is of one **configuration** of an engine: the engine at one version with its packages at
+given versions or commits. An engine can have several, given to `--engines` in order; reports with the
+same `engine` are its configurations, and all but the first have a name (`configuration`), whether
+they are released (`released`) and a link (`link`). The table by engine has one column for an engine,
+its first configuration, and says in a cell where another configuration has another verdict or
+compares a prior the first does not. Each engine has a page of its own (`beast3.html`, `beastx.html`,
+`revbayes.html`) with every family of cases, the notes of the check and what is not compared, a
+column for each configuration, and first the families on which the configurations differ. BEAST 3 has
+two: the packages as released, and sampled-ancestors built from
+[CompEvol/sampled-ancestors#38](https://github.com/CompEvol/sampled-ancestors/pull/38) at the commit
+pinned in `beast-check/pom.xml` (`--fossil-laws`). A configuration whose pins do not change is
+computed once, its report kept under the hash of the files the check reads; when a release supersedes
+a configuration, its report is dropped from `--engines`.
+
+A family of a report has the name of its prior and of the engine's class (`family`), a `qualifier`
+where it is a restriction of the cases of a prior, such as `deathRate = birthRate`, and the
+`tolerance` it is held to; the report has the tolerance of the check, and a cell of the table gives a
+family's where it is another. The render fails when two families of an engine have the same label in
+a row and different verdicts.
+
+The reports are made by every build, each check run with `--strict`: the build
 fails when a family of cases leaves its recorded state in any of the three engines. **The number an engine returns is compared with the reference as it is**: nothing is taken off it
 and nothing is put on the reference. The engine is given the inputs that state the PhyloSpec
 distribution, and is the reference, a constant in the number of taxa times it, or differs. Where an

@@ -14,7 +14,8 @@ log-densities of REF whose `binding` it is, as worked examples, each with the so
 theorem; and the library's size, counted from the sources. REF is also copied to
 `OUT/data/reference-densities.json`, for engines to download. Each REPORT is the JSON written by
 one of the engine checks (`beast-check`, `beastx-check`, `revbayes-check`, with `--json`); from
-them `OUT/tree-priors.html` is written, the table of tree priors by engine (under `OUT/engines.html`, the page of the engines, with `OUT/likelihoods.html` from `--likelihood`), and the counts of families by engine
+them `OUT/tree-priors.html` is written, the table of tree priors by engine, and a page for each engine
+with a column for each of its configurations, the reports that have the same `engine` (under `OUT/engines.html`, the page of the engines, with `OUT/likelihoods.html` from `--likelihood`), and the counts of families by engine
 on `OUT/index.html`, the landing page, which also has the counts of the library; `OUT/sampled-trees.html`, a page under
 it, has the trees that each engine's tree moves sample, from the reports of the three sampling checks
 (`--sampling`). `OUT/definitions.html` and
@@ -94,8 +95,14 @@ ENGINE_ROWS = [
      r"^FossilizedBirthDeath times the law of the taxa, origin", None),
     ("Fossilized birth-death times the law of the taxa, root age given",
      r"^FossilizedBirthDeath times the law of the taxa, rootAge", None),
+    ("Fossilized birth-death given the taxa and their ages, the origin integrated out",
+     r"^FossilizedBirthDeath given the taxa and ages, taxa", "fbdGivenAgesTaxa"),
+    ("Fossilized birth-death given the numbers of extant and fossil taxa, the ages random",
+     r"^FossilizedBirthDeath given the numbers of extant and fossil taxa", None),
     # a law of the taxa alone
     ("The Poisson taxa law, the intensity a power of the population size", r"^the Poisson taxa law", None),
+    ("The law of the number of taxa of the birth-death process", r"^The law of the number of taxa of the birth-death", None),
+    ("The law of the taxa of the fossilized birth-death process", r"^The law of the taxa of the fossilized", None),
 ]
 # the areas of the references page, by the module of the declaration that carries the attribute
 AREAS = [
@@ -172,18 +179,93 @@ def references_page(m, commit):
             .replace("<!--SOURCE-->", f"{REPO}/tree/{ref}"))
 
 
+def engine_file(engine):
+    """The page of an engine, under Engines."""
+    return re.sub(r"[^a-z0-9]+", "", engine.lower()) + ".html"
+
+
+def engine_reports_of(report_paths):
+    """The reports of the engine checks by engine, in the order given: a report is of one
+    configuration of an engine, its version and the versions or commits of its packages. The first
+    report of an engine is the configuration of the table by engine; the others are on the page of
+    the engine."""
+    engines = {}
+    for path in report_paths:
+        rep = json.load(open(path, encoding="utf-8"))
+        engines.setdefault(rep["engine"], []).append(rep)
+    for engine, reps in engines.items():
+        names = [r.get("configuration", "") for r in reps]
+        if len(set(names)) < len(names) or any(not n for n in names[1:]):
+            sys.exit(f"render-site: the configurations of {engine} are not named apart: {names}")
+    return engines
+
+
+def configuration_name(rep):
+    """A configuration other than the first of its engine, in words."""
+    return f'with {rep["configuration"]}' + ("" if rep.get("released", True) else ", unreleased")
+
+
+def short_version(v):     # a commit hash, shortened
+    return re.sub(r"\b([0-9a-f]{7})[0-9a-f]{33}\b", r"\1", v)
+
+
+def families_of(rep):
+    """The families of a report as rows of a table: the row of the table by engine, the label of
+    the engine's side with the qualifier of the family, and the verdict. Two families of one row
+    and one label with one verdict are one entry; with different verdicts the render fails, since a
+    reader could not tell them apart. A family on the convention at a change time is returned
+    apart: it is a note, not a comparison."""
+    entries, conventions, unmatched = {}, [], []
+    for f in rep["families"]:
+        left, _, right = f["family"].partition(" vs ")
+        label = right.replace(CONVENTION, "") + (f' ({f["qualifier"]})' if f["qualifier"] else "")
+        if CONVENTION in f["family"]:
+            conventions.append((label + CONVENTION, f.get("note", "")))
+            continue
+        row = next((name for name, pattern, _ in ENGINE_ROWS if re.search(pattern, left)), None)
+        if row is None:
+            unmatched.append(f["family"])
+            continue
+        constant = f.get("constant", "")
+        if constant and constant not in ENGINE_CONSTANTS:
+            sys.exit(f"render-site: no multiple recorded for the constant {constant} of {f['family']}")
+        verdict = (f["state"], constant, f.get("detail", ""), f["tolerance"])
+        e = entries.setdefault((row, label), {"row": row, "label": label, "verdict": verdict, "cases": 0,
+                                              "notes": [], "families": []})
+        if e["verdict"] != verdict:
+            sys.exit(f"render-site: {rep['engine']}: two families have the label {label} in the row {row} "
+                     f"and different verdicts: {e['families'][0]}; {f['family']}")
+        e["cases"] += f["cases"]
+        e["families"].append(f["family"])
+        if f.get("note") and f["note"] not in e["notes"]:
+            e["notes"].append(f["note"])
+    if unmatched:
+        sys.exit("render-site: families with no row in the engines table: " + "; ".join(unmatched))
+    return entries, conventions
+
+
+def verdict_html(e, rep):
+    """The verdict of an entry as a state label, with its tolerance where it is not the engine's."""
+    state, constant, detail, tolerance = e["verdict"]
+    held = f", held to {tolerance:.0e}" if tolerance != rep["tolerance"] else ""
+    return (f'<span class="state">{ENGINE_CONSTANTS[constant] + " × reference" if constant else ENGINE_STATES[state]}'
+            f'{", " + esc(detail) if detail else ""}{held}</span>')
+
+
 def agreement_table(report_paths):
     """How many families of tree priors of each engine are the reference, from the reports of the
-    engine checks: on the landing page and on the page of the engines."""
+    engine checks: on the landing page and on the page of the engines. A row for each configuration
+    of an engine."""
     if not report_paths:
-        agreement = "<p>Not run in this build.</p>"
-    else:
-        agreement = ('<table>\n<tr><th>Engine</th><th>Families compared</th><th>The reference</th>'
-                     '<th>The reference times a constant in the number of taxa <i>n</i></th><th>Differs</th>'
-                     '<th>No value</th></tr>\n')
-        differ = ""
-        for path in report_paths:
-            rep = json.load(open(path, encoding="utf-8"))
+        return "<p>Not run in this build.</p>"
+    agreement = ('<table>\n<tr><th>Engine</th><th>Families compared</th><th>The reference</th>'
+                 '<th>The reference times a constant in the number of taxa <i>n</i></th><th>Differs</th>'
+                 '<th>No value</th></tr>\n')
+    differ = ""
+    for engine, reps in engine_reports_of(report_paths).items():
+        for i, rep in enumerate(reps):
+            name = (f'<a href="{engine_file(engine)}">{esc(engine)}</a>'
+                    + (f"<br>{esc(configuration_name(rep))}" if i else ""))
             # as on the engines page: a family on the convention at a change time is a note there
             fams = [f for f in rep["families"] if CONVENTION not in f["family"]]
             n = {state: sum(1 for f in fams if f["state"] == state) for state in ENGINE_STATES}
@@ -194,17 +276,17 @@ def agreement_table(report_paths):
                     c = (ENGINE_CONSTANTS.get(f.get("constant", ""), "another constant") if f["state"] == "constant"
                          else "1 / 2<sup>n−1</sup>")
                     consts[c] = consts.get(c, 0) + 1
-            agreement += (f'<tr><td>{esc(rep["engine"])}</td><td>{len(fams)}</td><td>{n["reference"]}</td>'
+            agreement += (f'<tr><td>{name}</td><td>{len(fams)}</td><td>{n["reference"]}</td>'
                           f'<td>{"; ".join(f"{k} at {c}" for c, k in consts.items()) or "0"}</td>'
                           f'<td>{n["differs"]}</td><td>{n["novalue"]}</td></tr>\n')
             off = sorted({f["family"].partition(" vs ")[0] for f in fams if f["state"] in ("differs", "novalue")})
             if off:
-                differ += (f'<li>{esc(rep["engine"])}: '
+                differ += (f'<li>{esc(engine)}{" " + esc(configuration_name(rep)) if i else ""}: '
                            + "; ".join(f"<code>{esc(x)}</code>" for x in off) + '</li>\n')
-        agreement += "</table>"
-        if differ:
-            agreement += ('\n<p>The priors where an engine differs from the reference or gives no value:</p>\n<ul>\n'
-                          + differ + "</ul>")
+    agreement += "</table>"
+    if differ:
+        agreement += ('\n<p>The priors where an engine differs from the reference or gives no value:</p>\n<ul>\n'
+                      + differ + "</ul>")
     return agreement
 
 
@@ -223,8 +305,10 @@ def landing_page(site, report_paths, commit):
              '</div>')
     size = (f'<p class="fine" style="margin-top:.5rem">The library is {site["lines"]:,} lines of Lean in '
             f'{site["files"]} files, with {site["theorems"]:,} theorems and lemmas.</p>')
-    narrowings = (f'{site["acceptedNarrowings"]} argument domains are narrower than PhyloSpec\'s, where no law '
-                  'exists at a value PhyloSpec allows, each with its reason.' if site["acceptedNarrowings"] else "")
+    narrowings = (f'{site["acceptedNarrowings"]} argument domains, of {site["narrowedComponents"]} components, are '
+                  'narrower than PhyloSpec\'s, where no law exists at a value PhyloSpec allows, each with its '
+                  'reason.' if site["acceptedNarrowings"] else "")
+    tolerance = " and ".join(sorted({f'{reps[0]["tolerance"]:.0e}' for reps in engine_reports_of(report_paths).values()}))
     cover = (f'There are {site["examples"]} cases, for {site["exampleBindings"]} of the {site["bindings"]} '
              f'bindings: {", ".join(f"<code>{esc(n)}</code>" for n in site["exampleNames"])}.')
     built = (f' Built from <a href="{REPO}/commit/{commit}">{commit[:7]}</a>.' if commit
@@ -232,80 +316,106 @@ def landing_page(site, report_paths, commit):
     agreement = agreement_table(report_paths)
     return (page.replace("<!--STATS-->", stats).replace("<!--SIZE-->", size)
             .replace("<!--NARROWINGS-->", narrowings).replace("<!--REFCOVER-->", cover)
-            .replace("<!--BUILT-->", built).replace("<!--AGREEMENT-->", agreement))
+            .replace("<!--BUILT-->", built).replace("<!--AGREEMENT-->", agreement)
+            .replace("<!--TOLERANCE-->", f"<code>{tolerance}</code>" if tolerance else "the tolerance of each check"))
 
 
 def tree_priors_page(report_paths, commit, m):
-    """The page of tree priors by engine, from the reports of the engine checks."""
+    """The page of tree priors by engine, from the reports of the engine checks: a column for each
+    engine, at the first of its configurations. Where another configuration of the engine has
+    another verdict, or a family the first has not, the cell says so and links to the page of the
+    engine."""
     refs = {r["key"]: r for r in m["references"]}
     sources = {e["lean"].split(".")[-1]: [s["key"] for s in e["sources"]] for e in m["entries"]}
-    reports = [json.load(open(p, encoding="utf-8")) for p in report_paths]
-    cells = {}      # (row, engine) -> [(label, state, detail)]
-    notes = {}      # engine -> [(label, note)]
-    unmatched = []
-    for rep in reports:
-        for f in rep["families"]:
-            left, _, right = f["family"].partition(" vs ")
-            convention = CONVENTION in f["family"]
-            right = right.replace(CONVENTION, "")
-            # a qualifier after the PhyloSpec call, such as ", deathRate = birthRate"
-            depth, end = 0, len(left)
-            for i, ch in enumerate(left):
-                depth += {"(": 1, ")": -1}.get(ch, 0)
-                if ch == ")" and depth == 0:
-                    end = i + 1
-                    break
-            label = right + (" (" + left[end:].lstrip(", ") + ")" if left[end:].strip(", ") else "")
-            if f.get("note"):
-                entry = (label + (", a coalescence at a change time" if convention else ""), f["note"])
-                if entry[1] not in [n for _, n in notes.setdefault(rep["engine"], [])]:
-                    notes[rep["engine"]].append(entry)
-            if convention:
-                continue
-            row = next((name for name, pattern, _ in ENGINE_ROWS if re.search(pattern, left)), None)
-            if row is None:
-                unmatched.append(f["family"])
-                continue
-            constant = f.get("constant", "")
-            if constant and constant not in ENGINE_CONSTANTS:
-                sys.exit(f"render-site: no multiple recorded for the constant {constant} of {f['family']}")
-            entry = (label, f["state"], f.get("detail", ""), constant)
-            if entry not in cells.setdefault((row, rep["engine"]), []):
-                cells[(row, rep["engine"])].append(entry)
-    if unmatched:
-        sys.exit("render-site: families with no row in the engines table: " + "; ".join(unmatched))
+    engines = engine_reports_of(report_paths)
+    parsed = {engine: [families_of(rep)[0] for rep in reps] for engine, reps in engines.items()}
 
     def cell(row, engine):
-        entries = cells.get((row, engine))
-        if not entries:
-            return '<td class="none">not compared</td>'
-        return "<td>" + "".join(
-            f'<div class="eng {state}"><span class="state">'
-            f'{ENGINE_CONSTANTS[constant] + " × reference" if constant else ENGINE_STATES[state]}'
-            f'{", " + esc(detail) if detail else ""}</span> <code>{esc(label)}</code></div>'
-            for label, state, detail, constant in entries) + "</td>"
+        reps, tables = engines[engine], parsed[engine]
+        out = "".join(f'<div class="eng {e["verdict"][0]}">{verdict_html(e, reps[0])} <code>{esc(e["label"])}</code></div>'
+                      for e in tables[0].values() if e["row"] == row)
+        for rep, table in zip(reps[1:], tables[1:]):
+            for key, e in table.items():
+                if e["row"] == row and (key not in tables[0] or tables[0][key]["verdict"] != e["verdict"]):
+                    out += (f'<div class="eng other {e["verdict"][0]}">{verdict_html(e, rep)} <code>{esc(e["label"])}</code> '
+                            f'<a href="{engine_file(engine)}">{esc(configuration_name(rep))}</a></div>')
+        if not any(e["row"] == row for e in tables[0].values()):
+            out = '<div class="none">not compared</div>' + out
+        return f"<td>{out}</td>"
 
-    def version(v):     # a commit hash, shortened
-        return re.sub(r"\b([0-9a-f]{7})[0-9a-f]{33}\b", r"\1", v)
-
-    head = "".join(f'<th>{esc(r["engine"])}<span class="version">{esc(version(r["version"]))}<br>checked {esc(r["date"])}</span></th>'
-                   for r in reports)
+    head = "".join(f'<th><a href="{engine_file(engine)}">{esc(engine)}</a><span class="version">'
+                   f'{esc(short_version(reps[0]["version"]))}<br>checked {esc(reps[0]["date"])}</span></th>'
+                   for engine, reps in engines.items())
     body = "".join(f'<tr><td>{esc(name)}<span class="lit">{cite_links(sources.get(binding, []), refs)}</span></td>'
-                   + "".join(cell(name, r["engine"]) for r in reports) + "</tr>\n"
+                   + "".join(cell(name, engine) for engine in engines) + "</tr>\n"
                    for name, _, binding in ENGINE_ROWS)
-    sections = ""
-    for r in reports:
-        sections += f'<h3>{esc(r["engine"])}</h3>\n'
-        if notes.get(r["engine"]):
-            sections += "<ul>\n" + "".join(f"<li><code>{esc(label)}</code>: {esc(note)}</li>\n"
-                                           for label, note in notes[r["engine"]]) + "</ul>\n"
-        if r["skipped"]:
-            sections += "<p>Not compared:</p>\n<ul>\n" + "".join(
-                f'<li>{esc(s["what"])}</li>\n' for s in r["skipped"]) + "</ul>\n"
+    pages = "".join(f'<li><a href="{engine_file(engine)}">{esc(engine)}</a>'
+                    + (": " + "; ".join(esc(configuration_name(r)) for r in reps[1:]) + " beside it"
+                       if len(reps) > 1 else "") + "</li>\n" for engine, reps in engines.items())
     with open(os.path.join(ROOT, "site", "tree-priors.template.html"), encoding="utf-8") as h:
         page = h.read()
-    return (page.replace("<!--HEAD-->", head).replace("<!--BODY-->", body).replace("<!--SECTIONS-->", sections)
+    return (page.replace("<!--HEAD-->", head).replace("<!--BODY-->", body).replace("<!--PAGES-->", pages)
+            .replace("<!--TOLERANCE-->", " and ".join(sorted({f'{r[0]["tolerance"]:.0e}' for r in engines.values()})))
             .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
+
+
+def engine_page(engine, reps, commit):
+    """The page of an engine: every family of cases of its check, a column for each configuration
+    of the engine, with the notes of the check; first the families whose verdict is not the same in
+    every configuration."""
+    tables = [families_of(rep) for rep in reps]
+    keys = []       # (row, label), by the rows of the table by engine and then as met
+    for name, _, _ in ENGINE_ROWS:
+        for entries, _ in tables:
+            keys += [k for k in entries if k[0] == name and k not in keys]
+
+    def cell(entries, rep, key):
+        e = entries.get(key)
+        if e is None:
+            return '<td class="none">not compared</td>'
+        notes = "".join(f'<span class="lit">{esc(n)}</span>' for n in e["notes"])
+        return (f'<td><div class="eng {e["verdict"][0]}">{verdict_html(e, rep)} '
+                f'<span class="cases">{e["cases"]} cases</span></div>{notes}</td>')
+
+    def table(ks):
+        head = "".join(f'<th>{esc(configuration_name(r)) if i else "As in the table by engine"}</th>'
+                       for i, r in enumerate(reps)) if len(reps) > 1 else "<th>Against the reference</th>"
+        body, last = "", None
+        for k in ks:
+            body += (f'<tr><td>{esc(k[0]) if k[0] != last else ""}</td><td><code>{esc(k[1])}</code></td>'
+                     + "".join(cell(entries, rep, k) for (entries, _), rep in zip(tables, reps)) + "</tr>\n")
+            last = k[0]
+        return (f'<table class="engines engine">\n<tr><th>Tree prior</th><th>{esc(engine)}</th>{head}</tr>\n'
+                f'{body}</table>\n')
+
+    def same(k):
+        return all(k in entries and entries[k]["verdict"] == tables[0][0][k]["verdict"] for entries, _ in tables)
+
+    configs = "".join(
+        f'<li>{"<b>" + esc(configuration_name(r)) + "</b>: " if i else ""}{esc(short_version(r["version"]))}, checked '
+        f'{esc(r["date"])}' + (f' (<a href="{esc(r["link"])}">{esc(r["configuration"])}</a>)' if r.get("link") else "")
+        + "</li>\n" for i, r in enumerate(reps))
+    body = ""
+    if len(reps) > 1:
+        changed = [k for k in keys if not same(k)]
+        body += ("<h2>Where the configurations differ</h2>\n"
+                 + (table(changed) if changed else "<p>No family has another verdict in another configuration.</p>\n")
+                 + "<h2>Every family</h2>\n")
+    body += table(keys)
+    conventions = []
+    for _, cs in tables:
+        conventions += [c for c in cs if c not in conventions]
+    if conventions:
+        body += ("<h2>Conventions</h2>\n<ul>\n" + "".join(f"<li><code>{esc(label)}</code>: {esc(note)}</li>\n"
+                                                           for label, note in conventions) + "</ul>\n")
+    for i, r in enumerate(reps):
+        if r["skipped"]:
+            body += (f'<h2>Not compared{", " + esc(configuration_name(r)) if i else ""}</h2>\n<ul>\n'
+                     + "".join(f'<li>{esc(s["what"])}</li>\n' for s in r["skipped"]) + "</ul>\n")
+    with open(os.path.join(ROOT, "site", "engine.template.html"), encoding="utf-8") as h:
+        page = h.read()
+    return (page.replace("<!--ENGINE-->", esc(engine)).replace("<!--CONFIGURATIONS-->", configs)
+            .replace("<!--BODY-->", body).replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
 
 
 def engines_page(report_paths, likelihood_paths, commit):
@@ -658,12 +768,16 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sa
                 orientedBindings=sum(1 for l in bindings if l["treeSpace"] == "density"),
                 treeBindings=sum(1 for l in bindings if l["treeSpace"]),
                 acceptedNarrowings=len({s for l in bindings for s in l["findings"]
-                                        if s.startswith("ACCEPTED ")}))
+                                        if s.startswith("ACCEPTED ")}),
+                # the components, overloads and generators, with a narrowing: the navigator's filter
+                narrowedComponents=sum(1 for r in rows if any(s.startswith("ACCEPTED ") for l in r["lean"]
+                                                              for s in l["findings"])))
     if os.path.exists(out):
         shutil.rmtree(out)
     shutil.copytree(os.path.join(ROOT, "site"), out)
     os.remove(os.path.join(out, "engines.template.html"))
     os.remove(os.path.join(out, "tree-priors.template.html"))
+    os.remove(os.path.join(out, "engine.template.html"))
     os.remove(os.path.join(out, "likelihoods.template.html"))
     os.remove(os.path.join(out, "sampled-trees.template.html"))
     os.remove(os.path.join(out, "references.template.html"))
@@ -671,6 +785,9 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sa
     if engine_reports:
         with open(os.path.join(out, "tree-priors.html"), "w", encoding="utf-8") as h:
             h.write(tree_priors_page(engine_reports, commit, m))
+        for engine, reps in engine_reports_of(engine_reports).items():
+            with open(os.path.join(out, engine_file(engine)), "w", encoding="utf-8") as h:
+                h.write(engine_page(engine, reps, commit))
     with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
         h.write(engines_page(engine_reports, likelihood, commit))
     with open(os.path.join(out, "likelihoods.html"), "w", encoding="utf-8") as h:
