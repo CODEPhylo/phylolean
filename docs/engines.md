@@ -515,40 +515,48 @@ reference with the development build are off it by a constant in `n`, `3.0e-6` a
 (about `1/(1260 n⁵)`); its other 28 families have the states of the development build.
 
 
-## BEAST 3 through PhyloSpec against the reference densities
+## The engines through PhyloSpec against the reference densities
 
 The checks above construct the classes of an engine by hand, so the step from a PhyloSpec
 distribution to the inputs of an engine is this project's and not PhyloSpec's. `phylospec-check`
-gives BEAST 3 each case as a PhyloSpec script, through PhyloSpec's BEAST 3 integration and its
-integration of PopFunc, so that the classes and their inputs are PhyloSpec's choice:
+gives an engine each case as a PhyloSpec script, so that the classes and their inputs are
+PhyloSpec's choice: BEAST 3 through PhyloSpec's BEAST 3 integration and its integration of PopFunc,
+and BEAST X through its BEAST X integration. A script states the taxa and the prior of a sampled
+tree:
 
     Tree source = fromNewick("((A:1.0,B:1.0):0.5,C:1.5);")
     Taxa taxa = taxa(tree=source)
     Tree tree ~ Yule(birthRate=2.0, taxa=taxa)
 
-The script is tiled into BEAST objects, the sampled tree is set to the tree of the case, and the
-term of the tree in the posterior is compared with the reference as BEAST returns it. PhyloSpec is
-not on Maven Central: its two integrations are built from source at the commit pinned in
-`phylospec-check/pom.xml`, against PopFunc at the commit pinned in `beast-check/pom.xml`, without
-their tests (a test of the PopFunc integration does not compile at that commit):
+The script is tiled into the objects of the engine, the sampled tree is set to the tree of the case,
+and the density PhyloSpec attached to the tree is compared with the reference as the engine returns
+it. PhyloSpec is not on Maven Central: its integrations are built from source at the commit pinned
+in `phylospec-check/pom.xml`, without their tests (a test of the PopFunc integration does not
+compile at that commit), the BEAST 3 ones against PopFunc at the commit pinned in
+`beast-check/pom.xml`, the BEAST X one against the `beast.jar` of the BEAST X release PhyloSpec
+names:
 
     lake exe phylospec-ref > ref.json
     beast-check/install-popfunc.sh
     phylospec-check/install-phylospec.sh
     mvn -q -f phylospec-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
+    phylospec-check/install-phylospec.sh beastx
+    mvn -q -f phylospec-check/pom.xml -Dengine=beastx compile exec:java -Dexec.args="$PWD/ref.json --strict"
 
-BEAST 3 is the version PhyloSpec builds with, 2.8.0-beta7; `-Dbeast.version=…` runs another. The
-check is run by every build with `--strict`, and its report (`--json`) is given to
-`scripts/render-site.py --through`: the site has a page for it under
-[Engines](https://codephylo.github.io/phylolean/engines.html), as an engine has, with a script of
-each family, the class PhyloSpec built and the message of a refusal, and it has no column in the
-table by engine.
+The two engines have their own classpaths and build directories, and share
+`PhyloSpecCheck`, which is of no engine. An engine is the version PhyloSpec builds with, BEAST 3
+2.8.0-beta7 and BEAST X 10.5.0, where the check of BEAST X by hand runs 10.6.0;
+`-Dbeast.version=…` and `-Dbeastx.version=…` run another. Both are run by every build with
+`--strict`, and their reports (`--json`) are given to `scripts/render-site.py --through`: the site
+has a page for each under [Engines](https://codephylo.github.io/phylolean/engines.html), as an
+engine has, with a script of each family, the class PhyloSpec built and the message of a refusal,
+and they have no column in the table by engine.
 
-Every tree prior of PhyloSpec in the reference suite is given, 719 cases in 31 families; a family is
-one prior, with a restriction of its arguments where the tiles treat them apart, and the taxa at one
+Every tree prior of PhyloSpec in the reference suite is given, 719 cases; a family is one prior,
+with a restriction of its cases where the engine or its tiles treat them apart, and the taxa at one
 age or dated. A family has no value when PhyloSpec refuses its script on every case, and the build
 fails when a family leaves its recorded state, when a family has a value on some of its cases only,
-or when a recorded family has no case. With PhyloSpec at `14063f6e`:
+or when a recorded family has no case. With PhyloSpec at `14063f6e`, BEAST 3 in 31 families:
 
 | Family | Through PhyloSpec, BEAST 3 2.8.0-beta7 |
 |---|---|
@@ -580,9 +588,41 @@ and `BirthDeath` outside `birthRate > deathRate > 0` in CODEPhylo/phylospec#233,
 vector of change times in CODEPhylo/phylospec#234. They are refused at PhyloSpec's main (`a7f1bf67`)
 as at the pinned commit.
 
-Not done: the model is built as PhyloSpec's tests build it and not by the code of its `run` command
-(CODEPhylo/phylospec#226 proposes a command that prints these densities), and BEAST X is not run
-through PhyloSpec.
+BEAST X in 39 families, the model built by `PhyloSpecRunner.buildState`, the first step of
+PhyloSpec's `run` for BEAST X:
+
+| Family | Through PhyloSpec, BEAST X 10.5.0 |
+|---|---|
+| `Yule(birthRate, taxa)`, 36 cases | reference × `(n-1)!/2^(n-1)`: the tile builds `BirthDeathGernhard08Model` as `UNSCALED` (CODEPhylo/phylospec#227) |
+| `BirthDeath(…, taxa)`, `birthRate > deathRate > 0`, 24 cases | the reference: the tiles build it as `LABELED` |
+| `BirthDeath(…, rootAge)`, `birthRate > deathRate > 0`, `samplingProbability = 1`, 12 cases | the reference |
+| `BirthDeath(…, rootAge)` with `samplingProbability < 1`, 12 cases | no value: refused, as BEAST X refuses it |
+| `BirthDeath` at `deathRate = 0`, `deathRate = birthRate` and `deathRate > birthRate`, 84 cases | no value: the tiles require `birthRate > deathRate > 0` |
+| `Coalescent(populationSize, taxa)`, 68 cases | the reference |
+| `Coalescent(exponentialPopulationFunction)`, `growthRate ≥ 0`, 56 cases | the reference |
+| `Coalescent(exponentialPopulationFunction)`, `growthRate < 0`, 39 cases | the reference plus `log Z`, held to it |
+| the same where the coalescent completes with probability below 0.001, 6 cases | no value: the starting tree is drawn from the coalescent, and the simulator gives up |
+| the exponential from an ancestral size, 56 cases | no value: the tile refuses `ancestralPopulationSize` |
+| `Coalescent(logisticPopulationFunction)`, 68 cases | the reference, with a population model of PhyloSpec's own |
+| the exponential plateau, 79 cases | no value: no tile |
+| `SkylineCoalescent(populationSizes, groupSizes)`, 41 cases | the reference |
+| the same on two taxa at the present, 2 cases | no value: `BayesianSkylineLikelihood` throws as it is constructed |
+| `SkylineCoalescent(populationSizes, changeTimes)`, 43 cases | the reference |
+| the same with a coalescence at a change time, 2 cases | differs: BEAST X takes the size on the younger side |
+| the same with one size and no change time, 11 cases | no value: refused by the type check |
+| `FossilizedBirthDeath`, 80 cases | no value: the tile refuses it, the model of BEAST X being conditioned on an origin |
+
+Where PhyloSpec gives a value it is again the value of the class constructed by hand, and the
+logistic function, which BEAST X has as `LogisticGrowthModel`, is the reference with PhyloSpec's
+`BeastXLogisticPopulationModel`. Dated taxa are listed with their ages
+(`[taxon(name="A", age=0.0), …]`): `taxa(tree=source)` puts the taxa of a tree at age 0 in the
+BEAST X integration (CODEPhylo/phylospec#235), so that the model would be one of taxa at the
+present. Which cases fail at the starting tree is a matter of the seed, which the check fixes; they
+are told apart by the probability that the coalescent completes. The refusals of the BEAST X
+integration that the core library does not call for are reported in CODEPhylo/phylospec#236.
+
+Not done: for BEAST 3 the model is built as PhyloSpec's tests build it and not by the code of its
+`run` command (CODEPhylo/phylospec#226 proposes a command that prints these densities).
 
 ## Likelihoods against the reference
 

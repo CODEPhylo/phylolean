@@ -8,36 +8,65 @@
     <artifactId>phylolean-phylospec-check</artifactId>
     <version>0.1.0</version>
     <name>phylolean PhyloSpec reference check</name>
-    <description>Gives BEAST 3 each tree prior of phylolean's reference suite as a PhyloSpec script,
-        through PhyloSpec's BEAST 3 integration, and compares the density of the model that is built
-        with the reference log-densities.</description>
+    <description>Gives an engine each tree prior of phylolean's reference suite as a PhyloSpec script,
+        through PhyloSpec's integration of the engine, and compares the density of the model that is
+        built with the reference log-densities. The engine is BEAST 3, or with -Dengine=beastx
+        BEAST X: each has its own classpath, its own sources beside the common ones, and its own
+        build directory.</description>
 
     <properties>
         <maven.compiler.release>25</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- not on Maven Central: installed by install-phylospec.sh, built from source at this commit
-             of https://github.com/CODEPhylo/phylospec. BEAST 3 is the version PhyloSpec builds with. -->
+             of https://github.com/CODEPhylo/phylospec. An engine is the version PhyloSpec builds with. -->
         <phylospec.version>0.0.1-SNAPSHOT</phylospec.version>
         <phylospec.commit>14063f6e26719a3127503de9d4c08deb886411b8</phylospec.commit>
-        <exec.mainClass>phylolean.PhyloSpecCheck</exec.mainClass>
     </properties>
 
-    <dependencies>
-        <dependency>
-            <groupId>org.phylospec</groupId>
-            <artifactId>phylospec-beast3</artifactId>
-            <version>${phylospec.version}</version>
-        </dependency>
-        <!-- PhyloSpec's integration of PopFunc, the BEAST 3 package of population functions -->
-        <dependency>
-            <groupId>org.phylospec</groupId>
-            <artifactId>phylospec-beast3-popfunc</artifactId>
-            <version>${phylospec.version}</version>
-        </dependency>
-    </dependencies>
-
-    <!-- -Dbeast.version=… runs the check on another BEAST 3 than the one PhyloSpec builds with -->
     <profiles>
+        <profile>
+            <id>beast3</id>
+            <activation>
+                <property><name>!engine</name></property>
+            </activation>
+            <properties>
+                <engine.id>beast3</engine.id>
+                <exec.mainClass>phylolean.PhyloSpecBeast3</exec.mainClass>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>org.phylospec</groupId>
+                    <artifactId>phylospec-beast3</artifactId>
+                    <version>${phylospec.version}</version>
+                </dependency>
+                <!-- PhyloSpec's integration of PopFunc, the BEAST 3 package of population functions -->
+                <dependency>
+                    <groupId>org.phylospec</groupId>
+                    <artifactId>phylospec-beast3-popfunc</artifactId>
+                    <version>${phylospec.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>beastx</id>
+            <activation>
+                <property><name>engine</name><value>beastx</value></property>
+            </activation>
+            <properties>
+                <engine.id>beastx</engine.id>
+                <exec.mainClass>phylolean.PhyloSpecBeastX</exec.mainClass>
+            </properties>
+            <dependencies>
+                <!-- brings dr:beast-mcmc, the beast.jar of the BEAST X release PhyloSpec builds with,
+                     which install-phylospec.sh beastx puts in the local repository -->
+                <dependency>
+                    <groupId>org.phylospec</groupId>
+                    <artifactId>phylospec-beastx</artifactId>
+                    <version>${phylospec.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <!-- -Dbeast.version=… runs the check on another BEAST 3 than the one PhyloSpec builds with -->
         <profile>
             <id>beast-version</id>
             <activation>
@@ -58,10 +87,42 @@
                 </dependencies>
             </dependencyManagement>
         </profile>
+        <!-- -Dbeastx.version=… runs the check on another BEAST X, installed as dr:beast-mcmc -->
+        <profile>
+            <id>beastx-version</id>
+            <activation>
+                <property><name>beastx.version</name></property>
+            </activation>
+            <dependencyManagement>
+                <dependencies>
+                    <dependency>
+                        <groupId>dr</groupId>
+                        <artifactId>beast-mcmc</artifactId>
+                        <version>${beastx.version}</version>
+                    </dependency>
+                </dependencies>
+            </dependencyManagement>
+        </profile>
     </profiles>
 
     <build>
+        <directory>${project.basedir}/target/${engine.id}</directory>
         <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.6.0</version>
+                <executions>
+                    <execution>
+                        <id>sources-of-the-engine</id>
+                        <phase>generate-sources</phase>
+                        <goals><goal>add-source</goal></goals>
+                        <configuration>
+                            <sources><source>src/${engine.id}/java</source></sources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>

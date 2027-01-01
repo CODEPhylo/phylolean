@@ -1,24 +1,6 @@
 package phylolean;
 
-import beast.base.evolution.tree.Tree;
-import beast.base.evolution.tree.TreeParser;
-import beast.base.inference.CompoundDistribution;
-import beast.base.inference.Distribution;
-import beast.base.inference.State;
-import beast.base.inference.StateNode;
-import beast.base.util.Randomizer;
-import beastconfig.BEASTState;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.phylospec.ast.transformers.EvaluateLiterals;
-import org.phylospec.ast.transformers.EvaluateScalarFunctions;
-import org.phylospec.ast.transformers.RemoveGroupings;
-import org.phylospec.lexer.Lexer;
-import org.phylospec.parser.Parser;
-import org.phylospec.tiling.EvaluateTiles;
-import org.phylospec.tiling.TileCatalog;
-import org.phylospec.typeresolver.StochasticityResolver;
-import org.phylospec.typeresolver.TypeResolver;
-import org.phylospec.typeresolver.VariableResolver;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -32,9 +14,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Gives BEAST 3 each tree prior of phylolean's reference suite ({@code lake exe phylospec-ref}) as
- * a PhyloSpec script, through PhyloSpec's BEAST 3 integration and its integration of PopFunc, and
- * compares the density of the model that is built with the reference log-densities.
+ * Gives an engine each tree prior of phylolean's reference suite ({@code lake exe phylospec-ref})
+ * as a PhyloSpec script, through PhyloSpec's integration of the engine, and compares the density of
+ * the model that is built with the reference log-densities. The engine is {@link Engine}: BEAST 3
+ * ({@code PhyloSpecBeast3}) or BEAST X ({@code PhyloSpecBeastX}), each with its own classpath.
  *
  * <p>For each case the script states the taxa and the prior of a sampled tree, as a user would
  * write it:
@@ -45,27 +28,23 @@ import java.util.regex.Pattern;
  * Tree tree ~ Yule(birthRate=2.0, taxa=taxa)
  * </pre>
  *
- * The script is tiled by PhyloSpec into BEAST objects, the tree of the state is set to the tree of
- * the case, and the log-density that is reported is the term of the posterior that PhyloSpec built
- * for the tree, as BEAST returns it: nothing is taken off it and nothing is put on the reference.
- * The classes and their inputs are PhyloSpec's choice, where {@code BeastCheck} constructs them by
- * hand.
+ * The script is tiled by PhyloSpec into the objects of the engine, the sampled tree is set to the
+ * tree of the case, and the log-density that is reported is the one PhyloSpec attached to the tree,
+ * as the engine returns it: nothing is taken off it and nothing is put on the reference. The
+ * classes and their inputs are PhyloSpec's choice, where the checks of the engines construct them
+ * by hand.
  *
  * <p>A family of cases is one prior of PhyloSpec, with a restriction of its arguments where the
  * tiles are known to treat them apart (its qualifier). It is the reference when every difference
  * is below the tolerance, the reference times a constant when the difference depends only on the
- * number of taxa, differs otherwise, and has no value when PhyloSpec or BEAST refuses the script,
- * or the value is not finite, on every case. A family with a value on some of its cases only is in
- * no recorded state.
+ * number of taxa, differs otherwise, and has no value when PhyloSpec or the engine refuses the
+ * script, or the value is not finite, on every case. A family with a value on some of its cases
+ * only is in no recorded state.
  *
- * <p>The model is built as PhyloSpec's own tests build it, not by the code of its {@code run}
- * command (CODEPhylo/phylospec#226).
- *
- * <p>Usage: {@code PhyloSpecCheck reference-densities.json [--strict] [--json report.json]}. With
+ * <p>Arguments: {@code reference-densities.json [--strict] [--json report.json]}. With
  * {@code --strict} the exit code is 1 unless every family is in the state recorded in
  * {@link #EXPECTED}, a family of {@link #KNOWN} differs by the amount recorded, and every family
- * recorded was compared. BEAST 3 is the version PhyloSpec builds with, or with
- * {@code -Dbeast.version=…} another.
+ * recorded was compared.
  */
 public final class PhyloSpecCheck {
     static final double TOLERANCE = 1e-9;
@@ -119,38 +98,36 @@ public final class PhyloSpecCheck {
         if (note != null) NOTES.put(key(prior, qualifier), note);
     }
 
-    static {
-        String unlabelled = "The tile leaves the tree type of the BEAST class at its default, which is not the "
-                + "density on labelled trees (CODEPhylo/phylospec#227); CompEvol/beast3#409 makes labelled the default.";
-        String rates = "The tile requires birthRate > deathRate > 0, where the law is a probability law at every rate "
-                + "(CODEPhylo/phylospec#233).";
-        expect(YULE, "", CONSTANT, "log (n-1)! - (n-1) log 2", unlabelled);
-        expect(BD, "", CONSTANT, "log (n-1)! - (n-1) log 2", unlabelled);
-        expect(BD_ROOT, "", CONSTANT, "log (n! (n-1)) - (n-1) log 2", unlabelled);
-        for (String prior : List.of(BD, BD_ROOT))
-            for (String q : List.of("deathRate = 0", "deathRate = birthRate", "deathRate > birthRate"))
-                expect(prior, q, NO_VALUE, "", rates);
-        String z = "The reference plus log Z, Z the probability that the coalescent completes: the density is not "
-                + "divided by Z, as in the class constructed by hand.";
-        for (String q : List.of("", DATED)) {
-            expect(COALESCENT, q, REFERENCE, "", null);
-            expect(EXPONENTIAL, q, REFERENCE, "", null);
-            expect(EXPONENTIAL_NEG, q, DIFFERS, "", z);
-            KNOWN.put(key(EXPONENTIAL_NEG, q), "log Z, Z the probability that the coalescent completes");
-            expect(EXPANSION, q, REFERENCE, "", null);
-            expect(PLATEAU, q, REFERENCE, "", null);
-            expect(PLATEAU_ANCESTRAL, q, REFERENCE, "", null);
-            expect(LOGISTIC, q, NO_VALUE, "", "PhyloSpec's integration of PopFunc has a tile for PopFunc's own "
-                    + "logisticPopulationFunction and none for the one of PhyloSpec's core library "
-                    + "(CODEPhylo/phylospec#233).");
-            expect(SKYLINE_GROUPS, q, REFERENCE, "", null);
-            expect(SKYLINE_TIMES, q, REFERENCE, "", null);
-            expect(SKYLINE_TIMES, key("one size and no change time", q), NO_VALUE, "",
-                    "An empty vector of change times is refused by the type check (CODEPhylo/phylospec#234).");
+    /** An engine behind PhyloSpec: what it is, what is recorded of it, and a script evaluated. */
+    interface Engine {
+        /** The name of the engine, as "BEAST 3". */
+        String name();
+        /** The commit of PhyloSpec aside, what was run: the integrations and the version of the engine. */
+        String version();
+        /** How a script is evaluated, for the page of the report. */
+        String about();
+        /** Records the state of each family, with {@link #expect}. */
+        void expectations();
+        /** The taxa of a case as PhyloSpec text: the tree of the case, and its taxa with their ages
+         * ({@code A=0.0, B=0.5}) when they are dated, null otherwise. */
+        default String taxa(String newick, String dated) {
+            return PhyloSpecCheck.taxa(newick);
         }
-        String noTile = "PhyloSpec's BEAST 3 integration has no tile for FossilizedBirthDeath (CODEPhylo/phylospec#233).";
-        expect(FOSSIL, "", NO_VALUE, "", noTile);
-        expect(FOSSIL_ROOT, "", NO_VALUE, "", noTile);
+        /** A restriction of the cases on which this engine or its tiles treat a prior apart, a
+         * further qualifier of the family, or the empty string. */
+        default String restriction(Map<String, Object> reference, Map<String, Object> arguments) throws Exception {
+            return "";
+        }
+        /** Builds the model of a script and returns the log-density of its tree prior at a tree. */
+        Evaluation evaluate(String source, String newick) throws Exception;
+    }
+
+    /** The recorded constant in the number of taxa that the differences are, or the empty string. */
+    static String constant(Map<Integer, double[]> byN) {
+        for (var c : CONSTANTS.entrySet())
+            if (byN.entrySet().stream().allMatch(b -> Math.abs(b.getValue()[0] - c.getValue().applyAsDouble(b.getKey())) < TOLERANCE))
+                return c.getKey();
+        return "";
     }
 
     /** The prior side of the family of a case and its qualifier, in the names of the engine checks. */
@@ -202,9 +179,11 @@ public final class PhyloSpecCheck {
         int size() { return rows.size() + refused.values().stream().mapToInt(Integer::intValue).sum(); }
     }
 
-    public static void main(String[] args) throws Exception {
+    static void run(Engine engine, String[] args) throws Exception {
+        engine.expectations();
+        String through = engine.name() + " through PhyloSpec";
         if (args.length < 1) {
-            System.err.println("usage: PhyloSpecCheck reference-densities.json [--strict] [--json report.json]");
+            System.err.println("arguments: reference-densities.json [--strict] [--json report.json]");
             System.exit(2);
         }
         List<String> options = List.of(args).subList(1, args.length);
@@ -226,42 +205,48 @@ public final class PhyloSpecCheck {
                 continue;
             }
             String[] f = family(distribution, a);
+            String restriction = engine.restriction(c, a);
+            if (!restriction.isEmpty()) f[1] = f[1].isEmpty() ? restriction : restriction + ", " + f[1];
             Cases fam = families.computeIfAbsent(key(f[0], f[1]), k -> new Cases(f[0], f[1]));
-            String source = taxa(newick) + "Tree tree ~ " + prior + "\n";
+            String source = engine.taxa(newick, (String) a.get("taxa")) + "Tree tree ~ " + prior + "\n";
             if (fam.example == null) fam.example = source;
-            // BEAST and the tiles write to standard output as the model is built
+            // the engine and the tiles write to standard output as the model is built
             java.io.PrintStream out = System.out;
             System.setOut(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
             try {
-                Evaluation e = evaluate(source, newick);
+                Evaluation e = engine.evaluate(source, newick);
                 fam.rows.add(new Row((String) c.get("tree"), e.n, e.value, ((Number) c.get("logDensity")).doubleValue(),
                         c.get("logNormaliser") instanceof Number z ? z.doubleValue() : null, e.term));
             } catch (Throwable t) {
                 // the values of the arguments are left out of the message, so that one refusal is one message
-                String message = String.valueOf(t.getMessage()).strip().lines().findFirst().orElse("")
-                        .replaceAll("; birthRate=[^.]*\\.[0-9]*, deathRate=[-0-9.eE]*\\.", ".");
-                fam.refused.merge(t.getClass().getSimpleName() + ": " + message, 1, Integer::sum);
+                String message = message(t);
+                fam.refused.merge(message, 1, Integer::sum);
             } finally {
                 System.setOut(out);
             }
         }
 
-        String beast = beast.base.core.BEASTInterface.class.getProtectionDomain().getCodeSource().getLocation()
-                .getPath().replaceAll(".*/beast-base-", "").replaceAll("\\.jar$", "");
-        String version = "PhyloSpec " + System.getProperty("phylospec.commit", "(commit not given)")
-                + ", its BEAST 3 and PopFunc integrations, BEAST 3 " + beast;
+        String version = "PhyloSpec " + System.getProperty("phylospec.commit", "(commit not given)") + ", " + engine.version();
         System.out.println(version);
         boolean moved = false;
         List<String> report = new ArrayList<>();
         ObjectMapper json = new ObjectMapper();
-        for (var entry : families.entrySet()) {
+        // the families of a prior together, in the order the priors come: with no restriction first, at
+        // one age and dated, then the restrictions
+        List<String> priors = new ArrayList<>();
+        families.values().forEach(f -> { if (!priors.contains(f.prior)) priors.add(f.prior); });
+        List<Map.Entry<String, Cases>> ordered = new ArrayList<>(families.entrySet());
+        ordered.sort(java.util.Comparator
+                .comparingInt((Map.Entry<String, Cases> e) -> priors.indexOf(e.getValue().prior))
+                .thenComparingInt(e -> e.getValue().qualifier.isEmpty() || e.getValue().qualifier.equals(DATED) ? 0 : 1));
+        for (var entry : ordered) {
             Cases fam = entry.getValue();
             System.out.println();
             System.out.println(entry.getKey());
             System.out.println("  " + fam.example.strip().replace("\n", "\n  "));
             java.util.Set<String> terms = new java.util.LinkedHashSet<>();
             if (!fam.rows.isEmpty()) {
-                System.out.printf("  %-10s %3s %22s %22s %14s%n", "tree", "n", "PhyloSpec/BEAST 3", "reference", "difference");
+                System.out.printf("  %-10s %3s %22s %22s %14s%n", "tree", "n", "PhyloSpec/" + engine.name(), "reference", "difference");
                 for (Row r : fam.rows) {
                     terms.add(r.term);
                     System.out.printf("  %-10s %3d %22.15f %22.15f %14.3e%n", r.tree, r.n, r.value, r.reference, r.value - r.reference);
@@ -292,15 +277,10 @@ public final class PhyloSpecCheck {
                 }
                 if (worst < TOLERANCE) {
                     state = REFERENCE;
-                } else if (byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOLERANCE)) {
+                } else if (byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOLERANCE)
+                        && !(constant = constant(byN)).isEmpty()) {
+                    // a constant in the number of taxa, and one of those recorded: another is a difference
                     state = CONSTANT;
-                    for (var c : CONSTANTS.entrySet())
-                        if (byN.entrySet().stream().allMatch(b -> Math.abs(b.getValue()[0] - c.getValue().applyAsDouble(b.getKey())) < TOLERANCE))
-                            constant = c.getKey();
-                    if (constant.isEmpty()) {
-                        moved = true;
-                        System.out.println("  !! a constant in the number of taxa that is none of those recorded");
-                    }
                 } else {
                     state = DIFFERS;
                 }
@@ -310,7 +290,7 @@ public final class PhyloSpecCheck {
             if (KNOWN.containsKey(entry.getKey())) {
                 boolean all = fam.rows.stream().allMatch(r -> r.logNormaliser != null
                         && Math.abs(r.value - r.reference - r.logNormaliser) < TOLERANCE);
-                if (all) System.out.println("     PhyloSpec/BEAST 3 - reference = " + KNOWN.get(entry.getKey()));
+                if (all) System.out.println("     PhyloSpec/" + engine.name() + " - reference = " + KNOWN.get(entry.getKey()));
                 else {
                     moved = true;
                     System.out.println("  !! the difference is not " + KNOWN.get(entry.getKey()));
@@ -357,18 +337,13 @@ public final class PhyloSpecCheck {
                 skips.add(json.writeValueAsString(skip));
             }
             Map<String, Object> head = new LinkedHashMap<>();
-            head.put("engine", "BEAST 3 through PhyloSpec");
+            head.put("engine", through);
             head.put("configuration", "");
             head.put("released", true);
             head.put("link", "");
             head.put("tolerance", TOLERANCE);
             head.put("version", version);
-            head.put("about", "Each case of the reference suite is written as a PhyloSpec script: the taxa, read from "
-                    + "the tree of the case, and the prior of a sampled tree. PhyloSpec tiles the script into BEAST "
-                    + "objects, the tree is set to the tree of the case, and the term of the tree in the posterior is "
-                    + "compared with the reference as BEAST returns it. The second column is the class PhyloSpec "
-                    + "built, where the checks of BEAST 3 construct a class by hand; a family has no value where "
-                    + "PhyloSpec refuses the script, and the note has the message.");
+            head.put("about", engine.about());
             head.put("date", java.time.LocalDate.now().toString());
             String h = json.writeValueAsString(head);
             Files.writeString(Path.of(jsonPath), h.substring(0, h.length() - 1)
@@ -386,7 +361,33 @@ public final class PhyloSpecCheck {
         if (strict && (moved || !lost.isEmpty())) System.exit(1);
     }
 
-    /** The prior of the tree as PhyloSpec text, or null when this prototype has no text for it. */
+    /**
+     * The message of a refusal on one line: the class of the exception and the first line of its
+     * message, with the hint PhyloSpec gives where the first line only says that there is a problem,
+     * and under the hint of an error of the engine that error. The values of the arguments are left
+     * out, so that one refusal is one message.
+     */
+    static String message(Throwable t) {
+        // PhyloSpec colours its messages for a terminal
+        List<String> lines = String.valueOf(t.getMessage()).replaceAll("\u001B\\[[0-9;]*m", "").strip().lines().map(String::strip)
+                .filter(l -> !l.isEmpty()).toList();
+        String first = lines.isEmpty() ? "" : lines.get(0).replaceFirst("^There is a problem: ", "");
+        if (first.equals("Unsupported operation.") || first.equals("Creating the engine objects did not work.")) {
+            for (int i = 1; i < lines.size(); i++) {
+                if (!lines.get(i).startsWith("Hint: ")) continue;
+                String hint = lines.get(i).substring(6);
+                if (hint.startsWith("Check out the underlying engine error") && i + 1 < lines.size())
+                    hint = "The error of the engine: " + lines.get(i + 1);
+                first += " " + hint;
+                break;
+            }
+        }
+        return t.getClass().getSimpleName() + ": " + first
+                .replaceAll("; birthRate=[^.]*\\.[0-9]*, deathRate=[-0-9.eE]*\\.", ".")
+                .replaceAll(", but starts at birthRate=[-0-9.eE]+ and deathRate=[-0-9.eE]+\\.", ".");
+    }
+
+    /** The prior of the tree as PhyloSpec text, or null for a law with no name in PhyloSpec. */
     static String prior(String distribution, Map<String, Object> a) {
         String name = distribution.replaceAll(".*\\.", "");
         if (!distribution.startsWith("phylospec.") || !List.of("Yule", "Coalescent", "BirthDeath", "SkylineCoalescent", "FossilizedBirthDeath").contains(name)) return null;
@@ -411,69 +412,7 @@ public final class PhyloSpecCheck {
         return "Tree source = fromNewick(\"" + newick + "\")\nTaxa taxa = taxa(tree=source)\n";
     }
 
-    /** The term of the tree in the posterior PhyloSpec builds, at a tree. */
+    /** The tree prior PhyloSpec builds, at a tree: the number of taxa, its log-density, and what
+     * was built, the class with its inputs. */
     record Evaluation(int n, double value, String term) {}
-
-    /**
-     * Builds the BEAST objects of a script, as PhyloSpec's tests do, sets the sampled tree to the
-     * tree given, and returns the log-density of the prior PhyloSpec attached to the tree.
-     */
-    static Evaluation evaluate(String source, String newick) throws Exception {
-        Randomizer.setSeed(12345);
-        var catalog = TileCatalog.select(BEASTState.class, List.of("popfunc", "beast2"));
-        var lexer = new Lexer(source);
-        lexer.registerEventListener(error -> { throw new IllegalArgumentException(error.toStdOutString(source)); });
-        var parser = new Parser(lexer.scanTokens());
-        parser.registerEventListener(error -> { throw new IllegalArgumentException(error.toStdOutString(source)); });
-        var statements = new EvaluateScalarFunctions()
-                .transform(new EvaluateLiterals().transform(new RemoveGroupings().transform(parser.parse())));
-        new TypeResolver(catalog.getComponentResolver()).visitStatements(statements);
-        var stochasticity = new StochasticityResolver();
-        stochasticity.visitStatements(statements);
-        var evaluator = new EvaluateTiles<>(catalog.getTiles(), new VariableResolver(statements), stochasticity);
-        evaluator.getBestTiling(statements);
-        BEASTState graph = evaluator.applyBestTiling(new BEASTState("phylolean", Path.of("")));
-        catalog.configureState(graph);
-        graph.initializeBEASTObjects();
-
-        List<Distribution> distributions = new ArrayList<>(graph.priorDistributions.values());
-        distributions.addAll(graph.likelihoodDistributions);
-        CompoundDistribution posterior = new CompoundDistribution();
-        posterior.initByName("distribution", distributions);
-        State state = new State();
-        state.initByName("stateNode", new ArrayList<>(graph.stateNodes.keySet()));
-        state.initialise();
-        state.setPosterior(posterior);
-
-        Tree tree = null;
-        for (StateNode node : graph.stateNodes.keySet()) {
-            if (node instanceof Tree t) {
-                if (tree != null) throw new IllegalStateException("more than one tree in the state");
-                tree = t;
-            }
-        }
-        if (tree == null) throw new IllegalStateException("no tree in the state");
-        TreeParser given = new TreeParser();
-        given.initByName("newick", newick, "taxonset", tree.getTaxonset(), "IsLabelledNewick", true,
-                "adjustTipHeights", false);
-        tree.assignFromWithoutID(given);
-
-        state.robustlyCalcPosterior(posterior);
-        Distribution prior = graph.priorDistributions.get(tree);
-        if (prior == null) throw new IllegalStateException("no prior on the tree in the model");
-        return new Evaluation(tree.getLeafNodeCount(), prior.getCurrentLogP(), describe(prior));
-    }
-
-    /** The class of a BEAST distribution with the inputs that are set on it. */
-    static String describe(Distribution d) {
-        List<String> inputs = new ArrayList<>();
-        for (var input : d.listInputs()) {
-            Object v = input.get();
-            if (v == null || v instanceof List<?> l && l.isEmpty()) continue;
-            if (v.equals(input.defaultValue)) continue;
-            inputs.add(input.getName() + (v instanceof beast.base.core.BEASTInterface b
-                    ? ": " + b.getClass().getSimpleName() : "=" + v));
-        }
-        return d.getClass().getName() + " [" + String.join(", ", inputs) + "]";
-    }
 }
