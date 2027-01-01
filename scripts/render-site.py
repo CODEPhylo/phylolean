@@ -81,6 +81,7 @@ ENGINE_ROWS = [
      "exponentialPlateauAsymCoalescent"),
     ("Skyline coalescent, group sizes", r"groupSizes", "classicSkylineCoalescent"),
     ("Skyline coalescent, change times", r"changeTimes", "skylineCoalescent"),
+    ("Multispecies coalescent", r"^MultispeciesCoalescent", None),
     ("Yule", r"^Yule", "yule"),
     ("Birth-death", r"^BirthDeath\(…, taxa\)", "birthDeathTaxa"),
     ("Birth-death given the root age", r"^BirthDeath\(…, rootAge\)(?! times)", "birthDeathRootAge"),

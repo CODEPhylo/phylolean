@@ -29,7 +29,7 @@ TOL = 1e-9
 # The qualifiers of the families of this check: a restriction of the cases of a family, after the
 # name of its prior, which the report gives as a field of its own so that two families of one prior
 # and one distribution of the engine are told apart
-QUALIFIERS = ["deathRate = birthRate"]
+QUALIFIERS = ["deathRate = birthRate", "individuals of a species sampled at different ages"]
 
 
 def qualifier(family):
@@ -89,7 +89,7 @@ BD_ROOT_JOINT_FBDP_EQ = BD_ROOT_JOINT_FBDP.replace(' vs ', ', deathRate = birthR
 FBD_JOINT = 'FossilizedBirthDeath times the law of the taxa, %s vs dnFBDP(%s, condition=sampling)'
 
 MSC = "MultispeciesCoalescent(speciesTree, populationSizes, taxa) vs dnMultiSpeciesCoalescent"
-MSC_D = "MultispeciesCoalescent(speciesTree, populationSizes, dated taxa) vs dnMultiSpeciesCoalescent"
+MSC_D = MSC.replace(" vs ", ", individuals of a species sampled at different ages vs ")
 
 AT_CHANGE = ", a coalescence at a change time"
 DATED_ONE = ", dated taxa, one function"
