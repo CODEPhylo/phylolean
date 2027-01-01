@@ -29,71 +29,70 @@
 <p class="lede">PhyloLean states the tree priors and other model components of statistical
 phylogenetics as probability laws in <a href="https://lean-lang.org" target="_blank">Lean 4</a> on
 <a href="https://leanprover-community.github.io/mathlib4_docs/" target="_blank">Mathlib</a>, proves what each law is,
-and checks in every build that BEAST 3, BEAST X and RevBayes compute it. The point is one canonical
-density for each tree prior of <a href="https://phylospec.com">PhyloSpec</a>, the same number in every engine, and to know
-that the engines compute it: so that tree priors can be averaged over, and compared by their marginal
-likelihoods, with no constant left out by a short cut.</p>
+and checks in every build that BEAST 3, BEAST X and RevBayes compute it. Each tree prior of
+<a href="https://phylospec.com">PhyloSpec</a> has one density, which integrates to one over the trees a
+sampler samples, so that tree priors can be compared by their marginal likelihoods and averaged over.</p>
 
 <!--STATS-->
 
-<p><a class="cta" href="engines.html">The engines against the laws →</a></p>
+<h2>One tree, one number</h2>
+
+<!--EXAMPLE-->
 
 <h2>Do the engines compute the law?</h2>
 
-<p>For each tree prior that has one, a program proved equal to the log of the law's density gives
-the <b>reference log-density</b> of a tree. Every build runs the three engines on the same trees
-and arguments and compares what each computes with the reference, to <!--TOLERANCE-->
-in the log-density, or to the tolerance the <a href="tree-priors.html">table by engine</a> gives where
-an engine integrates numerically. A family of cases is one prior of PhyloSpec against one class or
-distribution of an engine. An engine is compared at the versions of the table; another configuration
-of it, such as a package built from a pull request, has a row of its own here and a column on the
-page of the engine.</p>
+<p>Every build runs the three engines on the trees and arguments of the reference suite and compares
+the number each returns with the reference as it is, to <!--TOLERANCE--> in the log-density, or to
+the tolerance the <a href="tree-priors.html">table by engine</a> gives where an engine integrates
+numerically. A family of cases is one prior of PhyloSpec against one class or distribution of an
+engine; a row is an engine at the versions of the table, or another configuration of it, such as a
+package built from a pull request.</p>
 
 <!--AGREEMENT-->
 
-<p>Only the reference is the standard. A constant in the number of taxa is a short cut: it cancels
-from the posterior of an analysis with one tree prior and its taxa fixed, and it does not cancel when
-tree priors are averaged over or compared by their marginal likelihoods, unless all of them are at
-the same constant. Within BEAST 3 and within BEAST X they are at different constants, as the table
-shows, so such a comparison is off by their ratio. The engine's number is compared with the reference as it is. Where an
-engine has no input that gives the law, its nearest density is compared and differs: a birth-death
-prior given that the lineages have sampled descendants, where the law is given the number of taxa, or
-a fossilized birth-death density of the tree and the sampling ages jointly, where the law is given
-the ages. An engine at the reference throughout is the
-result the project is after. Where an engine differs, the <a href="engines.html">engines</a> page
-says by what; where the amount is known the build holds the engine to it, and a difference that is
-an error is reported to the engine's developers.</p>
+<p>An engine at the reference throughout is the result the project is after. The
+<a href="engines.html">engines</a> page lists the priors on which each engine differs, the
+<a href="tree-priors.html">table by engine</a> has every prior, and the page of an engine, linked from
+its name, says by what it differs. Where the amount is known the build holds the engine to it, and a
+difference that is an error is reported to the engine's developers.</p>
 
-<h2>The fossilized birth-death density is a tree prior times a law of the taxa</h2>
+<p><a class="cta" href="tree-priors.html">Every tree prior, by engine →</a></p>
 
-<p>Each engine has a Yule, a coalescent and a birth-death prior that is a probability law on the
-trees of the taxa it is given, exactly or up to a constant in their number. None has a fossilized
-birth-death prior that is, in a released version. BEAST 3's <code>SABirthDeathModel</code> and
-RevBayes' <code>dnFBDP</code> each compute the
-density of the tree and its sampling ages jointly, given a sample. BEAST X's <code>EpisodicBirthDeathSamplingModel</code> does too on a tree with
-no sampled ancestor, and gives no density of a sampled ancestor, though the trees that have one
-have positive probability. In an analysis the taxa and their
-ages are given and only the tree is sampled, and over those trees that density has a mass below one
-that depends on the rates: it is not a prior on the tree. So the rates' posterior carries
-that mass as a factor, a sample of the prior alone is a sample of no law of the tree, and a marginal
-likelihood under it does not compare with one under a prior that is a law on the taxa.</p>
+<h2>Three findings</h2>
 
-<p>That mass is the density of the taxa. The law of the process given a sample, on the number of
-taxa, their ages and the tree, is proved to be a law of the taxa composed with the law of the tree
-given the taxa and their ages: a tree prior, on the footing of the others, times a likelihood of
-the taxa, which a model may have or leave out. <code>SABirthDeathModel</code> given a sample is
-that product times <code>n!</code>, the number of labellings of the taxa, on every case, given the
-origin and given the root age.</p>
+<h3>The tree priors of one engine are at different constants</h3>
 
-<p>The law of the tree given the taxa and their ages is the density divided by that mass. It is
-proved here with its normaliser, and it is what
-PhyloSpec's <code>FossilizedBirthDeath</code> means. BEAST 3 computes it with
-<code>conditionOnFossilAges</code> of
-<a href="https://github.com/CompEvol/sampled-ancestors/pull/38">sampled-ancestors#38</a>, and the
-build that runs the pull request has it at the reference: the <a href="beast3.html">page of BEAST 3</a>
-has that run beside the released package. That the engines' density is of the tree
-and the ages jointly is in the papers that introduced it; set beside tree priors that are laws on
-their taxa, it is the one that is not.</p>
+<p>A density that is the reference times a constant in the number of taxa samples the right trees
+under that prior alone. The constant multiplies the marginal likelihood, so a comparison or an
+average of two tree priors is off by the ratio of their constants. Within BEAST 3 and within BEAST X
+the coalescent at a constant size is at the reference and Yule, by default, at
+(<i>n</i> − 1)! / 2<sup><i>n</i>−1</sup> times it: a factor in favour of Yule of 1.5 at 5 taxa and of about <i>e</i><sup>290</sup> at 100,
+which is not evidence. <a href="tree-priors.html">The table by engine</a> has the constant of each
+prior.</p>
+
+<h3>At a negative growth rate no engine's density is a prior on trees</h3>
+
+<p>Under exponential growth at a negative rate the lineages coalesce with a probability <i>Z</i>
+below one, which depends on the growth rate, the population size and the sampling ages. The law of
+the tree is the density divided by <i>Z</i>, and none of the three engines divides: its density has
+mass one over the trees at a rate of zero or above, and mass <i>Z</i> below. So a sample of the prior
+alone does not return the prior put on the growth rate, but that prior times <i>Z</i>, and the
+posterior carries the same factor whenever the growth rate or the population size is sampled. The
+<a href="tree-priors.html">table by engine</a> has the comparison, in which each engine is the
+reference plus log <i>Z</i> on every case where it gives a value.</p>
+
+<h3>The fossilized birth-death density is a tree prior times a law of the taxa</h3>
+
+<p>The fossilized birth-death density of the released engines is of the tree and its sampling ages
+jointly. In an analysis the taxa and their ages are given and only the tree is sampled, and over
+those trees that density has a mass below one that depends on the rates: it is not a prior on the
+tree, where each engine's Yule, coalescent and birth-death priors are laws on their taxa. The mass is
+the density of the taxa: the law of the process is proved to be a law of the taxa composed with the
+law of the tree given the taxa and their ages, which is what PhyloSpec's
+<code>FossilizedBirthDeath</code> means and is proved here with its normaliser. BEAST 3 computes it
+with <a href="https://github.com/CompEvol/sampled-ancestors/pull/38">sampled-ancestors#38</a>, at the
+reference in the build that runs the pull request. <a href="engines.html#fossilized">The argument in
+full</a> is on the engines page.</p>
 
 <h2>What the assurance rests on</h2>
 
@@ -124,61 +123,52 @@ their taxa, it is the one that is not.</p>
       <td>The comparison of domains tests points; it is not a proof</td></tr>
 </table>
 
-<h2>Why a name is not enough</h2>
-
-<p><a href="https://phylospec.com">PhyloSpec</a> standardises the names, arguments and types of model components, so that one model
-description can run in several inference engines. For that to work, every engine has to compute
-the same thing, and a component's name and arguments do not settle what that is:</p>
+<h2>Where to go</h2>
 
 <ul>
-  <li><b>What is conditioned on?</b> A fossilized birth-death prior “conditioned on the number of taxa
-  and the root age” is a different law from BEAST's sampled-ancestor model, and from the prior given
-  every sampling age. They give different posteriors
-  (<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>). Here
-  <code>FossilizedBirthDeath</code> is the law given the taxa and their ages, with the root age or
-  with the origin integrated out.</li>
-  <li><b>Which argument values are valid?</b> With exponential growth at a negative rate the
-  lineages coalesce with a probability <i>Z</i> below one, which depends on the rate, the population
-  size and the sampling ages. The law is the density divided by <i>Z</i>; a density that is not
-  divided by it gives the wrong posterior when the rate or the size is sampled
-  (<a href="https://github.com/CODEPhylo/phylospec/issues/205">phylospec#205</a>).</li>
-  <li><b>Do the stated domains match the mathematics?</b> Root ages of zero, turnover of one and
-  sampling probability zero are allowed by some component signatures but have no meaning as a law
-  (<a href="https://github.com/CODEPhylo/phylospec/issues/206">phylospec#206</a>).</li>
-  <li><b>On which trees?</b> A density means nothing until its space of trees is named. Labelled or
-  not, oriented or not, and with sampled ancestors stored one way or another, the same law gives
-  log-densities that differ by large constants. The <a href="tree-spaces.html">tree spaces</a>
-  page names each space and says how densities convert between them.</li>
+  <li><b>You develop or use one of the engines.</b> The page of <a href="beast3.html">BEAST 3</a>,
+  of <a href="beastx.html">BEAST X</a> or of <a href="revbayes.html">RevBayes</a> has every family of
+  cases, what the engine computes where it differs, and the notes of the check. The
+  <a href="engines.html">engines</a> page has the likelihoods, the engines given their model by
+  PhyloSpec, and the <a href="sampled-trees.html">trees their moves sample</a>.</li>
+  <li><b>You are testing an engine of your own.</b>
+  <a href="data/reference-densities.json" download>reference-densities.json</a> says what number an
+  engine should print: each case is a tree in Newick, the arguments, the log-density, the binding it
+  belongs to and the theorem that proves the program equal to the log of the binding's density.
+  <!--REFCOVER--> The reference is the density on <b>labelled unoriented trees</b>, a labelled tree
+  counted once however its nodes are drawn; each case also gives the density of the same law on
+  labelled oriented trees (<code>logDensityOriented</code>), the reference less
+  (<i>n</i> − 1) log 2 on <i>n</i> taxa, for a model that tells the two children of a node apart.
+  The <a href="tree-spaces.html">tree spaces</a> page names each space and the constants between
+  them.</li>
+  <li><b>You write models in PhyloSpec.</b> The <a href="navigator.html">navigator</a> shows, for
+  every distribution of PhyloSpec, the Lean definition that formalises it, its law as a formula with
+  its reference measure and the theorem that states it, worked examples with their reference
+  log-densities, how each argument domain of PhyloSpec compares with the Lean one, and the reason
+  where a component has no law yet. <!--NARROWINGS--></li>
+  <li><b>You want to judge whether the definitions are right.</b> The
+  <a href="definitions.html">definitions</a> pages list the definitions that carry the meaning, what
+  to compare each with, and the <a href="definitions.html#known-weaknesses">known weaknesses</a>; the
+  <a href="references.html">references</a> give the source of each classical result proved.</li>
 </ul>
-
-<p>In PhyloLean each component is a Lean definition: a probability distribution, or a Markov kernel
-in its arguments. Its argument types carry the constraints under which the law exists.</p>
-
-<h2>The PhyloSpec navigator</h2>
-
-<p>Each binding is tagged with the PhyloSpec overload it gives a meaning to. The
-<a href="navigator.html">navigator</a> shows, for every distribution of PhyloSpec, the Lean
-definition that formalises it, its law as a formula with its reference measure and the theorem that
-states it, worked examples with their reference log-densities, how each argument domain of
-PhyloSpec compares with the Lean one, and the reason where a component has no law yet.
-<!--NARROWINGS--></p>
-
-<h2>Testing an engine of your own</h2>
-
-<p>For this tree and these arguments, what number should an engine print?
-<a href="data/reference-densities.json" download>reference-densities.json</a> answers it: each case
-is a tree in Newick, the arguments, the log-density, the binding it belongs to and the theorem
-that proves the program equal to the log of the binding's density. <!--REFCOVER--></p>
-
-<p>The reference is the density on <b>labelled unoriented trees</b>, a labelled tree counted once
-however its nodes are drawn: the trees the three engines sample, as
-<a href="sampled-trees.html">measured</a>. Each case also gives the density of the same law on
-labelled oriented trees (<code>logDensityOriented</code>), the reference less
-(<i>n</i> − 1) log 2 on <i>n</i> taxa, for a model that tells the two children of a node apart.</p>
 
 <p>For a single tree of your own:</p>
 <pre><code>lake exe phylospec-ref yule 0.5 "((A:1.0,B:1.0):0.5,C:1.5);"
 lake exe phylospec-ref coalescent 0.7 "((A:1.0,B:0.5):0.5,C:1.0);"</code></pre>
+
+<h2>Why a name is not enough</h2>
+
+<p><a href="https://phylospec.com">PhyloSpec</a> standardises the names, arguments and types of model
+components, so that one model description can run in several inference engines. For that, every
+engine has to compute the same thing, and a name with its arguments does not settle what that is:
+what is conditioned on (<a href="https://github.com/CODEPhylo/phylospec/issues/207">phylospec#207</a>),
+what the law is where a density has mass below one
+(<a href="https://github.com/CODEPhylo/phylospec/issues/205">phylospec#205</a>), which argument
+values have a law at all
+(<a href="https://github.com/CODEPhylo/phylospec/issues/206">phylospec#206</a>), and on which space
+of trees the density is. In PhyloLean each component is a Lean definition: a probability
+distribution, or a Markov kernel in its arguments, whose argument types carry the constraints under
+which the law exists.</p>
 
 <h2>What is in the library</h2>
 

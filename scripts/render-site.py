@@ -25,6 +25,7 @@ the pages under it are written from `docs/definitions*.md`: a link there whose t
 file of `PhyloLean/` names a declaration, and the render fails if that file has no such declaration.
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -126,6 +127,12 @@ ENGINE_CONSTANTS = {"log (n-1)! - (n-1) log 2": "(n−1)! / 2<sup>n−1</sup>",
                     "log (n! (n-1)) - (n-1) log 2": "n! (n−1) / 2<sup>n−1</sup>", "log n!": "n!",
                     "log n! - (n-1) log 2": "n! / 2<sup>n−1</sup>"}
 CONVENTION = ", a coalescence at a change time"
+# the log of each constant at n taxa, for the worked case of the landing page
+ENGINE_CONSTANT_LOGS = {"log (n-1)! - (n-1) log 2": lambda n: math.lgamma(n) - (n - 1) * math.log(2),
+                        "log (n! (n-1)) - (n-1) log 2":
+                            lambda n: math.lgamma(n + 1) + math.log(n - 1) - (n - 1) * math.log(2),
+                        "log n!": lambda n: math.lgamma(n + 1),
+                        "log n! - (n-1) log 2": lambda n: math.lgamma(n + 1) - (n - 1) * math.log(2)}
 
 
 def esc(s):
@@ -254,10 +261,11 @@ def verdict_html(e, rep):
             f'{", " + esc(detail) if detail else ""}{held}</span>')
 
 
-def agreement_table(report_paths):
+def agreement_table(report_paths, detail=True):
     """How many families of tree priors of each engine are the reference, from the reports of the
     engine checks: on the landing page and on the page of the engines. A row for each configuration
-    of an engine."""
+    of an engine. With `detail`, the priors on which each differs or gives no value are listed
+    under the table: on the page of the engines, and not on the landing page."""
     if not report_paths:
         return "<p>Not run in this build.</p>"
     agreement = ('<table>\n<tr><th>Engine</th><th>Families compared</th><th>The reference</th>'
@@ -286,15 +294,66 @@ def agreement_table(report_paths):
                 differ += (f'<li>{esc(engine)}{" " + esc(configuration_name(rep)) if i else ""}: '
                            + "; ".join(f"<code>{esc(x)}</code>" for x in off) + '</li>\n')
     agreement += "</table>"
-    if differ:
+    if differ and detail:
         agreement += ('\n<p>The priors where an engine differs from the reference or gives no value:</p>\n<ul>\n'
                       + differ + "</ul>")
     return agreement
 
 
-def landing_page(site, report_paths, commit):
-    """The landing page: `site/index.html` with the counts of the library and, from the reports of
-    the engine checks, how many families of each engine are the reference."""
+def worked_case(ref_path, report_paths):
+    """One case of the reference suite with what each engine returns for it, for the landing page:
+    the Yule case on the fewest taxa above two, and each family of Yule in the first configuration of each
+    engine. The reports have the state of a family and not the value of a case, so the value of an
+    engine is the reference plus the log of the family's constant at the taxa of the case, which the
+    check holds the engine to on every case of the family."""
+    if not ref_path or not report_paths:
+        return "<p>Not run in this build.</p>"
+    cases = [x for x in json.load(open(ref_path, encoding="utf-8")) if x.get("binding") == "PhyloLean.Spec.yule"]
+    if not cases:
+        sys.exit("render-site: the reference suite has no case of Yule for the landing page")
+    taxa = lambda x: len(re.findall(r"[(,]\s*[^(),:;\s]", x["newick"]))
+    # the first of those on the fewest taxa that have more than one tree
+    x = min((c for c in cases if taxa(c) >= 3), key=taxa)
+    n, ref = taxa(x), x["logDensity"]
+    num = lambda v: f"{v:.6f}".replace("-", "−")
+    rows = (f'<tr><td>The reference</td><td><code>{esc(x["theorem"].split(".")[-1])}</code></td>'
+            f'<td>{num(ref)}</td><td></td></tr>\n')
+    for engine, reps in engine_reports_of(report_paths).items():
+        rep = reps[0]
+        fams = [f for f in rep["families"] if f["family"].startswith("Yule(")]
+        if not fams:
+            rows += (f'<tr><td><a href="{engine_file(engine)}">{esc(engine)}</a></td><td></td><td></td>'
+                     '<td>not compared</td></tr>\n')
+        for f in fams:
+            if f["state"] == "reference":
+                value = num(ref)
+            elif f["state"] == "oriented":
+                value = num(ref - (n - 1) * math.log(2))
+            elif f["state"] == "constant":
+                value = num(ref + ENGINE_CONSTANT_LOGS[f["constant"]](n))
+            else:
+                value = ""
+            verdict = verdict_html({"verdict": (f["state"], f.get("constant", ""), f.get("detail", ""),
+                                                f["tolerance"])}, rep)
+            rows += (f'<tr><td><a href="{engine_file(engine)}">{esc(engine)}</a></td>'
+                     f'<td><code>{esc(f["family"].partition(" vs ")[2])}</code></td><td>{value}</td>'
+                     f'<td>{verdict}</td></tr>\n')
+    args = ", ".join(f"{k} = {v}" for k, v in x["arguments"].items())
+    return (f'<p>What is the log-density of the tree <code>{esc(x["newick"])}</code> under '
+            f'<code>Yule({esc(args)})</code>? The reference is the log of the density of the law on the '
+            f'labelled trees of its {n} taxa, from a program proved equal to it, and each engine is asked '
+            'for the same number.</p>\n'
+            '<table>\n<tr><th></th><th>Computed by</th><th>Log-density</th><th>Against the reference</th></tr>\n'
+            f'{rows}</table>\n'
+            f'<p class="fine" style="margin-top:.5rem">An engine\'s value here is the reference plus the log '
+            f'of its constant at <i>n</i> = {n}; the build holds the engine to that on every case of the '
+            f'family, to <code>{min(r[0]["tolerance"] for r in engine_reports_of(report_paths).values()):.0e}'
+            '</code>.</p>')
+
+
+def landing_page(site, report_paths, commit, ref_path=None):
+    """The landing page: `site/index.html` with the counts of the library, a worked case and, from
+    the reports of the engine checks, how many families of each engine are the reference."""
     with open(os.path.join(ROOT, "site", "index.html"), encoding="utf-8") as h:
         page = h.read()
     stats = ('<div class="stats">\n'
@@ -315,8 +374,9 @@ def landing_page(site, report_paths, commit):
              f'bindings: {", ".join(f"<code>{esc(n)}</code>" for n in site["exampleNames"])}.')
     built = (f' Built from <a href="{REPO}/commit/{commit}">{commit[:7]}</a>.' if commit
              else " Built from a local build.")
-    agreement = agreement_table(report_paths)
-    return (page.replace("<!--STATS-->", stats).replace("<!--SIZE-->", size)
+    agreement = agreement_table(report_paths, detail=False)
+    return (page.replace("<!--STATS-->", stats)
+            .replace("<!--EXAMPLE-->", worked_case(ref_path, report_paths)).replace("<!--SIZE-->", size)
             .replace("<!--NARROWINGS-->", narrowings).replace("<!--REFCOVER-->", cover)
             .replace("<!--BUILT-->", built).replace("<!--AGREEMENT-->", agreement)
             .replace("<!--TOLERANCE-->", f"<code>{tolerance}</code>" if tolerance else "the tolerance of each check"))
@@ -805,7 +865,7 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sa
     with open(os.path.join(out, "likelihoods.html"), "w", encoding="utf-8") as h:
         h.write(likelihoods_page(likelihood, commit))
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as h:
-        h.write(landing_page(site, engine_reports, commit))
+        h.write(landing_page(site, engine_reports, commit, ref_path))
     with open(os.path.join(out, "sampled-trees.html"), "w", encoding="utf-8") as h:
         h.write(sampling_page(sampling, commit))
     with open(os.path.join(out, "references.html"), "w", encoding="utf-8") as h:
