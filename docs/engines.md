@@ -28,7 +28,9 @@ A family of a report has the name of its prior and of the engine's class (`famil
 where it is a restriction of the cases of a prior, such as `deathRate = birthRate`, and the
 `tolerance` it is held to; the report has the tolerance of the check, and a cell of the table gives a
 family's where it is another. The render fails when two families of an engine have the same label in
-a row and different verdicts.
+a row and different verdicts. A family gives **no value** when the engine stops with an error, or
+returns NaN or an infinity, on every case: the three checks count a value that is not finite as no
+value, and a family with a value on some of its cases only is in no recorded state.
 
 The reports are made by every build, each check run with `--strict`: the build
 fails when a family of cases leaves its recorded state in any of the three engines. **The number an engine returns is compared with the reference as it is**: nothing is taken off it

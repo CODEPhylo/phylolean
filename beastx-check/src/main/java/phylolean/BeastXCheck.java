@@ -109,6 +109,9 @@ public final class BeastXCheck {
     static final String ORIENTED = "is the reference over 2^(n-1): the density on oriented trees";
     static final String CONSTANT = "is the reference times a constant that depends only on the number of taxa";
     static final String DIFFERS = "DIFFERS, and not by a constant";
+    /** The engine's value is NaN or an infinity on every case of the family: it gives no density to
+     * compare, which is not the same as computing another density. */
+    static final String NO_VALUE = "gives no value: NaN or an infinity on every case";
 
     static final Units.Type U = Units.Type.YEARS;
 
@@ -160,7 +163,7 @@ public final class BeastXCheck {
                 + "sampled tip, logDensity + logTaxaDensity: the model's density is that of the oriented tree "
                 + "without the 1/n! of the labellings of the taxa, as on the fossilized trees with no sampled "
                 + "ancestor.");
-        EXPECTED.put(BD_JOINT_EQ, DIFFERS);
+        EXPECTED.put(BD_JOINT_EQ, NO_VALUE);
         NOTES.put(BD_JOINT_EQ, "At deathRate = birthRate with no sampling through time the model gives NaN, on each "
                 + "of the 12 cases.");
         EXPECTED.put(FOSSIL_JOINT, DIFFERS);
@@ -489,17 +492,25 @@ public final class BeastXCheck {
                         r.unoriented, r.oriented, dU, dO);
             }
             boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOL);
-            String state = worstU < TOL ? REFERENCE : worstO < TOL ? ORIENTED : constant ? CONSTANT : DIFFERS;
+            // a value that is not finite is no value; a family with a value on some cases only is in
+            // no recorded state
+            long none = e.getValue().stream().filter(r -> !Double.isFinite(r.beast)).count();
+            String state = none == e.getValue().size() ? NO_VALUE
+                    : worstU < TOL ? REFERENCE : worstO < TOL ? ORIENTED : constant ? CONSTANT : DIFFERS;
+            if (none > 0 && none < e.getValue().size()) {
+                moved = true;
+                System.out.println("  !! no value for " + none + " of " + e.getValue().size() + " cases");
+            }
             System.out.println("  => " + state);
             report.add("{\"family\": " + quote(e.getKey()) + ", \"qualifier\": " + quote(qualifier(e.getKey()))
                     + ", \"tolerance\": " + TOL + ", \"state\": "
                     + quote(state.equals(REFERENCE) ? "reference" : state.equals(ORIENTED) ? "oriented"
-                            : state.equals(CONSTANT) ? "constant" : "differs")
+                            : state.equals(CONSTANT) ? "constant" : state.equals(NO_VALUE) ? "novalue" : "differs")
                     + ", \"cases\": " + e.getValue().size()
                     + ", \"constant\": " + quote(state.equals(CONSTANT) && CONSTANTS.containsKey(e.getKey()) ? CONSTANTS.get(e.getKey()).formula : "")
                     + ", \"detail\": \"\""
                     + ", \"note\": " + quote(NOTES.getOrDefault(e.getKey(), "")) + "}");
-            if (!state.equals(DIFFERS)) {
+            if (!state.equals(DIFFERS) && !state.equals(NO_VALUE)) {
                 // the reference integrates to 1 over unoriented trees, so this is BEAST's total mass there
                 StringBuilder sb = new StringBuilder("     log of the total mass of BEAST's density over unoriented trees:");
                 byN.forEach((n, mm) -> sb.append(String.format("  n=%d: %.9f", n, mm[0])));
