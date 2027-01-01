@@ -575,6 +575,11 @@ makes `labeled` the default, the tiles as they are give the reference. The 154 c
 `phylolean.FossilizedBirthDeathGivenTaxa` are laws of the library with no name in PhyloSpec, and no
 script states them.
 
+The scripts that are refused are reported to PhyloSpec: the logistic function, `FossilizedBirthDeath`
+and `BirthDeath` outside `birthRate > deathRate > 0` in CODEPhylo/phylospec#233, and the empty
+vector of change times in CODEPhylo/phylospec#234. They are refused at PhyloSpec's main (`a7f1bf67`)
+as at the pinned commit.
+
 Not done: the model is built as PhyloSpec's tests build it and not by the code of its `run` command
 (CODEPhylo/phylospec#226 proposes a command that prints these densities), and BEAST X is not run
 through PhyloSpec.

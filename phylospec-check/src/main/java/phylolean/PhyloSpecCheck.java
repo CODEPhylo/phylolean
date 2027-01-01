@@ -122,7 +122,8 @@ public final class PhyloSpecCheck {
     static {
         String unlabelled = "The tile leaves the tree type of the BEAST class at its default, which is not the "
                 + "density on labelled trees (CODEPhylo/phylospec#227); CompEvol/beast3#409 makes labelled the default.";
-        String rates = "The tile requires birthRate > deathRate > 0, where the law is a probability law at every rate.";
+        String rates = "The tile requires birthRate > deathRate > 0, where the law is a probability law at every rate "
+                + "(CODEPhylo/phylospec#233).";
         expect(YULE, "", CONSTANT, "log (n-1)! - (n-1) log 2", unlabelled);
         expect(BD, "", CONSTANT, "log (n-1)! - (n-1) log 2", unlabelled);
         expect(BD_ROOT, "", CONSTANT, "log (n! (n-1)) - (n-1) log 2", unlabelled);
@@ -140,13 +141,14 @@ public final class PhyloSpecCheck {
             expect(PLATEAU, q, REFERENCE, "", null);
             expect(PLATEAU_ANCESTRAL, q, REFERENCE, "", null);
             expect(LOGISTIC, q, NO_VALUE, "", "PhyloSpec's integration of PopFunc has a tile for PopFunc's own "
-                    + "logisticPopulationFunction and none for the one of PhyloSpec's core library.");
+                    + "logisticPopulationFunction and none for the one of PhyloSpec's core library "
+                    + "(CODEPhylo/phylospec#233).");
             expect(SKYLINE_GROUPS, q, REFERENCE, "", null);
             expect(SKYLINE_TIMES, q, REFERENCE, "", null);
             expect(SKYLINE_TIMES, key("one size and no change time", q), NO_VALUE, "",
-                    "An empty vector of change times is refused by the type check.");
+                    "An empty vector of change times is refused by the type check (CODEPhylo/phylospec#234).");
         }
-        String noTile = "PhyloSpec's BEAST 3 integration has no tile for FossilizedBirthDeath.";
+        String noTile = "PhyloSpec's BEAST 3 integration has no tile for FossilizedBirthDeath (CODEPhylo/phylospec#233).";
         expect(FOSSIL, "", NO_VALUE, "", noTile);
         expect(FOSSIL_ROOT, "", NO_VALUE, "", noTile);
     }
