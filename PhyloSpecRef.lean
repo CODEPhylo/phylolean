@@ -8,6 +8,7 @@ import PhyloLean.Exec.ArrivalsTaxa
 import PhyloLean.Exec.PoissonTaxa
 import PhyloLean.Exec.FBDTaxaCount
 import PhyloLean.Exec.Newick
+import PhyloLean.Exec.MSC
 
 /-!
 # `phylospec-ref`: reference log-densities for engine tests
@@ -21,6 +22,7 @@ import PhyloLean.Exec.Newick
     lake exe phylospec-ref exponentialPlateauCoalescent <N_C> <g> <x> [<N_A>] <newick>
     lake exe phylospec-ref classicSkylineCoalescent <θ0,θ1,…> <g0,g1,…> <newick>
     lake exe phylospec-ref skylineCoalescent <θ0,θ1,…> <c0,…> <newick>
+    lake exe phylospec-ref multispeciesCoalescent <N0,N1,…> <species newick> <tip=species,…> <newick>  -- the sizes in the order of the clades of the species tree, the root last
     lake exe phylospec-ref birthDeath <b> <d> <ρ> <newick>
     lake exe phylospec-ref birthDeathRootAge <b> <d> <ρ> <newick>
     lake exe phylospec-ref fbdOriginAges <λ> <μ> <ψ> <ρ> <T> <newick>  -- a sampled ancestor: a leaf on a branch of length 0
@@ -63,6 +65,7 @@ space.
 | `logExponentialPlateauCoalescent`, `logExponentialPlateauAsymCoalescent` | `exponentialPlateauCoalescent_dens_eq`, `exponentialPlateauAsymCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | PhyloSpec's `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge[, ancestralPopulationSize]), taxa)`, exponential growth and then a plateau, at a growth rate `≥ 0`, dated tips included |
 | `logClassicSkylineCoalescent` | `classicSkylineCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `SkylineCoalescent(populationSizes, groupSizes, taxa)`, the classic skyline, dated tips included |
 | `logSkylineCoalescent` | `skylineCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, dated tips included |
+| `logMSC` (`Exec/MSC.lean`) | `mscDens_eq` (`Exec/MSCCorrect.lean`), `mscTree_eq_withDensity` | not a PhyloSpec distribution (`phylolean.MultispeciesCoalescent`): the multispecies coalescent, the law of a gene tree in a species tree with a constant population size on each branch (`mscTree`), dated tips included; the population sizes are read in the order of the clades of the species tree, by size and then by number, the root last; `-Infinity` for a gene tree with a coalescence below the speciation that first puts its lineages in one population |
 | `logBDTaxa` | `birthDeathTaxa_dens_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, conditioned on the number of taxa only, for every rate (`d ≥ b` included) |
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
@@ -520,6 +523,74 @@ def fbdTaxa : Float × Float × Float × Float → List String := fun (l, m, p, 
 
 end SuiteTree
 
+/-- The species of a species tree, ranked by name: by Unicode code point, a name before the names
+it is a prefix of. -/
+def rankedNames (t : HTree Float String) : List String :=
+  (HTree.tips t).mergeSort fun a b => decide (a ≤ b)
+
+/-- The key of a clade of the species tree in the order of the clades: its size, and its number,
+the sum of `2 ^ rank` over its species. -/
+def cladeKeyOf (names : List String) (clade : List String) : Nat × Nat :=
+  (clade.length, (clade.map fun x => 2 ^ names.idxOf x).foldr (· + ·) 0)
+
+/-- The keys of the clades of a tree. -/
+def cladeKeys (names : List String) : HTree Float String → List (Nat × Nat)
+  | .leaf i _ => [cladeKeyOf names [i]]
+  | .node h l r => cladeKeyOf names (HTree.tips (.node h l r)) :: (cladeKeys names l ++ cladeKeys names r)
+
+/-- The position of a clade among the clades of the tree, by size and then by number: the order in
+which a vector with an entry for each clade is read (`cladeIndex`). The root clade is last. -/
+def cladePos (keys : List (Nat × Nat)) (k : Nat × Nat) : Nat :=
+  (keys.filter fun k' => k'.1 < k.1 || (k'.1 == k.1 && k'.2 < k.2)).length
+
+/-- The species tree with the gene tips of each species and the population size of each branch,
+the sizes read in the order of the clades. -/
+def speciesTree (names : List String) (keys : List (Nat × Nat)) (sizes : List Float)
+    (speciesOf : List (String × String)) : HTree Float String → STree Float String
+  | .leaf i u =>
+    .leaf ((speciesOf.filter fun x => x.2 == i).map (·.1)) u
+      (sizes.getD (cladePos keys (cladeKeyOf names [i])) (0.0 / 0.0))
+  | .node h l r =>
+    .node h (sizes.getD (cladePos keys (cladeKeyOf names (HTree.tips (.node h l r)))) (0.0 / 0.0))
+      (speciesTree names keys sizes speciesOf l) (speciesTree names keys sizes speciesOf r)
+
+/-- The cases of the multispecies coalescent: a name, the species tree, the species of each tip
+of the gene tree, and the gene tree. One individual for each species, with the gene tree as the
+species tree (`msc3`) and not (`msc3deep`); several individuals (`msc3two`, `msc4eight`); a species
+with no individual (`msc4empty`); dated tips, in a species that is itself older than the present
+(`msc3dated`). -/
+def mscCases : List (String × String × String × String) := [
+  ("msc3", "((A:1,B:1):1.5,C:2.5);", "a=A,b=B,c=C", "((a:1.5,b:1.5):1.5,c:3);"),
+  ("msc3deep", "((A:1,B:1):1.5,C:2.5);", "a=A,b=B,c=C", "((a:2.75,c:2.75):0.25,b:3);"),
+  ("msc3two", "((A:1,B:1):1.5,C:2.5);", "a1=A,a2=A,b1=B,b2=B,c=C",
+    "(((a1:0.4,a2:0.4):1.1,b1:1.5):1.5,(b2:2.7,c:2.7):0.3);"),
+  ("msc4empty", "((A:1,B:1):1,(C:0.5,D:0.5):1.5);", "a=A,b=B,c1=C,c2=C",
+    "((a:1.2,b:1.2):1.3,(c1:0.3,c2:0.3):2.2);"),
+  ("msc3dated", "((A:1,B:0.5):1.5,C:2.5);", "a=A,b1=B,b2=B,c=C",
+    "((a:1.5,(b1:0.4,b2:0.1):0.6):1.5,c:3);"),
+  ("msc4eight", "(((A:0.5,B:0.5):0.5,C:1):1,D:2);", "a1=A,a2=A,b1=B,b2=B,c1=C,c2=C,d1=D,d2=D",
+    "((((a1:0.2,a2:0.2):0.5,b1:0.7):0.6,(c1:0.4,c2:0.4):0.9):1.1,((b2:2.1,d1:2.1):0.1,d2:2.2):0.2);")]
+
+/-- The multispecies coalescent: the log-density of the gene tree in the species tree, the
+population sizes in the order of the clades of the species tree, the root last. Not a PhyloSpec
+distribution. -/
+def mscEntry (sizes : List Float) : String × String × String × String → Option String :=
+  fun (name, snw, m, nw) => do
+    let st ← parseNewick snw
+    let t ← parseNewick nw
+    let names := rankedNames st
+    let sz := sizes.take (2 * names.length - 1)
+    let speciesOf := (m.splitOn ",").filterMap fun x =>
+      match x.splitOn "=" with
+      | [a, b] => some (a, b)
+      | _ => none
+    let S := speciesTree names (cladeKeys names st) sz speciesOf st
+    if !HTree.mscFits S t then none
+    let v := HTree.logMSC S t
+    pure (entry "phylolean.MultispeciesCoalescent" "PhyloLean.mscTree"
+      [("speciesTree", jstr snw), ("populationSizes", numList sz), ("taxa", jstr m)] name nw
+      "PhyloLean.HTree.mscDens_eq" v)
+
 /-- The cases on two to eight taxa. The values of the arguments are ordinary ones and ones near the
 boundaries of the domains or where a formula may lose accuracy: rates near zero and large, a death
 rate near the birth rate and far above it, a small sampling probability, growth rates near zero on
@@ -574,7 +645,10 @@ def smallSuite : List String := Id.run do
   let sa := saTrees.filterMap SuiteTree.readSA
   out := out ++ sa.flatMap fun s => rates.flatMap (s.fbdAges 2.5)
   -- the numbers of extant and fossil taxa given, the fossil ages random
-  return out ++ sa.flatMap fun s => rates.flatMap s.fbdTaxa
+  out := out ++ sa.flatMap fun s => rates.flatMap s.fbdTaxa
+  -- the multispecies coalescent, at one population size and at a size for each branch
+  return out ++ [[1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0], [0.3, 1.7, 0.9, 2.5, 0.6, 1.1, 4.0],
+    [0.02, 30.0, 1.0, 0.5, 5.0, 0.1, 2.0]].flatMap fun sizes => mscCases.filterMap (mscEntry sizes)
 
 /-! ### Trees of 10, 30 and 100 taxa, by a fixed rule -/
 
@@ -771,6 +845,25 @@ def main (args : List String) : IO UInt32 := do
     if !((0.0 :: cs).zip cs).all (fun (a, b) => a < b) then
       IO.eprintln "refused: the change times are not positive and increasing"; return 1
     both t (logSkylineCoalescent θs cs t); return 0
+  | ["multispeciesCoalescent", N, snw, m, nw] =>
+    let some st := parseNewick snw | IO.eprintln "cannot read the species tree"; return 1
+    let some t := parseNewick nw | IO.eprintln "cannot read the gene tree"; return 1
+    if let some e := checkTree t then IO.eprintln s!"refused: {e}"; return 1
+    let sizes := (N.splitOn ",").map fl
+    let names := rankedNames st
+    if sizes.length != 2 * names.length - 1 then
+      IO.eprintln "refused: there must be a population size for each branch of the species tree and one for the root"
+      return 1
+    if !(sizes.all (· > 0)) then IO.eprintln "refused: a population size is not positive"; return 1
+    let speciesOf := (m.splitOn ",").filterMap fun x =>
+      match x.splitOn "=" with
+      | [a, b] => some (a, b)
+      | _ => none
+    if !((HTree.tips t).all fun i => speciesOf.any fun x => x.1 == i && names.contains x.2) then
+      IO.eprintln "refused: a tip of the gene tree has no species of the species tree"; return 1
+    let S := speciesTree names (cladeKeys names st) sizes speciesOf st
+    if !HTree.mscFits S t then IO.println "unoriented -Infinity"; return 0
+    both t (HTree.logMSC S t); return 0
   | ["birthDeath", b, d, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1

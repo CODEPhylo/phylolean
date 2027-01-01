@@ -90,8 +90,8 @@ sequences. See [reference densities](reference-densities.md).
 
 ## Not covered
 
-- **The multispecies coalescent** ([`SpeciesTree`](../PhyloLean/MultiSpecies/Model.lean), [`msc`](../PhyloLean/MultiSpecies/Model.lean)). No binding uses it and
-  no engine was compared. The type does not require the species tree to be well formed. Its anchors are
+- **The multispecies coalescent as a PhyloSpec distribution.** The law of a gene tree in a species tree ([`mscTree`](../PhyloLean/MultiSpecies/GeneTree.lean)) is proved to be a density on tree space for a well-formed species tree
+  ([`mscTree_eq_withDensity`](../PhyloLean/MultiSpecies/TreeDensity.lean)), and has a reference program ([`logMSC`](../PhyloLean/Exec/MSC.lean), [`mscDens_eq`](../PhyloLean/Exec/MSCCorrect.lean)). PhyloSpec has no component for it, so no binding uses it, and no engine check of the build compares it. Its other anchors are
   [`msc_threeSpecies`](../PhyloLean/MultiSpecies/ThreeSpecies.lean), the classical $1 - \frac{2}{3}e^{-t}$, and [`msc_leaf_univ`](../PhyloLean/MultiSpecies/Model.lean).
 - **Coalescent point processes** ([`cppTree`](../PhyloLean/PointProcess/Basic.lean)). Studied for themselves; no prior is defined by them.
 - **Tree moves** ([`NNI`](../PhyloLean/TreeTopology/NNI.lean), [`RNNI`](../PhyloLean/TreeTopology/RNNI.lean) and the rest). They are about the space of
