@@ -362,12 +362,54 @@ jobs:
             sampling-revbayes.json
             likelihood-revbayes.json
 
+  # BEAST 3 given each case as a PhyloSpec script, through PhyloSpec's BEAST 3 integration and its
+  # integration of PopFunc, both built from source at the commit pinned in phylospec-check/pom.xml,
+  # with PopFunc at the commit pinned in beast-check/pom.xml
+  phylospec:
+    needs: lean
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: lean
+      - uses: actions/cache@v4
+        id: report
+        with:
+          path: phylospec-beast3.json
+          key: phylospec-${{ hashFiles('ref.json', 'phylospec-check/**', 'beast-check/install-popfunc.sh', 'beast-check/pom.xml', '.github/workflows/build.yml') }}
+      - uses: actions/setup-java@v5
+        if: steps.report.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+          cache-dependency-path: phylospec-check/pom.xml
+
+      - name: PopFunc from source
+        if: steps.report.outputs.cache-hit != 'true'
+        run: beast-check/install-popfunc.sh
+
+      - name: PhyloSpec from source
+        if: steps.report.outputs.cache-hit != 'true'
+        run: phylospec-check/install-phylospec.sh
+
+      - name: BEAST 3 through PhyloSpec against the reference densities
+        if: steps.report.outputs.cache-hit != 'true'
+        run: mvn -q -f phylospec-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict --json $PWD/phylospec-beast3.json"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phylospec
+          path: phylospec-beast3.json
+
   # The site (https://codephylo.github.io/phylolean/): the landing page and the navigator,
   # from the map, the checker's report, the reference densities and the reports of the engines
   # of this build. The reports of one engine are its configurations, the first the one of the table
   # by engine: beast3-pr.json is BEAST 3 with sampled-ancestors built from its pull request
   site:
-    needs: [lean, numeric, formulas, beast3, beastx, revbayes]
+    needs: [lean, numeric, formulas, beast3, beastx, revbayes, phylospec]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -381,6 +423,7 @@ jobs:
           python3 scripts/render-site.py phylolean-map.json check.json _site \
             --commit ${{ github.sha }} --ref ref.json \
             --engines beast3.json beast3-pr.json beastx.json revbayes.json \
+            --through phylospec-beast3.json \
             --sampling sampling.json sampling-beastx.json sampling-revbayes.json \
             --likelihood likelihood-beast3.json likelihood-beastx.json likelihood-revbayes.json
 

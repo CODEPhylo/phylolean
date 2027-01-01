@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assemble the PhyloLean site (https://codephylo.github.io/phylolean/).
 
-    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF] [--engines REPORT...] [--sampling REPORT...] [--likelihood REPORT...]
+    python3 scripts/render-site.py MAP CHECK OUT [--commit SHA] [--ref REF] [--engines REPORT...] [--through REPORT...] [--sampling REPORT...] [--likelihood REPORT...]
 
 MAP is `phylolean-map.json` (`lake exe phylospec-map`), CHECK the JSON written by
 `scripts/check-phylospec-map.py MAP LIBRARY --json CHECK`, REF the reference log-densities of
@@ -15,7 +15,9 @@ theorem; and the library's size, counted from the sources. REF is also copied to
 `OUT/data/reference-densities.json`, for engines to download. Each REPORT is the JSON written by
 one of the engine checks (`beast-check`, `beastx-check`, `revbayes-check`, with `--json`); from
 them `OUT/tree-priors.html` is written, the table of tree priors by engine, and a page for each engine
-with a column for each of its configurations, the reports that have the same `engine` (under `OUT/engines.html`, the page of the engines, with `OUT/likelihoods.html` from `--likelihood`), and the counts of families by engine
+with a column for each of its configurations, the reports that have the same `engine`; a report of
+`--through` is of an engine given its model by PhyloSpec (`phylospec-check`), and has a page as an engine
+has and no column of the table by engine (under `OUT/engines.html`, the page of the engines, with `OUT/likelihoods.html` from `--likelihood`), and the counts of families by engine
 on `OUT/index.html`, the landing page, which also has the counts of the library; `OUT/sampled-trees.html`, a page under
 it, has the trees that each engine's tree moves sample, from the reports of the three sampling checks
 (`--sampling`). `OUT/definitions.html` and
@@ -231,7 +233,7 @@ def families_of(rep):
             sys.exit(f"render-site: no multiple recorded for the constant {constant} of {f['family']}")
         verdict = (f["state"], constant, f.get("detail", ""), f["tolerance"])
         e = entries.setdefault((row, label), {"row": row, "label": label, "verdict": verdict, "cases": 0,
-                                              "notes": [], "families": []})
+                                              "notes": [], "families": [], "script": f.get("script", "")})
         if e["verdict"] != verdict:
             sys.exit(f"render-site: {rep['engine']}: two families have the label {label} in the row {row} "
                      f"and different verdicts: {e['families'][0]}; {f['family']}")
@@ -382,7 +384,9 @@ def engine_page(engine, reps, commit):
                        for i, r in enumerate(reps)) if len(reps) > 1 else "<th>Against the reference</th>"
         body, last = "", None
         for k in ks:
-            body += (f'<tr><td>{esc(k[0]) if k[0] != last else ""}</td><td><code>{esc(k[1])}</code></td>'
+            script = next((entries[k]["script"] for entries, _ in tables if k in entries and entries[k]["script"]), "")
+            script = f'<details><summary>a script</summary><pre><code>{esc(script.strip())}</code></pre></details>' if script else ""
+            body += (f'<tr><td>{esc(k[0]) if k[0] != last else ""}</td><td><code>{esc(k[1])}</code>{script}</td>'
                      + "".join(cell(entries, rep, k) for (entries, _), rep in zip(tables, reps)) + "</tr>\n")
             last = k[0]
         return (f'<table class="engines engine">\n<tr><th>Tree prior</th><th>{esc(engine)}</th>{head}</tr>\n'
@@ -414,11 +418,13 @@ def engine_page(engine, reps, commit):
                      + "".join(f'<li>{esc(s["what"])}</li>\n' for s in r["skipped"]) + "</ul>\n")
     with open(os.path.join(ROOT, "site", "engine.template.html"), encoding="utf-8") as h:
         page = h.read()
+    about = "".join(f"<p>{code(r['about'])}</p>\n" for r in reps[:1] if r.get("about"))
     return (page.replace("<!--ENGINE-->", esc(engine)).replace("<!--CONFIGURATIONS-->", configs)
+            .replace("<!--ABOUT-->", about)
             .replace("<!--BODY-->", body).replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
 
 
-def engines_page(report_paths, likelihood_paths, commit):
+def engines_page(report_paths, likelihood_paths, commit, through_paths=()):
     """The page of the engines: what is compared, with the counts of each engine, and the pages
     under it."""
     with open(os.path.join(ROOT, "site", "engines.template.html"), encoding="utf-8") as h:
@@ -432,6 +438,7 @@ def engines_page(report_paths, likelihood_paths, commit):
                     f'to {max(f["worst"] for f in rep["families"]):.0e}</li>\n')
     summary = f"<ul>\n{summary}</ul>" if summary else "<p>Not run in this build.</p>"
     return (page.replace("<!--AGREEMENT-->", agreement_table(report_paths))
+            .replace("<!--THROUGH-->", agreement_table(through_paths))
             .replace("<!--LIKELIHOOD-SUMMARY-->", summary)
             .replace("<!--SOURCE-->", f"{REPO}/tree/{commit or 'main'}"))
 
@@ -669,7 +676,8 @@ class Definitions:
         return out
 
 
-def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sampling=None, likelihood=()):
+def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sampling=None, likelihood=(),
+         through=()):
     m = json.load(open(map_path, encoding="utf-8"))
     check = json.load(open(check_path, encoding="utf-8"))
     entries = {e["lean"]: e for e in m["entries"]}
@@ -789,7 +797,11 @@ def main(map_path, check_path, out, commit, ref_path=None, engine_reports=(), sa
             with open(os.path.join(out, engine_file(engine)), "w", encoding="utf-8") as h:
                 h.write(engine_page(engine, reps, commit))
     with open(os.path.join(out, "engines.html"), "w", encoding="utf-8") as h:
-        h.write(engines_page(engine_reports, likelihood, commit))
+        h.write(engines_page(engine_reports, likelihood, commit, through))
+    # an engine given its model by PhyloSpec: a page as for an engine, and no column of the table by engine
+    for engine, reps in engine_reports_of(through).items():
+        with open(os.path.join(out, engine_file(engine)), "w", encoding="utf-8") as h:
+            h.write(engine_page(engine, reps, commit))
     with open(os.path.join(out, "likelihoods.html"), "w", encoding="utf-8") as h:
         h.write(likelihoods_page(likelihood, commit))
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as h:
@@ -855,4 +867,9 @@ if __name__ == "__main__":
         i = a.index("--likelihood")
         while i + 1 < len(a) and not a[i + 1].startswith("--"):
             likelihood.append(a.pop(i + 1))
-    main(a[0], a[1], a[2], commit, ref_path, engines, sampling, likelihood)
+    through = []
+    if "--through" in a:
+        i = a.index("--through")
+        while i + 1 < len(a) and not a[i + 1].startswith("--"):
+            through.append(a.pop(i + 1))
+    main(a[0], a[1], a[2], commit, ref_path, engines, sampling, likelihood, through)

@@ -28,6 +28,12 @@
             <artifactId>phylospec-beast3</artifactId>
             <version>${phylospec.version}</version>
         </dependency>
+        <!-- PhyloSpec's integration of PopFunc, the BEAST 3 package of population functions -->
+        <dependency>
+            <groupId>org.phylospec</groupId>
+            <artifactId>phylospec-beast3-popfunc</artifactId>
+            <version>${phylospec.version}</version>
+        </dependency>
     </dependencies>
 
     <!-- -Dbeast.version=… runs the check on another BEAST 3 than the one PhyloSpec builds with -->

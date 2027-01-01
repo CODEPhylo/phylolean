@@ -517,9 +517,10 @@ reference with the development build are off it by a constant in `n`, `3.0e-6` a
 
 ## BEAST 3 through PhyloSpec against the reference densities
 
-A prototype, not run by the build. The checks above construct the classes of an engine by hand.
-`phylospec-check` gives BEAST 3 each case as a PhyloSpec script, through PhyloSpec's BEAST 3
-integration, so that the classes and their inputs are PhyloSpec's choice:
+The checks above construct the classes of an engine by hand, so the step from a PhyloSpec
+distribution to the inputs of an engine is this project's and not PhyloSpec's. `phylospec-check`
+gives BEAST 3 each case as a PhyloSpec script, through PhyloSpec's BEAST 3 integration and its
+integration of PopFunc, so that the classes and their inputs are PhyloSpec's choice:
 
     Tree source = fromNewick("((A:1.0,B:1.0):0.5,C:1.5);")
     Taxa taxa = taxa(tree=source)
@@ -527,40 +528,56 @@ integration, so that the classes and their inputs are PhyloSpec's choice:
 
 The script is tiled into BEAST objects, the sampled tree is set to the tree of the case, and the
 term of the tree in the posterior is compared with the reference as BEAST returns it. PhyloSpec is
-not on Maven Central and is built from source at the commit pinned in `phylospec-check/pom.xml`:
+not on Maven Central: its two integrations are built from source at the commit pinned in
+`phylospec-check/pom.xml`, against PopFunc at the commit pinned in `beast-check/pom.xml`, without
+their tests (a test of the PopFunc integration does not compile at that commit):
 
     lake exe phylospec-ref > ref.json
+    beast-check/install-popfunc.sh
     phylospec-check/install-phylospec.sh
-    mvn -q -f phylospec-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json"
+    mvn -q -f phylospec-check/pom.xml compile exec:java -Dexec.args="$PWD/ref.json --strict"
 
-BEAST 3 is the version PhyloSpec builds with, 2.8.0-beta7; `-Dbeast.version=…` runs another.
-The cases given are those of `Yule`, `BirthDeath` and `Coalescent`, 540 of them. With PhyloSpec at
-`14063f6e`:
+BEAST 3 is the version PhyloSpec builds with, 2.8.0-beta7; `-Dbeast.version=…` runs another. The
+check is run by every build with `--strict`, and its report (`--json`) is given to
+`scripts/render-site.py --through`: the site has a page for it under
+[Engines](https://codephylo.github.io/phylolean/engines.html), as an engine has, with a script of
+each family, the class PhyloSpec built and the message of a refusal, and it has no column in the
+table by engine.
 
-| Family | Through PhyloSpec, BEAST 3 2.8.0-beta7 and 2.8.0-rc5 | On a build of CompEvol/beast3#409 |
-|---|---|---|
-| `Yule(birthRate, taxa)`, 36 cases | reference × `(n-1)!/2^(n-1)` | the reference |
-| `BirthDeath(…, taxa)`, 24 cases of 66 | reference × `(n-1)!/2^(n-1)` | the reference |
-| `BirthDeath(…, rootAge)`, 24 cases of 66 | reference × `n! (n-1)/2^(n-1)` | the reference |
-| `Coalescent(populationSize, taxa)`, tips at one age and dated, 68 cases | the reference | the reference |
-| `Coalescent(exponentialPopulationFunction)`, `growthRate ≥ 0`, 56 cases | the reference | the reference |
-| `Coalescent(exponentialPopulationFunction)`, `growthRate < 0`, 45 cases | the reference plus `log Z` | the reference plus `log Z` |
+Every tree prior of PhyloSpec in the reference suite is given, 719 cases in 31 families; a family is
+one prior, with a restriction of its arguments where the tiles treat them apart, and the taxa at one
+age or dated. A family has no value when PhyloSpec refuses its script on every case, and the build
+fails when a family leaves its recorded state, when a family has a value on some of its cases only,
+or when a recorded family has no case. With PhyloSpec at `14063f6e`:
 
-Where PhyloSpec gives a value it is the value of the class constructed by hand. What the tiles add:
+| Family | Through PhyloSpec, BEAST 3 2.8.0-beta7 |
+|---|---|
+| `Yule(birthRate, taxa)`, 36 cases | reference × `(n-1)!/2^(n-1)` |
+| `BirthDeath(…, taxa)`, `birthRate > deathRate > 0`, 24 cases | reference × `(n-1)!/2^(n-1)` |
+| `BirthDeath(…, rootAge)`, `birthRate > deathRate > 0`, 24 cases | reference × `n! (n-1)/2^(n-1)` |
+| `BirthDeath` at `deathRate = 0`, `deathRate = birthRate` and `deathRate > birthRate`, with and without a root age, 84 cases | no value: the tile requires `birthRate > deathRate > 0` |
+| `Coalescent(populationSize, taxa)`, tips at one age and dated, 68 cases | the reference |
+| `Coalescent(exponentialPopulationFunction)`, `growthRate ≥ 0`, 56 cases | the reference |
+| `Coalescent(exponentialPopulationFunction)`, `growthRate < 0`, 45 cases | the reference plus `log Z`, held to it |
+| the exponential from an ancestral size, 56 cases | the reference, through the PopFunc integration |
+| the exponential plateau, with and without an ancestral size, 79 cases | the reference, through the PopFunc integration |
+| `Coalescent(logisticPopulationFunction)`, 68 cases | no value: the PopFunc integration has a tile for PopFunc's own `logisticPopulationFunction` and none for the one of PhyloSpec's core library |
+| `SkylineCoalescent(populationSizes, groupSizes)`, 43 cases | the reference |
+| `SkylineCoalescent(populationSizes, changeTimes)`, 45 cases | the reference |
+| the same with one size and no change time, 11 cases | no value: an empty vector of change times is refused by the type check |
+| `FossilizedBirthDeath`, with a root age and with the origin integrated out, 80 cases | no value: the BEAST 3 integration has no tile |
 
-- **`BirthDeath` is the density with the default tree type**, where `BirthDeathGernhard08Model`
-  with `type="labeled"` is the reference (CODEPhylo/phylospec#227). CompEvol/beast3#409 makes
-  `labeled` the default, and with it the tiles as they are give the reference.
-- **`BirthDeath` is refused on 42 cases of each 66**: the tile requires `birthRate > deathRate`
-  (30 cases) and a positive `deathRate` (12 cases), where the law is proper at all rates.
-- **The population functions of PopFunc are refused**, 203 cases: the exponential with an ancestral
-  size, the exponential plateau and the logistic. The prototype loads PhyloSpec's core tiles
-  and not its PopFunc integration.
+Where PhyloSpec gives a value it is the value of the class constructed by hand. `Yule` and
+`BirthDeath` are at the density with the default tree type, where `BirthDeathGernhard08Model` with
+`type="labeled"` is the reference (CODEPhylo/phylospec#227); on a build of CompEvol/beast3#409, which
+makes `labeled` the default, the tiles as they are give the reference. The 154 cases of
+`phylolean.BirthDeathGivenOrigin`, `phylolean.FossilizedBirthDeathGivenOrigin` and
+`phylolean.FossilizedBirthDeathGivenTaxa` are laws of the library with no name in PhyloSpec, and no
+script states them.
 
 Not done: the model is built as PhyloSpec's tests build it and not by the code of its `run` command
-(CODEPhylo/phylospec#226 proposes a command that prints these densities); the skyline and fossilized
-birth-death families, 267 cases, are not given; BEAST X is not run through PhyloSpec; there is no
-`--strict` and no report.
+(CODEPhylo/phylospec#226 proposes a command that prints these densities), and BEAST X is not run
+through PhyloSpec.
 
 ## Likelihoods against the reference
 

@@ -127,6 +127,8 @@ main.prose.wide { max-width: 1100px; }
 .prose table.engine th:nth-child(2) { width: 25%; }
 .prose table.engine td code { font-size: .78rem; overflow-wrap: anywhere; }
 .prose ul.configurations { font-family: var(--sans); font-size: .9rem; }
+.prose table.engine details { font-size: .78rem; color: var(--muted); margin-top: .3rem; }
+.prose table.engine details pre { font-size: .72rem; padding: .5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* on a narrow screen the engines tables keep columns wide enough to read and scroll sideways */
 @media (max-width: 720px) {
   .prose table.engines { table-layout: auto; }
