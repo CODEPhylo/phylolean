@@ -4,6 +4,9 @@ import bdmmprime.distribution.BirthDeathMigrationDistribution;
 import bdmmprime.parameterization.CanonicalParameterization;
 import bdmmprime.parameterization.SkylineVectorParameter;
 import bdmmprime.parameterization.TimedParameter;
+import beast.base.evolution.alignment.Taxon;
+import beast.base.evolution.alignment.TaxonSet;
+import beast.base.evolution.tree.Node;
 import beast.base.evolution.tree.Tree;
 import beast.base.evolution.tree.TreeIntervals;
 import beast.base.evolution.tree.TreeParser;
@@ -15,6 +18,8 @@ import beast.base.spec.domain.PositiveReal;
 import beast.base.spec.domain.Real;
 import beast.base.spec.domain.UnitInterval;
 import beast.base.spec.evolution.speciation.BirthDeathGernhard08Model;
+import beast.base.spec.evolution.speciation.GeneTreeForSpeciesTreeDistribution;
+import beast.base.spec.evolution.speciation.SpeciesTreePopFunction;
 import beast.base.spec.evolution.speciation.YuleModel;
 import beast.base.spec.evolution.tree.coalescent.BayesianSkyline;
 import beast.base.spec.evolution.tree.coalescent.ConstantPopulation;
@@ -67,7 +72,7 @@ public final class BeastCheck {
     /** The qualifiers of the families of this check: a restriction of the cases of a family, after
      * the name of its prior, which the report gives as a field of its own so that two families of
      * one prior and one class of the engine are told apart. */
-    static final List<String> QUALIFIERS = List.of("deathRate = birthRate");
+    static final List<String> QUALIFIERS = List.of("deathRate = birthRate", "dated taxa");
 
     static String qualifier(String family) {
         String prior = family.contains(" vs ") ? family.substring(0, family.indexOf(" vs ")) : family;
@@ -174,6 +179,14 @@ public final class BeastCheck {
             + "BirthDeathMigrationDistribution(conditionOnRoot), numerical solution";
     static final String POISSON = "Coalescent(populationSize) times the Poisson taxa law on the window from the "
             + "youngest to the oldest taxon, intensity beta N vs BESP";
+    /** The multispecies coalescent by the gene tree distribution of *BEAST in beast-base, with the
+     * population sizes given, one for each branch of the species tree. */
+    static final String MSC = "MultispeciesCoalescent(speciesTree, populationSizes, taxa)"
+            + " vs GeneTreeForSpeciesTreeDistribution(ploidy=1)";
+    static final String MSC_DATED = MSC.replace(" vs ", ", dated taxa vs ");
+    /** What GeneTreeForSpeciesTreeDistribution refuses a gene tree with a tip above age 0 with. */
+    static final Pattern MSC_REFUSAL = Pattern.compile("initAndValidate\\(\\) failed! "
+            + "Cannot deal with taxon \\S+, which has non-zero height .*");
     static final Map<String, String> KNOWN = new LinkedHashMap<>();
 
     /** What each family is expected to do; the check fails under --strict when a family moves. */
@@ -203,9 +216,10 @@ public final class BeastCheck {
     static final String ORIENTED = "is the reference over 2^(n-1): the density on oriented trees";
     static final String CONSTANT = "is the reference times a constant that depends only on the number of taxa";
     static final String DIFFERS = "DIFFERS, and not by a constant";
-    /** The engine's value is NaN or an infinity on every case of the family: it gives no density to
-     * compare, which is not the same as computing another density. */
-    static final String NO_VALUE = "gives no value: NaN or an infinity on every case";
+    /** The engine's value is NaN or an infinity on every case of the family, or it refuses every case
+     * with the exception recorded for the family: it gives no density to compare, which is not the same
+     * as computing another density. */
+    static final String NO_VALUE = "gives no value: NaN, an infinity or a refusal on every case";
 
     static {
         EXPECTED.put("Yule(birthRate, taxa) vs YuleModel", CONSTANT);
@@ -345,6 +359,14 @@ public final class BeastCheck {
             NOTES.put(BD_ROOT_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
                     + "on each of the 12 cases.");
         }
+        // the multispecies coalescent of beast-base (*BEAST)
+        EXPECTED.put(MSC, REFERENCE);
+        NOTES.put(MSC, "A pair of lineages in a branch coalesces at the rate 1/(ploidy × size), the size being "
+                + "the entry of bottomPopSize at the number of the node below the branch: with ploidy=1 that is the "
+                + "1/size of the reference. The default is ploidy=2, half that rate at the same size.");
+        EXPECTED.put(MSC_DATED, NO_VALUE);
+        NOTES.put(MSC_DATED, "GeneTreeForSpeciesTreeDistribution refuses a gene tree with a tip at an age above 0: "
+                + "\"Cannot deal with taxon …, which has non-zero height\".");
         // sampled-ancestors (CompEvol/sampled-ancestors)
         for (String f : List.of("origin vs SABirthDeathModel(conditionOnSampling)",
                 "rootAge vs SABirthDeathModel(conditionOnRoot, conditionOnSampling)")) {
@@ -726,6 +748,21 @@ public final class BeastCheck {
                             (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"),
                             fossilAges(tree, lam, mu, psi, rho, false, null)
                                     + taxaLaw(tree, lam, mu, psi, rho, false, null)));
+                } else if (dist.equals("MultispeciesCoalescent")) {
+                    boolean dated = tree.getExternalNodes().stream().anyMatch(x -> x.getHeight() > 1e-9);
+                    family = dated ? MSC_DATED : MSC;
+                    try {
+                        // with every taxon at the present the tips are put at age 0 exactly, where the
+                        // sums of branch lengths leave them within rounding of it: the class refuses any
+                        // other age
+                        v = multispecies(dated ? tree : new TreeParser(newick, true), (String) a.get("speciesTree"),
+                                doubles(a.get("populationSizes")), (String) a.get("taxa"));
+                    } catch (RuntimeException e) {
+                        // the refusal recorded for dated taxa is no value; any other exception is an error
+                        if (!dated || e.getMessage() == null || !MSC_REFUSAL.matcher(e.getMessage()).matches()) throw e;
+                        System.out.printf("REFUSED %s on %s: %s%n", family, c.get("tree"), e);
+                        v = Double.NaN;
+                    }
                 } else {
                     skipped.merge(unnamed(dist, a.keySet()), 1, Integer::sum);
                 }
@@ -890,6 +927,42 @@ public final class BeastCheck {
 
     static <D extends Real> RealVectorParam<D> rates(double x, D domain) {
         return new RealVectorParam<>(new double[] {x}, domain);
+    }
+
+    /** The density of a gene tree in a species tree by GeneTreeForSpeciesTreeDistribution, with a
+     * constant population size on each branch. The sizes are in the order of the clades of the species
+     * tree, by size and then by the sum of 2^rank over their species, the species ranked by name;
+     * BEAST reads them by the number of the node. {@code taxa} is the species of each gene tip, as
+     * {@code tip=species,…}; a species with no gene tip has no taxon set, which cannot be empty. */
+    static double multispecies(Tree geneTree, String speciesNewick, double[] sizes, String taxa) {
+        Tree species = new TreeParser(speciesNewick, false);
+        List<String> names = species.getExternalNodes().stream().map(Node::getID).sorted().toList();
+        Map<Node, java.math.BigInteger> clade = new LinkedHashMap<>();
+        for (Node node : species.getNodesAsArray()) {
+            java.math.BigInteger set = java.math.BigInteger.ZERO;
+            for (Node leaf : node.getAllLeafNodes()) set = set.setBit(names.indexOf(leaf.getID()));
+            if (node.isLeaf()) set = set.setBit(names.indexOf(node.getID()));
+            clade.put(node, set);
+        }
+        List<Node> order = new ArrayList<>(clade.keySet());
+        order.sort(java.util.Comparator.<Node>comparingInt(x -> clade.get(x).bitCount()).thenComparing(clade::get));
+        if (order.size() != sizes.length)
+            throw new IllegalStateException(sizes.length + " sizes for " + order.size() + " branches");
+        double[] byNumber = new double[sizes.length];
+        for (int i = 0; i < sizes.length; i++) byNumber[order.get(i).getNr()] = sizes[i];
+        Map<String, List<Taxon>> tipsOf = new LinkedHashMap<>();
+        for (String x : taxa.split(",")) {
+            String[] tip = x.split("=");
+            tipsOf.computeIfAbsent(tip[1], k -> new ArrayList<>()).add(new Taxon(tip[0]));
+        }
+        List<Taxon> sets = new ArrayList<>();
+        tipsOf.forEach((name, tips) -> sets.add(new TaxonSet(name, tips)));
+        SpeciesTreePopFunction p = new SpeciesTreePopFunction();
+        p.initByName("tree", species, "popFunction", "constant", "taxonset", new TaxonSet(sets),
+                "bottomPopSize", new RealVectorParam<>(byNumber, PositiveReal.INSTANCE));
+        GeneTreeForSpeciesTreeDistribution m = new GeneTreeForSpeciesTreeDistribution();
+        m.initByName("tree", geneTree, "speciesTree", species, "speciesTreePrior", p, "ploidy", 1.0);
+        return m.calculateLogP();
     }
 
     static double coalescent(Tree tree, beast.base.evolution.tree.coalescent.PopulationFunction p) {

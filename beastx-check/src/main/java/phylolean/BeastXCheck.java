@@ -5,6 +5,8 @@ import dr.evomodel.birthdeath.EpisodicBirthDeathSamplingModel;
 import dr.evolution.io.NewickImporter;
 import dr.evolution.tree.FlexibleTree;
 import dr.evolution.tree.Tree;
+import dr.evolution.tree.NodeRef;
+import dr.evolution.util.Taxon;
 import dr.evolution.util.Units;
 import dr.evomodel.coalescent.BNPRSamplingLikelihood;
 import dr.evomodel.coalescent.BayesianSkylineLikelihood;
@@ -18,13 +20,18 @@ import dr.evomodel.coalescent.demographicmodel.ExponentialGrowthModel;
 import dr.evomodel.coalescent.demographicmodel.LogisticGrowthModel;
 import dr.evomodel.coalescent.demographicmodel.PiecewisePopulationModel;
 import dr.evomodel.speciation.Gernhard08BirthDeathModel;
+import dr.evomodel.speciation.MultiSpeciesCoalescent;
 import dr.evomodel.speciation.SpeciationLikelihood;
+import dr.evomodel.speciation.SpeciesBindings;
+import dr.evomodel.speciation.SpeciesTreeModel;
 import dr.evomodel.tree.DefaultTreeModel;
+import dr.evomodel.tree.TreeModel;
 import dr.inference.model.Parameter;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,7 +64,8 @@ public final class BeastXCheck {
     /** The qualifiers of the families of this check: a restriction of the cases of a family, after
      * the name of its prior, which the report gives as a field of its own so that two families of
      * one prior and one class of the engine are told apart. */
-    static final List<String> QUALIFIERS = List.of("deathRate = birthRate");
+    static final List<String> QUALIFIERS = List.of("deathRate = birthRate",
+            "individuals of a species sampled at different ages", "a species with no individual");
 
     static String qualifier(String family) {
         String prior = family.contains(" vs ") ? family.substring(0, family.indexOf(" vs ")) : family;
@@ -85,7 +93,8 @@ public final class BeastXCheck {
     static final Map<String, String> NOTES = new LinkedHashMap<>();
 
     /** The cases on which BEAST X is recorded as throwing an exception, "family on tree" to the
-     * exception: such a case is not compared, and the check fails when it no longer throws it. */
+     * exception, its class or its class and message: such a case is not compared, and the check fails
+     * when it no longer throws it. */
     static final Map<String, String> THROWS = new LinkedHashMap<>();
 
     /** For a family that differs by a constant: the constant, BEAST X less the reference, as a
@@ -126,6 +135,12 @@ public final class BeastXCheck {
     static final String POISSON_AT_CHANGE = ", a tip at a change time";
     static final String FOSSIL_JOINT = "FossilizedBirthDeath times the law of the taxa, origin vs "
             + "EpisodicBirthDeathSamplingModel(r = 0, conditioned)";
+    static final String MSC = "MultispeciesCoalescent(speciesTree, populationSizes, taxa) vs "
+            + "MultiSpeciesCoalescent(constantPopulation)";
+    static final String MSC_EMPTY = MSC.replace(" vs ", ", a species with no individual vs ");
+    /** What SpeciesBindings refuses a gene tree with no individual of one of the species with. */
+    static final String MSC_REFUSAL = "Every gene tree must contain at least one tip from each species";
+    static final String MSC_DATED = MSC.replace(" vs ", ", individuals of a species sampled at different ages vs ");
 
     static {
         String yule = "Yule(birthRate, taxa) vs Gernhard08BirthDeathModel as Yule, type ";
@@ -224,6 +239,26 @@ public final class BeastXCheck {
                     + "side, so they differ by the log of the ratio of the two sizes (log 4 here). Such trees have "
                     + "probability 0; this is a convention, not a difference between the densities.");
         }
+    }
+
+    static {
+        EXPECTED.put(MSC, REFERENCE);
+        NOTES.put(MSC, "SpeciesTreeModel with constantPopulation has one size for each node of the species tree, the "
+                + "species first and then the internal nodes by in-order traversal, and a pair of lineages coalesces at "
+                + "the rate 1/(ploidy × size): the check gives it the sizes of the case, in that order, and ploidy 1. "
+                + "Without constantPopulation, its default, the size is linear along each branch.");
+        EXPECTED.put(MSC_EMPTY, NO_VALUE);
+        NOTES.put(MSC_EMPTY, "SpeciesBindings refuses a gene tree with no individual of one of the species: \"Every "
+                + "gene tree must contain at least one tip from each species\".");
+        EXPECTED.put(MSC_DATED, DIFFERS);
+        KNOWN.put(MSC_DATED, "-(age of the later sample - age of the bottom of the branch) / populationSize of the "
+                + "branch, for the species with two individuals");
+        NOTES.put(MSC_DATED, "Two individuals of one species sampled at different ages: MultiSpeciesCoalescent does not "
+                + "read the ages of the tips of the gene tree, and counts the pair as present in the branch of the "
+                + "species from the bottom of the branch, where the reference counts it from the age of the later "
+                + "sample. BEAST X is the reference less that time over the population size of the branch. "
+                + "SpeciesBindings asserts that the tips of a gene tree are at age 0, and with Java's assertions off, "
+                + "the default, such a tree is accepted.");
     }
 
     record Row(String family, String tree, int n, double unoriented, double oriented, double beast) {}
@@ -454,6 +489,49 @@ public final class BeastXCheck {
                     double v = new EfficientBirthDeathLikelihood(new DefaultTreeModel(tree), m, null, "bd")
                             .getLogLikelihood();
                     rows.add(new Row(b == d ? BD_JOINT_EQ : BD_JOINT, name, n, un + taxa, or + taxa, v));
+                } else if (dist.equals("MultispeciesCoalescent")) {
+                    Map<String, String> speciesOf = new LinkedHashMap<>();
+                    for (String x : ((String) a.get("taxa")).split(",")) {
+                        speciesOf.put(x.substring(0, x.indexOf('=')), x.substring(x.indexOf('=') + 1));
+                    }
+                    Tree speciesTree = tree((String) a.get("speciesTree"));
+                    Map<Long, Double> sizes = sizeOfClade(speciesTree, doubles(a.get("populationSizes")));
+                    List<String> names = speciesNames(speciesTree);
+                    // the tips of each species, and what a pair counted from the bottom of the branch of
+                    // its species, and not from the age of its later sample, adds to the log-density
+                    boolean dated = false, empty = false;
+                    double early = 0;
+                    for (int i = 0; i < names.size(); i++) {
+                        empty |= !speciesOf.containsValue(names.get(i));
+                        double youngest = Double.POSITIVE_INFINITY, oldest = 0;
+                        int count = 0;
+                        for (int j = 0; j < n; j++) {
+                            NodeRef tip = tree.getExternalNode(j);
+                            if (!speciesOf.get(tree.getNodeTaxon(tip).getId()).equals(names.get(i))) continue;
+                            count++;
+                            youngest = Math.min(youngest, tree.getNodeHeight(tip));
+                            oldest = Math.max(oldest, tree.getNodeHeight(tip));
+                        }
+                        if (count < 2 || oldest - youngest < 1e-9) continue;
+                        dated = true;
+                        double bottom = speciesTree.getNodeHeight(
+                                speciesTree.getExternalNode(speciesTree.getTaxonIndex(names.get(i))));
+                        // a formula for two individuals: with more there is none here, and the check fails
+                        early = count == 2 ? early - (oldest - bottom) / sizes.get(1L << i) : Double.NaN;
+                    }
+                    family = empty ? MSC_EMPTY : dated ? MSC_DATED : MSC;
+                    double value;
+                    try {
+                        value = multispecies(tree, speciesOf, speciesTree, sizes);
+                    } catch (Error e) {
+                        // the refusal recorded for a species with no individual is no value; any other is an error
+                        if (!empty || e.getMessage() == null || !e.getMessage().startsWith(MSC_REFUSAL)) throw e;
+                        System.out.printf("REFUSED %s on %s: %s%n", family, name, e);
+                        value = Double.NaN;
+                    }
+                    Row r = new Row(family, name, n, un, or, value);
+                    rows.add(r);
+                    if (dated && !empty) known.put(r, early);
                 } else if (dist.equals("FossilizedBirthDeath")) {
                     skipped.merge("the fossilized birth-death prior given the root age or with the origin integrated out "
                             + "(EpisodicBirthDeathSamplingModel is given an origin)", 1, Integer::sum);
@@ -462,7 +540,7 @@ public final class BeastXCheck {
                 }
             } catch (Throwable e) {
                 String thrown = THROWS.get(family + " on " + name);
-                if (thrown != null && e.getClass().getName().equals(thrown)) {
+                if (thrown != null && (e.getClass().getName().equals(thrown) || e.toString().equals(thrown))) {
                     threw.merge(family + " on " + name, 1, Integer::sum);
                 } else {
                     System.out.printf("ERROR %s on %s: %s%n", family, name, e);
@@ -636,6 +714,76 @@ public final class BeastXCheck {
 
     static double speciation(Tree tree, Gernhard08BirthDeathModel model) {
         return new SpeciationLikelihood(new DefaultTreeModel(tree), model, "speciation").getLogLikelihood();
+    }
+
+    /** The species of a species tree by name, in the order of their ranks in a clade. */
+    static List<String> speciesNames(Tree speciesTree) {
+        List<String> names = new ArrayList<>();
+        for (int i = 0; i < speciesTree.getExternalNodeCount(); i++) {
+            names.add(speciesTree.getNodeTaxon(speciesTree.getExternalNode(i)).getId());
+        }
+        names.sort(null);
+        return names;
+    }
+
+    /** The clade of a node of a species tree: the sum of 2^rank over the species below it. */
+    static long clade(Tree speciesTree, NodeRef node, List<String> names) {
+        if (speciesTree.isExternal(node)) return 1L << names.indexOf(speciesTree.getNodeTaxon(node).getId());
+        long c = 0;
+        for (int i = 0; i < speciesTree.getChildCount(node); i++) c |= clade(speciesTree, speciesTree.getChild(node, i), names);
+        return c;
+    }
+
+    /** The population size of each clade of a species tree: the vector of a case has them in the order
+     * of the clades, by number of species and then by the sum of 2^rank over them. */
+    static Map<Long, Double> sizeOfClade(Tree speciesTree, double[] sizes) {
+        List<String> names = speciesNames(speciesTree);
+        List<Long> clades = new ArrayList<>();
+        for (int i = 0; i < speciesTree.getNodeCount(); i++) clades.add(clade(speciesTree, speciesTree.getNode(i), names));
+        clades.sort(Comparator.<Long>comparingInt(Long::bitCount).thenComparing(Comparator.naturalOrder()));
+        if (clades.size() != sizes.length) throw new IllegalArgumentException("one size for each clade");
+        Map<Long, Double> q = new LinkedHashMap<>();
+        for (int i = 0; i < sizes.length; i++) q.put(clades.get(i), sizes[i]);
+        return q;
+    }
+
+    /**
+     * MultiSpeciesCoalescent of one gene tree at ploidy 1, with a constant size on each branch of the
+     * species tree. SpeciesTreeModel reads the size of a species at the index of the species in
+     * SpeciesBindings, and that of an internal node at the number of species plus the index
+     * setPreorderIndices gives the node; that each node has its size is checked on the model, and that
+     * the model has left the gene tree as it was, as it stretches a gene tree that does not fit.
+     */
+    static double multispecies(Tree geneTree, Map<String, String> speciesOf, Tree speciesTree, Map<Long, Double> sizes) {
+        List<String> names = speciesNames(speciesTree);
+        TreeModel gene = new DefaultTreeModel(geneTree);
+        SpeciesBindings.SPinfo[] species = new SpeciesBindings.SPinfo[names.size()];
+        for (int i = 0; i < species.length; i++) {
+            List<Taxon> individuals = new ArrayList<>();
+            for (int j = 0; j < gene.getExternalNodeCount(); j++) {
+                Taxon t = gene.getNodeTaxon(gene.getExternalNode(j));
+                if (speciesOf.get(t.getId()).equals(names.get(i))) individuals.add(t);
+            }
+            species[i] = new SpeciesBindings.SPinfo(names.get(i), individuals.toArray(new Taxon[0]));
+        }
+        SpeciesBindings bindings = new SpeciesBindings(species, new TreeModel[]{gene}, new double[]{1.0});
+        Parameter pops = SpeciesTreeModel.createSplitPopulationsParameter(bindings, 1.0, false, true);
+        SpeciesTreeModel model = new SpeciesTreeModel(bindings, pops, null, null, speciesTree, false, false, true);
+        int[] order = new int[model.getNodeCount()];
+        model.setPreorderIndices(order);
+        for (int i = 0; i < model.getNodeCount(); i++) {
+            NodeRef node = model.getNode(i);
+            pops.setParameterValue(model.isExternal(node) ? model.speciesIndex(node)
+                    : names.size() + order[node.getNumber()], sizes.get(clade(model, node, names)));
+        }
+        for (int i = 0; i < model.getNodeCount(); i++) {
+            NodeRef node = model.getNode(i);
+            if (model.getNodeDemographic(node).getDemographic(0) != sizes.get(clade(model, node, names)))
+                throw new IllegalStateException("a size is not on the branch of its clade");
+        }
+        if (gene.getNodeHeight(gene.getRoot()) != geneTree.getNodeHeight(geneTree.getRoot()))
+            throw new IllegalStateException("SpeciesTreeModel has changed the gene tree");
+        return new MultiSpeciesCoalescent(bindings, model).getLogLikelihood();
     }
 
     /** A JSON string literal. */

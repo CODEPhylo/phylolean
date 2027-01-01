@@ -91,7 +91,7 @@ sequences. See [reference densities](reference-densities.md).
 ## Not covered
 
 - **A PhyloSpec component for the multispecies coalescent.** The law of a gene tree in a species tree ([`mscTree`](../PhyloLean/MultiSpecies/GeneTree.lean)) is proved to be a density on tree space
-  ([`mscTree_eq_withDensity`](../PhyloLean/MultiSpecies/TreeDensity.lean)), is stated in the form of a PhyloSpec distribution with the population sizes read by clade ([`multispeciesCoalescent`](../PhyloLean/Spec/MultispeciesCoalescent.lean)), and has a reference program ([`logMSC`](../PhyloLean/Exec/MSC.lean), [`mscDens_eq`](../PhyloLean/Exec/MSCCorrect.lean)). PhyloSpec has no component for it, so it is not in the map; RevBayes is compared with it, and BEAST 3 and BEAST X are not yet.
+  ([`mscTree_eq_withDensity`](../PhyloLean/MultiSpecies/TreeDensity.lean)), is stated in the form of a PhyloSpec distribution with the population sizes read by clade ([`multispeciesCoalescent`](../PhyloLean/Spec/MultispeciesCoalescent.lean)), and has a reference program ([`logMSC`](../PhyloLean/Exec/MSC.lean), [`mscDens_eq`](../PhyloLean/Exec/MSCCorrect.lean)). PhyloSpec has no component for it, so it is not in the map; BEAST 3, BEAST X and RevBayes are compared with it.
 - **Coalescent point processes** ([`cppTree`](../PhyloLean/PointProcess/Basic.lean)). Studied for themselves; no prior is defined by them.
 - **Tree moves** ([`NNI`](../PhyloLean/TreeTopology/NNI.lean), [`RNNI`](../PhyloLean/TreeTopology/RNNI.lean) and the rest). They are about the space of
   trees, not a law on it: a wrong definition there would not change any density above. Markov chain
