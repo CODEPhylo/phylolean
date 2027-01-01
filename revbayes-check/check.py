@@ -88,6 +88,9 @@ BD_ROOT_JOINT_FBDP = ('BirthDeath(…, rootAge) times the law of the number of t
 BD_ROOT_JOINT_FBDP_EQ = BD_ROOT_JOINT_FBDP.replace(' vs ', ', deathRate = birthRate vs ')
 FBD_JOINT = 'FossilizedBirthDeath times the law of the taxa, %s vs dnFBDP(%s, condition=sampling)'
 
+MSC = "MultispeciesCoalescent(speciesTree, populationSizes, taxa) vs dnMultiSpeciesCoalescent"
+MSC_D = "MultispeciesCoalescent(speciesTree, populationSizes, dated taxa) vs dnMultiSpeciesCoalescent"
+
 AT_CHANGE = ", a coalescence at a change time"
 DATED_ONE = ", dated taxa, one function"
 DATED_TWO = ", dated taxa, as two pieces"
@@ -145,6 +148,15 @@ expect(BD_ROOT_JOINT_EQ, NO_VALUE,
        "dnBDP with mu = lambda refuses the tree (\"Unexpected number of taxa\"), on each of the 12 cases.")
 expect(BD_ROOT_JOINT_FBDP, REFERENCE)
 expect(BD_ROOT_JOINT_FBDP_EQ, NO_VALUE, "dnFBDP with psi = 0 and mu = lambda prints nan.")
+expect(MSC, REFERENCE,
+       "Ne of dnMultiSpeciesCoalescent is twice the population size of the reference, a pair of lineages "
+       "coalescing at the rate 2/Ne, and its vector has an entry for each node of the species tree in the "
+       "numbering of RevBayes: the check gives it twice the sizes, in that numbering.")
+expect(MSC_D, DIFFERS,
+       "Two individuals of one species sampled at different ages: dnMultiSpeciesCoalescent counts the "
+       "pair as present in the branch of the species from the bottom of the branch, where the reference "
+       "counts it from the age of the later sample. RevBayes is the reference less that time over the "
+       "population size of the branch.")
 for cond in ("nTaxa", "survival", "time"):
     expect(BD_EQ % cond, NO_VALUE,
            "`x ~ dnBDP(lambda, mu, …)` with mu = lambda stops with \"Unexpected number of taxa … in tree "
@@ -192,6 +204,94 @@ def internal_ages(newick):
     return [top - d for d in inner]
 
 
+def newick_tips(newick):
+    """The names of the tips of a Newick tree and their ages, the youngest at age 0."""
+    pos = 0
+
+    def parse():
+        nonlocal pos
+        if newick[pos] == "(":
+            pos += 1
+            kids = [parse()]
+            while newick[pos] == ",":
+                pos += 1
+                kids.append(parse())
+            pos += 1
+            node = [t for k in kids for t in k]
+        else:
+            m = re.match(r"[^(),;:]+", newick[pos:])
+            pos += m.end()
+            node = [[m.group(0), 0.0]]
+        m = re.match(r":([-+0-9.eE]+)", newick[pos:])
+        if m:
+            pos += m.end()
+            for t in node:
+                t[1] += float(m.group(1))
+        return node
+
+    tips = parse()
+    top = max(d for _, d in tips)
+    return [(name, top - d) for name, d in tips]
+
+
+def indexed_clades(newick):
+    """The species below each node of a tree RevBayes printed, by the index RevBayes gives the node."""
+    out, pos = {}, 0
+
+    def parse():
+        nonlocal pos
+        if newick[pos] == "(":
+            pos += 1
+            clade = parse()
+            while newick[pos] == ",":
+                pos += 1
+                clade = clade | parse()
+            pos += 1
+        else:
+            m = re.match(r"[^(),;:\[]+", newick[pos:])
+            pos += m.end()
+            clade = frozenset([m.group(0)])
+        m = re.match(r"\[&index=(\d+)\]", newick[pos:])
+        pos += m.end()
+        out[int(m.group(1))] = clade
+        m = re.match(r":[-+0-9.eE]+", newick[pos:])
+        if m:
+            pos += m.end()
+        return clade
+
+    parse()
+    return out
+
+
+def clade_order(newick):
+    """The clades of a species tree in the order in which a vector is read: the species ranked by
+    name, by code point; the clades by size and then by the sum of 2^rank over their species."""
+    names = sorted(name for name, _ in newick_tips(newick))
+    clades, pos = [], 0
+
+    def parse():
+        nonlocal pos
+        if newick[pos] == "(":
+            pos += 1
+            clade = parse()
+            while newick[pos] == ",":
+                pos += 1
+                clade = clade | parse()
+            pos += 1
+        else:
+            m = re.match(r"[^(),;:]+", newick[pos:])
+            pos += m.end()
+            clade = frozenset([m.group(0)])
+        m = re.match(r":[-+0-9.eE]+", newick[pos:])
+        if m:
+            pos += m.end()
+        clades.append(clade)
+        return clade
+
+    parse()
+    return sorted(clades, key=lambda c: (len(c), sum(2 ** names.index(x) for x in c)))
+
+
 def rev(x):
     return repr(float(x))
 
@@ -209,6 +309,7 @@ def main():
     work = tempfile.mkdtemp(prefix="revbayes-check-")
     head = ['setOption("outputPrecision", 17)']
     rows, skipped, trees = [], {}, {}
+    msc = []
 
     def skip(what):
         skipped[what] = skipped.get(what, 0) + 1
@@ -318,15 +419,50 @@ def main():
             b, d, rho, t = a["birthRate"], a["deathRate"], a["samplingProbability"], a["origin"]
             add(BD_JOINT_EQ if b == d else BD_JOINT, c, 'dnFBDP(originAge=%s, lambda=%s, mu=%s, psi=0.0, rho=%s, condition="sampling", %s)'
                 % (rev(t), rev(b), rev(d), rev(rho), taxa), shift=c["logTaxaDensity"])
+        elif dist == "MultispeciesCoalescent":
+            msc.append(c)
         elif dist in ("BirthDeath", "Yule"):
             skip("%s(%s) without a root age (dnBDP is given a root age or an origin)" % (dist, ", ".join(a)))
         else:
             skip(unnamed(dist, a))
+    rb = os.path.abspath(os.path.expanduser(sys.argv[2]))
+    # The multispecies coalescent. The vector Ne has an entry for each node of the species tree in
+    # the numbering RevBayes gives the nodes when it reads the tree: RevBayes is first asked to print
+    # each species tree with that numbering, and the sizes of the case, which are in the order of the
+    # clades, are put in it. Ne is twice the population size.
+    species = {}
+    for c in msc:
+        nw = c["arguments"]["speciesTree"]
+        if nw not in species:
+            path = os.path.join(work, "species%d.nwk" % len(species))
+            open(path, "w").write(nw + "\n")
+            species[nw] = ("s_%d" % len(species), path)
+    if msc:
+        script = os.path.join(work, "species.Rev")
+        open(script, "w").write("\n".join(
+            ['print("SPECIES %s", readTrees("%s")[1])' % (v[2:], p) for v, p in species.values()] + ["q()"]) + "\n")
+        out = subprocess.run([rb, script], capture_output=True, text=True, cwd=work).stdout
+        numbering = {"s_" + m.group(1): indexed_clades(m.group(2))
+                     for m in re.finditer(r"SPECIES (\d+)\s+(\(.*;)", out)}
+        for v, p in species.values():
+            head.append('%s <- readTrees("%s")[1]' % (v, p))
+    for c in msc:
+        a = c["arguments"]
+        v = species[a["speciesTree"]][0]
+        size = dict(zip(clade_order(a["speciesTree"]), a["populationSizes"]))
+        nodes = numbering.get(v, {})
+        ne = vec([2 * size[nodes[i]] for i in sorted(nodes)])
+        of = dict(x.split("=") for x in a["taxa"].split(","))
+        tips = newick_tips(c["newick"])
+        taxa = "[" + ", ".join('taxon("%s", "%s", %s)' % (t, of[t], rev(age if age > 1e-9 else 0.0)) for t, age in tips) + "]"
+        rows.append(dict(family=MSC_D if any(age > 1e-9 for _, age in tips) else MSC, tree=c["tree"],
+                         un=c["logDensity"], ori=c["logDensityOriented"], known=None, rb=None, error="",
+                         rev=["x ~ dnMultiSpeciesCoalescent(speciesTree=%s, Ne=%s, taxa=%s)" % (v, ne, taxa),
+                              "x.clamp(%s)" % trees[c["tree"]],
+                              'print("CASE", %d, x.lnProbability())' % len(rows)]))
     # The cases are run in a few scripts, one for each processor, each case under seed 1. An error
     # in Rev ends a script: the case it ended on has no value, and the script is run again from the
     # case after it, so that rb is started once for each batch and for each error
-    rb = os.path.abspath(os.path.expanduser(sys.argv[2]))
-
     def rb_run(name, ids):
         script = os.path.join(work, name + ".Rev")
         lines = list(head)

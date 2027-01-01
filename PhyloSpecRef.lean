@@ -65,7 +65,7 @@ space.
 | `logExponentialPlateauCoalescent`, `logExponentialPlateauAsymCoalescent` | `exponentialPlateauCoalescent_dens_eq`, `exponentialPlateauAsymCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | PhyloSpec's `Coalescent(expansionPopulationFunction(populationSize, growthRate, transitionAge[, ancestralPopulationSize]), taxa)`, exponential growth and then a plateau, at a growth rate `≥ 0`, dated tips included |
 | `logClassicSkylineCoalescent` | `classicSkylineCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `SkylineCoalescent(populationSizes, groupSizes, taxa)`, the classic skyline, dated tips included |
 | `logSkylineCoalescent` | `skylineCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, dated tips included |
-| `logMSC` (`Exec/MSC.lean`) | `mscDens_eq` (`Exec/MSCCorrect.lean`), `mscTree_eq_withDensity` | not a PhyloSpec distribution (`phylolean.MultispeciesCoalescent`): the multispecies coalescent, the law of a gene tree in a species tree with a constant population size on each branch (`mscTree`), dated tips included; the population sizes are read in the order of the clades of the species tree, by size and then by number, the root last; `-Infinity` for a gene tree with a coalescence below the speciation that first puts its lineages in one population |
+| `logMSC` (`Exec/MSC.lean`) | `mscDens_eq` (`Exec/MSCCorrect.lean`), `mscTree_eq_withDensity`, `multispeciesCoalescent_dens_toSTree` (`Spec/MultispeciesCoalescent.lean`) | not a PhyloSpec distribution (`phylolean.MultispeciesCoalescent`): the multispecies coalescent, the law of a gene tree in a species tree with a constant population size on each branch (`mscTree`), dated tips included; the population sizes are read in the order of the clades of the species tree, by size and then by number, the root last; `-Infinity` for a gene tree with a coalescence below the speciation that first puts its lineages in one population |
 | `logBDTaxa` | `birthDeathTaxa_dens_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, conditioned on the number of taxa only, for every rate (`d ≥ b` included) |
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
@@ -587,9 +587,10 @@ def mscEntry (sizes : List Float) : String × String × String × String → Opt
     let S := speciesTree names (cladeKeys names st) sz speciesOf st
     if !HTree.mscFits S t then none
     let v := HTree.logMSC S t
-    pure (entry "phylolean.MultispeciesCoalescent" "PhyloLean.mscTree"
+    pure (entry "phylolean.MultispeciesCoalescent" "PhyloLean.Spec.multispeciesCoalescent"
       [("speciesTree", jstr snw), ("populationSizes", numList sz), ("taxa", jstr m)] name nw
-      "PhyloLean.HTree.mscDens_eq" v)
+      "PhyloLean.Spec.multispeciesCoalescent_dens_toSTree" v
+      (some (orientedLog t v, "PhyloLean.Spec.multispeciesCoalescentOriented")))
 
 /-- The cases on two to eight taxa. The values of the arguments are ordinary ones and ones near the
 boundaries of the domains or where a formula may lose accuracy: rates near zero and large, a death
