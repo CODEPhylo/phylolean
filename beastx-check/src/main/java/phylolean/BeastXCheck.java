@@ -258,7 +258,7 @@ public final class BeastXCheck {
                 + "species from the bottom of the branch, where the reference counts it from the age of the later "
                 + "sample. BEAST X is the reference less that time over the population size of the branch. "
                 + "SpeciesBindings asserts that the tips of a gene tree are at age 0, and with Java's assertions off, "
-                + "the default, such a tree is accepted.");
+                + "the default, such a tree is accepted (beast-dev/beast-mcmc#1331).");
     }
 
     record Row(String family, String tree, int n, double unoriented, double oriented, double beast) {}

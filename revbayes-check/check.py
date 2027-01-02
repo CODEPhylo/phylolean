@@ -156,7 +156,7 @@ expect(MSC_D, DIFFERS,
        "Two individuals of one species sampled at different ages: dnMultiSpeciesCoalescent counts the "
        "pair as present in the branch of the species from the bottom of the branch, where the reference "
        "counts it from the age of the later sample. RevBayes is the reference less that time over the "
-       "population size of the branch.")
+       "population size of the branch (revbayes/revbayes#1191).")
 for cond in ("nTaxa", "survival", "time"):
     expect(BD_EQ % cond, NO_VALUE,
            "`x ~ dnBDP(lambda, mu, …)` with mu = lambda stops with \"Unexpected number of taxa … in tree "
