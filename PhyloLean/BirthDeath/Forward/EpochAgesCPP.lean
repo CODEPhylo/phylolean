@@ -28,8 +28,8 @@ of one integral per gap, and a free gap above the age `L` integrates to `u(T) - 
 (`SAClock.lintegral_Ioo`).
 
 The normaliser with the origin integrated out is not here. For constant `λ` the integral
-`∫ g(T) Ψ'(u(T)) dT` is a value of `Ψ` divided by `λ`; when `λ` varies with the age it is not of
-that form.
+`∫ g(T) Ψ'(u(T)) dT` is a value of `Ψ` divided by `λ`; for rates by epoch it is a sum of such
+values over the epochs (`BirthDeath/Forward/EpochFBDAgesNorm.lean`).
 
 | Object | Meaning |
 |---|---|

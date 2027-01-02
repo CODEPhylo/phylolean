@@ -4,6 +4,9 @@ import PhyloLean.BirthDeath.Forward.Density
 import PhyloLean.BirthDeath.Forward.EpochAgesCPP
 import PhyloLean.BirthDeath.Forward.EpochAgesRec
 import PhyloLean.BirthDeath.Forward.EpochOrientedSA
+import PhyloLean.BirthDeath.Forward.EpochFBDGivenAges
+import PhyloLean.BirthDeath.Forward.EpochFBDAgesNorm
+import PhyloLean.BirthDeath.Forward.EpochOrientedFBDAges
 import PhyloLean.BirthDeath.Forward.DensitySA
 import PhyloLean.BirthDeath.Forward.ExtantOnly
 import PhyloLean.BirthDeath.Forward.ExtantSA
@@ -132,6 +135,8 @@ import PhyloLean.Exec.FBD
 import PhyloLean.Exec.EpochFBD
 import PhyloLean.Exec.EpochFBDCorrect
 import PhyloLean.Exec.EpochFBDTreeCorrect
+import PhyloLean.Exec.EpochFBDAges
+import PhyloLean.Exec.EpochFBDAgesCorrect
 import PhyloLean.Exec.FBDCorrect
 import PhyloLean.Exec.FBDStable
 import PhyloLean.Exec.FBDStableCorrect
