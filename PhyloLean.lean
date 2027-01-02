@@ -126,6 +126,7 @@ import PhyloLean.Exec.CompletionStableCorrect
 import PhyloLean.Exec.Density
 import PhyloLean.Exec.DensityCorrect
 import PhyloLean.Exec.FBD
+import PhyloLean.Exec.EpochFBD
 import PhyloLean.Exec.FBDCorrect
 import PhyloLean.Exec.FBDStable
 import PhyloLean.Exec.FBDStableCorrect

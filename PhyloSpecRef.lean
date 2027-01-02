@@ -9,6 +9,7 @@ import PhyloLean.Exec.PoissonTaxa
 import PhyloLean.Exec.FBDTaxaCount
 import PhyloLean.Exec.Newick
 import PhyloLean.Exec.MSC
+import PhyloLean.Exec.EpochFBD
 
 /-!
 # `phylospec-ref`: reference log-densities for engine tests
@@ -27,6 +28,8 @@ import PhyloLean.Exec.MSC
     lake exe phylospec-ref birthDeathRootAge <b> <d> <ρ> <newick>
     lake exe phylospec-ref fbdOriginAges <λ> <μ> <ψ> <ρ> <T> <newick>  -- a sampled ancestor: a leaf on a branch of length 0
     lake exe phylospec-ref fbdRootAges <λ> <μ> <ψ> <ρ> <newick>        -- PhyloSpec's FossilizedBirthDeath, the root age the height
+    lake exe phylospec-ref epochFbdOriginAges <λ0,λ1,…> <μ0,…> <ψ0,…> <c1,…|-> <ρ> <T> <newick>  -- rates by epoch, from the present backwards; the change times; no correctness theorem yet (small trees)
+    lake exe phylospec-ref epochFbdRootAges <λ0,λ1,…> <μ0,…> <ψ0,…> <c1,…|-> <ρ> <newick>
     lake exe phylospec-ref fbdAges <λ> <μ> <ψ> <ρ> <newick>            -- PhyloSpec's FossilizedBirthDeath without a root age
     lake exe phylospec-ref fbdTaxa <λ> <μ> <ψ> <ρ> <newick>            -- the numbers of extant and fossil taxa given, the fossil ages random; the origin integrated out
     lake exe phylospec-ref fbdTaxaNorm <λ> <μ> <ψ> <ρ> <r> <k> <m>     -- log Z_{k,m}, k fossils, m extant samples, removal probability r
@@ -750,6 +753,18 @@ def both (t : HTree Float String) (v : Float) : IO Unit := do
   IO.println ("unoriented " ++ num v)
   IO.println ("oriented   " ++ num (orientedLog t v))
 
+/-- The conditions on rates by epoch: one rate of each kind for each epoch, all positive, the change
+times positive and increasing, one fewer than the epochs, and the sampling probability in (0, 1]. -/
+def checkEpochs (ls ms ps cs : List Float) (ρ : Float) : Option String :=
+  if ls.isEmpty || ls.length != ms.length || ls.length != ps.length then
+    some "one birth, death and sampling rate for each epoch"
+  else if cs.length + 1 != ls.length then some "one change time fewer than the epochs"
+  else if !((ls ++ ms ++ ps).all (· > 0)) then some "the rates are positive"
+  else if !((0.0 :: cs).zip cs).all (fun x => x.1 < x.2) then
+    some "the change times are positive and increasing"
+  else if !(ρ > 0 && ρ ≤ 1) then some "the sampling probability is in (0, 1]"
+  else none
+
 def main (args : List String) : IO UInt32 := do
   let fl (s : String) : Float := (strToFloat s.toList).getD (0.0 / 0.0)
   match args with
@@ -888,6 +903,23 @@ def main (args : List String) : IO UInt32 := do
     if !(fl l > 0 && fl m > 0 && fl p > 0 && fl ρ > 0 && fl ρ ≤ 1) then
       IO.eprintln "refused: the rates are positive and the sampling probability in (0, 1]"; return 1
     both t (logFBDRootAgesS (fl l) (fl m) (fl p) (fl ρ) t); return 0
+  | ["epochFbdOriginAges", l, m, p, c, ρ, T, nw] =>
+    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    let t := snapTips t
+    if let some e := checkSATree false t then IO.eprintln s!"refused: {e}"; return 1
+    let (ls, ms, ps) := ((l.splitOn ",").map fl, (m.splitOn ",").map fl, (p.splitOn ",").map fl)
+    let cs := if c == "-" then [] else (c.splitOn ",").map fl
+    if let some e := checkEpochs ls ms ps cs (fl ρ) then IO.eprintln s!"refused: {e}"; return 1
+    if !(fl T > t.height) then IO.eprintln "refused: the origin is not above the tree"; return 1
+    both t (logEpochFBDOriginAges ls ms ps cs (fl ρ) (fl T) t); return 0
+  | ["epochFbdRootAges", l, m, p, c, ρ, nw] =>
+    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    let t := snapTips t
+    if let some e := checkSATree true t then IO.eprintln s!"refused: {e}"; return 1
+    let (ls, ms, ps) := ((l.splitOn ",").map fl, (m.splitOn ",").map fl, (p.splitOn ",").map fl)
+    let cs := if c == "-" then [] else (c.splitOn ",").map fl
+    if let some e := checkEpochs ls ms ps cs (fl ρ) then IO.eprintln s!"refused: {e}"; return 1
+    both t (logEpochFBDRootAges ls ms ps cs (fl ρ) t); return 0
   | ["fbdAges", l, m, p, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     let t := snapTips t
