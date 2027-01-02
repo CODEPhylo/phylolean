@@ -38,7 +38,8 @@ polynomial of the ages: from `Ψ₀ = (m-1)! (4ρ)^m y^m`, each fossil age `s`, 
 
 With one epoch the programs are those of `Exec/FBD.lean` up to the order of the operations. As
 there, `Ψ` is kept by its coefficients and its value is a sum of terms of alternating sign: these
-are programs for small trees. No correctness theorem is stated here.
+are programs for small trees. They are the densities of the laws at the tree
+(`epochFbdOriginAges_eq`, `epochFbdRootAges_eq`, `Exec/EpochFBDTreeCorrect.lean`).
 -/
 
 namespace PhyloLean
