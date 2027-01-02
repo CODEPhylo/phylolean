@@ -74,6 +74,7 @@ import PhyloLean.BirthDeath.SamplingRootAge
 import PhyloLean.BirthDeath.YuleTaxa
 import PhyloLean.BirthDeath.BDTaxa
 import PhyloLean.BirthDeath.Epochs
+import PhyloLean.BirthDeath.EpochSampledAncestors
 import PhyloLean.Coalescent.AttachClock
 import PhyloLean.Coalescent.AttachMeasurable
 import PhyloLean.Coalescent.AttachRestart
