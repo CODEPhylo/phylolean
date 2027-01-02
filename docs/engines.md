@@ -134,7 +134,7 @@ mass depends on the rates, as it must when the ages are treated as data.
 sampling through time every taxon is at the present, and the law of the taxa is the law of their
 number given the origin and a sampled tip (`bdTaxaOriginLaw`): the law of the process given a
 sampled tip is it composed with the birth-death prior given the origin and the number of taxa
-(`lintegral_bdSampleOriginLaw`), for every rate, `deathRate ≥ birthRate` included. The 66 cases
+(`lintegral_bdSampleOriginLaw`), for every rate, `deathRate ≥ birthRate` included. The 84 cases
 `phylolean.BirthDeathGivenOrigin` have the log-density of that prior as `logDensity` and the log of
 the probability of the number of taxa as `logTaxaDensity`, and an engine's density given the origin
 and survival is compared with their sum. BDMM-Prime is that sum; `SABirthDeathModel` at
@@ -144,7 +144,7 @@ and survival is compared with their sum. BDMM-Prime is that sum; `SABirthDeathMo
 the law of the number of taxa, at least two, given that event (`bdTaxaRootAgeLaw`) has the mass
 `(n - 1) (W'(R)/λ)² W(R)^(n-2) / (1 - p₀(R))²` at `n` taxa (`bdTaxaRootAgeLaw_singleton`), and the
 law of the process given the event is it composed with the birth-death prior given the root age
-and the number of taxa (`lintegral_bdSampleRootAgeLaw`), for every rate. The 66 cases of
+and the number of taxa (`lintegral_bdSampleRootAgeLaw`), for every rate. The 84 cases of
 `BirthDeath` with a root age have the log of that mass as `logTaxaDensity`. BDMM-Prime with
 `conditionOnRoot`, which differs from the prior alone, is the sum; `SABirthDeathModel` with
 `conditionOnRoot` and `conditionOnSampling` at `samplingRate = 0` is it plus `log n!` and gives

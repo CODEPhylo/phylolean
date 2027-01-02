@@ -145,6 +145,8 @@ import PhyloLean.Exec.FBDTaxaLaw
 import PhyloLean.Exec.FBDTaxaLawCorrect
 import PhyloLean.Exec.BDTaxaLaw
 import PhyloLean.Exec.BDTaxaLawCorrect
+import PhyloLean.Exec.BDStable
+import PhyloLean.Exec.BDStableCorrect
 import PhyloLean.Exec.ArrivalsTaxa
 import PhyloLean.Exec.ArrivalsTaxaCorrect
 import PhyloLean.Exec.PoissonTaxa

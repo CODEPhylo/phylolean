@@ -13,8 +13,8 @@ A family of cases is one of the two when every difference is below 1e-9. The cas
 run in a few Rev scripts; an error ends a script, and the case it ended on has no value. The value
 of RevBayes is compared as it is: nothing is taken off it or put on the reference.
 With --strict the exit code is 1 unless every family is in the state recorded in EXPECTED, a family
-of KNOWN differs by the amount recorded, and every
-family recorded there was compared.
+of KNOWN differs by the amount recorded, a family of LOSES_DIGITS differs by more than the tolerance and by
+less than its bound, and every family recorded in EXPECTED was compared.
 """
 import json
 import math
@@ -29,7 +29,7 @@ TOL = 1e-9
 # The qualifiers of the families of this check: a restriction of the cases of a family, after the
 # name of its prior, which the report gives as a field of its own so that two families of one prior
 # and one distribution of the engine are told apart
-QUALIFIERS = ["deathRate = birthRate", "individuals of a species sampled at different ages",
+QUALIFIERS = ["deathRate = birthRate", "deathRate near birthRate", "individuals of a species sampled at different ages",
               "rates by epoch, deathRate = birthRate in an epoch"]
 
 
@@ -55,7 +55,24 @@ EXPECTED = {}
 # The families that differ from the reference by a known amount that is not a constant, and what it
 # is. The check fails under --strict when the difference of a case is another.
 KNOWN = {}
+# The families whose cases have a death rate near the birth rate, on which RevBayes loses digits to
+# cancellation, and what the difference is counted from (the reference, or the reference plus an amount
+# computed with the case). The difference is a rounding error, which depends on the machine, so no amount is
+# recorded: it is held below rounding_bound, and the check fails under --strict when a case is above it, and
+# when every case is within the tolerance, the digits being there.
+LOSES_DIGITS = {}
 NOTES = {}
+
+
+def near(b, d):
+    """Whether the death rate is near the birth rate and not equal to it: a rule on the arguments alone."""
+    return 0 < abs(b - d) <= 1e-4 * b
+
+
+def rounding_bound(b, d, n):
+    """The bound on a difference from lost digits: for each of the n taxa, a rounding error 2^-52 multiplied by
+    b / |b - d|, which is what subtracting two numbers of that size that differ by about 1 does to it."""
+    return n * 2.0 ** -52 * b / abs(b - d)
 
 
 def expect(family, state, note=None):
@@ -74,6 +91,7 @@ SKY_T = "SkylineCoalescent(populationSizes, changeTimes) vs dnCoalescentSkyline(
 SKY_TD = "SkylineCoalescent(populationSizes, changeTimes, dated taxa) vs dnCoalescentSkyline(method=specified)"
 BD = "BirthDeath(…, rootAge) vs dnBDP(rootAge, condition=%s)"
 BD_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs dnBDP(rootAge, condition=%s)"
+BD_NEAR = "BirthDeath(…, rootAge), deathRate near birthRate vs dnBDP(rootAge, condition=%s)"
 
 FBD = "FossilizedBirthDeath given the taxa and ages, %s vs dnFBDP(%s, condition=%s)"
 
@@ -87,6 +105,8 @@ BD_ROOT_JOINT_EQ = BD_ROOT_JOINT.replace(' vs ', ', deathRate = birthRate vs ')
 BD_ROOT_JOINT_FBDP = ('BirthDeath(…, rootAge) times the law of the number of taxa vs '
                       'dnFBDP(rootAge, psi=0, condition=sampling)')
 BD_ROOT_JOINT_FBDP_EQ = BD_ROOT_JOINT_FBDP.replace(' vs ', ', deathRate = birthRate vs ')
+BD_JOINT_NEAR, BD_ROOT_JOINT_NEAR, BD_ROOT_JOINT_FBDP_NEAR = (
+    family.replace(' vs ', ', deathRate near birthRate vs ') for family in (BD_JOINT, BD_ROOT_JOINT, BD_ROOT_JOINT_FBDP))
 FBD_JOINT = 'FossilizedBirthDeath times the law of the taxa, %s vs dnFBDP(%s, condition=sampling)'
 
 # The rates constant within epochs: lists from the present backwards, and the change times as the
@@ -190,6 +210,30 @@ expect(BD_ROOT_JOINT_EQ, NO_VALUE,
        "dnBDP with mu = lambda refuses the tree (\"Unexpected number of taxa\"), on each of the 12 cases.")
 expect(BD_ROOT_JOINT_FBDP, REFERENCE)
 expect(BD_ROOT_JOINT_FBDP_EQ, NO_VALUE, "dnFBDP with psi = 0 and mu = lambda prints nan.")
+# the death rate near the birth rate: what the densities above are, with digits lost
+NEAR_BDP = ("The expression is 1 + mu/(mu - lambda) (e^((mu - lambda) t) - 1), in "
+            "ConstantRateBirthDeathProcess::computeProbabilitySurvival: the exponential is rounded near 1 before 1 is "
+            "taken off it, and the error is divided by mu - lambda.")
+NEAR_FBDP = ("The expression is 1 + B + e^(-A t) (1 - B), in lnD and E of BirthDeathSamplingTreatmentProcess, with A = "
+             "|lambda - mu| at psi = 0: B is divided by A, and two numbers as large as lambda/A are added to give "
+             "one of the size of 1.")
+for family, start, sizes, where in (
+        (BD_NEAR % "nTaxa", "the reference", ("8.6e-4", "2.9e-9", "1.5e-12"), NEAR_BDP),
+        (BD_NEAR % "time", "the reference + log((n-1) (4 rho)^n g(R)^2 u(R)^(n-2)), which is the density given the root "
+         "age alone (R the root age, g the density of a lineage, 1/4 at the present, and u the integral of lambda g from "
+         "the present, which the check computes),", ("8.5e-4", "2.2e-9", "1.3e-12"), NEAR_BDP),
+        (BD_ROOT_JOINT_NEAR, "the reference", ("4.7e-4", "1.5e-9", "8.9e-13"), NEAR_BDP),
+        (BD_ROOT_JOINT_FBDP_NEAR, "the reference", ("4.7e-4", "1.5e-9", "8.9e-13"), NEAR_FBDP),
+        (BD_JOINT_NEAR, "the reference", ("5.5e-4", "2.1e-9", "8.4e-13"), NEAR_FBDP)):
+    LOSES_DIGITS[family] = start.partition(", which")[0]
+    expect(family, DIFFERS,
+           ("With the death rate near the birth rate RevBayes loses digits. The largest difference from %s is %s at "
+            "lambda = 1, mu = 1 - 1e-13, %s at lambda = 1, mu = 1 + 1e-9, and %s at lambda = 2, mu = 1.9999. "
+            % ((start,) + sizes)) + where + " The difference is a rounding error, which depends on the machine. The check "
+           "holds each case below n 2^-52 lambda/|lambda - mu|, n the number of taxa.")
+expect(BD_NEAR % "survival", DIFFERS,
+       "Another law, as at the other rates, and with the death rate near the birth rate RevBayes loses digits: the same "
+       "value is compared with the reference times the law of the number of taxa, and held to a bound there.")
 # the birth-death prior with rates by epoch
 EBDP_NO_VALUE = ("With deathRate = birthRate in an epoch `x ~ dnEpisodicBirthDeath(…)` stops with \"" + EBDP_REFUSAL + "\": "
                  "the tree drawn to initialise the node cannot be simulated. On two taxa the tree is drawn and the "
@@ -454,7 +498,10 @@ def main():
         # `shift`: added to the reference of the case, for a family whose reference is a sum of fields
         # `error`: for a family with no value, what RevBayes is recorded as saying on this case
         i = len(rows)
-        rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"] + shift, known=known,
+        a = c["arguments"]
+        bound = (rounding_bound(a["birthRate"], a["deathRate"], len(newick_tips(c["newick"])))
+                 if family in LOSES_DIGITS else None)
+        rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"] + shift, known=known, bound=bound,
                          ori=c["logDensityOriented"] + shift, rb=None, error="", refusal=error,
                          rev=[l for v, a, _ in late for l in ("%s ~ dnUniform(0.0, 1.0E9)" % v, "%s.setValue(%s)" % (v, a))]
                          + ["x ~ %s" % dist, "x.clamp(%s)" % trees[c["tree"]]]
@@ -525,15 +572,17 @@ def main():
         elif dist == "BirthDeath" and "rootAge" in a:
             b, d, rho, t = a["birthRate"], a["deathRate"], a["samplingProbability"], a["rootAge"]
             check_count(c, a, t, True)
+            close = near(b, d)
+            count, _ = log_count([b], [d], [], rho, t, True, len(newick_tips(c["newick"])))
             for cond in ("nTaxa", "survival", "time"):
-                add((BD_EQ if b == d else BD) % cond, c, 'dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, condition="%s", %s)'
+                add((BD_EQ if b == d else BD_NEAR if close else BD) % cond, c, known=count if cond == "time" else None, dist='dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, condition="%s", %s)'
                     % (rev(b), rev(d), rev(rho), rev(t), cond, taxa))
             # the density of the tree and its number of tips jointly, given the root age and a sampled
             # tip on each side of the root: the prior times the law of the number of taxa
-            add(BD_ROOT_JOINT_EQ if b == d else BD_ROOT_JOINT, c,
+            add(BD_ROOT_JOINT_EQ if b == d else BD_ROOT_JOINT_NEAR if close else BD_ROOT_JOINT, c,
                 'dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, condition="survival", %s)'
                 % (rev(b), rev(d), rev(rho), rev(t), taxa), shift=c["logTaxaDensity"])
-            add(BD_ROOT_JOINT_FBDP_EQ if b == d else BD_ROOT_JOINT_FBDP, c,
+            add(BD_ROOT_JOINT_FBDP_EQ if b == d else BD_ROOT_JOINT_FBDP_NEAR if close else BD_ROOT_JOINT_FBDP, c,
                 'dnFBDP(rootAge=%s, lambda=%s, mu=%s, psi=0.0, rho=%s, condition="sampling", %s)'
                 % (rev(t), rev(b), rev(d), rev(rho), taxa), shift=c["logTaxaDensity"])
         elif (dist == "FossilizedBirthDeathGivenOrigin" or dist == "FossilizedBirthDeath" and "rootAge" in a):
@@ -574,7 +623,7 @@ def main():
             # a sample: dnBDP takes no origin, and dnFBDP does, here at psi = 0
             b, d, rho, t = a["birthRate"], a["deathRate"], a["samplingProbability"], a["origin"]
             check_count(c, a, t, False)
-            add(BD_JOINT_EQ if b == d else BD_JOINT, c, 'dnFBDP(originAge=%s, lambda=%s, mu=%s, psi=0.0, rho=%s, condition="sampling", %s)'
+            add(BD_JOINT_EQ if b == d else BD_JOINT_NEAR if near(b, d) else BD_JOINT, c, 'dnFBDP(originAge=%s, lambda=%s, mu=%s, psi=0.0, rho=%s, condition="sampling", %s)'
                 % (rev(t), rev(b), rev(d), rev(rho), taxa), shift=c["logTaxaDensity"])
         elif dist in ("BirthDeathEpochsGivenRootAge", "BirthDeathEpochsGivenOrigin"):
             lam, mu, times, rho = (a["speciationRates"], a["extinctionRates"], a["changeTimes"],
@@ -750,6 +799,19 @@ def main():
                 moved = True
                 print("  !! the difference is not %s: a case has no value or no amount to compare with"
                       % KNOWN[family])
+        # a family on which digits are lost: each difference is below its bound, and not all are within the
+        # tolerance
+        if family in LOSES_DIGITS and ok:
+            off = [abs(r["rb"] - r["un"] - (r["known"] or 0.0)) for r in rs]
+            share = max(x / r["bound"] for x, r in zip(off, rs))
+            print("     RevBayes differs from %s by up to %.1e, and by up to %.3f of the bound of the case"
+                  % (LOSES_DIGITS[family], max(off), share))
+            if share >= 1:
+                moved = True
+                print("  !! a difference is above its bound")
+            if max(off) < TOL:
+                moved = True
+                print("  !! every difference is within the tolerance: no digits are lost")
     if skipped:
         print("\nReference cases with no distribution used here in RevBayes, not compared:")
         for what, k in skipped.items():

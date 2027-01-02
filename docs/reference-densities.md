@@ -104,20 +104,24 @@ jointly.
 
 The birth-death prior given the origin and the number of taxa (`bdPrior`, the binding
 `birthDeathOrigin`) is not a PhyloSpec distribution, whose `BirthDeath` is given the taxa alone or
-the root age: its 66 cases have the `distribution` `phylolean.BirthDeathGivenOrigin`, the origin
-`1.5` times the height of the tree, and `logBDOrigin` is proved to be its log-density
-(`birthDeathOrigin_dens_eq`). Each has `logTaxaDensity`, the log of the probability of the number
+the root age: its 84 cases have the `distribution` `phylolean.BirthDeathGivenOrigin`, the origin
+`1.5` times the height of the tree, and `logBDOriginS` is proved to be its log-density
+(`birthDeathOriginS_dens_eq`). Each has `logTaxaDensity`, the log of the probability of the number
 of taxa of the tree given the origin and a sampled tip, `log (W'(T) W(T)^(n-1) / b / (1 - p₀(T)))`
-with Kendall's `p₀`, from `logBDTaxaOrigin`, proved to be the mass of `bdTaxaOriginLaw` there
-(`bdTaxaOrigin_eq`, `bdTaxaOriginLaw_singleton`). `logDensity + logTaxaDensity` is the log-density
+with Kendall's `p₀`, from `logBDTaxaOriginS`, proved to be the mass of `bdTaxaOriginLaw` there
+(`bdTaxaOriginS_eq`, `bdTaxaOriginLaw_singleton`). `logDensity + logTaxaDensity` is the log-density
 of the tree and its number of tips jointly, given the origin and a sampled tip
 (`lintegral_bdSampleOriginLaw`): the reference for an engine's birth-death density given the origin
 and survival.
 
-The 66 cases of `BirthDeath` with a root age have `logTaxaDensity` too: the log of the probability
+The programs with `S` in their names are written so as to keep their digits for every birth and
+death rate, a death rate near the birth rate included, where `(exp((b - d) t) - 1) / (b - d)` of the
+programs without it loses them (`Exec/BDStable.lean`); the suite has cases with such rates.
+
+The 84 cases of `BirthDeath` with a root age have `logTaxaDensity` too: the log of the probability
 of the number of taxa of the tree given the root age and a sampled tip on each side of the root,
-`log ((n - 1) (W'(R)/b)² W(R)^(n-2) / (1 - p₀(R))²)`, from `logBDTaxaRoot`, proved to be the mass
-of `bdTaxaRootAgeLaw` there (`bdTaxaRoot_eq`, `bdTaxaRootAgeLaw_singleton`). `logDensity +
+`log ((n - 1) (W'(R)/b)² W(R)^(n-2) / (1 - p₀(R))²)`, from `logBDTaxaRootS`, proved to be the mass
+of `bdTaxaRootAgeLaw` there (`bdTaxaRootS_eq`, `bdTaxaRootAgeLaw_singleton`). `logDensity +
 logTaxaDensity` is the log-density of the tree and its number of tips jointly given that event
 (`lintegral_bdSampleRootAgeLaw`): the reference for an engine's birth-death density given the root
 age and survival.

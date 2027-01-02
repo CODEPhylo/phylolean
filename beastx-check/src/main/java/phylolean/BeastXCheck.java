@@ -54,7 +54,7 @@ import java.util.regex.Pattern;
  *
  * <p>Usage: {@code BeastXCheck reference-densities.json [--strict] [--json report.json]}. With {@code --strict} the exit
  * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}, a family of {@link #KNOWN} differs by the
- * amount recorded, every family recorded there
+ * amount recorded, a family of {@link #LOSES_DIGITS} differs by less than its bound, every family recorded there
  * was compared (those of {@link #absent} apart) and no case threw an exception.
  */
 public final class BeastXCheck {
@@ -64,7 +64,7 @@ public final class BeastXCheck {
     /** The qualifiers of the families of this check: a restriction of the cases of a family, after
      * the name of its prior, which the report gives as a field of its own so that two families of
      * one prior and one class of the engine are told apart. */
-    static final List<String> QUALIFIERS = List.of("deathRate = birthRate",
+    static final List<String> QUALIFIERS = List.of("deathRate = birthRate", "deathRate near birthRate",
             "individuals of a species sampled at different ages", "a species with no individual",
             "rates by epoch", "rates by epoch, a node at a change time",
             "rates by epoch, a change time between the root and the origin",
@@ -112,6 +112,28 @@ public final class BeastXCheck {
         return v;
     }
 
+    /** The families whose cases have a death rate near the birth rate, on which the engine loses digits
+     * to cancellation. The difference is a rounding error, which depends on the machine, so no amount is
+     * recorded: on each case the difference from the reference, plus the constant where there is one, is
+     * held below {@code n c 2^-52 (b / |b - d|)^power}, {@code n} the number of taxa: the rounding error
+     * times what the cancellation multiplies it by. The check fails under --strict when a case is above it,
+     * and when every case is within the tolerance, the digits being there. */
+    record LosesDigits(Constant constant, double c, int power) {
+        double bound(int n, double b, double d) {
+            return n * c * Math.ulp(1.0) * Math.pow(b / Math.abs(b - d), power);
+        }
+    }
+
+    static final Map<String, LosesDigits> LOSES_DIGITS = new LinkedHashMap<>();
+
+    static final Constant NONE = new Constant("", n -> 0);
+
+    /** Whether the death rate is near the birth rate and not equal to it: a rule on the arguments
+     * alone. */
+    static boolean near(double b, double d) {
+        return b != d && Math.abs(b - d) <= 1e-4 * b;
+    }
+
     static final Constant GERNHARD = new Constant("log (n-1)! - (n-1) log 2", n -> logFactorial(n - 1) - (n - 1) * Math.log(2));
     static final Constant GERNHARD_ROOT =
             new Constant("log (n! (n-1)) - (n-1) log 2",
@@ -133,6 +155,13 @@ public final class BeastXCheck {
             + "EpisodicBirthDeathSamplingModel(psi = 0, conditioned)";
     static final String BD_JOINT_EQ = "BirthDeath given the origin times the law of the number of taxa, "
             + "deathRate = birthRate vs EpisodicBirthDeathSamplingModel(psi = 0, conditioned)";
+    /** The cases with a death rate near the birth rate ({@link #near}), each a family of its own. */
+    static final String NEAR = ", deathRate near birthRate";
+    static final String BD_JOINT_NEAR = BD_JOINT.replace(" vs ", NEAR + " vs ");
+    static final Constant ORIENTED_LABELS =
+            new Constant("log n! - (n-1) log 2", n -> logFactorial(n) - (n - 1) * Math.log(2));
+    static final String HELD = " The difference is a rounding error, which depends on the machine. The check holds "
+            + "each case below ";
     static final String POISSON = "the Poisson taxa law on the window from the youngest to the oldest taxon, "
             + "preferential sampling vs BNPRSamplingLikelihood";
     static final String POISSON_AT_CHANGE = ", a tip at a change time";
@@ -196,6 +225,28 @@ public final class BeastXCheck {
         EXPECTED.put(BD_JOINT_EQ, NO_VALUE);
         NOTES.put(BD_JOINT_EQ, "At deathRate = birthRate with no sampling through time the model gives NaN, on each "
                 + "of the 12 cases.");
+        // the death rate near the birth rate: the same densities, with digits lost
+        for (String type : List.of("UNSCALED", "LABELED")) {
+            String close = (bd + type).replace(" vs ", NEAR + " vs ");
+            boolean labelled = type.equals("LABELED");
+            EXPECTED.put(close, DIFFERS);
+            LOSES_DIGITS.put(close, new LosesDigits(labelled ? NONE : GERNHARD, 2, 1));
+            NOTES.put(close, "With the death rate near the birth rate Gernhard08BirthDeathModel loses digits. The largest "
+                    + "difference from the reference" + (labelled ? "" : " + log (n-1)! - (n-1) log 2") + " is 1.4e-3 at "
+                    + "birth rate 1 and death rate 1 - 1e-13, and 3.3e-12 at birth rate 2 and death rate 1.9999; it has no "
+                    + "value to compare at a death rate above the birth rate, birthDiffRate being positive. The expression "
+                    + "is rho + ((1 - rho) - a) e^(-r h) in logNodeProbability, r the difference of the rates and a their "
+                    + "ratio: its value is of the size of r, and is what is left of two numbers of the size of rho." + HELD
+                    + "2 n 2^-52 birthRate / |birthRate - deathRate|, n the number of taxa.");
+        }
+        EXPECTED.put(BD_JOINT_NEAR, DIFFERS);
+        LOSES_DIGITS.put(BD_JOINT_NEAR, new LosesDigits(ORIENTED_LABELS, 2, 1));
+        NOTES.put(BD_JOINT_NEAR, "With the death rate near the birth rate the model loses digits. The largest difference "
+                + "from the reference + log n! - (n-1) log 2 is 3.7e-3 at birth rate 1 and death rate 1 - 1e-13, 1.2e-7 at "
+                + "birth rate 1 and death rate 1 + 1e-9, and 1.4e-12 at birth rate 2 and death rate 1.9999. The expression "
+                + "is (1 + B) e^(A t) + (1 - B), in logQ and p, with A = |lambda - mu| at psi = 0: B is divided by A, and "
+                + "two numbers as large as lambda/A are added to give one of the size of 1." + HELD
+                + "2 n 2^-52 birthRate / |birthRate - deathRate|, n the number of taxa.");
         EXPECTED.put(FOSSIL_JOINT, DIFFERS);
         NOTES.put(FOSSIL_JOINT, "The reference is the density of the tree and the taxa jointly, the taxa labelled "
                 + "uniformly at random: the tree prior given the taxa and their ages times the law of the number of "
@@ -479,10 +530,17 @@ public final class BeastXCheck {
         // the difference from the reference of a row of a family of KNOWN: the logNormaliser of its case
         @SuppressWarnings("unchecked") Map<String, Object>[] current = new Map[1];
         Map<Row, Double> known = new java.util.IdentityHashMap<>();
+        // the bound on the difference of a row of a family of LOSES_DIGITS
+        Map<Row, Double> bounds = new java.util.IdentityHashMap<>();
         List<Row> rows = new ArrayList<>() {
             @Override public boolean add(Row r) {
                 Object z = current[0] == null ? null : current[0].get("logNormaliser");
                 if (KNOWN.containsKey(r.family) && z != null) known.put(r, (Double) z);
+                LosesDigits lost = LOSES_DIGITS.get(r.family);
+                if (lost != null) {
+                    @SuppressWarnings("unchecked") Map<String, Object> q = (Map<String, Object>) current[0].get("arguments");
+                    bounds.put(r, lost.bound(r.n, num(q, "birthRate"), num(q, "deathRate")));
+                }
                 return super.add(r);
             }
         };
@@ -641,7 +699,7 @@ public final class BeastXCheck {
                     } else {
                         for (Gernhard08BirthDeathModel.TreeType t : new Gernhard08BirthDeathModel.TreeType[]{
                                 Gernhard08BirthDeathModel.TreeType.UNSCALED, Gernhard08BirthDeathModel.TreeType.LABELED}) {
-                            family = (root ? "BirthDeath(…, rootAge)" : "BirthDeath(…, taxa)")
+                            family = (root ? "BirthDeath(…, rootAge)" : "BirthDeath(…, taxa)") + (near(b, d) ? NEAR : "")
                                     + " vs Gernhard08BirthDeathModel" + (root ? "(conditionalOnRoot)" : "") + ", type " + t;
                             Gernhard08BirthDeathModel m = new Gernhard08BirthDeathModel("birthDeath", p(b - d), p(d / b),
                                     root ? null : p(rho), t, U, root);
@@ -786,7 +844,7 @@ public final class BeastXCheck {
                     m.setupTimeline(null);
                     double v = new EfficientBirthDeathLikelihood(new DefaultTreeModel(tree), m, null, "bd")
                             .getLogLikelihood();
-                    rows.add(new Row(b == d ? BD_JOINT_EQ : BD_JOINT, name, n, un + taxa, or + taxa, v));
+                    rows.add(new Row(b == d ? BD_JOINT_EQ : near(b, d) ? BD_JOINT_NEAR : BD_JOINT, name, n, un + taxa, or + taxa, v));
                 } else if (dist.equals("MultispeciesCoalescent")) {
                     Map<String, String> speciesOf = new LinkedHashMap<>();
                     for (String x : ((String) a.get("taxa")).split(",")) {
@@ -867,7 +925,8 @@ public final class BeastXCheck {
                 System.out.printf("  %-9s %3d %22.15f %22.15f %22.15f %14.3e %14.3e%n", r.tree, r.n, r.beast,
                         r.unoriented, r.oriented, dU, dO);
             }
-            boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOL);
+            boolean constant = byN.values().stream().allMatch(mm -> mm[1] - mm[0] < TOL)
+                    && !LOSES_DIGITS.containsKey(e.getKey());
             // a value that is not finite is no value; a family with a value on some cases only is in
             // no recorded state
             long none = e.getValue().stream().filter(r -> !Double.isFinite(r.beast)).count();
@@ -918,6 +977,27 @@ public final class BeastXCheck {
                 if (!byN.entrySet().stream().allMatch(b -> Math.abs(b.getValue()[0] - constantOf.of.applyAsDouble(b.getKey())) < TOL)) {
                     moved = true;
                     System.out.println("  !! the constant is not " + constantOf.formula);
+                }
+            }
+            // a family on which digits are lost: each difference is below its bound, and not all are
+            // within the tolerance
+            LosesDigits lost = LOSES_DIGITS.get(e.getKey());
+            if (lost != null && none == 0) {
+                double worst = 0, share = 0;
+                for (Row r : e.getValue()) {
+                    double off = Math.abs(r.beast - r.unoriented - lost.constant.of.applyAsDouble(r.n));
+                    worst = Math.max(worst, off);
+                    share = Math.max(share, off / bounds.get(r));
+                }
+                System.out.printf("     BEAST X differs from the reference%s by up to %.1e, and by up to %.3f of the bound "
+                        + "of the case%n", lost.constant == NONE ? "" : " + " + lost.constant.formula, worst, share);
+                if (share >= 1) {
+                    moved = true;
+                    System.out.println("  !! a difference is above its bound");
+                }
+                if (worst < TOL) {
+                    moved = true;
+                    System.out.println("  !! every difference is within the tolerance: no digits are lost");
                 }
             }
             String want = EXPECTED.get(e.getKey());

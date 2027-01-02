@@ -62,7 +62,7 @@ import java.util.regex.Pattern;
  *
  * <p>Usage: {@code BeastCheck reference-densities.json [--strict] [--json report.json]}. With {@code --strict} the exit
  * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}, a family of {@link #KNOWN} differs by the
- * amount recorded, every family recorded there
+ * amount recorded, a family of {@link #LOSES_DIGITS} differs by less than its bound, every family recorded there
  * was compared (those of {@link #absent} apart) and no case threw an exception.
  */
 public final class BeastCheck {
@@ -72,7 +72,8 @@ public final class BeastCheck {
     /** The qualifiers of the families of this check: a restriction of the cases of a family, after
      * the name of its prior, which the report gives as a field of its own so that two families of
      * one prior and one class of the engine are told apart. */
-    static final List<String> QUALIFIERS = List.of("deathRate = birthRate", "dated taxa", "rates by epoch",
+    static final List<String> QUALIFIERS = List.of("deathRate = birthRate", "deathRate near birthRate",
+            "deathRate near birthRate, |b - d| > 1e-6 b", "deathRate near birthRate, |b - d| ≤ 1e-6 b", "dated taxa", "rates by epoch",
             "rates by epoch, a sampled ancestor at a change time", "rates by epoch, a change time above the origin",
             "rates by epoch, a change time above the root age", "rates by epoch, deathRate = birthRate in an epoch",
             "rates by epoch, a branching at a change time");
@@ -109,10 +110,11 @@ public final class BeastCheck {
     static final String TAXA_VS = " vs SABirthDeathTaxaModel(";
     static final String FOSSIL_TAXA = "The law of the taxa of the fossilized birth-death process, ";
     static final String BD_TAXA = "The law of the number of taxa of the birth-death process, ";
+    static final String BD_TAXA_ORIGIN = BD_TAXA + "origin" + TAXA_VS + "origin), samplingRate = 0";
+    static final String BD_TAXA_ROOT = BD_TAXA + "rootAge" + TAXA_VS + "conditionOnRoot), samplingRate = 0";
     static final List<String> TAXA_FAMILIES = List.of(FOSSIL_TAXA + "origin" + TAXA_VS + "origin)",
             FOSSIL_TAXA + "rootAge" + TAXA_VS + "conditionOnRoot)",
-            BD_TAXA + "origin" + TAXA_VS + "origin), samplingRate = 0",
-            BD_TAXA + "rootAge" + TAXA_VS + "conditionOnRoot), samplingRate = 0");
+            BD_TAXA_ORIGIN, BD_TAXA_ROOT);
 
     /** Whether the sampled-ancestors on the class path has conditionOnFossilAges
      * (CompEvol/sampled-ancestors#38); without it those families are not compared. */
@@ -191,6 +193,23 @@ public final class BeastCheck {
     /** What GeneTreeForSpeciesTreeDistribution refuses a gene tree with a tip above age 0 with. */
     static final Pattern MSC_REFUSAL = Pattern.compile("initAndValidate\\(\\) failed! "
             + "Cannot deal with taxon \\S+, which has non-zero height .*");
+    /** The cases with a death rate near the birth rate ({@link #near}), each a family of its own. */
+    static final String NEAR = ", deathRate near birthRate";
+    /** SABirthDeathModel in the released sampled-ancestors has a value on some of them and none on others, so
+     * its families have a second rule on the arguments: |b - d| ≤ 1e-6 b or not. */
+    static final String CLOSER = NEAR + ", |b - d| ≤ 1e-6 b", LESS_CLOSE = NEAR + ", |b - d| > 1e-6 b";
+
+    static String nearSA(double b, double d) {
+        return !near(b, d) ? "" : Math.abs(b - d) <= 1e-6 * b ? CLOSER : LESS_CLOSE;
+    }
+
+    /** A family restricted to some of its cases. */
+    static String of(String family, String cases) {
+        return family.replace(" vs ", cases + " vs ");
+    }
+
+    static final String HELD = " The difference is a rounding error, which depends on the machine. The check holds "
+            + "each case below ";
     static final Map<String, String> KNOWN = new LinkedHashMap<>();
 
     /** The cases of rates by epoch on which an engine differs, each a family of its own. */
@@ -219,6 +238,28 @@ public final class BeastCheck {
         double v = 0;
         for (int k = 2; k <= n; k++) v += Math.log(k);
         return v;
+    }
+
+    /** The families whose cases have a death rate near the birth rate, on which the engine loses digits
+     * to cancellation. The difference is a rounding error, which depends on the machine, so no amount is
+     * recorded: on each case the difference from the reference, plus the constant where there is one, is
+     * held below {@code n c 2^-52 (b / |b - d|)^power}, {@code n} the number of taxa: the rounding error
+     * times what the cancellation multiplies it by. The check fails under --strict when a case is above it,
+     * and when every case is within the tolerance, the digits being there. */
+    record LosesDigits(Constant constant, double c, int power) {
+        double bound(int n, double b, double d) {
+            return n * c * Math.ulp(1.0) * Math.pow(b / Math.abs(b - d), power);
+        }
+    }
+
+    static final Map<String, LosesDigits> LOSES_DIGITS = new LinkedHashMap<>();
+
+    static final Constant NONE = new Constant("", n -> 0);
+
+    /** Whether the death rate is near the birth rate and not equal to it: a rule on the arguments
+     * alone. */
+    static boolean near(double b, double d) {
+        return b != d && Math.abs(b - d) <= 1e-4 * b;
     }
 
     static final Constant GERNHARD = new Constant("log (n-1)! - (n-1) log 2", n -> logFactorial(n - 1) - (n - 1) * Math.log(2));
@@ -342,6 +383,78 @@ public final class BeastCheck {
             EXPECTED.put(BD_JOINT_SA_EQ, NO_VALUE);
             NOTES.put(BD_JOINT_SA_EQ, "At deathRate = birthRate and samplingRate = 0 SABirthDeathModel gives NaN, "
                     + "on each of the 12 cases.");
+        }
+        // the death rate near the birth rate: the same densities, with digits lost
+        String bound = "n 2^-52 birthRate / |birthRate - deathRate|, n the number of taxa.";
+        for (boolean root : new boolean[]{false, true}) {
+            for (boolean labelled : new boolean[]{false, true}) {
+                String close = of((root ? "BirthDeath(…, rootAge) vs BirthDeathGernhard08Model(conditionalOnRoot)"
+                        : "BirthDeath(…, taxa) vs BirthDeathGernhard08Model") + (labelled ? ", type=labeled" : ""), NEAR);
+                Constant constant = labelled ? NONE : root ? GERNHARD_ROOT : GERNHARD;
+                EXPECTED.put(close, DIFFERS);
+                LOSES_DIGITS.put(close, new LosesDigits(constant, 2, 1));
+                NOTES.put(close, "With the death rate near the birth rate BirthDeathGernhard08Model loses digits. The largest "
+                        + "difference from the reference" + (labelled ? "" : " + " + constant.formula) + " is "
+                        + (root ? "3.1e-3" : "1.4e-3") + " at birth rate 1 and death rate 1 - 1e-13, and "
+                        + (root ? "3.6e-12" : "3.3e-12") + " at birth rate 2 and death rate 1.9999; it has no value to "
+                        + "compare at a death rate above the birth rate, birthDiffRate being positive. The expression is "
+                        + "rho + ((1 - rho) - a) e^(-r h) in calcLogNodeProbability, r the difference of the rates and a their "
+                        + "ratio: its value is of the size of r, and is what is left of two numbers of the size of rho."
+                        + HELD + "2 " + bound);
+            }
+            String joint = of(root ? BD_ROOT_JOINT_BDMM : BD_JOINT_BDMM, NEAR);
+            EXPECTED.put(joint, DIFFERS);
+            LOSES_DIGITS.put(joint, new LosesDigits(NONE, 100, 1));
+            NOTES.put(joint, "With the death rate near the birth rate the analytical solution of BDMM-Prime loses digits. "
+                    + "The largest difference from the reference is " + (root ? "5.6e-2" : "6.1e-2") + " at birth rate 1 and "
+                    + "death rate 1 - 1e-13, 2.9e-5 at birth rate 1 and death rate 1 + 1e-9, and "
+                    + "1.2e-10 at birth rate 2 and death rate 1.9999. The expression is the sum of (B + 1) e^(A s) and 1 - B, "
+                    + "in get_logq_i and get_log_p_i, with A = |lambda - mu| at a sampling rate of 0: B is divided by A, and "
+                    + "two numbers as large as lambda/A are added to give one of the size of 1. logSumExp has them by their "
+                    + "logs, whose rounding is a further factor of about the log of lambda/A." + HELD + "100 " + bound);
+            // SABirthDeathModel, with the second rule on the arguments
+            String sa = root ? BD_ROOT_JOINT_SA : BD_JOINT_SA, less = of(sa, LESS_CLOSE), closer = of(sa, CLOSER);
+            if (CRITICAL) {
+                for (String close : List.of(less, closer)) {
+                    EXPECTED.put(close, LABELLED ? REFERENCE : CONSTANT);
+                    if (!LABELLED) CONSTANTS.put(close, FACTORIAL);
+                }
+            } else {
+                EXPECTED.put(less, DIFFERS);
+                LOSES_DIGITS.put(less, new LosesDigits(LABELLED ? NONE : FACTORIAL, 1, 2));
+                String q = "q(t) = e^(c1 t) (1 + c2)^2 + e^(-c1 t) (1 - c2)^2 + 2 (1 - c2^2), with c1 = |birthRate - "
+                        + "deathRate| at samplingRate = 0: c2 is divided by c1, and numbers as large as (birthRate/c1)^2 are "
+                        + "added to give one of the size of 1.";
+                NOTES.put(less, "With the death rate near the birth rate SABirthDeathModel loses digits. At birth rate 2 and "
+                        + "death rate 1.9999 the largest difference from the reference" + (LABELLED ? "" : " + log n!") + " is "
+                        + (root ? "2.5e-8" : "2.2e-8") + ". The expression is " + q + HELD
+                        + "n 2^-52 (birthRate / |birthRate - deathRate|)^2, n the number of taxa.");
+                EXPECTED.put(closer, NO_VALUE);
+                NOTES.put(closer, "With the death rate this near the birth rate, and samplingRate = 0, SABirthDeathModel gives an "
+                        + "infinite value, on each of the 12 cases (birth rate 1, death rate 1 - 1e-13 and 1 + 1e-9). No digit is "
+                        + "left of " + q + " The sum is 0, and the density is divided by it.");
+            }
+        }
+        // the density given the taxa, and the law of the taxa, of the same model with conditionOnFossilAges
+        EXPECTED.put(of(BD_RATES_TAXA, NEAR), REFERENCE);
+        EXPECTED.put(of(BDMM, NEAR), DIFFERS);
+        NOTES.put(of(BDMM, NEAR), "Another law, as at the other rates, and with the death rate near the birth rate BDMM-Prime "
+                + "loses digits: the same value is compared with the reference times the law of the number of taxa, and held "
+                + "to a bound there.");
+        for (String family : List.of(BD_RATES_ROOT, BD_TAXA_ROOT, BD_TAXA_ORIGIN)) {
+            String close = of(family, NEAR), k = family.equals(BD_TAXA_ORIGIN) ? "n + 1" : "n + 2";
+            String t = family.equals(BD_TAXA_ORIGIN) ? "the origin" : "the root age";
+            String sign = family.equals(BD_RATES_ROOT) ? "" : "-";
+            EXPECTED.put(close, DIFFERS);
+            KNOWN.put(close, sign + "(" + k + ") log (B'(t)/B(t)) where |birthRate - deathRate| t / 2 < 1e-8, and 0 elsewhere");
+            NOTES.put(close, "BEAST = reference " + (sign.isEmpty() ? "+" : "-") + " (" + k + ") log (B'(t)/B(t)) where y = "
+                    + "|birthRate - deathRate| t / 2 is below 1e-8, t " + t + ", and the reference elsewhere. B(t) = "
+                    + "1 + e^(-2y) + a t (1 - e^(-2y))/(2y), a = birthRate (2 rho - 1) + deathRate, and B' has 1 in the place of "
+                    + "(1 - e^(-2y))/(2y), which is 1 - y to the first order: FossilAgesNormaliser.logB takes 1 when y is below "
+                    + "1e-8. The largest difference is " + (family.equals(BD_TAXA_ORIGIN) ? "5.1e-9" : "3.1e-9") + ", at birth rate 1 "
+                    + "and death rate 1 + 1e-9; it is " + (family.equals(BD_TAXA_ORIGIN) ? "5.1e-13" : "3.1e-13")
+                    + " at death rate 1 - 1e-13, and 0 to rounding at birth rate 2 and death rate 1.9999. The check holds "
+                    + "every case to this amount.");
         }
         // BESP (laduplessis/besp), the coalescent and the sampling of the taxa in one density
         EXPECTED.put(POISSON, CONSTANT);
@@ -528,7 +641,7 @@ public final class BeastCheck {
         for (String family : EXPECTED.keySet()) {
             if (!HAS_FOSSIL_AGES && family.contains(FOSSIL_AGES_VS))
                 m.put(family, "this sampled-ancestors has no conditionOnFossilAges (CompEvol/sampled-ancestors#38)");
-            if (!HAS_TAXA_MODEL && (family.equals(FOSSIL_COUNT) || TAXA_FAMILIES.contains(family)))
+            if (!HAS_TAXA_MODEL && (family.equals(FOSSIL_COUNT) || family.contains(TAXA_VS)))
                 m.put(family, "this sampled-ancestors has no SABirthDeathTaxaModel (CompEvol/sampled-ancestors#38)");
         }
         return m;
@@ -544,6 +657,13 @@ public final class BeastCheck {
      * fossil ages given the numbers of taxa, the origin integrated out. */
     static double taxaLaw(Tree tree, double lam, double mu, double psi, double rho, boolean root, Double origin) {
         return conditioned(taxaModel(), tree, lam, mu, psi, rho, root, origin);
+    }
+
+    /** log (B'(t)/B(t)) at a sampling rate of 0, B' what FossilAgesNormaliser.logB has for B: where
+     * y = |b - d| t / 2 is below 1e-8 it takes 1 for (1 - e^(-2y)) / (2y). */
+    static double saB(double b, double d, double rho, double t) {
+        double y = Math.abs(b - d) * t / 2, a = b * (2 * rho - 1) + d, h = -Math.expm1(-2 * y) / (2 * y);
+        return y < 1e-8 ? Math.log1p(a * t * (1 - h) / (1 + Math.exp(-2 * y) + a * t * h)) : 0;
     }
 
     /** The model with conditionOnFossilAges set, without removal. */
@@ -582,10 +702,17 @@ public final class BeastCheck {
         // the difference from the reference of a row of a family of KNOWN: the logNormaliser of its case
         @SuppressWarnings("unchecked") Map<String, Object>[] current = new Map[1];
         Map<Row, Double> known = new java.util.IdentityHashMap<>();
+        // the bound on the difference of a row of a family of LOSES_DIGITS
+        Map<Row, Double> bounds = new java.util.IdentityHashMap<>();
         List<Row> rows = new ArrayList<>() {
             @Override public boolean add(Row r) {
                 Object z = current[0] == null ? null : current[0].get("logNormaliser");
                 if (KNOWN.containsKey(r.family) && z != null) known.put(r, (Double) z);
+                LosesDigits lost = LOSES_DIGITS.get(r.family);
+                if (lost != null) {
+                    @SuppressWarnings("unchecked") Map<String, Object> q = (Map<String, Object>) current[0].get("arguments");
+                    bounds.put(r, lost.bound(r.n, num(q, "birthRate"), num(q, "deathRate")));
+                }
                 return super.add(r);
             }
         };
@@ -728,20 +855,25 @@ public final class BeastCheck {
                 } else if (dist.equals("BirthDeath")) {
                     double b = num(a, "birthRate"), d = num(a, "deathRate"), rho = num(a, "samplingProbability");
                     boolean root = a.containsKey("rootAge");
+                    String close = near(b, d) ? NEAR : "";
                     if (HAS_FOSSIL_AGES && (b != d || CRITICAL))
-                        rows.add(new Row(root ? BD_RATES_ROOT : BD_RATES_TAXA, (String) c.get("tree"),
+                    {
+                        Row r = new Row(of(root ? BD_RATES_ROOT : BD_RATES_TAXA, close), (String) c.get("tree"),
                                 tree.getLeafNodeCount(), (Double) c.get("logDensity"),
-                                (Double) c.get("logDensityOriented"), fossilAges(tree, b, d, 0.0, rho, root, null)));
+                                (Double) c.get("logDensityOriented"), fossilAges(tree, b, d, 0.0, rho, root, null));
+                        rows.add(r);
+                        if (KNOWN.containsKey(r.family)) known.put(r, (r.n + 2) * saB(b, d, rho, num(a, "rootAge")));
+                    }
                     if (root) {
                         checkCount(c, b, d, rho, num(a, "rootAge"), true, tree.getLeafNodeCount(), errors);
                         double bdmmValue = bdmm(tree, b, d, rho, b != d);
-                        rows.add(new Row(b == d ? BDMM_EQ : BDMM, (String) c.get("tree"), tree.getLeafNodeCount(),
+                        rows.add(new Row(b == d ? BDMM_EQ : of(BDMM, close), (String) c.get("tree"), tree.getLeafNodeCount(),
                                 (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"), bdmmValue));
                         // the same value, and SABirthDeathModel's, against the density of the tree and
                         // its number of tips jointly, given the root age and a sampled tip on each side
                         double taxa = (Double) c.get("logTaxaDensity");
                         double un = (Double) c.get("logDensity") + taxa, or = (Double) c.get("logDensityOriented") + taxa;
-                        rows.add(new Row(b == d ? BD_ROOT_JOINT_BDMM_EQ : BD_ROOT_JOINT_BDMM, (String) c.get("tree"),
+                        rows.add(new Row(b == d ? BD_ROOT_JOINT_BDMM_EQ : of(BD_ROOT_JOINT_BDMM, close), (String) c.get("tree"),
                                 tree.getLeafNodeCount(), un, or, bdmmValue));
                         SABirthDeathModel sa = new SABirthDeathModel();
                         sa.initByName("tree", tree, "birthRate", pos(b),
@@ -751,12 +883,14 @@ public final class BeastCheck {
                                 "rho", new RealScalarParam<>(rho, UnitInterval.INSTANCE),
                                 "conditionOnSampling", true, "conditionOnRhoSampling", false,
                                 "conditionOnRoot", true);
-                        rows.add(new Row(b == d ? BD_ROOT_JOINT_SA_EQ : BD_ROOT_JOINT_SA, (String) c.get("tree"),
+                        rows.add(new Row(b == d ? BD_ROOT_JOINT_SA_EQ : of(BD_ROOT_JOINT_SA, nearSA(b, d)), (String) c.get("tree"),
                                 tree.getLeafNodeCount(), un, or, sa.calculateLogP()));
-                        if (HAS_TAXA_MODEL)
-                            rows.add(new Row(BD_TAXA + "rootAge" + TAXA_VS + "conditionOnRoot), samplingRate = 0",
-                                    (String) c.get("tree"), tree.getLeafNodeCount(), taxa, taxa,
-                                    taxaLaw(tree, b, d, 0.0, rho, true, null)));
+                        if (HAS_TAXA_MODEL) {
+                            Row r = new Row(of(BD_TAXA_ROOT, close), (String) c.get("tree"), tree.getLeafNodeCount(), taxa,
+                                    taxa, taxaLaw(tree, b, d, 0.0, rho, true, null));
+                            rows.add(r);
+                            if (KNOWN.containsKey(r.family)) known.put(r, -(r.n + 2) * saB(b, d, rho, num(a, "rootAge")));
+                        }
                     }
                     if (b == d) {
                         if (!root && !(HAS_FOSSIL_AGES && CRITICAL))
@@ -769,7 +903,7 @@ public final class BeastCheck {
                             skipped.merge("BirthDeath(…, taxa) with deathRate > birthRate (BirthDeathGernhard08Model "
                                     + "has birthDiffRate > 0, and BDMM-Prime is given a root age or an origin)", 1, Integer::sum);
                     } else {
-                        family = (root ? "BirthDeath(…, rootAge)" : "BirthDeath(…, taxa)")
+                        family = (root ? "BirthDeath(…, rootAge)" : "BirthDeath(…, taxa)") + close
                                 + " vs BirthDeathGernhard08Model" + (root ? "(conditionalOnRoot)" : "");
                         BirthDeathGernhard08Model m = new BirthDeathGernhard08Model();
                         m.initByName("tree", tree, "birthDiffRate", pos(b - d),
@@ -797,7 +931,7 @@ public final class BeastCheck {
                     checkCount(c, b, d, rho, t0, false, n, errors);
                     double taxa = (Double) c.get("logTaxaDensity");
                     double un = (Double) c.get("logDensity") + taxa, or = (Double) c.get("logDensityOriented") + taxa;
-                    rows.add(new Row(b == d ? BD_JOINT_BDMM_EQ : BD_JOINT_BDMM, (String) c.get("tree"), n, un, or,
+                    rows.add(new Row(b == d ? BD_JOINT_BDMM_EQ : of(BD_JOINT_BDMM, near(b, d) ? NEAR : ""), (String) c.get("tree"), n, un, or,
                             bdmm(tree, b, d, rho, b != d, t0)));
                     SABirthDeathModel m = new SABirthDeathModel();
                     m.initByName("tree", tree, "birthRate", pos(b),
@@ -807,10 +941,13 @@ public final class BeastCheck {
                             "rho", new RealScalarParam<>(rho, UnitInterval.INSTANCE),
                             "conditionOnSampling", true, "conditionOnRhoSampling", false,
                             "conditionOnRoot", false, "origin", pos(t0));
-                    rows.add(new Row(b == d ? BD_JOINT_SA_EQ : BD_JOINT_SA, (String) c.get("tree"), n, un, or, m.calculateLogP()));
-                    if (HAS_TAXA_MODEL)
-                        rows.add(new Row(BD_TAXA + "origin" + TAXA_VS + "origin), samplingRate = 0",
-                                (String) c.get("tree"), n, taxa, taxa, taxaLaw(tree, b, d, 0.0, rho, false, t0)));
+                    rows.add(new Row(b == d ? BD_JOINT_SA_EQ : of(BD_JOINT_SA, nearSA(b, d)), (String) c.get("tree"), n, un, or, m.calculateLogP()));
+                    if (HAS_TAXA_MODEL) {
+                        Row r = new Row(of(BD_TAXA_ORIGIN, near(b, d) ? NEAR : ""), (String) c.get("tree"), n, taxa, taxa,
+                                taxaLaw(tree, b, d, 0.0, rho, false, t0));
+                        rows.add(r);
+                        if (KNOWN.containsKey(r.family)) known.put(r, -(n + 1) * saB(b, d, rho, t0));
+                    }
                 } else if ((dist.equals("FossilizedBirthDeath") || dist.equals("FossilizedBirthDeathGivenOrigin"))
                         && (a.containsKey("origin") || a.containsKey("rootAge"))) {
                     // SABirthDeathModel is a density of the tree and the sampling ages jointly, given
@@ -1038,7 +1175,7 @@ public final class BeastCheck {
             }
             // where the difference is recorded as an amount of each case, it is not a constant, however
             // few the cases of the family
-            boolean constant = !KNOWN.containsKey(e.getKey())
+            boolean constant = !KNOWN.containsKey(e.getKey()) && !LOSES_DIGITS.containsKey(e.getKey())
                     && byN.values().stream().allMatch(mm -> mm[1] - mm[0] < tol);
             // a value that is not finite is no value; a family with a value on some cases only is in
             // no recorded state
@@ -1090,6 +1227,27 @@ public final class BeastCheck {
                 if (!byN.entrySet().stream().allMatch(b -> Math.abs(b.getValue()[0] - constantOf.of.applyAsDouble(b.getKey())) < TOL)) {
                     moved = true;
                     System.out.println("  !! the constant is not " + constantOf.formula);
+                }
+            }
+            // a family on which digits are lost: each difference is below its bound, and not all are
+            // within the tolerance
+            LosesDigits lost = LOSES_DIGITS.get(e.getKey());
+            if (lost != null && none == 0) {
+                double worst = 0, share = 0;
+                for (Row r : e.getValue()) {
+                    double off = Math.abs(r.beast - r.unoriented - lost.constant.of.applyAsDouble(r.n));
+                    worst = Math.max(worst, off);
+                    share = Math.max(share, off / bounds.get(r));
+                }
+                System.out.printf("     BEAST differs from the reference%s by up to %.1e, and by up to %.3f of the bound "
+                        + "of the case%n", lost.constant == NONE ? "" : " + " + lost.constant.formula, worst, share);
+                if (share >= 1) {
+                    moved = true;
+                    System.out.println("  !! a difference is above its bound");
+                }
+                if (worst < TOL) {
+                    moved = true;
+                    System.out.println("  !! every difference is within the tolerance: no digits are lost");
                 }
             }
             String want = EXPECTED.get(e.getKey());

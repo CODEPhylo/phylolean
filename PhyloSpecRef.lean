@@ -4,6 +4,7 @@ import PhyloLean.Exec.FBD
 import PhyloLean.Exec.FBDStable
 import PhyloLean.Exec.FBDTaxaLaw
 import PhyloLean.Exec.BDTaxaLaw
+import PhyloLean.Exec.BDStable
 import PhyloLean.Exec.ArrivalsTaxa
 import PhyloLean.Exec.PoissonTaxa
 import PhyloLean.Exec.FBDTaxaCount
@@ -73,8 +74,8 @@ space.
 | `logClassicSkylineCoalescent` | `classicSkylineCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `SkylineCoalescent(populationSizes, groupSizes, taxa)`, the classic skyline, dated tips included |
 | `logSkylineCoalescent` | `skylineCoalescent_dens_eq` (`Exec/PopCorrect.lean`) | `SkylineCoalescent(populationSizes, changeTimes, taxa)`, dated tips included |
 | `logMSC` (`Exec/MSC.lean`) | `mscDens_eq` (`Exec/MSCCorrect.lean`), `mscTree_eq_withDensity`, `multispeciesCoalescent_dens_toSTree` (`Spec/MultispeciesCoalescent.lean`) | not a PhyloSpec distribution (`phylolean.MultispeciesCoalescent`): the multispecies coalescent, the law of a gene tree in a species tree with a constant population size on each branch (`mscTree`), dated tips included; the population sizes are read in the order of the clades of the species tree, by size and then by number, the root last; `-Infinity` for a gene tree with a coalescence below the speciation that first puts its lineages in one population |
-| `logBDTaxa` | `birthDeathTaxa_dens_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, conditioned on the number of taxa only, for every rate (`d ≥ b` included) |
-| `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
+| `logBDTaxaS` (`Exec/BDStable.lean`) | `birthDeathTaxaS_dens_eq` (`Exec/BDStableCorrect.lean`) | `BirthDeath(birthRate, deathRate, samplingProbability, taxa)`, conditioned on the number of taxa only, for every rate (`d ≥ b` included). It is `logBDTaxa` (`Exec/Density.lean`, `birthDeathTaxa_dens_eq`) written with no cancellation, so that it keeps its digits at a death rate near the birth rate; over `ℝ` the two are equal (`logBDTaxaS_eq`) |
+| `logBDRootS` (`Exec/BDStable.lean`) | `rootDens_bdDepthS_eq` (`Exec/BDStableCorrect.lean`) | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
 | `lik` with `hkyP` | `likelihood_hky_eq` | `PhyloCTMC(tree, hky(kappa, baseFrequencies))`, the HKY matrix scaled to one expected substitution per unit of time, for frequencies with purines and pyrimidines both present; `PhyloCTMC(tree, k80(kappa))` is the case of equal frequencies and `PhyloCTMC(tree, jc69())` that of `κ = 1` besides; one site |
 | `logEpochBDTaxa`, `logEpochBDRoot`, `logEpochBDOrigin` (`Exec/EpochBD.lean`) | `epochBdTaxaDens_eq`, `epochBdRootPrior_dens_eq`, `epochBdPrior_dens_eq` (`Exec/EpochBDCorrect.lean`) | the birth-death prior with rates constant within epochs, the taxa all at the present and no sampling through time, given the taxa alone, the root age, and the origin (`epochBdTaxaPrior`, `epochBdRootPrior`, `epochBdPrior`); no PhyloSpec component |
@@ -82,7 +83,7 @@ space.
 | `logEpochFBDOriginAges`, `logEpochFBDRootAges` (`Exec/EpochFBD.lean`) | `epochFbdOriginAges_eq`, `epochFbdRootAges_eq` (`Exec/EpochFBDTreeCorrect.lean`) | the fossilized birth-death prior with rates constant within epochs, given the taxa and their ages, with an origin and with a root age (`epochSaPrior`, `epochSaRootPrior`); no PhyloSpec component |
 | `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` (`Exec/FBDStable.lean`) | `fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` (`Exec/FBDStableTreeCorrect.lean`) | PhyloSpec's `FossilizedBirthDeath(…, rootAge, taxa)` and `FossilizedBirthDeath(…, taxa)`: the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, the binding `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`, the binding `fbdGivenAgesTaxa`). Given the origin it is not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenOrigin`). **The value is proved** to be the density of the law against its reference measure on labelled unoriented sampled-ancestor trees (`saRef d`; given the root age `saRootRef d R`, the trees with the root at `R`), for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Trees of any size**: the normaliser is a value of a polynomial of the ages, computed from the logs of its coefficients about the point where it is wanted, all positive, so nothing cancels or overflows (`Exec/FBDStable.lean`; against 60-digit arithmetic it agrees to `1e-10` at 2000 taxa) |
 | `logFBDTaxaOrigin`, `logFBDTaxaRoot` (`Exec/FBDTaxaLaw.lean`) | `fbdTaxaOrigin_eq`, `fbdTaxaRoot_eq` (`Exec/FBDTaxaLawCorrect.lean`) | not a PhyloSpec distribution (CODEPhylo/phylospec#207 proposes it as `FossilizedBirthDeathTaxa`): the density of the taxa, their number and ages, given the origin and a sample, or given the root age and a sample on each side of the root (`fbdTaxaOriginLaw`, `fbdTaxaRootLaw`); the field `logTaxaDensity` of a fossilized birth-death case given the origin or the root age |
-| `logBDOrigin`, `logBDTaxaOrigin`, `logBDTaxaRoot` (`Exec/BDTaxaLaw.lean`) | `birthDeathOrigin_dens_eq`, `bdTaxaOrigin_eq`, `bdTaxaOriginLaw_singleton`, `bdTaxaRoot_eq`, `bdTaxaRootAgeLaw_singleton` (`Exec/BDTaxaLawCorrect.lean`) | not a PhyloSpec distribution (`phylolean.BirthDeathGivenOrigin`): the birth-death prior given the origin and the number of taxa, and as `logTaxaDensity` the probability of that number given the origin and a sampled tip |
+| `logBDOriginS`, `logBDTaxaOriginS`, `logBDTaxaRootS` (`Exec/BDStable.lean`) | `birthDeathOriginS_dens_eq`, `bdTaxaOriginS_eq`, `bdTaxaRootS_eq` (`Exec/BDStableCorrect.lean`), `bdTaxaOriginLaw_singleton`, `bdTaxaRootAgeLaw_singleton` | not a PhyloSpec distribution (`phylolean.BirthDeathGivenOrigin`): the birth-death prior given the origin and the number of taxa, and as `logTaxaDensity` the probability of that number given the origin and a sampled tip |
 | `logArrivalsTaxa`, `logPreferentialArrivals` (`Exec/ArrivalsTaxa.lean`) | `arrivalsTaxa_eq`, `preferentialArrivals_eq` (`Exec/ArrivalsTaxaCorrect.lean`) | not a PhyloSpec distribution (`phylolean.PreferentialArrivalsTaxa`): the arrivals taxa law (`arrivalsTaxaLaw`), a law of the ages of the taxa and not of the tree, with the preferential-sampling intensity `e^{β₀} N(t)^{β₁}` on a skyline; `logDensity` is the log-density of the ages of the tips |
 | `logPoissonTaxa`, `logPreferentialPoisson` (`Exec/PoissonTaxa.lean`) | `poissonTaxa_eq`, `preferentialPoisson_eq`, `sampMass_rate` (`Exec/PoissonTaxaCorrect.lean`) | not a PhyloSpec distribution (`phylolean.PreferentialPoissonTaxa`): the Poisson taxa law (`poissonTaxaLaw`) on the window `[0, window]`, a law of the number of taxa and their ages and not of the tree, with the preferential-sampling intensity on a skyline; on the trees with dated taxa, at the window that ends at the oldest taxon and at one half longer |
 | `logPoissonOriginTaxa`, `logPreferentialPoissonOrigin` (`Exec/PoissonTaxa.lean`) | `poissonOriginTaxa_eq`, `preferentialPoissonOrigin_eq` (`Exec/PoissonTaxaCorrect.lean`) | not a PhyloSpec distribution (`phylolean.PreferentialPoissonOriginTaxa`): the Poisson taxa law given a taxon at the origin (`poissonOriginLaw`) on the window `[0, window]`, the youngest taxon at the age 0 and the others a Poisson process; at the window that ends at the oldest taxon its density is that of the arrivals taxa law |
@@ -347,22 +348,22 @@ def coalescent (θ : Float) : String :=
     v (some (orientedLog s.t v, "PhyloLean.Spec.coalescentOriented"))
 
 def birthDeathTaxa : Float × Float × Float → String := fun (b, d, ρ) =>
-  let v := logBDTaxa b d ρ s.t
+  let v := logBDTaxaS b d ρ s.t
   entry "phylospec.distributions.tree.BirthDeath" "PhyloLean.Spec.birthDeathTaxa"
     [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ)] s.name s.newick
-    "PhyloLean.HTree.birthDeathTaxa_dens_eq" v
+    "PhyloLean.HTree.birthDeathTaxaS_dens_eq" v
     (some (orientedLog s.t v, "PhyloLean.Spec.birthDeathTaxaOriented"))
 
 def birthDeathRootAge : Float × Float × Float → String := fun (b, d, ρ) =>
-  let v := logBDRoot b d ρ s.t
+  let v := logBDRootS b d ρ s.t
   entry "phylospec.distributions.tree.BirthDeath" "PhyloLean.Spec.birthDeathRootAge"
     [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ),
       ("rootAge", num (height s.t))] s.name s.newick
-    "PhyloLean.HTree.rootDens_bdDepth_eq" v
+    "PhyloLean.HTree.rootDens_bdDepthS_eq" v
     (some (orientedLog s.t v, "PhyloLean.Spec.orientLaw_birthDeathRootAge"))
     none
-    (some (logBDTaxaRoot b d ρ (height s.t) s.t, "PhyloLean.bdTaxaRootAgeLaw",
-      "PhyloLean.HTree.bdTaxaRoot_eq"))
+    (some (logBDTaxaRootS b d ρ (height s.t) s.t, "PhyloLean.bdTaxaRootAgeLaw",
+      "PhyloLean.HTree.bdTaxaRootS_eq"))
 
 /-- The birth-death prior given the origin and the number of taxa, the origin `1.5` times the
 height of the tree, with the probability of that number of taxa given the origin and a sampled
@@ -370,15 +371,15 @@ tip. Not a PhyloSpec distribution: PhyloSpec's `BirthDeath` is given the taxa al
 age. -/
 def birthDeathOrigin : Float × Float × Float → String := fun (b, d, ρ) =>
   let T := 1.5 * height s.t
-  let v := logBDOrigin b d ρ T s.t
+  let v := logBDOriginS b d ρ T s.t
   entry "phylolean.BirthDeathGivenOrigin" "PhyloLean.Spec.birthDeathOrigin"
     [("birthRate", num b), ("deathRate", num d), ("samplingProbability", num ρ),
       ("origin", num T)] s.name s.newick
-    "PhyloLean.HTree.birthDeathOrigin_dens_eq" v
+    "PhyloLean.HTree.birthDeathOriginS_dens_eq" v
     (some (orientedLog s.t v, "PhyloLean.Spec.birthDeathOriginOriented"))
     none
-    (some (logBDTaxaOrigin b d ρ T s.t, "PhyloLean.bdTaxaOriginLaw",
-      "PhyloLean.HTree.bdTaxaOrigin_eq"))
+    (some (logBDTaxaOriginS b d ρ T s.t, "PhyloLean.bdTaxaOriginLaw",
+      "PhyloLean.HTree.bdTaxaOriginS_eq"))
 
 /-- The birth-death priors with rates by epoch, the taxa all at the present and no sampling through
 time: given the taxa alone (the origin integrated out), the root age, and the origin, `1.5` times
@@ -672,7 +673,9 @@ def smallSuite : List String := Id.run do
   for s in present do
     out := out ++ [0.5, 2.0, 0.01, 50.0].map s.yule ++ [0.7, 1.5, 0.01, 100.0].map s.coalescent
     for r in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0), (0.5, 2.0, 0.5),
-        (1.0, 0.999, 1.0), (3.0, 0.1, 0.01), (0.2, 3.0, 0.3), (1.0, 0.0, 0.2), (1.0, 1.0, 0.5)] do
+        (1.0, 0.999, 1.0), (3.0, 0.1, 0.01), (0.2, 3.0, 0.3), (1.0, 0.0, 0.2), (1.0, 1.0, 0.5),
+        -- a death rate so near the birth rate that `e^{(b - d) t} - 1` has few digits or none
+        (1.0, 0.9999999999999, 0.7), (1.0, 1.000000001, 0.7), (2.0, 1.9999, 0.5)] do
       out := out ++ [s.birthDeathTaxa r, s.birthDeathRootAge r, s.birthDeathOrigin r]
     -- rates by epoch: the same rates in two epochs; a death rate above the birth rate in the older
     -- epoch; three epochs, the birth and death rates equal in the youngest; no death; a change time
@@ -985,13 +988,13 @@ def main (args : List String) : IO UInt32 := do
   | ["birthDeath", b, d, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
-    both t (logBDTaxa (fl b) (fl d) (fl ρ) t); return 0
+    both t (logBDTaxaS (fl b) (fl d) (fl ρ) t); return 0
   | ["epochBirthDeath", l, m, c, ρ, nw] => epochBirthDeathCmd fl false l m c ρ nw
   | ["epochBirthDeathRootAge", l, m, c, ρ, nw] => epochBirthDeathCmd fl true l m c ρ nw
   | ["birthDeathRootAge", b, d, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
-    both t (logBDRoot (fl b) (fl d) (fl ρ) t); return 0
+    both t (logBDRootS (fl b) (fl d) (fl ρ) t); return 0
   | ["fbdOriginAges", l, m, p, ρ, T, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     let t := snapTips t
