@@ -11,6 +11,7 @@ import PhyloLean.Exec.Newick
 import PhyloLean.Exec.MSC
 import PhyloLean.Exec.EpochFBD
 import PhyloLean.Exec.EpochFBDAges
+import PhyloLean.Exec.EpochBD
 
 /-!
 # `phylospec-ref`: reference log-densities for engine tests
@@ -32,6 +33,7 @@ import PhyloLean.Exec.EpochFBDAges
     lake exe phylospec-ref epochFbdOriginAges <λ0,λ1,…> <μ0,…> <ψ0,…> <c1,…|-> <ρ> <T> <newick>  -- rates by epoch, from the present backwards; the change times; small trees
     lake exe phylospec-ref epochFbdRootAges <λ0,λ1,…> <μ0,…> <ψ0,…> <c1,…|-> <ρ> <newick>
     lake exe phylospec-ref epochFbdAges <λ0,λ1,…> <μ0,…> <ψ0,…> <c1,…|-> <ρ> <newick>      -- the same with the origin integrated out
+    lake exe phylospec-ref epochBirthDeath <λ0,λ1,…> <μ0,…> <c1,…|-> <ρ> <newick>          -- the birth-death prior with rates by epoch, the taxa at the present; epochBirthDeathRootAge likewise
     lake exe phylospec-ref fbdAges <λ> <μ> <ψ> <ρ> <newick>            -- PhyloSpec's FossilizedBirthDeath without a root age
     lake exe phylospec-ref fbdTaxa <λ> <μ> <ψ> <ρ> <newick>            -- the numbers of extant and fossil taxa given, the fossil ages random; the origin integrated out
     lake exe phylospec-ref fbdTaxaNorm <λ> <μ> <ψ> <ρ> <r> <k> <m>     -- log Z_{k,m}, k fossils, m extant samples, removal probability r
@@ -75,6 +77,7 @@ space.
 | `logBDRoot` | `rootDens_bdDepth_eq` | `BirthDeath(birthRate, deathRate, samplingProbability, rootAge)`: the density of the heights below the root, the root age the root height |
 | `lik` with `f81P` | `likelihood_f81_eq` | `PhyloCTMC(tree, qMatrix)` with the rate matrix `μ (Π - I)`, one site; the log-likelihood is the sum over sites |
 | `lik` with `hkyP` | `likelihood_hky_eq` | `PhyloCTMC(tree, hky(kappa, baseFrequencies))`, the HKY matrix scaled to one expected substitution per unit of time, for frequencies with purines and pyrimidines both present; `PhyloCTMC(tree, k80(kappa))` is the case of equal frequencies and `PhyloCTMC(tree, jc69())` that of `κ = 1` besides; one site |
+| `logEpochBDTaxa`, `logEpochBDRoot`, `logEpochBDOrigin` (`Exec/EpochBD.lean`) | `epochBdTaxaDens_eq`, `epochBdRootPrior_dens_eq`, `epochBdPrior_dens_eq` (`Exec/EpochBDCorrect.lean`) | the birth-death prior with rates constant within epochs, the taxa all at the present and no sampling through time, given the taxa alone, the root age, and the origin (`epochBdTaxaPrior`, `epochBdRootPrior`, `epochBdPrior`); no PhyloSpec component |
 | `logEpochFBDAges` (`Exec/EpochFBDAges.lean`) | `epochFbdAges_eq` (`Exec/EpochFBDAgesCorrect.lean`) | the same with the origin integrated out (`epochFbdAgesLaw`), the normaliser a sum over the epochs; no PhyloSpec component |
 | `logEpochFBDOriginAges`, `logEpochFBDRootAges` (`Exec/EpochFBD.lean`) | `epochFbdOriginAges_eq`, `epochFbdRootAges_eq` (`Exec/EpochFBDTreeCorrect.lean`) | the fossilized birth-death prior with rates constant within epochs, given the taxa and their ages, with an origin and with a root age (`epochSaPrior`, `epochSaRootPrior`); no PhyloSpec component |
 | `logFBDOriginAgesS`, `logFBDRootAgesS`, `logFBDAgesS` (`Exec/FBDStable.lean`) | `fbdOriginAgesS_eq`, `fbdRootAgesS_eq`, `fbdAgesS_eq`, `fbdGivenAgesTaxa_dens_eq` (`Exec/FBDStableTreeCorrect.lean`) | PhyloSpec's `FossilizedBirthDeath(…, rootAge, taxa)` and `FossilizedBirthDeath(…, taxa)`: the fossilized birth-death prior on sampled-ancestor trees given the taxa and their sampling ages, without removal: given the origin (`saPrior`), given the root age (`saRootPrior`, the binding `fbdGivenAges`), the origin integrated out (`fbdAgesLaw`, the binding `fbdGivenAgesTaxa`). Given the origin it is not a PhyloSpec distribution (`phylolean.FossilizedBirthDeathGivenOrigin`). **The value is proved** to be the density of the law against its reference measure on labelled unoriented sampled-ancestor trees (`saRef d`; given the root age `saRootRef d R`, the trees with the root at `R`), for positive rates, `0 < ρ ≤ 1`, distinct node heights, distinct fossil ages and a sample at the present; every case is also checked numerically (`scripts/fbd_ages_check.py`). **Trees of any size**: the normaliser is a value of a polynomial of the ages, computed from the logs of its coefficients about the point where it is wanted, all positive, so nothing cancels or overflows (`Exec/FBDStable.lean`; against 60-digit arithmetic it agrees to `1e-10` at 2000 taxa) |
@@ -377,6 +380,31 @@ def birthDeathOrigin : Float × Float × Float → String := fun (b, d, ρ) =>
     (some (logBDTaxaOrigin b d ρ T s.t, "PhyloLean.bdTaxaOriginLaw",
       "PhyloLean.HTree.bdTaxaOrigin_eq"))
 
+/-- The birth-death priors with rates by epoch, the taxa all at the present and no sampling through
+time: given the taxa alone (the origin integrated out), the root age, and the origin, `1.5` times
+the height of the tree. The rates are from the present backwards, and a change time belongs to the
+older epoch. Not PhyloSpec distributions. -/
+def epochBirthDeath : List Float × List Float × List Float × Float → List String :=
+  fun (ls, ms, cs, ρ) =>
+  let ps := ls.map fun _ => (0.0 : Float)
+  let rates := [("speciationRates", numList ls), ("extinctionRates", numList ms),
+    ("changeTimes", numList cs), ("samplingProbability", num ρ)]
+  let T := 1.5 * height s.t
+  let v := logEpochBDTaxa ls ms ps cs ρ s.t
+  let w := logEpochBDRoot ls ms ps cs ρ s.t
+  let x := logEpochBDOrigin ls ms ps cs ρ T s.t
+  [entry "phylolean.BirthDeathEpochs" "PhyloLean.epochBdTaxaPrior" rates s.name s.newick
+      "PhyloLean.HTree.epochBdTaxaDens_eq" v
+      (some (orientedLog s.t v, "PhyloLean.OrientedSATree.orientLaw_epochBdTaxaPrior")),
+    entry "phylolean.BirthDeathEpochsGivenRootAge" "PhyloLean.epochBdRootPrior"
+      (rates ++ [("rootAge", num (height s.t))]) s.name s.newick
+      "PhyloLean.HTree.epochBdRootPrior_dens_eq" w
+      (some (orientedLog s.t w, "PhyloLean.OrientedSATree.map_forget_orientLaw_epochBdRootPrior")),
+    entry "phylolean.BirthDeathEpochsGivenOrigin" "PhyloLean.epochBdPrior"
+      (rates ++ [("origin", num T)]) s.name s.newick
+      "PhyloLean.HTree.epochBdPrior_dens_eq" x
+      (some (orientedLog s.t x, "PhyloLean.OrientedSATree.orientLaw_epochBdPrior"))]
+
 def phyloCTMC (seqs : List (String × String)) : Float × List Float → String := fun (μ, p) =>
   entry "phylospec.distributions.sequence.PhyloCTMC" "PhyloLean.Spec.phyloCTMC"
     [("qMatrix", jstr ("f81(mu=" ++ num μ ++ ", pi=" ++ toString p ++ ")")),
@@ -646,6 +674,13 @@ def smallSuite : List String := Id.run do
     for r in [(2.0, 0.5, 0.5), (1.5, 1.5, 1.0), (1.0, 0.0, 1.0), (0.5, 2.0, 0.5),
         (1.0, 0.999, 1.0), (3.0, 0.1, 0.01), (0.2, 3.0, 0.3), (1.0, 0.0, 0.2), (1.0, 1.0, 0.5)] do
       out := out ++ [s.birthDeathTaxa r, s.birthDeathRootAge r, s.birthDeathOrigin r]
+    -- rates by epoch: the same rates in two epochs; a death rate above the birth rate in the older
+    -- epoch; three epochs, the birth and death rates equal in the youngest; no death; a change time
+    -- above every tree
+    for r in [([2.0, 2.0], [0.5, 0.5], [0.4], 0.5), ([2.0, 0.8], [0.5, 1.2], [0.4], 0.5),
+        ([1.0, 1.5, 0.6], [1.0, 0.2, 0.9], [0.3, 0.9], 0.7), ([1.0, 2.0], [0.0, 0.0], [0.5], 1.0),
+        ([2.0, 0.8], [0.5, 1.2], [100.0], 0.5)] do
+      out := out ++ s.epochBirthDeath r
     if let some seqs := alignments.lookup s.name then
       out := out ++ [((4.0 / 3.0 : Float), [0.25, 0.25, 0.25, 0.25]),
         (1.0 / (1.0 - (0.01 + 0.04 + 0.09 + 0.16)), [0.1, 0.2, 0.3, 0.4])].map (s.phyloCTMC seqs)
@@ -816,6 +851,22 @@ def checkEpochs (ls ms ps cs : List Float) (ρ : Float) : Option String :=
   else if !(ρ > 0 && ρ ≤ 1) then some "the sampling probability is in (0, 1]"
   else none
 
+/-- The commands `epochBirthDeath` and `epochBirthDeathRootAge`. -/
+def epochBirthDeathCmd (fl : String → Float) (root : Bool) (l m c ρ nw : String) : IO UInt32 := do
+    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
+    let (ls, ms) := ((l.splitOn ",").map fl, (m.splitOn ",").map fl)
+    let cs := if c == "-" then [] else (c.splitOn ",").map fl
+    let ps := ls.map fun _ => (0.0 : Float)
+    if ls.isEmpty || ls.length != ms.length || cs.length + 1 != ls.length
+        || !(ls.all (· > 0)) || !(ms.all (· ≥ 0)) || !((0.0 :: cs).zip cs).all (fun x => x.1 < x.2)
+        || !(fl ρ > 0 && fl ρ ≤ 1) then
+      IO.eprintln "refused: a positive birth rate and a nonnegative death rate for each epoch, one change time fewer, positive and increasing, and a sampling probability in (0, 1]"
+      return 1
+    if !root then both t (logEpochBDTaxa ls ms ps cs (fl ρ) t)
+    else both t (logEpochBDRoot ls ms ps cs (fl ρ) t)
+    return 0
+
 def main (args : List String) : IO UInt32 := do
   let fl (s : String) : Float := (strToFloat s.toList).getD (0.0 / 0.0)
   match args with
@@ -935,6 +986,8 @@ def main (args : List String) : IO UInt32 := do
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
     both t (logBDTaxa (fl b) (fl d) (fl ρ) t); return 0
+  | ["epochBirthDeath", l, m, c, ρ, nw] => epochBirthDeathCmd fl false l m c ρ nw
+  | ["epochBirthDeathRootAge", l, m, c, ρ, nw] => epochBirthDeathCmd fl true l m c ρ nw
   | ["birthDeathRootAge", b, d, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
