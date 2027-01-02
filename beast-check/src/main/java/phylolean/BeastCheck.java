@@ -62,7 +62,7 @@ import java.util.regex.Pattern;
  *
  * <p>Usage: {@code BeastCheck reference-densities.json [--strict] [--json report.json]}. With {@code --strict} the exit
  * code is 1 unless every family is in the expected state recorded in {@link #EXPECTED}, a family of {@link #KNOWN} differs by the
- * amount recorded, a family of {@link #LOSES_DIGITS} differs by less than its bound, every family recorded there
+ * amount recorded, a family of {@link #LOSES_DIGITS} or {@link #SOLVER_ERRORS} differs by less than its bound, every family recorded there
  * was compared (those of {@link #absent} apart) and no case threw an exception.
  */
 public final class BeastCheck {
@@ -76,7 +76,7 @@ public final class BeastCheck {
             "deathRate near birthRate, |b - d| > 1e-6 b", "deathRate near birthRate, |b - d| ≤ 1e-6 b", "dated taxa", "rates by epoch",
             "rates by epoch, a sampled ancestor at a change time", "rates by epoch, a change time above the origin",
             "rates by epoch, a change time above the root age", "rates by epoch, deathRate = birthRate in an epoch",
-            "rates by epoch, a branching at a change time");
+            "rates by epoch, a branching at a change time", "rates by epoch, more than 10 taxa");
 
     static String qualifier(String family) {
         String prior = family.contains(" vs ") ? family.substring(0, family.indexOf(" vs ")) : family;
@@ -215,6 +215,11 @@ public final class BeastCheck {
     /** The cases of rates by epoch on which an engine differs, each a family of its own. */
     static final String ANCESTOR = ", a sampled ancestor at a change time";
     static final String NUMERICAL = ", numerical solution";
+    /** The numerical solution with its input relTolerance, 1e-7 by default, at 1e-12. */
+    static final double TIGHT = 1e-12;
+    static final String NUMERICAL_TIGHT = NUMERICAL + ", relTolerance=1e-12";
+    /** The cases of rates by epoch on a tree of more than 10 taxa, for the numerical solution. */
+    static final String LARGE = ", more than 10 taxa";
     static final String EQUAL = ", deathRate = birthRate in an epoch";
     static final String BRANCHING = ", a branching at a change time";
     /** What BDMM-Prime's analytical solution refuses an epoch with no sampling through time and the
@@ -253,6 +258,20 @@ public final class BeastCheck {
     }
 
     static final Map<String, LosesDigits> LOSES_DIGITS = new LinkedHashMap<>();
+
+    /** The families on trees large enough for the error of a numerical solution to be above the tolerance
+     * of its family. The error depends on the steps of the integrator, so no amount is recorded: on each
+     * case the difference from the reference is held below {@code 2n - 1}, the number of branches of a tree
+     * of {@code n} taxa with the one above its root, times the relative tolerance the engine integrates a branch with. The
+     * bound is not a theorem, the tolerance being that of a step and a branch taking several. The check
+     * fails under --strict when a case is above it, and when every case is within the tolerance of the family. */
+    record SolverError(double relativeTolerance) {
+        double bound(int n) {
+            return (2 * n - 1) * relativeTolerance;
+        }
+    }
+
+    static final Map<String, SolverError> SOLVER_ERRORS = new LinkedHashMap<>();
 
     static final Constant NONE = new Constant("", n -> 0);
 
@@ -542,11 +561,32 @@ public final class BeastCheck {
                     }
                 }
             }
-            String numerical = epochs(FOSSIL_JOINT, root, false, true, "") + NUMERICAL;
-            EXPECTED.put(numerical, REFERENCE);
-            TOLERANCES.put(numerical, 1e-6);
-            NOTES.put(numerical, "The numerical solution of BDMM-Prime, compared to 1e-6, on every case, with a sampled "
-                    + "ancestor at a change time among them: the largest difference is 1.9e-7.");
+            for (boolean tight : new boolean[]{false, true}) {
+                String side = tight ? NUMERICAL_TIGHT : NUMERICAL;
+                String small = epochs(FOSSIL_JOINT, root, false, true, "") + side;
+                String large = epochs(FOSSIL_JOINT, root, false, true, LARGE) + side;
+                String ignored = tight ? " The input relTolerance is 1e-12 here and the error is that of the default, 1e-7: "
+                        + "P0GeSystem.safeIntegrate, which integrates along the branches, has the relative tolerance "
+                        + "1e-7 written in it, and the input reaches only the integration of the probability of no sample "
+                        + "from the present to each tip and to the start of the process." : "";
+                EXPECTED.put(small, REFERENCE);
+                TOLERANCES.put(small, 1e-6);
+                NOTES.put(small, "The numerical solution of BDMM-Prime, compared to 1e-6, on every case of at most 10 taxa, "
+                        + "with a sampled ancestor at a change time among them: the largest difference is "
+                        + (root ? tight ? "3.7e-7" : "3.5e-7" : tight ? "4.1e-7" : "4.5e-7")
+                        + ", and it grows with the number of taxa." + ignored);
+                EXPECTED.put(large, DIFFERS);
+                TOLERANCES.put(large, 1e-6);
+                SOLVER_ERRORS.put(large, new SolverError(1e-7));
+                NOTES.put(large, "The numerical solution of BDMM-Prime has an error that grows with the number of taxa, about "
+                        + "5e-8 for each, and passes 1e-6 on trees of 30: the largest difference from the reference is "
+                        + (root ? tight ? "1.8e-6" : "1.9e-6" : tight ? "1.9e-6" : "2.0e-6") + " on 30 taxa and "
+                        + (root ? tight ? "4.8e-6" : "4.9e-6" : tight ? "5.1e-6" : "5.2e-6") + " on 100. It is the error of the "
+                        + "Dormand-Prince integrator, run along each branch with a relative tolerance of 1e-7, and the errors "
+                        + "of the branches add up, BEAST being above the reference on every case." + ignored
+                        + " The analytical solution is the reference on these trees. The check holds each case "
+                        + "below (2n - 1) 1e-7, n the number of taxa.");
+            }
         }
         // the birth-death prior with rates by epoch, the taxa all at the present, by BDMM-Prime and by BDSKY
         for (boolean root : new boolean[]{false, true}) {
@@ -702,7 +742,7 @@ public final class BeastCheck {
         // the difference from the reference of a row of a family of KNOWN: the logNormaliser of its case
         @SuppressWarnings("unchecked") Map<String, Object>[] current = new Map[1];
         Map<Row, Double> known = new java.util.IdentityHashMap<>();
-        // the bound on the difference of a row of a family of LOSES_DIGITS
+        // the bound on the difference of a row of a family of LOSES_DIGITS or SOLVER_ERRORS
         Map<Row, Double> bounds = new java.util.IdentityHashMap<>();
         List<Row> rows = new ArrayList<>() {
             @Override public boolean add(Row r) {
@@ -713,6 +753,8 @@ public final class BeastCheck {
                     @SuppressWarnings("unchecked") Map<String, Object> q = (Map<String, Object>) current[0].get("arguments");
                     bounds.put(r, lost.bound(r.n, num(q, "birthRate"), num(q, "deathRate")));
                 }
+                SolverError solver = SOLVER_ERRORS.get(r.family);
+                if (solver != null) bounds.put(r, solver.bound(r.n));
                 return super.add(r);
             }
         };
@@ -1047,8 +1089,10 @@ public final class BeastCheck {
                             if (KNOWN.containsKey(row.family))
                                 known.put(row, bdsky ? logFactorial(n) + bdskyAncestor + bdskyAbove : bdmmAncestor);
                         }
-                    rows.add(new Row(epochs(FOSSIL_JOINT, root, false, true, "") + NUMERICAL, name, n, un + taxa, or + taxa,
-                            bdmm(tree, lam, mu, psi, ct, rho, origin, true, false)));
+                    for (boolean tight : new boolean[]{false, true})
+                        rows.add(new Row(epochs(FOSSIL_JOINT, root, false, true, n > 10 ? LARGE : "")
+                                + (tight ? NUMERICAL_TIGHT : NUMERICAL), name, n, un + taxa, or + taxa,
+                                bdmm(tree, lam, mu, psi, ct, rho, origin, true, false, tight ? TIGHT : null)));
                 } else if (dist.equals("BirthDeathEpochsGivenOrigin") || dist.equals("BirthDeathEpochsGivenRootAge")) {
                     boolean root = a.containsKey("rootAge"), equal = false;
                     double[] lam = doubles(a.get("speciationRates")), mu = doubles(a.get("extinctionRates"));
@@ -1176,6 +1220,7 @@ public final class BeastCheck {
             // where the difference is recorded as an amount of each case, it is not a constant, however
             // few the cases of the family
             boolean constant = !KNOWN.containsKey(e.getKey()) && !LOSES_DIGITS.containsKey(e.getKey())
+                    && !SOLVER_ERRORS.containsKey(e.getKey())
                     && byN.values().stream().allMatch(mm -> mm[1] - mm[0] < tol);
             // a value that is not finite is no value; a family with a value on some cases only is in
             // no recorded state
@@ -1248,6 +1293,21 @@ public final class BeastCheck {
                 if (worst < TOL) {
                     moved = true;
                     System.out.println("  !! every difference is within the tolerance: no digits are lost");
+                }
+            }
+            // a family on which a numerical solution is less accurate than the tolerance: the same
+            if (SOLVER_ERRORS.containsKey(e.getKey()) && none == 0) {
+                double share = 0;
+                for (Row r : e.getValue()) share = Math.max(share, Math.abs(r.beast - r.unoriented) / bounds.get(r));
+                System.out.printf("     BEAST differs from the reference by up to %.1e, and by up to %.3f of the bound "
+                        + "of the case%n", worstU, share);
+                if (share >= 1) {
+                    moved = true;
+                    System.out.println("  !! a difference is above its bound");
+                }
+                if (worstU < tol) {
+                    moved = true;
+                    System.out.println("  !! every difference is within the tolerance");
                 }
             }
             String want = EXPECTED.get(e.getKey());
@@ -1354,6 +1414,12 @@ public final class BeastCheck {
      * in the reference (timesAreAges). Given the origin, or given the root age when it is null. */
     static double bdmm(Tree tree, double[] lam, double[] mu, double[] psi, double[] changeTimes, double rho,
                        Double origin, boolean sample, boolean analytical) {
+        return bdmm(tree, lam, mu, psi, changeTimes, rho, origin, sample, analytical, null);
+    }
+
+    /** The same with the input relTolerance, or its default when it is null. */
+    static double bdmm(Tree tree, double[] lam, double[] mu, double[] psi, double[] changeTimes, double rho,
+                       Double origin, boolean sample, boolean analytical, Double relTolerance) {
         RealScalarParam<NonNegativeReal> age =
                 new RealScalarParam<>(origin != null ? origin : tree.getRoot().getHeight(), NonNegativeReal.INSTANCE);
         CanonicalParameterization p = new CanonicalParameterization();
@@ -1363,6 +1429,7 @@ public final class BeastCheck {
                 "rhoSampling", new TimedParameter(rates(0.0, NonNegativeReal.INSTANCE),
                         rates(rho, UnitInterval.INSTANCE), age));
         BirthDeathMigrationDistribution m = new BirthDeathMigrationDistribution();
+        if (relTolerance != null) m.setInputValue("relTolerance", relTolerance);
         m.initByName("parameterization", p, "conditionOnRoot", origin == null, "conditionOnSurvival", sample,
                 "tree", tree, "typeLabel", "type", "useAnalyticalSingleTypeSolution", analytical);
         return m.calculateLogP();

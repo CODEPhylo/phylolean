@@ -114,6 +114,9 @@ FBD_JOINT = 'FossilizedBirthDeath times the law of the taxa, %s vs dnFBDP(%s, co
 FBD_EPOCH = "FossilizedBirthDeath given the taxa and ages, %s, rates by epoch vs dnFBDP(%s, timeline, condition=%s)"
 FBD_EPOCH_JOINT = ('FossilizedBirthDeath times the law of the taxa, %s, rates by epoch vs '
                    'dnFBDP(%s, timeline, condition=sampling)')
+# the same family on the cases with the death rate equal to the birth rate in an epoch, for the condition
+# under which dnFBDP has no value there
+FBD_EPOCH_EQ = FBD_EPOCH.replace("rates by epoch vs", "rates by epoch, deathRate = birthRate in an epoch vs")
 
 # The birth-death prior with rates constant within epochs, the taxa all at the present: dnEpisodicBirthDeath,
 # which is given a root age, and dnFBDP at psi = 0, given a root age or an origin. Both take the rates
@@ -197,6 +200,12 @@ for form, age, start, given in (
     expect(FBD_EPOCH_JOINT % (form, age), REFERENCE,
            "The reference is logDensity + %s: the suite has no density of the taxa with rates by epoch, and the "
            "last terms are computed by the check." % KNOWN[FBD_EPOCH % (form, age, "sampling")])
+    expect(FBD_EPOCH_EQ % (form, age, "survival"), NO_VALUE,
+           "With deathRate = birthRate in an epoch dnFBDP with condition=\"survival\" prints nan, the sampling rate being "
+           "positive there or not. For the probability of no sample at the present it solves the process with the sampling "
+           "rate left out, in prepareProbComputation and E of BirthDeathSamplingTreatmentProcess, and divides by lambda - mu. "
+           "With condition=\"time\" and condition=\"sampling\" it has a value on these cases, and they are in the families "
+           "of those conditions.")
 # dnFBDP with psi = 0, given a sample, is the birth-death density of the tree and its number of tips
 # jointly: the prior given the origin and the number of taxa times the law of that number
 expect(BD_JOINT, REFERENCE)
@@ -614,7 +623,10 @@ def main():
                 call = ('dnFBDP(%s=%s, lambda=%s, mu=%s, psi=%s, timeline=%s, rho=%s, condition="%s", %s)'
                         % (age, rev(t), vec(lam), vec(mu), vec(psi), vec(times), rev(rho), cond, taxa))
                 known = ages - lineages * math.log(divisor)
-                add(FBD_EPOCH % (form, age, cond), c, call, known=known)
+                if cond == "survival" and any(l == m for l, m in zip(lam, mu)):
+                    add(FBD_EPOCH_EQ % (form, age, cond), c, call, error=PRINTS_NAN)
+                else:
+                    add(FBD_EPOCH % (form, age, cond), c, call, known=known)
                 # the same value against the density of the tree and the taxa jointly, given a sample
                 if cond == "sampling":
                     add(FBD_EPOCH_JOINT % (form, age), c, call, shift=known)

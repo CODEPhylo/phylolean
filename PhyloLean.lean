@@ -137,6 +137,9 @@ import PhyloLean.Exec.EpochFBDCorrect
 import PhyloLean.Exec.EpochFBDTreeCorrect
 import PhyloLean.Exec.EpochFBDAges
 import PhyloLean.Exec.EpochFBDAgesCorrect
+import PhyloLean.Exec.EpochFBDStable
+import PhyloLean.Exec.EpochFBDStableCorrect
+import PhyloLean.Exec.EpochFBDStableTreeCorrect
 import PhyloLean.Exec.FBDCorrect
 import PhyloLean.Exec.FBDStable
 import PhyloLean.Exec.FBDStableCorrect
