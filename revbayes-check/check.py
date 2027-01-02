@@ -212,7 +212,7 @@ for form, age, start, given in (
     expect(FBD_EPOCH_EQ % (form, age, "survival"), NO_VALUE,
            "With deathRate = birthRate in an epoch dnFBDP with condition=\"survival\" prints nan, the sampling rate being "
            "positive there or not. For the probability of no sample at the present it solves the process with the sampling "
-           "rate left out, in prepareProbComputation and E of BirthDeathSamplingTreatmentProcess, and divides by lambda - mu. "
+           "rate left out, in prepareProbComputation and E of BirthDeathSamplingTreatmentProcess, and divides by lambda - mu (revbayes/revbayes#1192). "
            "With condition=\"time\" and condition=\"sampling\" it has a value on these cases, and they are in the families "
            "of those conditions.")
 # dnFBDP with psi = 0, given a sample, is the birth-death density of the tree and its number of tips

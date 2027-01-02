@@ -293,7 +293,7 @@ public final class BeastCheck {
             + "start of the process, BDSKY with no removalProbability counts the lineages at c without the branching, and "
             + "leaves out the factor of one of its two lineages in the epoch below c: the value is not the limit of its "
             + "values at branchings above c, nor below c. On the other trees here with a branching at a change time the two "
-            + "differ by rounding, and BDSKY has the older epoch, as the reference." + AMOUNT;
+            + "differ by rounding, and BDSKY has the older epoch, as the reference (BEAST2-Dev/bdsky#38)." + AMOUNT;
     static final Constant GERNHARD_ROOT =
             new Constant("log (n! (n-1)) - (n-1) log 2",
                     n -> logFactorial(n) + Math.log(n - 1) - (n - 1) * Math.log(2));
@@ -578,7 +578,7 @@ public final class BeastCheck {
                 String ignored = tight ? " The input relTolerance is 1e-12 here and the error is that of the default, 1e-7: "
                         + "P0GeSystem.safeIntegrate, which integrates along the branches, has the relative tolerance "
                         + "1e-7 written in it, and the input reaches only the integration of the probability of no sample "
-                        + "from the present to each tip and to the start of the process." : "";
+                        + "from the present to each tip and to the start of the process (tgvaughan/BDMM-Prime#29)." : "";
                 EXPECTED.put(small, REFERENCE);
                 TOLERANCES.put(small, 1e-6);
                 NOTES.put(small, "The numerical solution of BDMM-Prime, compared to 1e-6, on every case of at most 10 taxa, "

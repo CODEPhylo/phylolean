@@ -541,10 +541,10 @@ Against the prior times the law of the taxa, given a sample:
 | BEAST 3, BDMM-Prime, analytical solution | fossilized, origin 83, root age 64 | the reference; **differs** on the 2 and 2 with a sampled ancestor at a change time, where it leaves out a factor (tgvaughan/BDMM-Prime#28) |
 | the same | taxa at the present, origin 24, root age 24 | the reference; no value on the 6 and 6 with `deathRate = birthRate` in an epoch |
 | BEAST 3, BDMM-Prime, numerical solution | fossilized, at most 10 taxa, origin 61, root age 50; taxa at the present, 30 and 30 | the reference, to `1e-6` |
-| the same | fossilized, 30 and 100 taxa, origin 24, root age 16 | **differs** by up to `5.2e-6`, an error of integration that grows with the number of taxa |
+| the same | fossilized, 30 and 100 taxa, origin 24, root age 16 | **differs** by up to `5.2e-6`, an error of integration that grows with the number of taxa, the input `relTolerance` not being used along the branches (tgvaughan/BDMM-Prime#29) |
 | BEAST 3, BDSKY | fossilized, origin 76, root age 46 | differs by a constant: BEAST is the reference plus `log n!` |
 | the same | taxa at the present, origin 16, root age 18 | differs by a constant: BEAST is the reference plus `log n! - (n-1) log 2`; no value on the 6 and 6 with `deathRate = birthRate` in an epoch |
-| the same | a change time above the origin or the root age, 7 and 18 fossilized, 6 and 6 at the present; a sampled ancestor at a change time, 2 and 2; a branching at a change time, 2 | **differs** by a factor that depends on the rates (BEAST2-Dev/bdsky#36, #37) |
+| the same | a change time above the origin or the root age, 7 and 18 fossilized, 6 and 6 at the present; a sampled ancestor at a change time, 2 and 2; a branching at a change time, 2 | **differs** by a factor that depends on the rates (BEAST2-Dev/bdsky#36, #37, #38) |
 | BEAST X `EpisodicBirthDeathSamplingModel`, conditioned on a sample | taxa at the present, origin 24 | differs by a constant: BEAST X is the reference plus `log n! - (n-1) log 2`; no value on the 6 with `deathRate = birthRate` in an epoch |
 | the same | fossilized, origin 85 | **differs**: it gives no density of a sampled ancestor, as at constant rates; on the trees with none, and no change time between the root and the origin or at a node, it is the reference plus `log n! - (n-1) log 2`. With a change time between the root and the origin, 14 cases, it conditions on a sample with a wrong probability (beast-dev/beast-mcmc#1332) |
 
@@ -561,7 +561,12 @@ reference it is compared with:
   sample, and differ from it by `log (1 - p₀(T))`, `p₀(T)` the probability of no sample from the origin,
   besides the constants of the table and its factors at a sampled ancestor or a change time;
 - `dnFBDP` with `condition="time"` or `"survival"` and `dnEpisodicBirthDeath` with `condition="time"`
-  are compared with the prior alone, as `dnFBDP` and `dnBDP` are at constant rates.
+  are compared with the prior alone, as `dnFBDP` and `dnBDP` are at constant rates. With
+  `mu = lambda` in an epoch `dnFBDP` with `condition="survival"` has no value, the sampling rate
+  positive or not (revbayes/revbayes#1192).
+
+The `flow` engine of BDMM-Prime, which the check does not use and `engine="auto"` chooses only with
+several types, is off with a change time above the origin (tgvaughan/BDMM-Prime#30).
 
 These amounts, and the factors at a change time and at a sampled ancestor in the table, are computed in
 the checks from the functions of the process by epoch and are not values of the suite; the checks
