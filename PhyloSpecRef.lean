@@ -679,13 +679,16 @@ def smallSuite : List String := Id.run do
   out := out ++ sa.flatMap fun s => rates.flatMap (s.fbdAges 2.5)
   -- rates by epoch: the same rates in two epochs; a death rate above the birth rate in the older
   -- epoch; three epochs; a change time at the height of a branching of fossil3, with ρ = 1; a
-  -- change time above the origin
+  -- change time above the origin; a change time between the root and the origin, with rates that
+  -- differ and with the same rates
   let epochRates : List (List Float × List Float × List Float × List Float × Float) := [
     ([1.3, 1.3], [0.4, 0.4], [0.5, 0.5], [0.8], 0.7),
     ([1.3, 0.6], [0.4, 0.9], [0.5, 0.1], [0.8], 0.7),
     ([1.3, 0.6, 2.0], [0.4, 0.9, 0.2], [0.5, 0.1, 0.8], [0.5, 1.1], 0.7),
     ([1.0, 2.0], [0.5, 0.3], [0.2, 0.6], [1.0], 1.0),
-    ([1.3, 0.6], [0.4, 0.9], [0.5, 0.1], [10.0], 0.7)]
+    ([1.3, 0.6], [0.4, 0.9], [0.5, 0.1], [10.0], 0.7),
+    ([1.3, 0.6], [0.4, 0.9], [0.5, 0.1], [2.0], 0.7),
+    ([1.3, 1.3], [0.4, 0.4], [0.5, 0.5], [2.0], 0.7)]
   out := out ++ sa.flatMap fun s => epochRates.flatMap (s.epochFbdAges 2.5)
   -- the numbers of extant and fossil taxa given, the fossil ages random
   out := out ++ sa.flatMap fun s => rates.flatMap s.fbdTaxa

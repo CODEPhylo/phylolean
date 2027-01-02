@@ -66,7 +66,8 @@ public final class BeastXCheck {
      * one prior and one class of the engine are told apart. */
     static final List<String> QUALIFIERS = List.of("deathRate = birthRate",
             "individuals of a species sampled at different ages", "a species with no individual",
-            "rates by epoch", "rates by epoch, a node at a change time");
+            "rates by epoch", "rates by epoch, a node at a change time",
+            "rates by epoch, a change time between the root and the origin");
 
     static String qualifier(String family) {
         String prior = family.contains(" vs ") ? family.substring(0, family.indexOf(" vs ")) : family;
@@ -139,6 +140,9 @@ public final class BeastXCheck {
     static final String EPOCHS = ", rates by epoch";
     /** A branching, or the node of a sampled ancestor, exactly at a change time. */
     static final String AT_CHANGE = ", a node at a change time";
+    static final String ABOVE_ROOT = ", a change time between the root and the origin";
+    static final String EPOCHS_ABOVE_ROOT = "FossilizedBirthDeath given the taxa and ages, origin" + EPOCHS + ABOVE_ROOT
+            + " vs EpisodicBirthDeathSamplingModel(r = 0, conditioned)";
     static final String MSC = "MultispeciesCoalescent(speciesTree, populationSizes, taxa) vs "
             + "MultiSpeciesCoalescent(constantPopulation)";
     static final String MSC_EMPTY = MSC.replace(" vs ", ", a species with no individual vs ");
@@ -284,8 +288,7 @@ public final class BeastXCheck {
                         + "As with constant rates: on the trees with no sampled ancestor the model is the density of "
                         + "the tree and the sampling ages jointly" + (condition ? ", given a sample" : "")
                         + "; it gives no density of a sampled ancestor, which it takes for a tip on a branch of length "
-                        + "zero below a branching." + (condition ? " No case has a change time between the root and "
-                        + "the origin." : "") + (at ? moved : ""));
+                        + "zero below a branching." + (at ? moved : ""));
             }
             String joint = "FossilizedBirthDeath times the law of the taxa, origin" + prior + ")";
             EXPECTED.put(joint, DIFFERS);
@@ -297,6 +300,18 @@ public final class BeastXCheck {
                     + "with constant rates. It gives no density of a sampled ancestor, and differs on the trees with "
                     + "one." + (at ? moved : ""));
         }
+        EXPECTED.put(EPOCHS_ABOVE_ROOT, DIFFERS);
+        KNOWN.put(EPOCHS_ABOVE_ROOT, "logNormaliser + " + ancestors + " - log (1 - p(origin)), p the value the model has "
+                + "for p0");
+        NOTES.put(EPOCHS_ABOVE_ROOT, "With a change time between the root and the origin the model conditions on a sample "
+                + "with a wrong probability. processOrigin leaves the model at the epoch of the origin, and "
+                + "logConditioningProbability starts again from the epoch of the root: for the probability of no sample "
+                + "at the first change time above the root it uses the birth, death and sampling rates of the epoch of "
+                + "the origin, and the constants A and B computed from them, over the length of the epoch of the root, "
+                + "where the constants of the epoch of the root belong; the epochs above are computed from that value. "
+                + "The value is not the density given a sample, and it changes with the change time when the rates are "
+                + "the same in every epoch. Not conditioned, the model has no such error, and these cases are in the "
+                + "families of the others.");
     }
 
     /**
@@ -317,20 +332,44 @@ public final class BeastXCheck {
             return lam[epoch(t)];
         }
 
+        /** The start of an epoch. */
+        double start(int j) {
+            return j == 0 ? 0 : times[j - 1];
+        }
+
+        /** p0 at the time s after the start of a stretch with the rates of epoch j, from its value at the
+         * start, and the log of the factor of q over the stretch. */
+        double[] step(int j, double p0, double s) {
+            double l = lam[j], m = mu[j], f = psi[j];
+            double c1 = Math.sqrt((l - m - f) * (l - m - f) + 4 * l * f);
+            double c2 = -(l - m - 2 * l * (1 - p0) - f) / c1;
+            double up = Math.exp(c1 * s / 2) * (1 + c2), down = Math.exp(-c1 * s / 2) * (1 - c2);
+            return new double[]{(l + m + f - c1 * (up - down) / (up + down)) / (2 * l),
+                    Math.log(4) - 2 * Math.log(up + down)};
+        }
+
         /** p0 and log q at the age t. */
         double[] at(double t) {
             double p0 = 1 - rho, logQ = 0;
             for (int j = 0; ; j++) {
                 boolean last = j == epoch(t);
-                double s = (last ? t : times[j]) - (j == 0 ? 0 : times[j - 1]);
-                double l = lam[j], m = mu[j], f = psi[j];
-                double c1 = Math.sqrt((l - m - f) * (l - m - f) + 4 * l * f);
-                double c2 = -(l - m - 2 * l * (1 - p0) - f) / c1;
-                double up = Math.exp(c1 * s / 2) * (1 + c2), down = Math.exp(-c1 * s / 2) * (1 - c2);
-                p0 = (l + m + f - c1 * (up - down) / (up + down)) / (2 * l);
-                logQ += Math.log(4) - 2 * Math.log(up + down);
+                double[] v = step(j, p0, (last ? t : times[j]) - start(j));
+                p0 = v[0];
+                logQ += v[1];
                 if (last) return new double[]{p0, logQ};
             }
+        }
+
+        /** What the model conditions with for p0 at the origin: at the first change time above the root,
+         * p0 by the rates of the epoch of the origin, from p0 at the start of that epoch, over the
+         * length of the epoch of the root; from there on by the rates of each epoch. It is p0 when the
+         * root and the origin are in one epoch. */
+        double conditioningP0(double root, double origin) {
+            int i = epoch(root), last = epoch(origin);
+            if (i == last) return at(origin)[0];
+            double p = step(last, at(start(last))[0], start(i + 1) - start(i))[0];
+            for (int j = i + 1; j < last; j++) p = step(j, p, start(j + 1) - start(j))[0];
+            return step(last, p, origin - start(last))[0];
         }
 
         /** What the tree model as the likelihood holds it adds to the log of the product of the factors of
@@ -600,12 +639,17 @@ public final class BeastXCheck {
                             atChange |= Math.abs(tree.getNodeHeight(tree.getInternalNode(i)) - t) < 1e-9;
                         }
                     }
+                    double rootHeight = tree.getNodeHeight(tree.getRoot());
+                    boolean above = q.epoch(rootHeight) != q.epoch(t0);
                     String prior = EPOCHS + (atChange ? AT_CHANGE : "") + " vs EpisodicBirthDeathSamplingModel(r = 0";
                     // the likelihood moves a node at a change time at random: the same move in every run
                     dr.math.MathUtils.setSeed(1);
                     for (boolean condition : new boolean[]{false, true}) {
                         family = "FossilizedBirthDeath given the taxa and ages, origin" + prior
                                 + (condition ? ", conditioned)" : ")");
+                        // a tree with a node at a change time as well is in no recorded family
+                        if (condition && above)
+                            family = atChange ? family.replace(" vs ", ABOVE_ROOT + " vs ") : EPOCHS_ABOVE_ROOT;
                         EpisodicBirthDeathSamplingModel m = new EpisodicBirthDeathSamplingModel(
                                 new Parameter.Default(q.lam), new Parameter.Default(q.mu), new Parameter.Default(q.psi),
                                 new Parameter.Default(new double[k]), new Parameter.Default(rhos), p(t0), condition, k,
@@ -618,7 +662,8 @@ public final class BeastXCheck {
                         double excess = q.excess(tree, held);
                         Row r = new Row(family, name, n, un, or, v);
                         rows.add(r);
-                        known.put(r, norm + excess - (condition ? Math.log(1 - q.at(t0)[0]) : 0));
+                        known.put(r, norm + excess - (condition
+                                ? Math.log(1 - q.conditioningP0(held.getNodeHeight(held.getRoot()), t0)) : 0));
                         // the value against the density of the tree and the taxa jointly, which without the
                         // conditioning is made of the numbers of the case
                         if (!condition) {
