@@ -66,6 +66,12 @@ public final class PhyloSpecCheck {
         return s;
     }
 
+    /** A death rate below the birth rate by 1e-4 of it at most, by the arguments of the case: the engines
+     *  lose digits there, in exp((b - d) t) - 1 over b - d. */
+    static final String NEAR = "deathRate near birthRate";
+    static final String NEAR_NOTE = "A death rate below the birth rate by 1e-4 of it at most: the class the tile "
+            + "builds loses digits there, as it does constructed by hand, by up to 4e-3 at deathRate = birthRate "
+            + "(1 - 1e-13) and 4e-12 at birthRate (1 - 5e-5), where the reference keeps its digits. ";
     static final String YULE = "Yule(birthRate, taxa)";
     static final String BD = "BirthDeath(…, taxa)", BD_ROOT = "BirthDeath(…, rootAge)";
     static final String COALESCENT = "Coalescent(populationSize, taxa)";
@@ -140,7 +146,8 @@ public final class PhyloSpecCheck {
             case "BirthDeath": {
                 double b = ((Number) a.get("birthRate")).doubleValue(), d = ((Number) a.get("deathRate")).doubleValue();
                 return new String[] {a.containsKey("rootAge") ? BD_ROOT : BD,
-                        d == 0 ? "deathRate = 0" : d == b ? "deathRate = birthRate" : d > b ? "deathRate > birthRate" : ""};
+                        d == 0 ? "deathRate = 0" : d == b ? "deathRate = birthRate" : d > b ? "deathRate > birthRate"
+                                : b - d <= 1e-4 * b ? NEAR : ""};
             }
             case "Coalescent": {
                 if (!(a.get("populationSize") instanceof String s)) return new String[] {COALESCENT, dated};

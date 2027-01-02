@@ -70,6 +70,7 @@ public final class PhyloSpecBeast3 implements PhyloSpecCheck.Engine {
         for (String prior : List.of(BD, BD_ROOT))
             for (String q : List.of("deathRate = 0", "deathRate = birthRate", "deathRate > birthRate"))
                 expect(prior, q, NO_VALUE, "", rates);
+        for (String prior : List.of(BD, BD_ROOT)) expect(prior, NEAR, DIFFERS, "", NEAR_NOTE + unlabelled);
         String z = "The reference plus log Z, Z the probability that the coalescent completes: the density is not "
                 + "divided by Z, as in the class constructed by hand.";
         for (String q : List.of("", DATED)) {

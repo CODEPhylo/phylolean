@@ -75,6 +75,9 @@ public final class PhyloSpecBeastX implements PhyloSpecCheck.Engine {
         // and those at deathRate = 0 and at deathRate = birthRate are of both kinds
         for (String q : List.of("deathRate = 0", "deathRate = birthRate", "deathRate > birthRate"))
             expect(BD_ROOT, SAMPLED + ", " + q, NO_VALUE, "", rates);
+        // every case with a death rate near the birth rate has a samplingProbability below 1
+        expect(BD, NEAR, DIFFERS, "", NEAR_NOTE);
+        expect(BD_ROOT, SAMPLED + ", " + NEAR, NO_VALUE, "", sampled);
         EXPECTED.remove(key(BD_ROOT, "deathRate > birthRate"));
         NOTES.remove(key(BD_ROOT, "deathRate > birthRate"));
         String z = "The reference plus log Z, Z the probability that the coalescent completes: the density is not "
