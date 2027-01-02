@@ -30,7 +30,7 @@ TOL = 1e-9
 # name of its prior, which the report gives as a field of its own so that two families of one prior
 # and one distribution of the engine are told apart
 QUALIFIERS = ["deathRate = birthRate", "deathRate near birthRate", "individuals of a species sampled at different ages",
-              "rates by epoch, deathRate = birthRate in an epoch"]
+              "rates by epoch, deathRate = birthRate in an epoch", "extantSpecies = number of taxa"]
 
 
 def qualifier(family):
@@ -92,6 +92,13 @@ SKY_TD = "SkylineCoalescent(populationSizes, changeTimes, dated taxa) vs dnCoale
 BD = "BirthDeath(…, rootAge) vs dnBDP(rootAge, condition=%s)"
 BD_EQ = "BirthDeath(…, rootAge), deathRate = birthRate vs dnBDP(rootAge, condition=%s)"
 BD_NEAR = "BirthDeath(…, rootAge), deathRate near birthRate vs dnBDP(rootAge, condition=%s)"
+
+# Diversified sampling: the number m of species at the present is an argument of the reference, and dnBDP
+# takes it as the nearest integer to n/rho, so it is given rho = n/m
+BD_DIV = "BirthDeathDiversified given the root age%s vs dnBDP(rootAge, samplingStrategy=diversified, condition=%s)"
+DIV_ALL = ", extantSpecies = number of taxa"
+DIV_EQ = ", deathRate = birthRate"
+DIV_NEAR = ", deathRate near birthRate"
 
 FBD = "FossilizedBirthDeath given the taxa and ages, %s vs dnFBDP(%s, condition=%s)"
 
@@ -291,6 +298,36 @@ for root in (True, False):
                % ("the root age" if root else "the origin", each))
         expect(BD_LAW[root] + BD_COUNT + BD_EPOCH_EQ + vs % cond, NO_VALUE,
                EBDP_NO_VALUE if vs == EBDP_VS else FBDP_0_NO_VALUE)
+# diversified sampling: every density below is given m species at the present
+DIV_TIME = "log P(n) - log C(m-2, n-2)"
+DIV_WHERE = ("m = extantSpecies, n the number of taxa, P(n) = (n-1) (p1(R))^2 W(R)^(n-2) the probability of n species at "
+             "the present given the root age R and every species sampled. The check computes the amount from the "
+             "functions of epoch_functions; it is not a value of the suite.")
+DIV_RHO = ("dnBDP takes the number of species as the nearest integer to n/rho and is given rho = n/m. The times have the "
+           "density with every species sampled, times (W(x)/W(R))^(m-n), x the lowest branching")
+for cond, amount, more in (
+        ("time", DIV_TIME, ". It is not divided by the probability of the numbers of species and taxa, and leaves out "
+         "the number of choices C(m-1, n-1) and the factor W(R)^(m-n) of their joint density."),
+        ("survival", DIV_TIME + " - log S(n/m)", ". It is divided by S(n/m), the probability of a sampled descendant on each "
+         "side of the root with each species sampled at random with probability n/m; under diversified sampling both "
+         "sides have a taxon when both have a species, which has the probability S(1)."),
+        ("nTaxa", DIV_TIME + " - log P(n; n/m)", ". It is divided by P(n; n/m), the probability of n taxa with each species "
+         "sampled at random with probability n/m, where the density of the times has every species sampled: the two cancel "
+         "at m = n only. At m > n the density given the root age and the number of taxa is not normalised, by an amount "
+         "that depends on the rates: on two taxa, where the root age is the whole tree, it is not 1.")):
+    KNOWN[BD_DIV % ("", cond)] = amount
+    expect(BD_DIV % ("", cond), DIFFERS, DIV_RHO + more + " RevBayes = reference + " + amount + ", " + DIV_WHERE)
+    expect(BD_DIV % (DIV_EQ, cond), NO_VALUE,
+           "dnBDP with mu = lambda prints nan, or stops with \"Unexpected number of taxa\" when the tree is drawn.")
+    LOSES_DIGITS[BD_DIV % (DIV_NEAR, cond)] = "the reference + " + amount
+    expect(BD_DIV % (DIV_NEAR, cond), DIFFERS,
+           "The amount of the other rates, and RevBayes loses digits with the death rate near the birth rate: the largest "
+           "difference from the reference + %s is 2.8e-7, at lambda = 2, mu = 1.9999 on 100 taxa of 1000 species. " % amount
+           + NEAR_BDP + " The error of W(x) is there divided by W(x), which is small at the lowest branching, and multiplied "
+           "by m-n. The difference is a rounding error, which depends on the machine. The check holds each case below "
+           "(n + (m-n)/W(x)) 2^-52 lambda/|lambda - mu|.")
+expect(BD_DIV % (DIV_ALL, "nTaxa"), REFERENCE,
+       "With as many species as taxa rho = 1 and dnBDP is the birth-death density with every species sampled.")
 expect(BD_LAW[True] + BD_EPOCH + EBDP_VS % "nTaxa", REFERENCE,
        "dnEpisodicBirthDeath takes the rates from the present backwards, and the change times as ages. At a "
        "branching exactly at a change time the epoch it takes the birth rate of depends on the rounding of the ages "
@@ -511,14 +548,16 @@ def main():
             miscounted.append("%s on %s: %.15f, and %.15f in the reference"
                               % (c["distribution"], c["tree"], computed, c["logTaxaDensity"]))
 
-    def add(family, c, dist, late=(), known=None, shift=0.0, error=None):
+    def add(family, c, dist, late=(), known=None, shift=0.0, error=None, terms=None):
         # `late`: (variable, value for the draw of a tree, value for the density)
         # `known`: for a family of KNOWN, what RevBayes less the reference is on this case
         # `shift`: added to the reference of the case, for a family whose reference is a sum of fields
+        # `terms`: for a family of LOSES_DIGITS, the number of rounding errors of its bound, the number of taxa if
+        # not given
         # `error`: for a family with no value, what RevBayes is recorded as saying on this case
         i = len(rows)
         a = c["arguments"]
-        bound = (rounding_bound(a["birthRate"], a["deathRate"], len(newick_tips(c["newick"])))
+        bound = (rounding_bound(a["birthRate"], a["deathRate"], terms or len(newick_tips(c["newick"])))
                  if family in LOSES_DIGITS else None)
         rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"] + shift, known=known, bound=bound,
                          ori=c["logDensityOriented"] + shift, rb=None, error="", refusal=error,
@@ -677,6 +716,24 @@ def main():
                 # the same value against the density of the tree and its number of tips jointly, given a sample
                 if (vs, cond) in ((EBDP_VS, "survival"), (FBDP_0_VS[root], "sampling")):
                     add(BD_LAW[root] + BD_COUNT + epochs + vs % cond, c, call, shift=taxa_law, error=error)
+        elif dist == "BirthDeathDiversifiedGivenRootAge":
+            b, d, m, t = a["birthRate"], a["deathRate"], a["extantSpecies"], a["rootAge"]
+            n = len(newick_tips(c["newick"]))
+            # the log of the probability of n tips given the root age with every species sampled, and with
+            # the fraction n/m of them sampled uniformly, which dnBDP uses for its conditions
+            count, _ = log_count([b], [d], [], 1.0, t, True, n)
+            uniform, some = log_count([b], [d], [], n / m, t, True, n)
+            count -= math.log(math.comb(m - 2, n - 2))
+            # W at the lowest branching, to the power m - n in the density
+            lowest = 4 * epoch_functions([b], [d], [0.0], [], 1.0, min(internal_ages(c["newick"])))[2]
+            for cond, known in (("nTaxa", count - uniform), ("survival", count - some),
+                                ("time", count)):
+                which = DIV_EQ if b == d else DIV_NEAR if near(b, d) else DIV_ALL if cond == "nTaxa" and m == n else ""
+                add(BD_DIV % (which, cond), c,
+                    'dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, samplingStrategy="diversified", condition="%s", %s)'
+                    % (rev(b), rev(d), rev(n / m), rev(t), cond, taxa), known=known, terms=n + (m - n) / lowest)
+        elif dist in ("BirthDeathDiversified", "BirthDeathDiversifiedGivenOrigin"):
+            skip("%s(%s) without a root age (dnBDP is given a root age)" % (dist, ", ".join(a)))
         elif dist == "BirthDeathEpochs":
             skip("BirthDeathEpochs(%s) without a root age or an origin (dnEpisodicBirthDeath is given a root age, and "
                  "dnFBDP a root age or an origin)" % ", ".join(a))

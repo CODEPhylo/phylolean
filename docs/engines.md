@@ -577,6 +577,32 @@ of the taxa given a sample that its own functions give to `logTaxaDensity`, to `
 epoch on which it evaluates the engine, and fails otherwise.
 
 
+
+## Diversified sampling
+
+The birth-death prior under diversified sampling (`bdDivPrior`, `bdDivRootPrior`, `bdDivTaxaPrior`,
+`BirthDeath/Diversified`; Höhna et al. 2011) is the law of the tree of `n` taxa that are one from
+each of the clades of the `n - 1` oldest branchings of the tree of all `m` extant species: the image
+of the prior with every species sampled on `m` taxa, and a probability measure on the labelled
+unoriented trees of the `n`. Its 126 cases given the root age, with `m` from `n` to `10 n`, are
+given to RevBayes' `dnBDP` with `samplingStrategy="diversified"` and `rho = n / m`, which takes
+`m = round(n / rho)`:
+
+| `condition` | Cases | Result |
+|---|---|---|
+| `nTaxa` | `m = n`, 18 | the reference |
+| `nTaxa` | `m > n`, 72 | **differs**: the reference less the log of the probability of `n` taxa given the root age under independent sampling with probability `n / m` |
+| `time` | 90 | **differs**: the reference plus the log of the probability of `n` taxa with every species sampled, less `log C(m-2, n-2)` |
+| `survival` | 90 | **differs**: as `time`, less the log of the probability of survival under independent sampling with probability `n / m` |
+| each | `mu = lambda`, 18 | no value |
+| each | `mu` near `lambda`, 18 | the same amounts, with a loss of digits held below a bound |
+
+With two taxa and the root age given the tree is the root age and the density given the number of
+taxa is 1, and `dnBDP` with `condition="nTaxa"` gives `-0.400` at `rho = 0.5`: its terms for the
+condition are those of independent sampling with probability `rho`, where under diversified
+sampling every species is in the tree of the `m`. The amounts are computed in the check and are not
+values of the suite. The cases given the origin and with neither are given to no engine.
+
 ## The engines through PhyloSpec against the reference densities
 
 The checks above construct the classes of an engine by hand, so the step from a PhyloSpec

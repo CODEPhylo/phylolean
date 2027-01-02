@@ -139,6 +139,22 @@ the labelled unoriented trees (`isProbabilityMeasure_epochFbdSampleOriginLaw`, �
 the density and not from a process with rates by epoch, which the library does not construct; with the
 same rates in every epoch the laws are those of the process with constant rates.
 
+The birth-death prior under diversified sampling (Höhna et al. 2011) has `extantSpecies` species at
+the present, `m`, of which the `n` taxa are one from each of the clades that the `n - 1` oldest
+branchings cut. It is not in PhyloSpec: its 378 cases have the `distribution`
+`phylolean.BirthDeathDiversified`, given `m` and the taxa alone (`bdDivTaxaPrior`),
+`phylolean.BirthDeathDiversifiedGivenRootAge` (`bdDivRootPrior`) and
+`phylolean.BirthDeathDiversifiedGivenOrigin` (`bdDivPrior`), the origin `1.5` times the height of the
+tree, 126 each: on nine trees with every tip at the present, of two to eight, 10, 30 and 100 taxa,
+with `m` equal to `n`, `n + 1`, `2n` and `10n`, and with no death, a death rate below the birth rate,
+near it, equal to it and above it. `m` is an argument, and not a sampling fraction read off the data.
+Given the origin `T`, with `W = 1 - 1/F` for every species sampled and `x₀` the lowest node height, the
+density is `(m-1)! 2^(n-1) / ((m-n)! n! (n-1)!) ∏_j W'(x_j)/W(T) (W(x₀)/W(T))^(m-n)`. The programs
+(`Exec/Diversified.lean`) are proved to be the log-densities (`bdDivTaxaDens_eq`, `bdDivRootDens_eq`,
+`bdDivDens_eq`), and the laws to be those of the sampled tree, so probability measures
+(`BirthDeath/Diversified.lean`). With `m = n` they are the birth-death priors at sampling probability
+`1`. Rounding is not verified: against 50-digit arithmetic the values agree to `1e-12`.
+
 The arrivals taxa law (`arrivalsTaxaLaw`) is a law of the ages of the taxa and not of the tree: the
 youngest taxon at its age, the others the first arrivals after it of a Poisson process running
 back in time, the taxa labelled uniformly at random. Its 67 cases have the `distribution`

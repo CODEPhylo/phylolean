@@ -15,6 +15,7 @@ import PhyloLean.Exec.EpochFBDAges
 import PhyloLean.Exec.EpochFBDStable
 import PhyloLean.Exec.EpochBD
 import PhyloLean.Exec.EpochTaxaLaw
+import PhyloLean.Exec.Diversified
 
 /-!
 # `phylospec-ref`: reference log-densities for engine tests
@@ -31,6 +32,8 @@ import PhyloLean.Exec.EpochTaxaLaw
     lake exe phylospec-ref multispeciesCoalescent <N0,N1,…> <species newick> <tip=species,…> <newick>  -- the sizes in the order of the clades of the species tree, the root last
     lake exe phylospec-ref birthDeath <b> <d> <ρ> <newick>
     lake exe phylospec-ref birthDeathRootAge <b> <d> <ρ> <newick>
+    lake exe phylospec-ref birthDeathDiversified <b> <d> <m> <newick>                      -- m species at the present, the taxa one from each clade that the oldest branchings cut; birthDeathDiversifiedRootAge likewise
+    lake exe phylospec-ref birthDeathDiversifiedOrigin <b> <d> <m> <T> <newick>            -- the same given the origin
     lake exe phylospec-ref fbdOriginAges <λ> <μ> <ψ> <ρ> <T> <newick>  -- a sampled ancestor: a leaf on a branch of length 0
     lake exe phylospec-ref fbdRootAges <λ> <μ> <ψ> <ρ> <newick>        -- PhyloSpec's FossilizedBirthDeath, the root age the height
     lake exe phylospec-ref epochFbdOriginAges <λ0,λ1,…> <μ0,…> <ψ0,…> <c1,…|-> <ρ> <T> <newick>  -- rates by epoch, from the present backwards; the change times; a sampling rate may be 0 in an epoch with no fossil
@@ -87,6 +90,7 @@ space.
 | `logEpochFBDTaxaOrigin`, `logEpochFBDTaxaRoot` (`Exec/EpochTaxaLaw.lean`) | `epochFbdTaxaOrigin_eq`, `epochFbdTaxaRoot_eq` (`Exec/EpochTaxaLawCorrect.lean`) | the density of the taxa with rates by epoch, given the origin and a sample, or given the root age and a sample on each side of the root (`epochFbdTaxaOriginLaw`, `epochFbdTaxaRootLaw`); the field `logTaxaDensity` of a fossilized birth-death case with rates by epoch |
 | `logEpochBDTaxaOrigin`, `logEpochBDTaxaRoot` (`Exec/EpochTaxaLaw.lean`) | `epochBdTaxaOrigin_eq`, `epochBdTaxaRoot_eq` (`Exec/EpochTaxaLawCorrect.lean`) | the probability of the number of taxa with rates by epoch, the taxa all at the present, given the origin and a sampled tip, or given the root age and a sampled tip on each side of the root (`epochBdTaxaOriginLaw`, `epochBdTaxaRootAgeLaw`); the field `logTaxaDensity` of a birth-death case with rates by epoch |
 | `logBDOriginS`, `logBDTaxaOriginS`, `logBDTaxaRootS` (`Exec/BDStable.lean`) | `birthDeathOriginS_dens_eq`, `bdTaxaOriginS_eq`, `bdTaxaRootS_eq` (`Exec/BDStableCorrect.lean`), `bdTaxaOriginLaw_singleton`, `bdTaxaRootAgeLaw_singleton` | not a PhyloSpec distribution (`phylolean.BirthDeathGivenOrigin`): the birth-death prior given the origin and the number of taxa, and as `logTaxaDensity` the probability of that number given the origin and a sampled tip |
+| `logBDDivTaxaS`, `logBDDivRootS`, `logBDDivOriginS` (`Exec/Diversified.lean`) | `bdDivTaxaDens_eq`, `bdDivRootDens_eq`, `bdDivDens_eq` (`Exec/DiversifiedCorrect.lean`) | not a PhyloSpec distribution (`phylolean.BirthDeathDiversified`, `…GivenRootAge`, `…GivenOrigin`): the birth-death prior under diversified sampling, `extantSpecies` species at the present of which the taxa are one from each of the clades that the oldest branchings cut, given that number and the taxa alone, the root age, and the origin (`bdDivTaxaPrior`, `bdDivRootPrior`, `bdDivPrior`), for every rate; with as many species as taxa the birth-death prior at sampling probability 1 |
 | `logArrivalsTaxa`, `logPreferentialArrivals` (`Exec/ArrivalsTaxa.lean`) | `arrivalsTaxa_eq`, `preferentialArrivals_eq` (`Exec/ArrivalsTaxaCorrect.lean`) | not a PhyloSpec distribution (`phylolean.PreferentialArrivalsTaxa`): the arrivals taxa law (`arrivalsTaxaLaw`), a law of the ages of the taxa and not of the tree, with the preferential-sampling intensity `e^{β₀} N(t)^{β₁}` on a skyline; `logDensity` is the log-density of the ages of the tips |
 | `logPoissonTaxa`, `logPreferentialPoisson` (`Exec/PoissonTaxa.lean`) | `poissonTaxa_eq`, `preferentialPoisson_eq`, `sampMass_rate` (`Exec/PoissonTaxaCorrect.lean`) | not a PhyloSpec distribution (`phylolean.PreferentialPoissonTaxa`): the Poisson taxa law (`poissonTaxaLaw`) on the window `[0, window]`, a law of the number of taxa and their ages and not of the tree, with the preferential-sampling intensity on a skyline; on the trees with dated taxa, at the window that ends at the oldest taxon and at one half longer |
 | `logPoissonOriginTaxa`, `logPreferentialPoissonOrigin` (`Exec/PoissonTaxa.lean`) | `poissonOriginTaxa_eq`, `preferentialPoissonOrigin_eq` (`Exec/PoissonTaxaCorrect.lean`) | not a PhyloSpec distribution (`phylolean.PreferentialPoissonOriginTaxa`): the Poisson taxa law given a taxon at the origin (`poissonOriginLaw`) on the window `[0, window]`, the youngest taxon at the age 0 and the others a Poisson process; at the window that ends at the oldest taxon its density is that of the arrivals taxa law |
@@ -415,6 +419,27 @@ def epochBirthDeath : List Float × List Float × List Float × Float → List S
       none
       (some (logEpochBDTaxaOrigin ls ms cs ρ T s.t, "PhyloLean.epochBdTaxaOriginLaw",
         "PhyloLean.HTree.epochBdTaxaOrigin_eq"))]
+
+/-- The birth-death priors under diversified sampling, `m` species at the present: given `m` and the
+taxa alone (the origin integrated out), the root age, and the origin, `1.5` times the height of the
+tree. Not PhyloSpec distributions. -/
+def diversified : Nat × Float × Float → List String := fun (m, b, d) =>
+  let args := [("birthRate", num b), ("deathRate", num d), ("extantSpecies", toString m)]
+  let T := 1.5 * height s.t
+  let v := logBDDivTaxaS b d m s.t
+  let w := logBDDivRootS b d m s.t
+  let x := logBDDivOriginS b d m T s.t
+  [entry "phylolean.BirthDeathDiversified" "PhyloLean.bdDivTaxaPrior" args s.name s.newick
+      "PhyloLean.HTree.bdDivTaxaDens_eq" v
+      (some (orientedLog s.t v, "PhyloLean.OrientedSATree.orientLaw_bdDivTaxaPrior")),
+    entry "phylolean.BirthDeathDiversifiedGivenRootAge" "PhyloLean.bdDivRootPrior"
+      (args ++ [("rootAge", num (height s.t))]) s.name s.newick
+      "PhyloLean.HTree.bdDivRootDens_eq" w
+      (some (orientedLog s.t w, "PhyloLean.OrientedSATree.orientLaw_bdDivRootPrior")),
+    entry "phylolean.BirthDeathDiversifiedGivenOrigin" "PhyloLean.bdDivPrior"
+      (args ++ [("origin", num T)]) s.name s.newick
+      "PhyloLean.HTree.bdDivDens_eq" x
+      (some (orientedLog s.t x, "PhyloLean.OrientedSATree.orientLaw_bdDivPrior"))]
 
 def phyloCTMC (seqs : List (String × String)) : Float × List Float → String := fun (μ, p) =>
   entry "phylospec.distributions.sequence.PhyloCTMC" "PhyloLean.Spec.phyloCTMC"
@@ -873,7 +898,20 @@ def largeSuite : List String := Id.run do
   out := out ++ sa.flatMap fun s => (epochRates s).flatMap (s.epochFbdAges (s.t.height + 1))
   return out ++ sa.flatMap fun s => s.fbdTaxa rates
 
-def suite : List String := smallSuite ++ largeSuite
+/-- The cases under diversified sampling, on the trees with two to eight, 10, 30 and 100 taxa at the
+present: as many species as taxa, one more, and two and ten times as many, with a death rate below
+and above the birth rate; and two and ten times as many with no death, with the two rates equal, and
+with a death rate near the birth rate. -/
+def diversifiedSuite : List String :=
+  let present := trees.filterMap (SuiteTree.read false)
+    ++ [10, 30, 100].filterMap fun n => SuiteTree.read false (s!"n{n}", grownTree n n 0)
+  present.flatMap fun s =>
+    let n := leafCount s.t
+    ([n, n + 1, 2 * n, 10 * n].flatMap (fun m => [(m, 1.5, 0.5), (m, 0.8, 1.2)])
+      ++ [2 * n, 10 * n].flatMap fun m => [(m, 1.5, 0.0), (m, 1.0, 1.0), (m, 2.0, 1.9999)]).flatMap
+        s.diversified
+
+def suite : List String := smallSuite ++ largeSuite ++ diversifiedSuite
 
 
 /-- Print a tree prior's reference log-density, on unoriented trees, the stated space, and its
@@ -913,6 +951,23 @@ def epochBirthDeathCmd (fl : String → Float) (root : Bool) (l m c ρ nw : Stri
       return 1
     if !root then both t (logEpochBDTaxa ls ms ps cs (fl ρ) t)
     else both t (logEpochBDRoot ls ms ps cs (fl ρ) t)
+    return 0
+
+/-- The commands `birthDeathDiversified`, `…RootAge` and, with an origin, `…Origin`. -/
+def diversifiedCmd (fl : String → Float) (root : Bool) (b d m nw : String)
+    (T : Option String := none) : IO UInt32 := do
+    let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
+    if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
+    let some m := m.toNat? | IO.eprintln "refused: the number of species is not a natural number"; return 1
+    if leafCount t < 2 then IO.eprintln "refused: the tree is a single tip"; return 1
+    if m < leafCount t then IO.eprintln "refused: fewer species than taxa"; return 1
+    if !(fl b > 0 && fl d ≥ 0) then
+      IO.eprintln "refused: the birth rate is positive and the death rate nonnegative"; return 1
+    match T with
+    | some T =>
+      if !(fl T > t.height) then IO.eprintln "refused: the origin is not above the tree"; return 1
+      both t (logBDDivOriginS (fl b) (fl d) m (fl T) t)
+    | none => both t (if root then logBDDivRootS (fl b) (fl d) m t else logBDDivTaxaS (fl b) (fl d) m t)
     return 0
 
 def main (args : List String) : IO UInt32 := do
@@ -1036,6 +1091,9 @@ def main (args : List String) : IO UInt32 := do
     both t (logBDTaxaS (fl b) (fl d) (fl ρ) t); return 0
   | ["epochBirthDeath", l, m, c, ρ, nw] => epochBirthDeathCmd fl false l m c ρ nw
   | ["epochBirthDeathRootAge", l, m, c, ρ, nw] => epochBirthDeathCmd fl true l m c ρ nw
+  | ["birthDeathDiversified", b, d, m, nw] => diversifiedCmd fl false b d m nw
+  | ["birthDeathDiversifiedRootAge", b, d, m, nw] => diversifiedCmd fl true b d m nw
+  | ["birthDeathDiversifiedOrigin", b, d, m, T, nw] => diversifiedCmd fl false b d m nw (some T)
   | ["birthDeathRootAge", b, d, ρ, nw] =>
     let some t := parseNewick nw | IO.eprintln "cannot read the tree"; return 1
     if let some e := checkContemporaneous t then IO.eprintln s!"refused: {e}"; return 1
@@ -1118,5 +1176,5 @@ def main (args : List String) : IO UInt32 := do
       IO.eprintln "refused: κ > 0 and frequencies ≥ 0 with purines and pyrimidines both present"; return 1
     IO.println (num (logHKY (fl κ) (piVec π) seqs t)); return 0
   | _ =>
-    IO.eprintln "usage: phylospec-ref [fbdOriginAges λ μ ψ ρ T newick | fbdRootAges λ μ ψ ρ newick | fbdAges λ μ ψ ρ newick | fbdTaxa λ μ ψ ρ newick | fbdTaxaNorm λ μ ψ ρ r k m | yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | expansionCoalescent N₀ g N_A newick | logisticCoalescent t₅₀ K g newick | exponentialPlateauCoalescent N_C g x [N_A] newick | classicSkylineCoalescent θ0,… g0,… newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=... | hky κ πA,πC,πG,πT newick A=ACGT,B=...]"
+    IO.eprintln "usage: phylospec-ref [fbdOriginAges λ μ ψ ρ T newick | fbdRootAges λ μ ψ ρ newick | fbdAges λ μ ψ ρ newick | fbdTaxa λ μ ψ ρ newick | fbdTaxaNorm λ μ ψ ρ r k m | yule b newick | coalescent θ newick | exponentialCoalescent N₀ g newick | expansionCoalescent N₀ g N_A newick | logisticCoalescent t₅₀ K g newick | exponentialPlateauCoalescent N_C g x [N_A] newick | classicSkylineCoalescent θ0,… g0,… newick | skylineCoalescent θ0,θ1,… c0,… newick (- for no change time) | birthDeath b d ρ newick | birthDeathRootAge b d ρ newick | birthDeathDiversified b d m newick | birthDeathDiversifiedRootAge b d m newick | birthDeathDiversifiedOrigin b d m T newick | f81 μ πA,πC,πG,πT newick A=ACGT,B=... | hky κ πA,πC,πG,πT newick A=ACGT,B=...]"
     return 1

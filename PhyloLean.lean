@@ -264,3 +264,9 @@ import PhyloLean.Exec.EpochTaxaLawCorrect
 import PhyloLean.Exec.EpochBD
 import PhyloLean.Exec.EpochBDCorrect
 import PhyloLean.Spec.OrientedEpochBD
+import PhyloLean.PointProcess.DiversifiedCut
+import PhyloLean.BirthDeath.Diversified
+import PhyloLean.BirthDeath.Forward.Diversified
+import PhyloLean.Exec.Diversified
+import PhyloLean.Exec.DiversifiedCorrect
+import PhyloLean.Spec.OrientedDiversified

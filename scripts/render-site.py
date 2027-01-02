@@ -89,6 +89,8 @@ ENGINE_ROWS = [
     ("Birth-death with rates by epoch, given the origin",
      r"^BirthDeath given the origin(?! times).*rates by epoch", None),
     ("Birth-death given the root age", r"^BirthDeath\(…, rootAge\)(?! times)", "birthDeathRootAge"),
+    ("Birth-death under diversified sampling, given the root age",
+     r"^BirthDeathDiversified given the root age", None),
     # rates constant within epochs: before the rows of constant rates, the first match being taken
     ("Fossilized birth-death with rates by epoch, given the taxa and their ages, origin given",
      r"^FossilizedBirthDeath given the taxa and ages, origin.*rates by epoch", None),
