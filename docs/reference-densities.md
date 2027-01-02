@@ -126,6 +126,19 @@ logTaxaDensity` is the log-density of the tree and its number of tips jointly gi
 (`lintegral_bdSampleRootAgeLaw`): the reference for an engine's birth-death density given the root
 age and survival.
 
+The cases with rates constant within epochs have `logTaxaDensity` likewise when they are given the
+origin or the root age: the 85 of `phylolean.FossilizedBirthDeathEpochsGivenOrigin` and the 66 of
+`phylolean.FossilizedBirthDeathEpochsGivenRootAge`, the log-density of the number of taxa and their
+ages (`epochFbdTaxaOriginLaw`, `epochFbdTaxaRootLaw`), and the 30 each of
+`phylolean.BirthDeathEpochsGivenOrigin` and `phylolean.BirthDeathEpochsGivenRootAge`, the log of the
+probability of the number of taxa (`epochBdTaxaOriginLaw`, `epochBdTaxaRootAgeLaw`). The programs are
+those of `Exec/EpochTaxaLaw.lean`, proved to be the densities of these laws
+(`Exec/EpochTaxaLawCorrect.lean`). The laws are proved to be probability measures, and the joint
+density of the tree and the taxa, `logDensity + logTaxaDensity`, to have integral 1 over the taxa and
+the labelled unoriented trees (`isProbabilityMeasure_epochFbdSampleOriginLaw`, …). The proof is from
+the density and not from a process with rates by epoch, which the library does not construct; with the
+same rates in every epoch the laws are those of the process with constant rates.
+
 The arrivals taxa law (`arrivalsTaxaLaw`) is a law of the ages of the taxa and not of the tree: the
 youngest taxon at its age, the others the first arrivals after it of a Poisson process running
 back in time, the taxa labelled uniformly at random. Its 67 cases have the `distribution`

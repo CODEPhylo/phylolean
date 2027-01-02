@@ -254,6 +254,13 @@ import PhyloLean.BirthDeath.EpochsNonneg
 import PhyloLean.BirthDeath.Forward.EpochNonnegLaws
 import PhyloLean.BirthDeath.Forward.BDOfAge
 import PhyloLean.BirthDeath.Forward.EpochBDLaws
+import PhyloLean.BirthDeath.Forward.TaxaChain
+import PhyloLean.BirthDeath.Forward.TaxaMassOf
+import PhyloLean.BirthDeath.Forward.TaxaLawOf
+import PhyloLean.BirthDeath.Forward.EpochTaxaLaw
+import PhyloLean.BirthDeath.Forward.EpochBDTaxaLaw
+import PhyloLean.Exec.EpochTaxaLaw
+import PhyloLean.Exec.EpochTaxaLawCorrect
 import PhyloLean.Exec.EpochBD
 import PhyloLean.Exec.EpochBDCorrect
 import PhyloLean.Spec.OrientedEpochBD
