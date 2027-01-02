@@ -171,6 +171,12 @@ public final class BeastXCheck {
     /** A branching, or the node of a sampled ancestor, exactly at a change time. */
     static final String AT_CHANGE = ", a node at a change time";
     static final String ABOVE_ROOT = ", a change time between the root and the origin";
+    /** The density of the tree and the taxa jointly, given a sample, with rates by epoch. */
+    static final String EPOCHS_JOINT = "FossilizedBirthDeath times the law of the taxa, origin";
+    static final String JOINT_REFERENCE = "The reference is the density of the tree and the taxa jointly, the taxa "
+            + "labelled uniformly at random, given the origin and a sample: logDensity + logTaxaDensity. ";
+    static final String EPOCHS_JOINT_ABOVE_ROOT = EPOCHS_JOINT + EPOCHS + ABOVE_ROOT
+            + " vs EpisodicBirthDeathSamplingModel(r = 0, conditioned)";
     static final String EPOCHS_ABOVE_ROOT = "FossilizedBirthDeath given the taxa and ages, origin" + EPOCHS + ABOVE_ROOT
             + " vs EpisodicBirthDeathSamplingModel(r = 0, conditioned)";
     /** The birth-death prior with rates by epoch, the taxa all at the present: given the origin and the
@@ -340,43 +346,49 @@ public final class BeastXCheck {
                 String f = "FossilizedBirthDeath given the taxa and ages, origin" + prior
                         + (condition ? ", conditioned)" : ")");
                 EXPECTED.put(f, DIFFERS);
-                KNOWN.put(f, "logNormaliser + " + ancestors + (condition ? " - log (1 - p0(origin))" : "") + nodes);
+                KNOWN.put(f, (condition ? "logTaxaDensity + log n! - (n-1) log 2 + " : "logNormaliser + ") + ancestors + nodes);
                 NOTES.put(f, "The birth, death and sampling rates by epoch, from the present backwards, with the change "
                         + "times as grids, and the sampling probability that of the present and 0 at each change time. "
                         + "As with constant rates: on the trees with no sampled ancestor the model is the density of "
                         + "the tree and the sampling ages jointly" + (condition ? ", given a sample" : "")
                         + "; it gives no density of a sampled ancestor, which it takes for a tip on a branch of length "
-                        + "zero below a branching." + (at ? moved : ""));
+                        + "zero below a branching. The amount at a sampled ancestor is computed in the check from the "
+                        + "functions by epoch and is not a value of the suite." + (at ? moved : ""));
             }
-            String joint = "FossilizedBirthDeath times the law of the taxa, origin" + prior + ")";
-            EXPECTED.put(joint, DIFFERS);
-            KNOWN.put(joint, "log n! - (n-1) log 2 + " + ancestors + nodes);
-            NOTES.put(joint, "The reference is the density of the tree and the taxa jointly, the taxa labelled uniformly "
-                    + "at random, not conditioned on a sample: the tree prior given the taxa and their ages times "
-                    + "2^(n-1)/n! times the mass of the trees with those ages, logDensity + logNormaliser + (n-1) log 2 "
-                    + "- log n!. On the trees with no sampled ancestor the model is that plus log n! - (n-1) log 2, as "
-                    + "with constant rates. It gives no density of a sampled ancestor, and differs on the trees with "
-                    + "one." + (at ? moved : ""));
+            for (boolean condition : new boolean[]{false, true}) {
+                String joint = EPOCHS_JOINT + prior + (condition ? ", conditioned)" : ")");
+                EXPECTED.put(joint, DIFFERS);
+                KNOWN.put(joint, "log n! - (n-1) log 2 + " + ancestors + (condition ? "" : " + log (1 - p0(origin))") + nodes);
+                NOTES.put(joint, JOINT_REFERENCE + "On the trees with no sampled ancestor the model "
+                        + (condition ? "" : "not conditioned on a sample ") + "is that plus log n! - (n-1) log 2"
+                        + (condition ? ", as with constant rates" : " + log (1 - p0(origin))")
+                        + ". It gives no density of a sampled ancestor, and differs on the trees with one. "
+                        + (condition ? "" : "Not conditioned it is a density of another law, whose law of the taxa is not "
+                        + "proved. ") + "The amounts beyond log n! - (n-1) log 2 are computed in the check from the functions "
+                        + "by epoch and are not values of the suite." + (at ? moved : ""));
+            }
         }
         // the birth-death prior with rates by epoch and no sampling through time
-        String count = "log n! - (n-1) log 2 + log ((4 rho)^n g(T) u(T)^(n-1))";
+        String count = "log n! - (n-1) log 2 + ";
         String where = ", T the origin, g the density of a lineage (1/4 at the present) and u the integral of birthRate g "
-                + "from the present, which the check computes by epoch";
+                + "from the present. This amount is computed in the check from the functions by epoch and is not a value of "
+                + "the suite, where no law of the number of taxa without a condition on a sample is proved";
         String rounded = " A branching at a change time is above it by the rounding of the heights on these trees, and "
                 + "has the birth rate of the older epoch, as in the reference; one exactly at a change time would be moved, "
                 + "as in the fossilized families.";
         for (boolean condition : new boolean[]{false, true}) {
             String vs = PSI_0 + (condition ? ", conditioned)" : ")");
-            String sample = condition ? " - log (1 - p0(T))" : "";
+            String law = condition ? "logTaxaDensity" : "log ((4 rho)^n g(T) u(T)^(n-1))";
             String f = BD_ORIGIN + EPOCHS + vs;
             EXPECTED.put(f, DIFFERS);
-            KNOWN.put(f, count + sample);
+            KNOWN.put(f, count + law);
             NOTES.put(f, "The birth and death rates by epoch, from the present backwards, with the change times as "
                     + "grids, the sampling rate 0 and the sampling probability that of the present and 0 at each "
                     + "change time. The model is the density of the tree and its number of tips jointly, given the "
                     + "origin" + (condition ? " and a sample" : "") + ", where the reference is given the number of "
-                    + "taxa, and it has not the 1/n! of the labellings: BEAST X = reference + " + count + sample
-                    + where + (condition ? ", and p0 the probability of no sample" : "") + "." + rounded);
+                    + "taxa, and it has not the 1/n! of the labellings: BEAST X = reference + " + count + law
+                    + (condition ? ", logTaxaDensity the log of the probability of the number of taxa given the origin and a "
+                    + "sample" : where) + "." + rounded);
             EXPECTED.put(BD_ORIGIN + EPOCHS + EQUAL + vs, NO_VALUE);
             NOTES.put(BD_ORIGIN + EPOCHS + EQUAL + vs, "With deathRate = birthRate and no sampling through time in an "
                     + "epoch, the youngest here, the model gives NaN.");
@@ -386,15 +398,17 @@ public final class BeastXCheck {
         CONSTANTS.put(joint, CONSTANTS.get(BD_JOINT));
         NOTES.put(joint, "BEAST X = reference + log (n!/2^(n-1)), as with constant rates. The reference is the birth-death "
                 + "prior given the origin and the number of taxa times the probability of that number given the origin "
-                + "and a sample: logDensity + log ((4 rho)^n g(T) u(T)^(n-1)) - log (1 - p0(T))" + where
-                + ", and p0 the probability of no sample." + rounded);
+                + "and a sample: logDensity + logTaxaDensity." + rounded);
         EXPECTED.put(BD_COUNT + EPOCHS + EQUAL + PSI_0 + ", conditioned)", NO_VALUE);
         NOTES.put(BD_COUNT + EPOCHS + EQUAL + PSI_0 + ", conditioned)", "With deathRate = birthRate and no sampling "
                 + "through time in an epoch, the youngest here, the model gives NaN.");
         EXPECTED.put(EPOCHS_ABOVE_ROOT, DIFFERS);
         KNOWN.put(EPOCHS_ABOVE_ROOT, "logNormaliser + " + ancestors + " - log (1 - p(origin)), p the value the model has "
                 + "for p0");
-        NOTES.put(EPOCHS_ABOVE_ROOT, "With a change time between the root and the origin the model conditions on a sample "
+        EXPECTED.put(EPOCHS_JOINT_ABOVE_ROOT, DIFFERS);
+        KNOWN.put(EPOCHS_JOINT_ABOVE_ROOT, "log n! - (n-1) log 2 + " + ancestors + " + log ((1 - p0(origin)) / (1 - "
+                + "p(origin))), p the value the model has for p0");
+        String wrong = "With a change time between the root and the origin the model conditions on a sample "
                 + "with a wrong probability. processOrigin leaves the model at the epoch of the origin, and "
                 + "logConditioningProbability starts again from the epoch of the root: for the probability of no sample "
                 + "at the first change time above the root it uses the birth, death and sampling rates of the epoch of "
@@ -402,12 +416,16 @@ public final class BeastXCheck {
                 + "where the constants of the epoch of the root belong; the epochs above are computed from that value. "
                 + "The value is not the density given a sample, and it changes with the change time when the rates are "
                 + "the same in every epoch. Not conditioned, the model has no such error, and these cases are in the "
-                + "families of the others (beast-dev/beast-mcmc#1332).");
+                + "families of the others (beast-dev/beast-mcmc#1332). The amounts at a sampled ancestor and of the "
+                + "condition are computed in the check from the functions by epoch and are not values of the suite.";
+        NOTES.put(EPOCHS_ABOVE_ROOT, wrong);
+        NOTES.put(EPOCHS_JOINT_ABOVE_ROOT, JOINT_REFERENCE + wrong);
     }
 
     /**
      * The functions of the birth-death-sampling process with rates by epoch, from the present
-     * backwards, a change time in the older epoch: used for the amounts of {@link #KNOWN} only, and
+     * backwards, a change time in the older epoch: used for the amounts of {@link #KNOWN} that are no value of
+     * the suite, the density of the taxa made of them held to logTaxaDensity ({@link #checkTaxa}), and
      * written from the equations of the reference ({@code PhyloLean/Exec/EpochBD.lean}), not from
      * BEAST X, in the form that divides by nothing that vanishes at a sampling rate of 0 or at equal
      * birth and death rates. {@code p0} is the probability that a lineage leaves no sample, {@code q} the
@@ -504,6 +522,14 @@ public final class BeastXCheck {
             java.util.Set<String> taxa = dr.evolution.tree.TreeUtils.getDescendantLeaves(given, node);
             return held.getNodeHeight(dr.evolution.tree.TreeUtils.getCommonAncestorNode(held, taxa));
         }
+    }
+
+    /** Holds the log-density of the taxa given a sample, computed in the check from {@link Epochs}, to the
+     * logTaxaDensity of the case. */
+    static void checkTaxa(Map<String, Object> c, double computed, List<String> errors) {
+        if (!(Math.abs(computed - (Double) c.get("logTaxaDensity")) < TOL))
+            errors.add("the density of the taxa of " + c.get("distribution") + " on " + c.get("tree") + ": " + computed
+                    + " computed in the check, " + c.get("logTaxaDensity") + " in the reference");
     }
 
     record Row(String family, String tree, int n, double unoriented, double oriented, double beast) {}
@@ -739,6 +765,9 @@ public final class BeastXCheck {
                             num(a, "samplingProbability"));
                     int k = q.times.length + 1;
                     double t0 = num(a, "origin"), norm = (Double) c.get("logNormaliser");
+                    double taxa = (Double) c.get("logTaxaDensity"), labels = logFactorial(n) - (n - 1) * Math.log(2);
+                    double some = Math.log(1 - q.at(t0)[0]);
+                    checkTaxa(c, norm - labels - some, errors);
                     double[] starts = new double[k], rhos = new double[k];
                     System.arraycopy(q.times, 0, starts, 1, k - 1);
                     rhos[0] = q.rho;
@@ -771,17 +800,16 @@ public final class BeastXCheck {
                         double excess = q.excess(tree, held);
                         Row r = new Row(family, name, n, un, or, v);
                         rows.add(r);
-                        known.put(r, norm + excess - (condition
-                                ? Math.log(1 - q.conditioningP0(held.getNodeHeight(held.getRoot()), t0)) : 0));
-                        // the value against the density of the tree and the taxa jointly, which without the
-                        // conditioning is made of the numbers of the case
-                        if (!condition) {
-                            double labels = logFactorial(n) - (n - 1) * Math.log(2);
-                            r = new Row("FossilizedBirthDeath times the law of the taxa, origin" + prior + ")", name, n,
-                                    un + norm - labels, or + norm - labels, v);
-                            rows.add(r);
-                            known.put(r, labels + excess);
-                        }
+                        // what the model has for the log of the probability of a sample: none when it is not
+                        // conditioned, and another with a change time between the root and the origin
+                        double conditioned = !condition ? 0
+                                : above ? Math.log(1 - q.conditioningP0(held.getNodeHeight(held.getRoot()), t0)) : some;
+                        known.put(r, (condition && !above ? taxa + labels : norm - conditioned) + excess);
+                        // the same value against the density of the tree and the taxa jointly, given a sample
+                        r = new Row(family.replace("FossilizedBirthDeath given the taxa and ages, origin", EPOCHS_JOINT),
+                                name, n, un + taxa, or + taxa, v);
+                        rows.add(r);
+                        known.put(r, labels + excess + some - conditioned);
                     }
                 } else if (dist.equals("FossilizedBirthDeathEpochsGivenRootAge")) {
                     skipped.merge("the fossilized birth-death prior with rates by epoch, given the root age "
@@ -793,7 +821,8 @@ public final class BeastXCheck {
                             num(a, "samplingProbability"));
                     int k = lam.length;
                     double t0 = num(a, "origin"), labels = logFactorial(n) - (n - 1) * Math.log(2);
-                    double count = q.logCount(t0, n), taxa = count - Math.log(1 - q.at(t0)[0]);
+                    double count = q.logCount(t0, n), taxa = (Double) c.get("logTaxaDensity");
+                    checkTaxa(c, count - Math.log(1 - q.at(t0)[0]), errors);
                     double[] starts = new double[k], rhos = new double[k];
                     System.arraycopy(q.times, 0, starts, 1, k - 1);
                     rhos[0] = q.rho;
@@ -831,14 +860,6 @@ public final class BeastXCheck {
                     double b = num(a, "birthRate"), d = num(a, "deathRate");
                     double rho = num(a, "samplingProbability"), t0 = num(a, "origin");
                     double taxa = (Double) c.get("logTaxaDensity");
-                    // the law of the number of taxa computed as it is for rates by epoch, with the same
-                    // rates in two epochs
-                    Epochs two = new Epochs(new double[]{b, b}, new double[]{d, d}, new double[2],
-                            new double[]{t0 / 3}, rho);
-                    double computed = two.logCount(t0, n) - Math.log(1 - two.at(t0)[0]);
-                    if (!(Math.abs(computed - taxa) < TOL))
-                        errors.add("the law of the number of taxa by epoch on " + name + ": " + computed
-                                + " with the same rates in two epochs, " + taxa + " in the reference");
                     EpisodicBirthDeathSamplingModel m = new EpisodicBirthDeathSamplingModel(p(b), p(d),
                             p(0.0), p(0.0), p(rho), p(t0), true, 1, Double.POSITIVE_INFINITY, U);
                     m.setupTimeline(null);
@@ -1034,7 +1055,8 @@ public final class BeastXCheck {
             lost.forEach(f -> System.out.println("  !! " + f));
         }
         if (!errors.isEmpty()) {
-            System.out.println("\nCases that threw an exception, not compared:");
+            System.out.println("\nCases that threw an exception, not compared, or whose density of the taxa computed in "
+                    + "the check is not their logTaxaDensity:");
             errors.forEach(x -> System.out.println("  !! " + x));
         }
         for (var e : THROWS.entrySet()) {

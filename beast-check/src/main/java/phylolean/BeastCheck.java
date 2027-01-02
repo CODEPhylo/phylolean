@@ -284,13 +284,16 @@ public final class BeastCheck {
     static final Constant GERNHARD = new Constant("log (n-1)! - (n-1) log 2", n -> logFactorial(n - 1) - (n - 1) * Math.log(2));
     static final Constant ORIENTED_LABELS =
             new Constant("log n! - (n-1) log 2", n -> logFactorial(n) - (n - 1) * Math.log(2));
+    /** Of the amount an engine is off by at a change time. */
+    static final String AMOUNT = " This factor is computed in the check from the functions by epoch and is not a value of the "
+            + "suite.";
     static final String ABOVE_NOTE = " With a change time above the start of the process BDSKY multiplies by the factor of a "
-            + "lineage up to that change time, where the process has not started (BEAST2-Dev/bdsky#37).";
+            + "lineage up to that change time, where the process has not started (BEAST2-Dev/bdsky#37)." + AMOUNT;
     static final String BRANCHING_NOTE = " At a branching whose age is a change time c, as BDSKY computes the two from the "
             + "start of the process, BDSKY with no removalProbability counts the lineages at c without the branching, and "
             + "leaves out the factor of one of its two lineages in the epoch below c: the value is not the limit of its "
             + "values at branchings above c, nor below c. On the other trees here with a branching at a change time the two "
-            + "differ by rounding, and BDSKY has the older epoch, as the reference.";
+            + "differ by rounding, and BDSKY has the older epoch, as the reference." + AMOUNT;
     static final Constant GERNHARD_ROOT =
             new Constant("log (n! (n-1)) - (n-1) log 2",
                     n -> logFactorial(n) + Math.log(n - 1) - (n - 1) * Math.log(2));
@@ -525,39 +528,46 @@ public final class BeastCheck {
                         + "another law, whose density differs from the reference by an amount that depends on the "
                         + "rates and the ages.");
                 for (boolean sample : root ? new boolean[]{true} : new boolean[]{true, false}) {
+                    // given a sample, the event of the law of the taxa; not given one, no law of the taxa is
+                    // proved, and the value differs by what the condition adds, computed in the check
                     String joint = epochs(FOSSIL_JOINT, root, bdsky, sample, "");
-                    EXPECTED.put(joint, bdsky ? CONSTANT : REFERENCE);
-                    if (bdsky) CONSTANTS.put(joint, FACTORIAL);
-                    NOTES.put(joint, (bdsky ? "BEAST = reference + log n!, the number of labellings of the taxa. " : "")
+                    String free = sample ? "" : " + log (1 - p₀(T))";
+                    EXPECTED.put(joint, !sample ? DIFFERS : bdsky ? CONSTANT : REFERENCE);
+                    if (!sample) KNOWN.put(joint, (bdsky ? "log n!" + free : "log (1 - p₀(T))") + ", T the origin");
+                    else if (bdsky) CONSTANTS.put(joint, FACTORIAL);
+                    String computed = sample ? "" : " " + engine + " is not conditioned on a sample here, another law than "
+                            + "that of the reference, whose law of the taxa is not proved: log (1 - p₀(T)), T the origin and "
+                            + "p₀ the probability of no sample, is computed in the check from the functions by epoch and is "
+                            + "not a value of the suite.";
+                    NOTES.put(joint, (!sample ? "BEAST = reference + " + (bdsky ? "log n! + " : "") + "log (1 - p₀(T)). "
+                            : bdsky ? "BEAST = reference + log n!, the number of labellings of the taxa. " : "")
                             + "The reference is the density of the tree and the sampling ages jointly, the taxa labelled "
-                            + "uniformly at random: logDensity + logNormaliser + (n-1) log 2 - log n!"
-                            + (!sample ? ", with no condition on a sample."
-                            : root ? " + 2 log (g(R) / (1 - p₀(R))), R the root age, given a sample on each side of the root."
-                            : " - log (1 - p₀(T)), T the origin, given a sample.")
+                            + "uniformly at random, given " + given + " and a sample" + each
+                            + ": logDensity + logTaxaDensity." + computed
                             + " An event at a change time has the rates of the older epoch in " + engine
                             + ", as in the reference.");
                     String ancestor = epochs(FOSSIL_JOINT, root, bdsky, sample, ANCESTOR);
                     EXPECTED.put(ancestor, DIFFERS);
-                    KNOWN.put(ancestor, bdsky ? "log n! - log p₀(c), c the change time"
-                            : "-log (g(c) / g(s)), c the change time and s the start of the epoch below it");
-                    NOTES.put(ancestor, bdsky ? "BEAST = reference + log n! - log p₀(c) at a sampled ancestor whose age is "
+                    KNOWN.put(ancestor, (bdsky ? "log n! - log p₀(c)" : "-log (g(c) / g(s))") + free + ", c the change time"
+                            + (bdsky ? "" : " and s the start of the epoch below it"));
+                    NOTES.put(ancestor, bdsky ? "BEAST = reference + log n! - log p₀(c)" + free + " at a sampled ancestor whose age is "
                             + "a change time c, p₀(c) the probability that a lineage at c leaves no sample: BDSKY counts "
                             + "the sampled ancestors at c among the samples of an event at c, of which there are none, "
-                            + "and divides by p₀(c) (BEAST2-Dev/bdsky#36)."
-                            : "BEAST = reference - log (g(c) / g(s)) at a sampled ancestor whose age is a change time c, s "
+                            + "and divides by p₀(c) (BEAST2-Dev/bdsky#36)." + AMOUNT + computed
+                            : "BEAST = reference - log (g(c) / g(s))" + free + " at a sampled ancestor whose age is a change time c, s "
                             + "the start of the epoch below it: the analytical solution leaves out the factor of the "
                             + "lineage below the ancestor in the epoch below c. The numerical solution has it "
-                            + "(tgvaughan/BDMM-Prime#28).");
+                            + "(tgvaughan/BDMM-Prime#28)." + AMOUNT + computed);
                     if (bdsky) {
                         String above = epochs(FOSSIL_JOINT, root, true, sample, above(root));
                         EXPECTED.put(above, DIFFERS);
-                        KNOWN.put(above, "log n! + log (g(c) / g(s)), c the last change time and s the start of the "
+                        KNOWN.put(above, "log n! + log (g(c) / g(s))" + free + ", c the last change time and s the start of the "
                                 + "epoch of " + given);
-                        NOTES.put(above, "BEAST = reference + log n! + log (g(c) / g(s)) when a change time c, given as an "
+                        NOTES.put(above, "BEAST = reference + log n! + log (g(c) / g(s))" + free + " when a change time c, given as an "
                                 + "age, is above " + given + ", s the start of the epoch of " + given + ": BDSKY "
                                 + "multiplies by the factor of a lineage from " + given + "'s epoch up to c, where the "
                                 + "process has not started. The change time should have no effect, as in the reference "
-                                + "(BEAST2-Dev/bdsky#37).");
+                                + "(BEAST2-Dev/bdsky#37)." + AMOUNT + computed);
                     }
                 }
             }
@@ -590,12 +600,10 @@ public final class BeastCheck {
         }
         // the birth-death prior with rates by epoch, the taxa all at the present, by BDMM-Prime and by BDSKY
         for (boolean root : new boolean[]{false, true}) {
-            String age = root ? "R" : "T", given = root ? "the root age" : "the origin";
+            String given = root ? "the root age" : "the origin";
             String sample = root ? "a sample on each side of the root" : "a sample";
-            String count = root ? "log ((n-1) (4 rho)^n g(R)^2 u(R)^(n-2)) - 2 log (1 - p₀(R))"
-                    : "log ((4 rho)^n g(T) u(T)^(n-1)) - log (1 - p₀(T))";
-            String where = ", " + age + " " + given + ", p₀ the probability of no sample, g the density of a lineage (1/4 "
-                    + "at the present) and u the integral of birthRate g from the present, which the check computes by epoch";
+            String count = "logTaxaDensity", where = ", logTaxaDensity the log of the probability of the number of taxa given "
+                    + given + " and " + sample;
             for (boolean bdsky : new boolean[]{false, true}) {
                 String engine = bdsky ? "BDSKY" : "BDMM-Prime", labels = bdsky ? "log n! - (n-1) log 2" : "";
                 for (String cases : !bdsky ? List.of("") : root ? List.of("", above(true))
@@ -617,8 +625,7 @@ public final class BeastCheck {
                     NOTES.put(joint, (bdsky ? "BEAST = reference + " + labels + extra + ": with no removalProbability BDSKY is "
                             + "the density of the oriented tree without the 1/n! of the labellings of the taxa. " : "")
                             + "The reference is the birth-death prior given " + given + " and the number of taxa times the "
-                            + "probability of that number given " + sample + ": logDensity + " + count + where + "."
-                            + more);
+                            + "probability of that number given " + sample + ": logDensity + logTaxaDensity." + more);
                 }
                 for (boolean joint : new boolean[]{false, true}) {
                     String equal = bdEpochs(joint, root, bdsky, EQUAL);
@@ -907,7 +914,6 @@ public final class BeastCheck {
                         if (KNOWN.containsKey(r.family)) known.put(r, (r.n + 2) * saB(b, d, rho, num(a, "rootAge")));
                     }
                     if (root) {
-                        checkCount(c, b, d, rho, num(a, "rootAge"), true, tree.getLeafNodeCount(), errors);
                         double bdmmValue = bdmm(tree, b, d, rho, b != d);
                         rows.add(new Row(b == d ? BDMM_EQ : of(BDMM, close), (String) c.get("tree"), tree.getLeafNodeCount(),
                                 (Double) c.get("logDensity"), (Double) c.get("logDensityOriented"), bdmmValue));
@@ -970,7 +976,6 @@ public final class BeastCheck {
                     double b = num(a, "birthRate"), d = num(a, "deathRate");
                     double rho = num(a, "samplingProbability"), t0 = num(a, "origin");
                     int n = tree.getLeafNodeCount();
-                    checkCount(c, b, d, rho, t0, false, n, errors);
                     double taxa = (Double) c.get("logTaxaDensity");
                     double un = (Double) c.get("logDensity") + taxa, or = (Double) c.get("logDensityOriented") + taxa;
                     rows.add(new Row(b == d ? BD_JOINT_BDMM_EQ : of(BD_JOINT_BDMM, near(b, d) ? NEAR : ""), (String) c.get("tree"), n, un, or,
@@ -1000,10 +1005,6 @@ public final class BeastCheck {
                     double psi = num(a, "serialSamplingRate"), rho = num(a, "samplingProbability");
                     double t0 = root ? num(a, "rootAge") : num(a, "origin");
                     int n = tree.getLeafNodeCount();
-                    double two = constantTaxa(c, lam, mu, psi, rho, t0, root, n);
-                    if (!(Math.abs(two - (Double) c.get("logTaxaDensity")) < TOL))
-                        errors.add("the law of the taxa by epoch on " + c.get("tree") + ": " + two
-                                + " with the same rates in two epochs, " + c.get("logTaxaDensity") + " in the reference");
                     for (boolean atPresent : new boolean[]{false, true}) {
                         SABirthDeathModel m = new SABirthDeathModel();
                         List<Object> in = new ArrayList<>(List.of("tree", tree, "birthRate", pos(lam),
@@ -1051,10 +1052,10 @@ public final class BeastCheck {
                     String name = (String) c.get("tree");
                     int n = tree.getLeafNodeCount();
                     double un = (Double) c.get("logDensity"), or = (Double) c.get("logDensityOriented");
-                    // the log of the density of the taxa jointly with no condition on a sample (given
-                    // the origin), and given a sample, on each side of the root given the root age
-                    double free = (Double) c.get("logNormaliser") + (n - 1) * Math.log(2) - logFactorial(n);
-                    double taxa = free + sampled(lam, mu, psi, ct, rho, age, root);
+                    // the log-density of the taxa given a sample, on each side of the root given the root age
+                    double taxa = (Double) c.get("logTaxaDensity");
+                    checkTaxa(c, (Double) c.get("logNormaliser") + (n - 1) * Math.log(2) - logFactorial(n)
+                            + sampled(lam, mu, psi, ct, rho, age, root), errors);
                     Double origin = root ? null : age;
                     boolean above = ct[ct.length - 1] > age;
                     // what each engine is off by at a sampled ancestor at a change time
@@ -1082,12 +1083,13 @@ public final class BeastCheck {
                             double value = bdsky ? bdsky(tree, lam, mu, psi, ct, rho, origin, sample)
                                     : bdmm(tree, lam, mu, psi, ct, rho, origin, sample, true);
                             if (sample) rows.add(new Row(epochs(FOSSIL_AGES, root, bdsky, true, ""), name, n, un, or, value));
-                            double joint = sample ? taxa : free;
+                            // what the value lacks when it is not conditioned on a sample
+                            double free = sample ? 0 : Math.log(1 - lineage(lam, mu, psi, ct, rho, age)[0]);
                             Row row = new Row(epochs(FOSSIL_JOINT, root, bdsky, sample, ancestor ? ANCESTOR
-                                    : above && bdsky ? above(root) : ""), name, n, un + joint, or + joint, value);
+                                    : above && bdsky ? above(root) : ""), name, n, un + taxa, or + taxa, value);
                             rows.add(row);
                             if (KNOWN.containsKey(row.family))
-                                known.put(row, bdsky ? logFactorial(n) + bdskyAncestor + bdskyAbove : bdmmAncestor);
+                                known.put(row, free + (bdsky ? logFactorial(n) + bdskyAncestor + bdskyAbove : bdmmAncestor));
                         }
                     for (boolean tight : new boolean[]{false, true})
                         rows.add(new Row(epochs(FOSSIL_JOINT, root, false, true, n > 10 ? LARGE : "")
@@ -1102,7 +1104,8 @@ public final class BeastCheck {
                     String name = (String) c.get("tree");
                     int n = tree.getLeafNodeCount();
                     double un = (Double) c.get("logDensity"), or = (Double) c.get("logDensityOriented");
-                    double count = count(lam, mu, ct, rho, age, root, n);
+                    double taxa = (Double) c.get("logTaxaDensity");
+                    checkTaxa(c, count(lam, mu, ct, rho, age, root, n), errors);
                     Double origin = root ? null : age;
                     boolean above = ct[ct.length - 1] > age;
                     double start = 0;
@@ -1140,13 +1143,13 @@ public final class BeastCheck {
                         double off = bdsky ? ORIENTED_LABELS.of.applyAsDouble(n) + bdskyAbove + bdskyBranching : 0;
                         Row law = new Row(family, name, n, un, or, value);
                         rows.add(law);
-                        known.put(law, count + off);
-                        Row joint = new Row(bdEpochs(true, root, bdsky, cases), name, n, un + count, or + count, value);
+                        known.put(law, taxa + off);
+                        Row joint = new Row(bdEpochs(true, root, bdsky, cases), name, n, un + taxa, or + taxa, value);
                         rows.add(joint);
                         known.put(joint, off);
                     }
                     family = bdEpochs(true, root, false, "") + NUMERICAL;
-                    rows.add(new Row(family, name, n, un + count, or + count,
+                    rows.add(new Row(family, name, n, un + taxa, or + taxa,
                             bdmm(tree, lam, mu, psi, ct, rho, origin, true, false)));
                     family = null;
                 } else if (dist.equals("BirthDeathEpochs")) {
@@ -1356,7 +1359,8 @@ public final class BeastCheck {
             lost.forEach(f -> System.out.println("  !! " + f));
         }
         if (!errors.isEmpty()) {
-            System.out.println("\nCases that threw an exception, not compared:");
+            System.out.println("\nCases that threw an exception, not compared, or whose density of the taxa computed in "
+                    + "the check is not their logTaxaDensity:");
             errors.forEach(x -> System.out.println("  !! " + x));
         }
         if (moved) System.out.println("\nA family is not in its recorded state.");
@@ -1387,10 +1391,10 @@ public final class BeastCheck {
     }
 
     /** A family of the cases with rates by epoch: the reference side, {@link #FOSSIL_AGES} or
-     * {@link #FOSSIL_JOINT}, the cases it is restricted to, and the engine, given a sample or with no
-     * such condition. */
+     * {@link #FOSSIL_JOINT}, the law of the taxa being that given a sample, the cases it is restricted to,
+     * and the engine, given a sample or with no such condition. */
     static String epochs(String reference, boolean root, boolean bdsky, boolean sample, String cases) {
-        return reference + (root ? "rootAge" : "origin") + (sample ? "" : ", not given a sample") + ", rates by epoch"
+        return reference + (root ? "rootAge" : "origin") + ", rates by epoch"
                 + cases + " vs "
                 + (bdsky ? "BDSKY BirthDeathSkylineModel(" : "BDMM-Prime BirthDeathMigrationDistribution(")
                 + (root ? "conditionOnRoot" : "origin") + (sample ? "" : ", conditionOnSurvival=false") + ")";
@@ -1495,9 +1499,9 @@ public final class BeastCheck {
      * with rates by epoch, as in {@code PhyloLean/Exec/EpochBD.lean}, which divides by nothing that
      * vanishes at a sampling rate of 0 or at equal birth and death rates: in each epoch the closed
      * forms of constant rates, started from the values {@code 1 - p₀}, {@code 4 g} and {@code u} at the
-     * start of the epoch, {@code g(0) = 1/4}. The reference file has none of them at the cases with rates
-     * by epoch; at those with constant rates it has the law of the taxa, which {@link #constantTaxa} and
-     * {@link #checkCount} are held to. */
+     * start of the epoch, {@code g(0) = 1/4}. They are used for the amounts of {@link #KNOWN} that are
+     * no value of the suite; the density of the taxa made of them is held to the logTaxaDensity of every case
+     * with rates by epoch ({@link #checkTaxa}). */
     static double[] lineage(double[] lam, double[] mu, double[] psi, double[] changeTimes, double rho, double age) {
         double start = 0, some = rho, w = 1, u = 0;
         for (int j = 0; ; j++) {
@@ -1524,24 +1528,12 @@ public final class BeastCheck {
                 : tips + Math.log(v[1] / (1 - v[0])) + (n - 1) * Math.log(v[2]);
     }
 
-    /** Holds {@link #count}, with the same rates in two epochs, to the logTaxaDensity of a birth-death
-     * case with constant rates. */
-    static void checkCount(Map<String, Object> c, double b, double d, double rho, double age, boolean root, int n,
-                           List<String> errors) {
-        double two = count(new double[]{b, b}, new double[]{d, d}, new double[]{age / 3}, rho, age, root, n);
-        if (!(Math.abs(two - (Double) c.get("logTaxaDensity")) < TOL))
-            errors.add("the law of the number of taxa by epoch on " + c.get("tree") + ": " + two
-                    + " with the same rates in two epochs, " + c.get("logTaxaDensity") + " in the reference");
-    }
-
-    /** The log of the law of the taxa of a case with constant rates, computed as it is for rates by
-     * epoch, with the same rates in two epochs: {@link #sampled} is right there when this is the
+    /** Holds the log-density of the taxa given a sample, computed in the check from {@link #lineage}, to the
      * logTaxaDensity of the case. */
-    static double constantTaxa(Map<String, Object> c, double lam, double mu, double psi, double rho, double age,
-                               boolean root, int n) {
-        return (Double) c.get("logNormaliser") + (n - 1) * Math.log(2) - logFactorial(n)
-                + sampled(new double[]{lam, lam}, new double[]{mu, mu}, new double[]{psi, psi},
-                        new double[]{age / 3}, rho, age, root);
+    static void checkTaxa(Map<String, Object> c, double computed, List<String> errors) {
+        if (!(Math.abs(computed - (Double) c.get("logTaxaDensity")) < TOL))
+            errors.add("the density of the taxa of " + c.get("distribution") + " on " + c.get("tree") + ": " + computed
+                    + " computed in the check, " + c.get("logTaxaDensity") + " in the reference");
     }
 
     static <D extends Real> RealVectorParam<D> rates(double x, D domain) {

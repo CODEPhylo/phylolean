@@ -41,7 +41,8 @@ the number of taxa, or gives the density of the tree and the sampling ages joint
 given the ages) its nearest density is compared and differs, and the notes say what it is a density
 of. One thing is checked of a family that differs: at a negative growth rate, where all three engines
 are the reference plus `log Z`, `Z` being the `logNormaliser` of the case, the build fails when the
-difference is another. It fails too when a
+difference is another; and the families of [rates by epoch](#rates-constant-within-epochs) that
+differ by an amount known in closed form are held to it in the same way. It fails too when a
 comparison is lost: when the engine throws an exception on a case, or when a family recorded in a
 check has no case compared. The exceptions are named in the check with their reason and listed in
 its report: in `BeastCheck`, the families of `conditionOnFossilAges` and of
@@ -513,6 +514,62 @@ commit pinned in the script, and keeps it between builds. The release 1.4.2 is n
 reference with the development build are off it by a constant in `n`, `3.0e-6` at three taxa,
 `7.4e-7` at four, `2.5e-7` at five, `7.9e-9` at ten, `3.3e-11` at thirty and none at a hundred
 (about `1/(1260 n⁵)`); its other 28 families have the states of the development build.
+
+## Rates constant within epochs
+
+The birth-death and the fossilized birth-death priors with rates constant within epochs are compared
+on the 211 cases given the origin or the root age: 85 and 66 fossilized, on 3 to 100 taxa, and 30 and
+30 with the taxa all at the present and no sampling through time, on 2 to 8. An engine that gives the
+density of the tree and the taxa jointly is compared with the prior times the law of the taxa,
+`logDensity + logTaxaDensity` of the case, as at constant rates, and its value is compared as it is.
+
+**The law of the taxa with rates by epoch is proved**, for the fossilized process in
+`BirthDeath/Forward/EpochTaxaLaw` (`epochFbdTaxaOriginLaw`, `epochFbdTaxaRootLaw`) and with the taxa
+all at the present in `BirthDeath/Forward/EpochBDTaxaLaw` (`epochBdTaxaOriginLaw`,
+`epochBdTaxaRootAgeLaw`): given the origin and a sample, or the root age and a sample on each side of
+the root, it is a probability measure, and the law of the tree and the taxa jointly is it composed with
+the prior given the taxa and is a probability measure too (`lintegral_epochFbdSampleOriginLaw`,
+`isProbabilityMeasure_epochFbdSampleOriginLaw`, …). The taxa are labelled uniformly at random.
+
+Against the prior times the law of the taxa, given a sample:
+
+| Engine | Cases | Result |
+|---|---|---|
+| RevBayes `dnFBDP` with a `timeline`, `condition="sampling"` | fossilized, origin 85, root age 66 | the reference |
+| RevBayes `dnFBDP` at `psi = 0` with a `timeline`, `condition="sampling"` | taxa at the present, origin 24, root age 24 | the reference; no value on the 6 and 6 with `mu = lambda` in an epoch |
+| RevBayes `dnEpisodicBirthDeath`, `condition="survival"` | taxa at the present, root age 24 | the reference; no value on the 6 with `mu = lambda` in an epoch |
+| BEAST 3, BDMM-Prime, analytical solution | fossilized, origin 83, root age 64 | the reference; **differs** on the 2 and 2 with a sampled ancestor at a change time, where it leaves out a factor (tgvaughan/BDMM-Prime#28) |
+| the same | taxa at the present, origin 24, root age 24 | the reference; no value on the 6 and 6 with `deathRate = birthRate` in an epoch |
+| BEAST 3, BDMM-Prime, numerical solution | fossilized, at most 10 taxa, origin 61, root age 50; taxa at the present, 30 and 30 | the reference, to `1e-6` |
+| the same | fossilized, 30 and 100 taxa, origin 24, root age 16 | **differs** by up to `5.2e-6`, an error of integration that grows with the number of taxa |
+| BEAST 3, BDSKY | fossilized, origin 76, root age 46 | differs by a constant: BEAST is the reference plus `log n!` |
+| the same | taxa at the present, origin 16, root age 18 | differs by a constant: BEAST is the reference plus `log n! - (n-1) log 2`; no value on the 6 and 6 with `deathRate = birthRate` in an epoch |
+| the same | a change time above the origin or the root age, 7 and 18 fossilized, 6 and 6 at the present; a sampled ancestor at a change time, 2 and 2; a branching at a change time, 2 | **differs** by a factor that depends on the rates (BEAST2-Dev/bdsky#36, #37) |
+| BEAST X `EpisodicBirthDeathSamplingModel`, conditioned on a sample | taxa at the present, origin 24 | differs by a constant: BEAST X is the reference plus `log n! - (n-1) log 2`; no value on the 6 with `deathRate = birthRate` in an epoch |
+| the same | fossilized, origin 85 | **differs**: it gives no density of a sampled ancestor, as at constant rates; on the trees with none, and no change time between the root and the origin or at a node, it is the reference plus `log n! - (n-1) log 2`. With a change time between the root and the origin, 14 cases, it conditions on a sample with a wrong probability (beast-dev/beast-mcmc#1332) |
+
+The reference and the constant families without another tolerance are within `1e-12` of the reference, or of it
+plus the constant, at every size. Against the prior alone, `dnEpisodicBirthDeath` with
+`condition="nTaxa"` is the reference on the same 24 cases given the root age. BEAST X has no density
+given the root age, and no engine is given the cases with the origin integrated out.
+
+**Under another condition the law of the taxa is not proved**, and an engine differs from the
+reference it is compared with:
+
+- not conditioned on a sample, BDMM-Prime and BDSKY with `conditionOnSurvival=false` and
+  `EpisodicBirthDeathSamplingModel` are compared with the prior times the law of the taxa given a
+  sample, and differ from it by `log (1 - p₀(T))`, `p₀(T)` the probability of no sample from the origin,
+  besides the constants of the table and its factors at a sampled ancestor or a change time;
+- `dnFBDP` with `condition="time"` or `"survival"` and `dnEpisodicBirthDeath` with `condition="time"`
+  are compared with the prior alone, as `dnFBDP` and `dnBDP` are at constant rates.
+
+These amounts, and the factors at a change time and at a sampled ancestor in the table, are computed in
+the checks from the functions of the process by epoch and are not values of the suite; the checks
+hold every case to them. With the taxa all at the present a sample is a sample at the present, and
+`dnFBDP` with `condition="survival"` is the prior times the law of the number of taxa, times `rho`
+given the origin and `rho^2` given the root age (revbayes/revbayes#1190). Each check holds the density
+of the taxa given a sample that its own functions give to `logTaxaDensity`, to `1e-9`, on every case by
+epoch on which it evaluates the engine, and fails otherwise.
 
 
 ## The engines through PhyloSpec against the reference densities
