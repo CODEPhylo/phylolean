@@ -311,7 +311,7 @@ public final class BeastXCheck {
                 + "where the constants of the epoch of the root belong; the epochs above are computed from that value. "
                 + "The value is not the density given a sample, and it changes with the change time when the rates are "
                 + "the same in every epoch. Not conditioned, the model has no such error, and these cases are in the "
-                + "families of the others.");
+                + "families of the others (beast-dev/beast-mcmc#1332).");
     }
 
     /**
