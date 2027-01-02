@@ -65,7 +65,8 @@ public final class BeastXCheck {
      * the name of its prior, which the report gives as a field of its own so that two families of
      * one prior and one class of the engine are told apart. */
     static final List<String> QUALIFIERS = List.of("deathRate = birthRate",
-            "individuals of a species sampled at different ages", "a species with no individual");
+            "individuals of a species sampled at different ages", "a species with no individual",
+            "rates by epoch", "rates by epoch, a node at a change time");
 
     static String qualifier(String family) {
         String prior = family.contains(" vs ") ? family.substring(0, family.indexOf(" vs ")) : family;
@@ -135,6 +136,9 @@ public final class BeastXCheck {
     static final String POISSON_AT_CHANGE = ", a tip at a change time";
     static final String FOSSIL_JOINT = "FossilizedBirthDeath times the law of the taxa, origin vs "
             + "EpisodicBirthDeathSamplingModel(r = 0, conditioned)";
+    static final String EPOCHS = ", rates by epoch";
+    /** A branching, or the node of a sampled ancestor, exactly at a change time. */
+    static final String AT_CHANGE = ", a node at a change time";
     static final String MSC = "MultispeciesCoalescent(speciesTree, populationSizes, taxa) vs "
             + "MultiSpeciesCoalescent(constantPopulation)";
     static final String MSC_EMPTY = MSC.replace(" vs ", ", a species with no individual vs ");
@@ -259,6 +263,106 @@ public final class BeastXCheck {
                 + "sample. BEAST X is the reference less that time over the population size of the branch. "
                 + "SpeciesBindings asserts that the tips of a gene tree are at age 0, and with Java's assertions off, "
                 + "the default, such a tree is accepted (beast-dev/beast-mcmc#1331).");
+    }
+
+    static {
+        String moved = " EfficientBirthDeathLikelihood moves a node exactly at a change time by a random amount of up "
+                + "to 1e-5, to the one side or the other, when it is constructed: the value is that of the tree with "
+                + "the node moved, and the birth rate is that of the epoch the node is moved to. The reference takes "
+                + "the rate of the older epoch.";
+        String ancestors = "log (2 birthRate p0) at the age of each sampled ancestor, p0 the probability of no sample";
+        for (boolean at : new boolean[]{false, true}) {
+            String prior = EPOCHS + (at ? AT_CHANGE : "") + " vs EpisodicBirthDeathSamplingModel(r = 0";
+            String nodes = at ? " + the change of log (birthRate q) at each node moved" : "";
+            for (boolean condition : new boolean[]{false, true}) {
+                String f = "FossilizedBirthDeath given the taxa and ages, origin" + prior
+                        + (condition ? ", conditioned)" : ")");
+                EXPECTED.put(f, DIFFERS);
+                KNOWN.put(f, "logNormaliser + " + ancestors + (condition ? " - log (1 - p0(origin))" : "") + nodes);
+                NOTES.put(f, "The birth, death and sampling rates by epoch, from the present backwards, with the change "
+                        + "times as grids, and the sampling probability that of the present and 0 at each change time. "
+                        + "As with constant rates: on the trees with no sampled ancestor the model is the density of "
+                        + "the tree and the sampling ages jointly" + (condition ? ", given a sample" : "")
+                        + "; it gives no density of a sampled ancestor, which it takes for a tip on a branch of length "
+                        + "zero below a branching." + (condition ? " No case has a change time between the root and "
+                        + "the origin." : "") + (at ? moved : ""));
+            }
+            String joint = "FossilizedBirthDeath times the law of the taxa, origin" + prior + ")";
+            EXPECTED.put(joint, DIFFERS);
+            KNOWN.put(joint, "log n! - (n-1) log 2 + " + ancestors + nodes);
+            NOTES.put(joint, "The reference is the density of the tree and the taxa jointly, the taxa labelled uniformly "
+                    + "at random, not conditioned on a sample: the tree prior given the taxa and their ages times "
+                    + "2^(n-1)/n! times the mass of the trees with those ages, logDensity + logNormaliser + (n-1) log 2 "
+                    + "- log n!. On the trees with no sampled ancestor the model is that plus log n! - (n-1) log 2, as "
+                    + "with constant rates. It gives no density of a sampled ancestor, and differs on the trees with "
+                    + "one." + (at ? moved : ""));
+        }
+    }
+
+    /**
+     * The functions of the birth-death-sampling process with rates by epoch, from the present
+     * backwards, a change time in the older epoch: used for the amounts of {@link #KNOWN} only, and
+     * written from the equations of the reference ({@code PhyloLean/Exec/EpochFBD.lean}), not from
+     * BEAST X. {@code p0} is the probability that a lineage leaves no sample, and {@code q} the
+     * density of a lineage, 1 at the present: 4 g of the reference.
+     */
+    record Epochs(double[] lam, double[] mu, double[] psi, double[] times, double rho) {
+        int epoch(double t) {
+            int j = 0;
+            while (j < times.length && t >= times[j]) j++;
+            return j;
+        }
+
+        double lambda(double t) {
+            return lam[epoch(t)];
+        }
+
+        /** p0 and log q at the age t. */
+        double[] at(double t) {
+            double p0 = 1 - rho, logQ = 0;
+            for (int j = 0; ; j++) {
+                boolean last = j == epoch(t);
+                double s = (last ? t : times[j]) - (j == 0 ? 0 : times[j - 1]);
+                double l = lam[j], m = mu[j], f = psi[j];
+                double c1 = Math.sqrt((l - m - f) * (l - m - f) + 4 * l * f);
+                double c2 = -(l - m - 2 * l * (1 - p0) - f) / c1;
+                double up = Math.exp(c1 * s / 2) * (1 + c2), down = Math.exp(-c1 * s / 2) * (1 - c2);
+                p0 = (l + m + f - c1 * (up - down) / (up + down)) / (2 * l);
+                logQ += Math.log(4) - 2 * Math.log(up + down);
+                if (last) return new double[]{p0, logQ};
+            }
+        }
+
+        /** What the tree model as the likelihood holds it adds to the log of the product of the factors of
+         * the tree: log (2 λ p0) for the node of a sampled ancestor, which the model takes for a
+         * branching and a tip, and the change of log (λ q) for a node that was moved. */
+        double excess(Tree given, Tree held) {
+            double sum = 0;
+            for (int i = 0; i < given.getInternalNodeCount(); i++) {
+                NodeRef node = given.getInternalNode(i);
+                double x = onChange(given.getNodeHeight(node)), y = heldHeight(given, node, held);
+                sum += Math.log(lambda(y)) + at(y)[1] - at(x)[1];
+                boolean ancestor = false;
+                for (int k = 0; k < given.getChildCount(node); k++) {
+                    NodeRef child = given.getChild(node, k);
+                    ancestor |= given.isExternal(child) && Math.abs(given.getNodeHeight(child) - x) < 1e-9;
+                }
+                sum += ancestor ? Math.log(2 * at(x)[0]) : -Math.log(lambda(x));
+            }
+            return sum;
+        }
+
+        /** The height, or the change time within rounding of it. */
+        double onChange(double x) {
+            for (double t : times) if (Math.abs(x - t) < 1e-9) return t;
+            return x;
+        }
+
+        /** The height in the tree model of the node with the same taxa below it. */
+        static double heldHeight(Tree given, NodeRef node, Tree held) {
+            java.util.Set<String> taxa = dr.evolution.tree.TreeUtils.getDescendantLeaves(given, node);
+            return held.getNodeHeight(dr.evolution.tree.TreeUtils.getCommonAncestorNode(held, taxa));
+        }
     }
 
     record Row(String family, String tree, int n, double unoriented, double oriented, double beast) {}
@@ -477,6 +581,57 @@ public final class BeastXCheck {
                             rows.add(new Row(FOSSIL_JOINT, name, n, un + taxa, or + taxa, v));
                         }
                     }
+                } else if (dist.equals("FossilizedBirthDeathEpochsGivenOrigin")) {
+                    // the same model with its parameters by epoch, which it takes from the present backwards
+                    // as the case has them, and the change times as the grids of the XML element, the start
+                    // of each epoch from 0; its sampling probability is that at the start of each epoch, 0
+                    // but at the present
+                    Epochs q = new Epochs(doubles(a.get("speciationRates")), doubles(a.get("extinctionRates")),
+                            doubles(a.get("serialSamplingRates")), doubles(a.get("changeTimes")),
+                            num(a, "samplingProbability"));
+                    int k = q.times.length + 1;
+                    double t0 = num(a, "origin"), norm = (Double) c.get("logNormaliser");
+                    double[] starts = new double[k], rhos = new double[k];
+                    System.arraycopy(q.times, 0, starts, 1, k - 1);
+                    rhos[0] = q.rho;
+                    boolean atChange = false;
+                    for (int i = 0; i < tree.getInternalNodeCount(); i++) {
+                        for (double t : q.times) {
+                            atChange |= Math.abs(tree.getNodeHeight(tree.getInternalNode(i)) - t) < 1e-9;
+                        }
+                    }
+                    String prior = EPOCHS + (atChange ? AT_CHANGE : "") + " vs EpisodicBirthDeathSamplingModel(r = 0";
+                    // the likelihood moves a node at a change time at random: the same move in every run
+                    dr.math.MathUtils.setSeed(1);
+                    for (boolean condition : new boolean[]{false, true}) {
+                        family = "FossilizedBirthDeath given the taxa and ages, origin" + prior
+                                + (condition ? ", conditioned)" : ")");
+                        EpisodicBirthDeathSamplingModel m = new EpisodicBirthDeathSamplingModel(
+                                new Parameter.Default(q.lam), new Parameter.Default(q.mu), new Parameter.Default(q.psi),
+                                new Parameter.Default(new double[k]), new Parameter.Default(rhos), p(t0), condition, k,
+                                Double.POSITIVE_INFINITY, U);
+                        m.setupTimeline(starts);
+                        // fixHeights: by default the tree model lengthens a branch of length zero by a
+                        // random amount
+                        TreeModel held = new DefaultTreeModel("tree", tree, true, false);
+                        double v = new EfficientBirthDeathLikelihood(held, m, null, "fbd").getLogLikelihood();
+                        double excess = q.excess(tree, held);
+                        Row r = new Row(family, name, n, un, or, v);
+                        rows.add(r);
+                        known.put(r, norm + excess - (condition ? Math.log(1 - q.at(t0)[0]) : 0));
+                        // the value against the density of the tree and the taxa jointly, which without the
+                        // conditioning is made of the numbers of the case
+                        if (!condition) {
+                            double labels = logFactorial(n) - (n - 1) * Math.log(2);
+                            r = new Row("FossilizedBirthDeath times the law of the taxa, origin" + prior + ")", name, n,
+                                    un + norm - labels, or + norm - labels, v);
+                            rows.add(r);
+                            known.put(r, labels + excess);
+                        }
+                    }
+                } else if (dist.equals("FossilizedBirthDeathEpochsGivenRootAge")) {
+                    skipped.merge("the fossilized birth-death prior with rates by epoch, given the root age "
+                            + "(EpisodicBirthDeathSamplingModel is given an origin)", 1, Integer::sum);
                 } else if (dist.equals("BirthDeathGivenOrigin")) {
                     // the same model with no sampling through time, conditioned: against the prior
                     // given the origin and the number of taxa plus the law of that number

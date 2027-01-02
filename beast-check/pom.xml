@@ -29,6 +29,10 @@
              from source at this commit of https://github.com/walterxie/besp, the port to BEAST 2.7 -->
         <besp.commit>c4553f842049c78b13641fd97b1cc92f88a9675c</besp.commit>
         <besp.version>1.0.0-c4553f8</besp.version>
+        <!-- BDSKY, the birth-death skyline: not on Maven Central, installed by install-bdsky.sh, built from
+             source at this commit of https://github.com/BEAST2-Dev/bdsky -->
+        <bdsky.commit>a106f91492d8d76f356beac28d090ba66ef53318</bdsky.commit>
+        <bdsky.version>1.5.1-a106f91</bdsky.version>
         <!-- the commit of CompEvol/sampled-ancestors#38 that install-sampled-ancestors-pr.sh builds, for the
              second run of the check, with the laws given the taxa -->
         <sampled-ancestors.pr.commit>da2b1a88687e1737a6db3a336b1113b4bb185274</sampled-ancestors.pr.commit>
@@ -49,6 +53,11 @@
             <groupId>phylolean.local</groupId>
             <artifactId>besp</artifactId>
             <version>${besp.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>phylolean.local</groupId>
+            <artifactId>bdsky</artifactId>
+            <version>${bdsky.version}</version>
         </dependency>
         <!-- birth-death priors with the birth and death rates given as they are; BEAST and
              sampled-ancestors are those of this file -->
@@ -90,6 +99,7 @@
                         <systemProperty><key>beast.version</key><value>${beast.version}</value></systemProperty>
                         <systemProperty><key>popfunc.commit</key><value>${popfunc.commit}</value></systemProperty>
                         <systemProperty><key>besp.commit</key><value>${besp.commit}</value></systemProperty>
+                        <systemProperty><key>bdsky.commit</key><value>${bdsky.commit}</value></systemProperty>
                         <systemProperty><key>bdmm-prime.version</key><value>${bdmm-prime.version}</value></systemProperty>
                         <systemProperty><key>sampled-ancestors.version</key><value>${sampled-ancestors.version}</value></systemProperty>
                         <systemProperty><key>sampled-ancestors.pr.commit</key><value>${sampled-ancestors.pr.commit}</value></systemProperty>

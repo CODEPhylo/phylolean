@@ -88,6 +88,12 @@ BD_ROOT_JOINT_FBDP = ('BirthDeath(…, rootAge) times the law of the number of t
 BD_ROOT_JOINT_FBDP_EQ = BD_ROOT_JOINT_FBDP.replace(' vs ', ', deathRate = birthRate vs ')
 FBD_JOINT = 'FossilizedBirthDeath times the law of the taxa, %s vs dnFBDP(%s, condition=sampling)'
 
+# The rates constant within epochs: lists from the present backwards, and the change times as the
+# timeline of dnFBDP, which orders them the same way. rho is a scalar: at the present only.
+FBD_EPOCH = "FossilizedBirthDeath given the taxa and ages, %s, rates by epoch vs dnFBDP(%s, timeline, condition=%s)"
+FBD_EPOCH_JOINT = ('FossilizedBirthDeath times the law of the taxa, %s, rates by epoch vs '
+                   'dnFBDP(%s, timeline, condition=sampling)')
+
 MSC = "MultispeciesCoalescent(speciesTree, populationSizes, taxa) vs dnMultiSpeciesCoalescent"
 MSC_D = MSC.replace(" vs ", ", individuals of a species sampled at different ages vs ")
 
@@ -135,6 +141,28 @@ for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
 for form, age in (("origin", "originAge"), ("rootAge", "rootAge")):
     # dnFBDP given a sample is the density of the tree and the taxa jointly, the taxa labelled
     expect(FBD_JOINT % (form, age), REFERENCE)
+# The same with rates by epoch. The cases have no logTaxaDensity: the log of the density of the ages is
+# put together from logNormaliser, the constant 2^(n-1)/n! of dnFBDP, and the functions p0 and g of the
+# process at the origin or the root age, which the check computes (epoch_p0_g)
+for form, age, start, given in (
+        ("origin", "originAge", "", {"time": "", "sampling": " - log(1 - p0(T))", "survival": " - log((1 - q0(T))/rho)"}),
+        ("rootAge", "rootAge", " + 2 log g(R)",
+         {"time": "", "sampling": " - 2 log(1 - p0(R))", "survival": " - 2 log((1 - q0(R))/rho)"})):
+    for cond, what in (("time", ""), ("sampling", ", given a sample"), ("survival", ", given a sample at the present")):
+        family = FBD_EPOCH % (form, age, cond)
+        KNOWN[family] = "logNormaliser + log(2^(n-1)/n!)%s%s" % (start, given[cond])
+        expect(family, DIFFERS,
+               "dnFBDP is the density of the tree and the sampling ages jointly%s, where the reference is the "
+               "density of the tree given the ages: RevBayes = reference + %s, %s the age at the start%s%s. The "
+               "check holds every case to this amount."
+               % (what, KNOWN[family], "T" if form == "origin" else "R",
+                  ", g the density of a lineage (1/4 at the present)" if start else "",
+                  {"time": "", "sampling": ", p0 the probability of no sample",
+                   "survival": ", q0 the probability of no sample at the present: RevBayes divides by 1 - q0 over rho, "
+                               "where the probability of a sample at the present is 1 - q0 (revbayes/revbayes#1190)"}[cond]))
+    expect(FBD_EPOCH_JOINT % (form, age), REFERENCE,
+           "The reference is logDensity + %s: the suite has no density of the taxa with rates by epoch, and the "
+           "last terms are computed by the check." % KNOWN[FBD_EPOCH % (form, age, "sampling")])
 # dnFBDP with psi = 0, given a sample, is the birth-death density of the tree and its number of tips
 # jointly: the prior given the origin and the number of taxa times the law of that number
 expect(BD_JOINT, REFERENCE)
@@ -292,6 +320,23 @@ def clade_order(newick):
     return sorted(clades, key=lambda c: (len(c), sum(2 ** names.index(x) for x in c)))
 
 
+def epoch_p0_g(lam, mu, psi, times, rho, t):
+    """p0(t) and g(t) of the process with rates by epoch, the formulas of PhyloLean/Exec/EpochFBD.lean:
+    those of constant rates, restarted at each change time from 1 - p0 and 4 g there. g(0) = 1/4."""
+    start, w = 0.0, 1.0
+    for j, (l, m, s) in enumerate(zip(lam, mu, psi)):
+        last = j == len(times) or t < times[j]
+        h = (t if last else times[j]) - start
+        c1 = math.sqrt((l - m - s) ** 2 + 4 * l * s)
+        c2 = -(l - m - 2 * l * rho - s) / c1
+        up, down = math.exp(c1 * h / 2) * (1 + c2), math.exp(-c1 * h / 2) * (1 - c2)
+        p0 = (l + m + s - c1 * (up - down) / (up + down)) / (2 * l)
+        g = w / (up + down) ** 2
+        if last:
+            return p0, g
+        start, w, rho = times[j], 4 * g, 1 - p0
+
+
 def rev(x):
     return repr(float(x))
 
@@ -413,6 +458,26 @@ def main():
                 if cond == "sampling":
                     add(FBD_JOINT % ("rootAge" if root else "origin", "rootAge" if root else "originAge"), c, call,
                         shift=c["logTaxaDensity"])
+        elif dist in ("FossilizedBirthDeathEpochsGivenOrigin", "FossilizedBirthDeathEpochsGivenRootAge"):
+            lam, mu, psi, times, rho = (a["speciationRates"], a["extinctionRates"], a["serialSamplingRates"],
+                                        a["changeTimes"], a["samplingProbability"])
+            root = "rootAge" in a
+            t = a["rootAge"] if root else a["origin"]
+            form, age = ("rootAge", "rootAge") if root else ("origin", "originAge")
+            n = len(newick_tips(c["newick"]))
+            p0, g = epoch_p0_g(lam, mu, psi, times, rho, t)
+            q0, _ = epoch_p0_g(lam, mu, [0.0] * len(psi), times, rho, t)
+            lineages = 2 if root else 1
+            ages = (c["logNormaliser"] + (n - 1) * math.log(2) - math.lgamma(n + 1)
+                    + (2 * math.log(g) if root else 0.0))
+            for cond, divisor in (("time", 1.0), ("sampling", 1 - p0), ("survival", (1 - q0) / rho)):
+                call = ('dnFBDP(%s=%s, lambda=%s, mu=%s, psi=%s, timeline=%s, rho=%s, condition="%s", %s)'
+                        % (age, rev(t), vec(lam), vec(mu), vec(psi), vec(times), rev(rho), cond, taxa))
+                known = ages - lineages * math.log(divisor)
+                add(FBD_EPOCH % (form, age, cond), c, call, known=known)
+                # the same value against the density of the tree and the taxa jointly, given a sample
+                if cond == "sampling":
+                    add(FBD_EPOCH_JOINT % (form, age), c, call, shift=known)
         elif dist == "BirthDeathGivenOrigin":
             # the birth-death density of the tree and its number of tips jointly, given the origin and
             # a sample: dnBDP takes no origin, and dnFBDP does, here at psi = 0
