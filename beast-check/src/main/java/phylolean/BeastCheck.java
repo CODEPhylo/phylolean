@@ -395,10 +395,11 @@ public final class BeastCheck {
                     NOTES.put(ancestor, bdsky ? "BEAST = reference + log n! - log p₀(c) at a sampled ancestor whose age is "
                             + "a change time c, p₀(c) the probability that a lineage at c leaves no sample: BDSKY counts "
                             + "the sampled ancestors at c among the samples of an event at c, of which there are none, "
-                            + "and divides by p₀(c)."
+                            + "and divides by p₀(c) (BEAST2-Dev/bdsky#36)."
                             : "BEAST = reference - log (g(c) / g(s)) at a sampled ancestor whose age is a change time c, s "
                             + "the start of the epoch below it: the analytical solution leaves out the factor of the "
-                            + "lineage below the ancestor in the epoch below c. The numerical solution has it.");
+                            + "lineage below the ancestor in the epoch below c. The numerical solution has it "
+                            + "(tgvaughan/BDMM-Prime#28).");
                     if (bdsky) {
                         String above = epochs(FOSSIL_JOINT, root, true, sample, above(root));
                         EXPECTED.put(above, DIFFERS);
@@ -407,7 +408,8 @@ public final class BeastCheck {
                         NOTES.put(above, "BEAST = reference + log n! + log (g(c) / g(s)) when a change time c, given as an "
                                 + "age, is above " + given + ", s the start of the epoch of " + given + ": BDSKY "
                                 + "multiplies by the factor of a lineage from " + given + "'s epoch up to c, where the "
-                                + "process has not started. The change time should have no effect, as in the reference.");
+                                + "process has not started. The change time should have no effect, as in the reference "
+                                + "(BEAST2-Dev/bdsky#37).");
                     }
                 }
             }
