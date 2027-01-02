@@ -67,7 +67,8 @@ public final class BeastXCheck {
     static final List<String> QUALIFIERS = List.of("deathRate = birthRate",
             "individuals of a species sampled at different ages", "a species with no individual",
             "rates by epoch", "rates by epoch, a node at a change time",
-            "rates by epoch, a change time between the root and the origin");
+            "rates by epoch, a change time between the root and the origin",
+            "rates by epoch, deathRate = birthRate in an epoch");
 
     static String qualifier(String family) {
         String prior = family.contains(" vs ") ? family.substring(0, family.indexOf(" vs ")) : family;
@@ -143,6 +144,12 @@ public final class BeastXCheck {
     static final String ABOVE_ROOT = ", a change time between the root and the origin";
     static final String EPOCHS_ABOVE_ROOT = "FossilizedBirthDeath given the taxa and ages, origin" + EPOCHS + ABOVE_ROOT
             + " vs EpisodicBirthDeathSamplingModel(r = 0, conditioned)";
+    /** The birth-death prior with rates by epoch, the taxa all at the present: given the origin and the
+     * number of taxa, and times the law of that number given a sample. */
+    static final String BD_ORIGIN = "BirthDeath given the origin";
+    static final String BD_COUNT = BD_ORIGIN + " times the law of the number of taxa";
+    static final String EQUAL = ", deathRate = birthRate in an epoch";
+    static final String PSI_0 = " vs EpisodicBirthDeathSamplingModel(psi = 0";
     static final String MSC = "MultispeciesCoalescent(speciesTree, populationSizes, taxa) vs "
             + "MultiSpeciesCoalescent(constantPopulation)";
     static final String MSC_EMPTY = MSC.replace(" vs ", ", a species with no individual vs ");
@@ -300,6 +307,39 @@ public final class BeastXCheck {
                     + "with constant rates. It gives no density of a sampled ancestor, and differs on the trees with "
                     + "one." + (at ? moved : ""));
         }
+        // the birth-death prior with rates by epoch and no sampling through time
+        String count = "log n! - (n-1) log 2 + log ((4 rho)^n g(T) u(T)^(n-1))";
+        String where = ", T the origin, g the density of a lineage (1/4 at the present) and u the integral of birthRate g "
+                + "from the present, which the check computes by epoch";
+        String rounded = " A branching at a change time is above it by the rounding of the heights on these trees, and "
+                + "has the birth rate of the older epoch, as in the reference; one exactly at a change time would be moved, "
+                + "as in the fossilized families.";
+        for (boolean condition : new boolean[]{false, true}) {
+            String vs = PSI_0 + (condition ? ", conditioned)" : ")");
+            String sample = condition ? " - log (1 - p0(T))" : "";
+            String f = BD_ORIGIN + EPOCHS + vs;
+            EXPECTED.put(f, DIFFERS);
+            KNOWN.put(f, count + sample);
+            NOTES.put(f, "The birth and death rates by epoch, from the present backwards, with the change times as "
+                    + "grids, the sampling rate 0 and the sampling probability that of the present and 0 at each "
+                    + "change time. The model is the density of the tree and its number of tips jointly, given the "
+                    + "origin" + (condition ? " and a sample" : "") + ", where the reference is given the number of "
+                    + "taxa, and it has not the 1/n! of the labellings: BEAST X = reference + " + count + sample
+                    + where + (condition ? ", and p0 the probability of no sample" : "") + "." + rounded);
+            EXPECTED.put(BD_ORIGIN + EPOCHS + EQUAL + vs, NO_VALUE);
+            NOTES.put(BD_ORIGIN + EPOCHS + EQUAL + vs, "With deathRate = birthRate and no sampling through time in an "
+                    + "epoch, the youngest here, the model gives NaN.");
+        }
+        String joint = BD_COUNT + EPOCHS + PSI_0 + ", conditioned)";
+        EXPECTED.put(joint, CONSTANT);
+        CONSTANTS.put(joint, CONSTANTS.get(BD_JOINT));
+        NOTES.put(joint, "BEAST X = reference + log (n!/2^(n-1)), as with constant rates. The reference is the birth-death "
+                + "prior given the origin and the number of taxa times the probability of that number given the origin "
+                + "and a sample: logDensity + log ((4 rho)^n g(T) u(T)^(n-1)) - log (1 - p0(T))" + where
+                + ", and p0 the probability of no sample." + rounded);
+        EXPECTED.put(BD_COUNT + EPOCHS + EQUAL + PSI_0 + ", conditioned)", NO_VALUE);
+        NOTES.put(BD_COUNT + EPOCHS + EQUAL + PSI_0 + ", conditioned)", "With deathRate = birthRate and no sampling "
+                + "through time in an epoch, the youngest here, the model gives NaN.");
         EXPECTED.put(EPOCHS_ABOVE_ROOT, DIFFERS);
         KNOWN.put(EPOCHS_ABOVE_ROOT, "logNormaliser + " + ancestors + " - log (1 - p(origin)), p the value the model has "
                 + "for p0");
@@ -317,9 +357,11 @@ public final class BeastXCheck {
     /**
      * The functions of the birth-death-sampling process with rates by epoch, from the present
      * backwards, a change time in the older epoch: used for the amounts of {@link #KNOWN} only, and
-     * written from the equations of the reference ({@code PhyloLean/Exec/EpochFBD.lean}), not from
-     * BEAST X. {@code p0} is the probability that a lineage leaves no sample, and {@code q} the
-     * density of a lineage, 1 at the present: 4 g of the reference.
+     * written from the equations of the reference ({@code PhyloLean/Exec/EpochBD.lean}), not from
+     * BEAST X, in the form that divides by nothing that vanishes at a sampling rate of 0 or at equal
+     * birth and death rates. {@code p0} is the probability that a lineage leaves no sample, {@code q} the
+     * density of a lineage, 1 at the present: 4 g of the reference, and {@code u} the integral of
+     * {@code lambda g} from the present.
      */
     record Epochs(double[] lam, double[] mu, double[] psi, double[] times, double rho) {
         int epoch(double t) {
@@ -338,26 +380,35 @@ public final class BeastXCheck {
         }
 
         /** p0 at the time s after the start of a stretch with the rates of epoch j, from its value at the
-         * start, and the log of the factor of q over the stretch. */
+         * start, the log of the factor of q over the stretch, and the integral of lambda g over it for
+         * g = 1/4 at its start. */
         double[] step(int j, double p0, double s) {
-            double l = lam[j], m = mu[j], f = psi[j];
-            double c1 = Math.sqrt((l - m - f) * (l - m - f) + 4 * l * f);
-            double c2 = -(l - m - 2 * l * (1 - p0) - f) / c1;
-            double up = Math.exp(c1 * s / 2) * (1 + c2), down = Math.exp(-c1 * s / 2) * (1 - c2);
-            return new double[]{(l + m + f - c1 * (up - down) / (up + down)) / (2 * l),
-                    Math.log(4) - 2 * Math.log(up + down)};
+            double l = lam[j], f = psi[j], x = l - mu[j] - f, some = 1 - p0;
+            double c = Math.sqrt(x * x + 4 * l * f), e = Math.exp(-c * s);
+            double area = c > 0 ? -Math.expm1(-c * s) / (2 * c) : s / 2;
+            double beta = e + (c - x + 2 * l * some) * area;
+            return new double[]{1 - (some * e + (2 * f + some * (c + x)) * area) / beta,
+                    -c * s - 2 * Math.log(beta), l * area / (2 * beta)};
         }
 
-        /** p0 and log q at the age t. */
+        /** p0, log q and u at the age t. */
         double[] at(double t) {
-            double p0 = 1 - rho, logQ = 0;
+            double p0 = 1 - rho, logQ = 0, u = 0;
             for (int j = 0; ; j++) {
                 boolean last = j == epoch(t);
                 double[] v = step(j, p0, (last ? t : times[j]) - start(j));
                 p0 = v[0];
+                u += Math.exp(logQ) * v[2];
                 logQ += v[1];
-                if (last) return new double[]{p0, logQ};
+                if (last) return new double[]{p0, logQ, u};
             }
+        }
+
+        /** The log of the probability of n sampled tips at the present given the origin, with no
+         * sampling through time, and with no condition on a sample. */
+        double logCount(double origin, int n) {
+            double[] v = at(origin);
+            return n * Math.log(4 * rho) + v[1] - Math.log(4) + (n - 1) * Math.log(v[2]);
         }
 
         /** What the model conditions with for p0 at the origin: at the first change time above the root,
@@ -677,12 +728,59 @@ public final class BeastXCheck {
                 } else if (dist.equals("FossilizedBirthDeathEpochsGivenRootAge")) {
                     skipped.merge("the fossilized birth-death prior with rates by epoch, given the root age "
                             + "(EpisodicBirthDeathSamplingModel is given an origin)", 1, Integer::sum);
+                } else if (dist.equals("BirthDeathEpochsGivenOrigin")) {
+                    // the same model with the sampling rate 0, every tip at the present
+                    double[] lam = doubles(a.get("speciationRates")), mu = doubles(a.get("extinctionRates"));
+                    Epochs q = new Epochs(lam, mu, new double[lam.length], doubles(a.get("changeTimes")),
+                            num(a, "samplingProbability"));
+                    int k = lam.length;
+                    double t0 = num(a, "origin"), labels = logFactorial(n) - (n - 1) * Math.log(2);
+                    double count = q.logCount(t0, n), taxa = count - Math.log(1 - q.at(t0)[0]);
+                    double[] starts = new double[k], rhos = new double[k];
+                    System.arraycopy(q.times, 0, starts, 1, k - 1);
+                    rhos[0] = q.rho;
+                    boolean equal = false;
+                    for (int j = 0; j < k; j++) equal |= lam[j] == mu[j];
+                    boolean above = q.epoch(tree.getNodeHeight(tree.getRoot())) != q.epoch(t0);
+                    String cases = EPOCHS + (equal ? EQUAL : "");
+                    dr.math.MathUtils.setSeed(1);
+                    for (boolean condition : new boolean[]{false, true}) {
+                        // conditioned, with a change time between the root and the origin, the model has
+                        // another value (beast-dev/beast-mcmc#1332): in the suite only with a NaN, and
+                        // otherwise in no recorded family
+                        String which = condition && above && !equal ? cases + ABOVE_ROOT : cases;
+                        String vs = PSI_0 + (condition ? ", conditioned)" : ")");
+                        family = BD_ORIGIN + which + vs;
+                        EpisodicBirthDeathSamplingModel m = new EpisodicBirthDeathSamplingModel(
+                                new Parameter.Default(lam), new Parameter.Default(mu), new Parameter.Default(q.psi),
+                                new Parameter.Default(new double[k]), new Parameter.Default(rhos), p(t0), condition, k,
+                                Double.POSITIVE_INFINITY, U);
+                        m.setupTimeline(starts);
+                        TreeModel held = new DefaultTreeModel("tree", tree, true, false);
+                        double v = new EfficientBirthDeathLikelihood(held, m, null, "bd").getLogLikelihood();
+                        Row r = new Row(family, name, n, un, or, v);
+                        rows.add(r);
+                        known.put(r, labels + (condition ? taxa : count));
+                        if (condition) rows.add(new Row(BD_COUNT + which + vs, name, n, un + taxa, or + taxa, v));
+                    }
+                } else if (dist.equals("BirthDeathEpochsGivenRootAge") || dist.equals("BirthDeathEpochs")) {
+                    skipped.merge("the birth-death prior with rates by epoch, given the root age or with the origin "
+                            + "integrated out (EpisodicBirthDeathSamplingModel is given an origin, and "
+                            + "Gernhard08BirthDeathModel has one birth rate and one death rate)", 1, Integer::sum);
                 } else if (dist.equals("BirthDeathGivenOrigin")) {
                     // the same model with no sampling through time, conditioned: against the prior
                     // given the origin and the number of taxa plus the law of that number
                     double b = num(a, "birthRate"), d = num(a, "deathRate");
                     double rho = num(a, "samplingProbability"), t0 = num(a, "origin");
                     double taxa = (Double) c.get("logTaxaDensity");
+                    // the law of the number of taxa computed as it is for rates by epoch, with the same
+                    // rates in two epochs
+                    Epochs two = new Epochs(new double[]{b, b}, new double[]{d, d}, new double[2],
+                            new double[]{t0 / 3}, rho);
+                    double computed = two.logCount(t0, n) - Math.log(1 - two.at(t0)[0]);
+                    if (!(Math.abs(computed - taxa) < TOL))
+                        errors.add("the law of the number of taxa by epoch on " + name + ": " + computed
+                                + " with the same rates in two epochs, " + taxa + " in the reference");
                     EpisodicBirthDeathSamplingModel m = new EpisodicBirthDeathSamplingModel(p(b), p(d),
                             p(0.0), p(0.0), p(rho), p(t0), true, 1, Double.POSITIVE_INFINITY, U);
                     m.setupTimeline(null);

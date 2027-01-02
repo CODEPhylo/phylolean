@@ -84,6 +84,10 @@ ENGINE_ROWS = [
     ("Multispecies coalescent", r"^MultispeciesCoalescent", None),
     ("Yule", r"^Yule", "yule"),
     ("Birth-death", r"^BirthDeath\(…, taxa\)", "birthDeathTaxa"),
+    ("Birth-death with rates by epoch, given the root age",
+     r"^BirthDeath\(…, rootAge\)(?! times).*rates by epoch", None),
+    ("Birth-death with rates by epoch, given the origin",
+     r"^BirthDeath given the origin(?! times).*rates by epoch", None),
     ("Birth-death given the root age", r"^BirthDeath\(…, rootAge\)(?! times)", "birthDeathRootAge"),
     # rates constant within epochs: before the rows of constant rates, the first match being taken
     ("Fossilized birth-death with rates by epoch, given the taxa and their ages, origin given",
@@ -96,6 +100,10 @@ ENGINE_ROWS = [
      "fbdGivenAges"),
     # a tree prior times a law of the taxa: the density of the tree and the taxa jointly
     ("Coalescent, constant size, times the Poisson taxa law", r"^Coalescent\(populationSize\) times", None),
+    ("Birth-death with rates by epoch, given the origin, times the law of the number of taxa",
+     r"^BirthDeath given the origin times.*rates by epoch", None),
+    ("Birth-death with rates by epoch, given the root age, times the law of the number of taxa",
+     r"^BirthDeath\(…, rootAge\) times.*rates by epoch", None),
     ("Birth-death given the origin, times the law of the number of taxa",
      r"^BirthDeath given the origin times", None),
     ("Birth-death given the root age, times the law of the number of taxa",

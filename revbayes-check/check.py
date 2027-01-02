@@ -29,7 +29,8 @@ TOL = 1e-9
 # The qualifiers of the families of this check: a restriction of the cases of a family, after the
 # name of its prior, which the report gives as a field of its own so that two families of one prior
 # and one distribution of the engine are told apart
-QUALIFIERS = ["deathRate = birthRate", "individuals of a species sampled at different ages"]
+QUALIFIERS = ["deathRate = birthRate", "individuals of a species sampled at different ages",
+              "rates by epoch, deathRate = birthRate in an epoch"]
 
 
 def qualifier(family):
@@ -93,6 +94,19 @@ FBD_JOINT = 'FossilizedBirthDeath times the law of the taxa, %s vs dnFBDP(%s, co
 FBD_EPOCH = "FossilizedBirthDeath given the taxa and ages, %s, rates by epoch vs dnFBDP(%s, timeline, condition=%s)"
 FBD_EPOCH_JOINT = ('FossilizedBirthDeath times the law of the taxa, %s, rates by epoch vs '
                    'dnFBDP(%s, timeline, condition=sampling)')
+
+# The birth-death prior with rates constant within epochs, the taxa all at the present: dnEpisodicBirthDeath,
+# which is given a root age, and dnFBDP at psi = 0, given a root age or an origin. Both take the rates
+# from the present backwards and the change times as ages.
+BD_LAW = {True: "BirthDeath(…, rootAge)", False: "BirthDeath given the origin"}
+BD_EPOCH = ", rates by epoch"
+BD_EPOCH_EQ = ", rates by epoch, deathRate = birthRate in an epoch"
+BD_COUNT = " times the law of the number of taxa"
+EBDP_VS = " vs dnEpisodicBirthDeath(rootAge, condition=%s)"
+FBDP_0_VS = {True: " vs dnFBDP(rootAge, psi=0, timeline, condition=%s)",
+             False: " vs dnFBDP(originAge, psi=0, timeline, condition=%s)"}
+EBDP_REFUSAL = "Cannot simulate a tree under the EBD model for the given parameters."
+PRINTS_NAN = "RevBayes prints nan"
 
 MSC = "MultispeciesCoalescent(speciesTree, populationSizes, taxa) vs dnMultiSpeciesCoalescent"
 MSC_D = MSC.replace(" vs ", ", individuals of a species sampled at different ages vs ")
@@ -176,6 +190,49 @@ expect(BD_ROOT_JOINT_EQ, NO_VALUE,
        "dnBDP with mu = lambda refuses the tree (\"Unexpected number of taxa\"), on each of the 12 cases.")
 expect(BD_ROOT_JOINT_FBDP, REFERENCE)
 expect(BD_ROOT_JOINT_FBDP_EQ, NO_VALUE, "dnFBDP with psi = 0 and mu = lambda prints nan.")
+# the birth-death prior with rates by epoch
+EBDP_NO_VALUE = ("With deathRate = birthRate in an epoch `x ~ dnEpisodicBirthDeath(…)` stops with \"" + EBDP_REFUSAL + "\": "
+                 "the tree drawn to initialise the node cannot be simulated. On two taxa the tree is drawn and the "
+                 "density is nan, and with the tree given as initialTree the density is nan on every tree.")
+FBDP_0_NO_VALUE = "dnFBDP with psi = 0 and mu = lambda in an epoch prints nan."
+COUNT = {True: "log((n-1) (4 rho)^n g(R)^2 u(R)^(n-2))", False: "log((4 rho)^n g(T) u(T)^(n-1))"}
+COUNT_WHERE = (", %s, g the density of a lineage (1/4 at the present) and u the integral of lambda g from the "
+               "present, which the check computes by epoch")
+for root in (True, False):
+    age, sides = ("R", "2 ") if root else ("T", "")
+    start = "R the root age" if root else "T the origin"
+    each = " on each side of the root" if root else ""
+    sample = " - %slog(1 - p0(%s))" % (sides, age)
+    for vs, cond, given, amount, more in (
+            [(EBDP_VS, "survival", ", given a sampled descendant on each side of the root", sample,
+              ", p0 the probability of no sample"),
+             (EBDP_VS, "time", "", "", "")] if root else []) + [
+            (FBDP_0_VS[root], "time", "", "", ""),
+            (FBDP_0_VS[root], "sampling", ", given a sample" + each, sample, ", p0 the probability of no sample"),
+            (FBDP_0_VS[root], "survival", ", given a sample at the present" + each,
+             " - %slog((1 - p0(%s))/rho)" % (sides, age),
+             ", p0 the probability of no sample: RevBayes divides by 1 - p0 over rho, where the probability of a "
+             "sample at the present is 1 - p0 (revbayes/revbayes#1190)")]:
+        family = BD_LAW[root] + BD_EPOCH + vs % cond
+        KNOWN[family] = COUNT[root] + amount
+        expect(family, DIFFERS,
+               "RevBayes is the density of the tree and its number of tips jointly, given %s%s, where the reference "
+               "is given the number of taxa: RevBayes = reference + %s%s%s. The check holds every case to this amount."
+               % ("the root age" if root else "the origin", given, KNOWN[family], COUNT_WHERE % start, more))
+        expect(BD_LAW[root] + BD_EPOCH_EQ + vs % cond, NO_VALUE, EBDP_NO_VALUE if vs == EBDP_VS else FBDP_0_NO_VALUE)
+    for vs, cond in ([(EBDP_VS, "survival")] if root else []) + [(FBDP_0_VS[root], "sampling")]:
+        expect(BD_LAW[root] + BD_COUNT + BD_EPOCH + vs % cond, REFERENCE,
+               "The reference is logDensity + %s%s, the birth-death prior given %s and the number of taxa times the "
+               "probability of that number given a sample%s%s, p0 the probability of no sample."
+               % (COUNT[root], sample, "the root age" if root else "the origin", each, COUNT_WHERE % start))
+        expect(BD_LAW[root] + BD_COUNT + BD_EPOCH_EQ + vs % cond, NO_VALUE,
+               EBDP_NO_VALUE if vs == EBDP_VS else FBDP_0_NO_VALUE)
+expect(BD_LAW[True] + BD_EPOCH + EBDP_VS % "nTaxa", REFERENCE,
+       "dnEpisodicBirthDeath takes the rates from the present backwards, and the change times as ages. At a "
+       "branching exactly at a change time the epoch it takes the birth rate of depends on the rounding of the ages "
+       "and on the number of change times; the reference takes the older. On the trees here with such a branching "
+       "it is the older.")
+expect(BD_LAW[True] + BD_EPOCH_EQ + EBDP_VS % "nTaxa", NO_VALUE, EBDP_NO_VALUE)
 expect(MSC, REFERENCE,
        "Ne of dnMultiSpeciesCoalescent is twice the population size of the reference, a pair of lineages "
        "coalescing at the rate 2/Ne, and its vector has an entry for each node of the species tree in the "
@@ -320,21 +377,42 @@ def clade_order(newick):
     return sorted(clades, key=lambda c: (len(c), sum(2 ** names.index(x) for x in c)))
 
 
-def epoch_p0_g(lam, mu, psi, times, rho, t):
-    """p0(t) and g(t) of the process with rates by epoch, the formulas of PhyloLean/Exec/EpochFBD.lean:
-    those of constant rates, restarted at each change time from 1 - p0 and 4 g there. g(0) = 1/4."""
-    start, w = 0.0, 1.0
+def epoch_functions(lam, mu, psi, times, rho, t):
+    """p0(t), g(t) and u(t), the integral of lambda g from 0 to t, of the process with rates by epoch: the
+    formulas of PhyloLean/Exec/EpochBD.lean, which divide by nothing that vanishes at psi = 0 or at
+    mu = lambda. In each epoch they are those of constant rates, restarted at each change time from 1 - p0,
+    4 g and u there. g(0) = 1/4."""
+    start, w, u = 0.0, 1.0, 0.0
     for j, (l, m, s) in enumerate(zip(lam, mu, psi)):
         last = j == len(times) or t < times[j]
         h = (t if last else times[j]) - start
-        c1 = math.sqrt((l - m - s) ** 2 + 4 * l * s)
-        c2 = -(l - m - 2 * l * rho - s) / c1
-        up, down = math.exp(c1 * h / 2) * (1 + c2), math.exp(-c1 * h / 2) * (1 - c2)
-        p0 = (l + m + s - c1 * (up - down) / (up + down)) / (2 * l)
-        g = w / (up + down) ** 2
+        x = l - m - s
+        c = math.sqrt(x * x + 4 * l * s)
+        e = math.exp(-c * h)
+        area = -math.expm1(-c * h) / (2 * c) if c > 0 else h / 2
+        beta = e + (c - x + 2 * l * rho) * area
+        u += w * l * area / (2 * beta)
+        w *= e / beta ** 2
+        rho = (rho * e + (2 * s + rho * (c + x)) * area) / beta
         if last:
-            return p0, g
-        start, w, rho = times[j], 4 * g, 1 - p0
+            return 1 - rho, w / 4, u
+        start = times[j]
+
+
+def epoch_p0_g(lam, mu, psi, times, rho, t):
+    """p0(t) and g(t) of the process with rates by epoch."""
+    return epoch_functions(lam, mu, psi, times, rho, t)[:2]
+
+
+def log_count(lam, mu, times, rho, t, root, n):
+    """The log of the probability of n sampled tips at the present with rates by epoch and no sampling
+    through time, given the origin t or, with `root`, the root age t; and the log of the probability
+    of a sample, on each side of the root given the root age, which the first is not conditioned on."""
+    p0, g, u = epoch_functions(lam, mu, [0.0] * len(lam), times, rho, t)
+    if root:
+        return (math.log(n - 1) + n * math.log(4 * rho) + 2 * math.log(g) + (n - 2) * math.log(u),
+                2 * math.log(1 - p0))
+    return n * math.log(4 * rho) + math.log(g) + (n - 1) * math.log(u), math.log(1 - p0)
 
 
 def rev(x):
@@ -359,13 +437,25 @@ def main():
     def skip(what):
         skipped[what] = skipped.get(what, 0) + 1
 
-    def add(family, c, dist, late=(), known=None, shift=0.0):
+    # the cases with constant rates on which the law of the number of taxa, computed as it is for rates by
+    # epoch with the same rates in two epochs, is not the logTaxaDensity of the case
+    miscounted = []
+
+    def check_count(c, a, t, root):
+        b, d, n = a["birthRate"], a["deathRate"], len(newick_tips(c["newick"]))
+        count, some = log_count([b, b], [d, d], [t / 3], a["samplingProbability"], t, root, n)
+        if not abs(count - some - c["logTaxaDensity"]) < TOL:
+            miscounted.append("%s on %s: %.15f, and %.15f in the reference"
+                              % (c["distribution"], c["tree"], count - some, c["logTaxaDensity"]))
+
+    def add(family, c, dist, late=(), known=None, shift=0.0, error=None):
         # `late`: (variable, value for the draw of a tree, value for the density)
         # `known`: for a family of KNOWN, what RevBayes less the reference is on this case
         # `shift`: added to the reference of the case, for a family whose reference is a sum of fields
+        # `error`: for a family with no value, what RevBayes is recorded as saying on this case
         i = len(rows)
         rows.append(dict(family=family, tree=c["tree"], un=c["logDensity"] + shift, known=known,
-                         ori=c["logDensityOriented"] + shift, rb=None, error="",
+                         ori=c["logDensityOriented"] + shift, rb=None, error="", refusal=error,
                          rev=[l for v, a, _ in late for l in ("%s ~ dnUniform(0.0, 1.0E9)" % v, "%s.setValue(%s)" % (v, a))]
                          + ["x ~ %s" % dist, "x.clamp(%s)" % trees[c["tree"]]]
                          + ["%s.setValue(%s)" % (v, b) for v, _, b in late] + [
@@ -434,6 +524,7 @@ def main():
                     % (vec(a["populationSizes"]), vec(a["changeTimes"]), taxa))
         elif dist == "BirthDeath" and "rootAge" in a:
             b, d, rho, t = a["birthRate"], a["deathRate"], a["samplingProbability"], a["rootAge"]
+            check_count(c, a, t, True)
             for cond in ("nTaxa", "survival", "time"):
                 add((BD_EQ if b == d else BD) % cond, c, 'dnBDP(lambda=%s, mu=%s, rho=%s, rootAge=%s, condition="%s", %s)'
                     % (rev(b), rev(d), rev(rho), rev(t), cond, taxa))
@@ -482,8 +573,40 @@ def main():
             # the birth-death density of the tree and its number of tips jointly, given the origin and
             # a sample: dnBDP takes no origin, and dnFBDP does, here at psi = 0
             b, d, rho, t = a["birthRate"], a["deathRate"], a["samplingProbability"], a["origin"]
+            check_count(c, a, t, False)
             add(BD_JOINT_EQ if b == d else BD_JOINT, c, 'dnFBDP(originAge=%s, lambda=%s, mu=%s, psi=0.0, rho=%s, condition="sampling", %s)'
                 % (rev(t), rev(b), rev(d), rev(rho), taxa), shift=c["logTaxaDensity"])
+        elif dist in ("BirthDeathEpochsGivenRootAge", "BirthDeathEpochsGivenOrigin"):
+            lam, mu, times, rho = (a["speciationRates"], a["extinctionRates"], a["changeTimes"],
+                                   a["samplingProbability"])
+            root = "rootAge" in a
+            t = a["rootAge"] if root else a["origin"]
+            n = len(newick_tips(c["newick"]))
+            equal = any(l == m for l, m in zip(lam, mu))
+            epochs = BD_EPOCH_EQ if equal else BD_EPOCH
+            count, some = log_count(lam, mu, times, rho, t, root, n)
+            lineages = 2 if root else 1
+            calls = [(FBDP_0_VS[root], cond,
+                      'dnFBDP(%s=%s, lambda=%s, mu=%s, psi=%s, timeline=%s, rho=%s, condition="%s", %s)'
+                      % ("rootAge" if root else "originAge", rev(t), vec(lam), vec(mu), vec([0.0] * len(lam)),
+                         vec(times), rev(rho), cond, taxa), known)
+                     for cond, known in (("time", count), ("sampling", count - some),
+                                         ("survival", count - some + lineages * math.log(rho)))]
+            if root:
+                calls += [(EBDP_VS, cond,
+                           'dnEpisodicBirthDeath(lambdaRates=%s, lambdaTimes=%s, muRates=%s, muTimes=%s, rho=%s, '
+                           'rootAge=%s, condition="%s", %s)'
+                           % (vec(lam), vec(times), vec(mu), vec(times), rev(rho), rev(t), cond, taxa), known)
+                          for cond, known in (("nTaxa", None), ("survival", count - some), ("time", count))]
+            for vs, cond, call, known in calls:
+                error = None if not equal else EBDP_REFUSAL if vs == EBDP_VS and n > 2 else PRINTS_NAN
+                add(BD_LAW[root] + epochs + vs % cond, c, call, known=known, error=error)
+                # the same value against the density of the tree and its number of tips jointly, given a sample
+                if (vs, cond) in ((EBDP_VS, "survival"), (FBDP_0_VS[root], "sampling")):
+                    add(BD_LAW[root] + BD_COUNT + epochs + vs % cond, c, call, shift=count - some, error=error)
+        elif dist == "BirthDeathEpochs":
+            skip("BirthDeathEpochs(%s) without a root age or an origin (dnEpisodicBirthDeath is given a root age, and "
+                 "dnFBDP a root age or an origin)" % ", ".join(a))
         elif dist == "MultispeciesCoalescent":
             msc.append(c)
         elif dist in ("BirthDeath", "Yule"):
@@ -521,7 +644,7 @@ def main():
         tips = newick_tips(c["newick"])
         taxa = "[" + ", ".join('taxon("%s", "%s", %s)' % (t, of[t], rev(age if age > 1e-9 else 0.0)) for t, age in tips) + "]"
         rows.append(dict(family=MSC_D if any(age > 1e-9 for _, age in tips) else MSC, tree=c["tree"],
-                         un=c["logDensity"], ori=c["logDensityOriented"], known=None, rb=None, error="",
+                         un=c["logDensity"], ori=c["logDensityOriented"], known=None, rb=None, error="", refusal=None,
                          rev=["x ~ dnMultiSpeciesCoalescent(speciesTree=%s, Ne=%s, taxa=%s)" % (v, ne, taxa),
                               "x.clamp(%s)" % trees[c["tree"]],
                               'print("CASE", %d, x.lnProbability())' % len(rows)]))
@@ -587,6 +710,10 @@ def main():
         if 0 < missing < len(rs):   # a value for some cases only is no recorded state
             moved = True
             print("  !! no value for %d of %d cases" % (missing, len(rs)))
+        for r in rs:                # a recorded error is the error
+            if r["refusal"] is not None and r["error"] != r["refusal"]:
+                moved = True
+                print("  !! on %s: %s, and recorded: %s" % (r["tree"], r["error"] or "a value", r["refusal"]))
         if all(r["rb"] is None for r in rs):
             state = NO_VALUE
         elif ok and all(abs(r["rb"] - r["un"]) < TOL for r in rs):
@@ -641,6 +768,11 @@ def main():
         print("\nRecorded in EXPECTED, with no case compared:")
         for family in lost:
             print("  !! " + family)
+    if miscounted:
+        moved = True
+        print("\nThe law of the number of taxa by epoch is not the logTaxaDensity of a case with constant rates:")
+        for what in miscounted:
+            print("  !! " + what)
     if moved:
         print("\nA family is not in its recorded state.")
     sys.exit(1 if strict and (moved or lost) else 0)
