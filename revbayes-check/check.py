@@ -666,7 +666,8 @@ def main():
         r = rows[i]
         r["rb"] = float(text)
         if not math.isfinite(r["rb"]):      # nan or an infinity is no value
-            r["rb"], r["error"] = None, "RevBayes prints " + text
+            # a nan is printed as "nan" or "-nan" by the C library, the sign bit being of no meaning
+            r["rb"], r["error"] = None, "RevBayes prints " + ("nan" if text == "-nan" else text)
 
     def batch(k, ids):
         part = 0
